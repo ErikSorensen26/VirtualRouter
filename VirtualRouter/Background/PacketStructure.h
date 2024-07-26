@@ -7,71 +7,71 @@ using namespace std;
 
 struct ethernetHeader {
     string 
-        sourceMac,
-        destinationMac,
-        type;
+        sourceMac{},
+        destinationMac{},
+        type{};
 };
 struct arpHeader {
     string 
-        hardwareType, 
-        protocolType,
-        hardwareSize,
-        protocolSize,
-        opcode,
-        senderHardwareAddress,
-        senderIpAddress,
-        targetHardwareAddress,
-        targetIpAddress;
+        hardwareType{}, 
+        protocolType{},
+        hardwareSize{},
+        protocolSize{},
+        opcode{},
+        senderHardwareAddress{},
+        senderIpAddress{},
+        targetHardwareAddress{},
+        targetIpAddress{};
 };
 struct mplsHeader {
     bool bottomLabelStack;
     string
-        label,
-        expBit,
-        TTL;
+        label{},
+        expBit{},
+        TTL{};
 };
 struct ipv4Header {
     string
-        version,
-        headerLength,
-        serviceField,
-        totalLength,
-        identification,
-        TTL,
-        protocol,
-        checksum,
-        sourceAddress,
-        destinationAddress;
+        version{},
+        headerLength{},
+        serviceField{},
+        totalLength{},
+        identification{},
+        TTL{},
+        protocol{},
+        checksum{},
+        sourceAddress{},
+        destinationAddress{};
 
     struct fragmentFlag {
         bool reserved,
             fragment,
             moreFragment;
-        string fragmentOffset;
+        string fragmentOffset{};
     } fragmentFlag;
 
     struct options {
         struct type {
             bool copy;
             string 
-                classControl,
-                routerAlert;
+                classControl{},
+                routerAlert{};
         } type;
         string
-            length,
-            routerAlert;
+            length{{}},
+            routerAlert{{}};
     } options;
 };
 struct tcpHeader {
     string
-        sourcePort,
-        destinationPort,
-        sequenceNumber,
-        ackNumber,
-        headerLength,
-        windowSize,
-        checksum,
-        urgentPointer;
+        sourcePort{},
+        destinationPort{},
+        sequenceNumber{},
+        ackNumber{},
+        headerLength{},
+        windowSize{},
+        checksum{},
+        urgentPointer{};
 
     struct flags {
         bool congestionWindowReduced,
@@ -81,38 +81,38 @@ struct tcpHeader {
 };
 struct udpHeader {
     string 
-        sourcePort,
-        destinationPort,
-        length,
-        checksum;
+        sourcePort{},
+        destinationPort{},
+        length{},
+        checksum{};
 };
 struct icmpHeader {
     string
-        type,
-        code,
-        checksum,
-        identifier,
-        sequenceNumber;
+        type{},
+        code{},
+        checksum{},
+        identifier{},
+        sequenceNumber{};
 };
 struct igmpHeader {
     string
-        type,
-        maxRestTime,
-        checksum,
-        multicastAddress;
+        type{},
+        maxRestTime{},
+        checksum{},
+        multicastAddress{};
 
     struct v3 {
         bool supress;
         string
-            qrv, qqic,
-            numSrc;
+            qrv{}, qqic{},
+            numSrc{};
     } v3;
 };
 struct tlsHeader {
     string
-        type,
-        version,
-        length;
+        type{},
+        version{},
+        length{};
 };
 struct greHeade {
     struct flags {
@@ -124,55 +124,55 @@ struct greHeade {
             strictSourceRoute,
             acknowledgment;
         string
-            recursion,
-            reserved,
-            version;
+            recursion{},
+            reserved{},
+            version{};
     } flags;
     string
-        protocol,
-        length,
-        callID,
-        seqNum;
+        protocol{},
+        length{},
+        callID{},
+        seqNum{};
 };
 struct pppHeader {
     string
-        address,
-        control,
-        protocol;
+        address{},
+        control{},
+        protocol{};
 };
 struct frameHeader {
     struct firstAddress {
-        string dlci, cr, ea;
+        string dlci{}, cr{}, ea{};
     } firstAddress;
     struct secondAddress {
-        string dlci, fecn, becn, de, ea;
+        string dlci{}, fecn{}, becn{}, de{}, ea{};
     } secondAddress;
     string type;
 };
 struct ahHeader {
     string
-        next,
-        length,
-        reserved,
-        spi,
-        sequence,
-        icv;
+        next{},
+        length{},
+        reserved{},
+        spi{},
+        sequence{},
+        icv{};
 };
 struct espHeader {
-    string spi, sequence;
+    string spi{}, sequence{};
 };
 struct vlanHeader {
     string
-        priority,
-        dei,
-        id,
-        type;
+        priority{},
+        dei{},
+        id{},
+        type{};
 };
 struct lldpHeader {
     struct TLV {
         uint8_t type;
         uint16_t length;
-        string value;
+        string value{};
     };
 
     TLV chassisID;

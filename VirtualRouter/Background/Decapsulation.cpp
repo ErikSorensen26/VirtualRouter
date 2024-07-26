@@ -1,11 +1,11 @@
 #include "Decapsulation.h"
 
 Packet::Packet(string& packet) {
-    print = false;
-    Decapsulate(packet);
+    //print = true;
+    Inspection(packet);
 }
 
-void Packet::Decapsulate(string& packet) {
+void Packet::Inspection(string& packet) {
     Gpacket = packet;
 
     start = 0;
@@ -15,9 +15,12 @@ void Packet::Decapsulate(string& packet) {
     L2_5(packet);
     if (print) {cout << "Layer 3:" << endl;}
     L3(packet);
-    if (print) {cout << "layer 4:" << endl;}
-    L4(packet);
     
+}
+
+void Packet::Decapsulate() {
+    if (print) {cout << "layer 4:" << endl;}
+    L4(Gpacket);
 }
 
 void Packet::L2(string& packet) {
@@ -33,6 +36,7 @@ void Packet::L2(string& packet) {
         Ethernet(ethernetHeader);
         packetInfo.Layer2.push_back(ethernet);
     }
+    afterPacket = packet.substr(start);
 }
 void Packet::L2_5(string& packet) {
     if (ethernet.type == variable.ethernet.arp) {
@@ -41,7 +45,7 @@ void Packet::L2_5(string& packet) {
         Arp(arpHeader);
         packetInfo.Layer2_5.push_back(arp);
     } else if (ethernet.type == variable.ethernet.mpls) {
-        string mplsHeader = function->stringToHex(packet.substr(start, 4));
+        string mplsHeader = function->byteToHex(packet.substr(start, 4));
         hasMpls = true;
         Mpls(mplsHeader);
         packetInfo.Layer2_5.push_back(mpls);
@@ -56,28 +60,29 @@ void Packet::L2_5(string& packet) {
         Lldp(lldpHeader);
         packetInfo.Layer2_5.push_back(lldp);
     }
+    afterPacket = packet.substr(start);
 }
 void Packet::L3(string& packet) {
 
     if (ethernet.type == variable.ethernet.ipv4 || ethernet.type == variable.ethernet.mpls) {
-        uint8_t ipv4Size = function->binToDec((function->stringToBin(packet.substr(start, 1))).substr(4, 4)) * 4;
+        uint8_t ipv4Size = function->binToDec((function->byteToBin(packet.substr(start, 1))).substr(4, 4)) * 4;
         string ipv4Header = packet.substr(start, ipv4Size);
         hasIpv4 = true;
         Ipv4(ipv4Header, ipv4Size);
         packetInfo.Layer3.push_back(ipv4);
 
-        if (ipv4.protocol == variable.ipv4.gre) {          //&& ipv4.destinationAddress == address  // needs interface address
+        if (ipv4.protocol == variable.ipv4.gre) {
             string greHeader = packet.substr(start, 12);
             hasGre = true;
             Gre(greHeader);
             packetInfo.Layer3.push_back(gre);
             if (gre.protocol == variable.gre.ppp) {
                 string grepacket = packet.substr(start);
-                Decapsulate(grepacket);
+                Inspection(grepacket);
                 return;
             }
         } else if (ipv4.protocol == variable.ipv4.ah)  {
-            uint8_t ahSize = (function->binToDec(function->stringToBin(packet.substr(start + 1, 1))) * 4) + 8;
+            uint8_t ahSize = (function->binToDec(function->byteToBin(packet.substr(start + 1, 1))) * 4) + 8;
             string ahHeader = packet.substr(start, ahSize);
             hasAh = true;
             Ah(ahHeader, ahSize);
@@ -105,11 +110,12 @@ void Packet::L3(string& packet) {
             packetInfo.Layer3.push_back(igmp);
         }
     }
+    afterPacket = packet.substr(start);
 }
 void Packet::L4(string& packet) {
     if (!hasArp) {
         if (ipv4.protocol == variable.ipv4.tcp) {
-            uint8_t tcpSize = function->binToDec((function->stringToBin(packet.substr(start + 12, 1))).substr(0, 4)) * 4;
+            uint8_t tcpSize = function->binToDec((function->byteToBin(packet.substr(start + 12, 1))).substr(0, 4)) * 4;
             string tcpHeader = packet.substr(start, tcpSize);
             hasTcp = true;
             Tcp(tcpHeader, tcpSize);
@@ -121,6 +127,7 @@ void Packet::L4(string& packet) {
             packetInfo.Layer4.push_back(udp);
         }
     }
+    afterPacket = packet.substr(start);
 }
 
 
@@ -134,9 +141,9 @@ void Packet::Ethernet(string& ethernetHeader) {
     if (print) {
         
         cout << "Ethernet:" << endl;
-        cout << "Destination Mac: " << function->stringToHex(ethernet.destinationMac) << endl;
-        cout << "Source Mac: " << function->stringToHex(ethernet.sourceMac) << endl;
-        cout << "Type: " << function->stringToHex(ethernet.type) << endl;
+        cout << "Destination Mac: " << function->byteToHex(ethernet.destinationMac) << endl;
+        cout << "Source Mac: " << function->byteToHex(ethernet.sourceMac) << endl;
+        cout << "Type: " << function->byteToHex(ethernet.type) << endl;
 
     }
 
@@ -156,20 +163,20 @@ void Packet::Arp(string& arpHeader) {
 
     if (print) {
         cout << "ARP Header:" << endl;
-        cout << "Hardware Type: " << function->stringToHex(arp.hardwareType) << endl;
-        cout << "Protocol Type: " << function->stringToHex(arp.protocolType) << endl;
-        cout << "Hardware Size: " << function->stringToHex(arp.hardwareSize) << endl;
-        cout << "Protocol Size: " << function->stringToHex(arp.protocolSize) << endl;
-        cout << "Opcode: " << function->stringToHex(arp.opcode) << endl;
-        cout << "Sender Hardware Address: " << function->stringToHex(arp.senderHardwareAddress) << endl;
-        cout << "Sender IP Address: " << function->stringToHex(arp.senderIpAddress) << endl;
-        cout << "Target Hardware Address: " << function->stringToHex(arp.targetHardwareAddress) << endl;
-        cout << "Target IP Address: " << function->stringToHex(arp.targetIpAddress) << endl;
+        cout << "Hardware Type: " << function->byteToHex(arp.hardwareType) << endl;
+        cout << "Protocol Type: " << function->byteToHex(arp.protocolType) << endl;
+        cout << "Hardware Size: " << function->byteToHex(arp.hardwareSize) << endl;
+        cout << "Protocol Size: " << function->byteToHex(arp.protocolSize) << endl;
+        cout << "Opcode: " << function->byteToHex(arp.opcode) << endl;
+        cout << "Sender Hardware Address: " << function->byteToHex(arp.senderHardwareAddress) << endl;
+        cout << "Sender IP Address: " << function->byteToHex(arp.senderIpAddress) << endl;
+        cout << "Target Hardware Address: " << function->byteToHex(arp.targetHardwareAddress) << endl;
+        cout << "Target IP Address: " << function->byteToHex(arp.targetIpAddress) << endl;
     }
 }
 void Packet::Ipv4(string& ipv4Header, uint8_t& ipv4Size) {
 
-    string ipHeader = function->stringToHex(ipv4Header.substr(0, 1));
+    string ipHeader = function->byteToHex(ipv4Header.substr(0, 1));
     ipv4.version = ipHeader.substr(0, 1);
     ipv4.headerLength = ipHeader.substr(1, 1);
     ipv4.serviceField = ipv4Header.substr(1, 1);
@@ -183,7 +190,7 @@ void Packet::Ipv4(string& ipv4Header, uint8_t& ipv4Size) {
     ipv4.destinationAddress = ipv4Header.substr(16, 4);
     start += ipv4Size;
 
-    string fragmentFlag = function->stringToBin(ipv4Header.substr(6, 2));
+    string fragmentFlag = function->byteToBin(ipv4Header.substr(6, 2));
 
     ipv4.fragmentFlag.reserved = function->stringToBool(fragmentFlag.substr(0, 1));
     ipv4.fragmentFlag.fragment = function->stringToBool(fragmentFlag.substr(1, 1));
@@ -195,14 +202,14 @@ void Packet::Ipv4(string& ipv4Header, uint8_t& ipv4Size) {
         cout << "IPv4 Header:" << endl;
         cout << "Version: " << ipv4.version << endl;
         cout << "Header Length: " << ipv4.headerLength << endl;
-        cout << "Service Field: " << function->stringToHex(ipv4.serviceField) << endl;
-        cout << "Total Length: " << function->hexToNum(function->stringToHex(ipv4.totalLength)) << " " << this->Gpacket.size() << endl;
-        cout << "Identification: " << function->stringToHex(ipv4.identification) << endl;
-        cout << "TTL: " << function->stringToHex(ipv4.TTL) << endl;
-        cout << "Protocol: " << function->stringToHex(ipv4.protocol) << endl;
-        cout << "Checksum: " << function->stringToHex(ipv4.checksum) << endl;
-        cout << "Source Address: " << function->stringToHex(ipv4.sourceAddress) << endl;
-        cout << "Destination Address: " << function->stringToHex(ipv4.destinationAddress) << endl;
+        cout << "Service Field: " << function->byteToHex(ipv4.serviceField) << endl;
+        cout << "Total Length: " << function->hexToNum(function->byteToHex(ipv4.totalLength)) << " " << this->Gpacket.size() << endl;
+        cout << "Identification: " << function->byteToHex(ipv4.identification) << endl;
+        cout << "TTL: " << function->byteToHex(ipv4.TTL) << endl;
+        cout << "Protocol: " << function->byteToHex(ipv4.protocol) << endl;
+        cout << "Checksum: " << function->byteToHex(ipv4.checksum) << endl;
+        cout << "Source Address: " << function->getIPAddress(ipv4.sourceAddress) << endl;
+        cout << "Destination Address: " << function->getIPAddress(ipv4.destinationAddress) << endl;
         cout << "Fragment Flags:" << endl;
         cout << "  Reserved: " << ipv4.fragmentFlag.reserved << endl;
         cout << "  Fragment: " << ipv4.fragmentFlag.fragment << endl;
@@ -213,7 +220,7 @@ void Packet::Ipv4(string& ipv4Header, uint8_t& ipv4Size) {
 
     if (ipv4Size > 20) {
 
-        string type = function->stringToBin(ipv4Header.substr(20, 1));
+        string type = function->byteToBin(ipv4Header.substr(20, 1));
         ipv4.options.type.copy = function->stringToBool(type.substr(0, 1));
         ipv4.options.type.classControl = type.substr(1, 2);
         ipv4.options.type.routerAlert = type.substr(3, 5);
@@ -263,7 +270,7 @@ void Packet::Tcp(string& tcpHeader, uint8_t& tcpSize) {
     tcp.urgentPointer = tcpHeader.substr(18, 2);
     start += tcpSize;
 
-    string flags = function->stringToBin(tcpHeader.substr(13, 1));
+    string flags = function->byteToBin(tcpHeader.substr(13, 1));
 
     tcp.flags.congestionWindowReduced = function->stringToBool(flags.substr(0, 1));
     tcp.flags.ecnEcho = function->stringToBool(flags.substr(1, 1));
@@ -277,14 +284,14 @@ void Packet::Tcp(string& tcpHeader, uint8_t& tcpSize) {
     if (print) {
     
         cout << "TCP Header:" << endl;
-        cout << "Source Port: " << function->stringToHex(tcp.sourcePort) << endl;
-        cout << "Destination Port: " << function->stringToHex(tcp.destinationPort) << endl;
-        cout << "Sequence Number: " << function->stringToHex(tcp.sequenceNumber) << endl;
-        cout << "Ack Number: " << function->stringToHex(tcp.ackNumber) << endl;
-        cout << "Header Length: " << function->stringToHex(tcp.headerLength) << endl;
-        cout << "Window Size: " << function->stringToHex(tcp.windowSize) << endl;
-        cout << "Checksum: " << function->stringToHex(tcp.checksum) << endl;
-        cout << "Urgent Pointer: " << function->stringToHex(tcp.urgentPointer) << endl;
+        cout << "Source Port: " << function->byteToHex(tcp.sourcePort) << endl;
+        cout << "Destination Port: " << function->byteToHex(tcp.destinationPort) << endl;
+        cout << "Sequence Number: " << function->byteToHex(tcp.sequenceNumber) << endl;
+        cout << "Ack Number: " << function->byteToHex(tcp.ackNumber) << endl;
+        cout << "Header Length: " << function->byteToHex(tcp.headerLength) << endl;
+        cout << "Window Size: " << function->byteToHex(tcp.windowSize) << endl;
+        cout << "Checksum: " << function->byteToHex(tcp.checksum) << endl;
+        cout << "Urgent Pointer: " << function->byteToHex(tcp.urgentPointer) << endl;
         cout << "Flags:" << endl;
         cout << "  Congestion Window Reduced: " << tcp.flags.congestionWindowReduced << endl;
         cout << "  ECN Echo: " << tcp.flags.ecnEcho << endl;
@@ -308,10 +315,10 @@ void Packet::Udp(string& udpHeader) {
     if (print) {
 
         cout << "UDP Header:" << endl;
-        cout << "Source Port: " << function->stringToHex(udp.sourcePort) << endl;
-        cout << "Destination Port: " << function->stringToHex(udp.destinationPort) << endl;
-        cout << "Length: " << function->stringToHex(udp.length) << endl;
-        cout << "Checksum: " << function->stringToHex(udp.checksum) << endl;
+        cout << "Source Port: " << function->byteToHex(udp.sourcePort) << endl;
+        cout << "Destination Port: " << function->byteToHex(udp.destinationPort) << endl;
+        cout << "Length: " << function->byteToHex(udp.length) << endl;
+        cout << "Checksum: " << function->byteToHex(udp.checksum) << endl;
 
     }
 }
@@ -327,11 +334,11 @@ void Packet::Icmp(string& icmpHeader) {
     if (print) {
 
         cout << "ICMP Header:" << endl;
-        cout << "Type: " << function->stringToHex(icmp.type) << endl;
-        cout << "Code: " << function->stringToHex(icmp.code) << endl;
-        cout << "Checksum: " << function->stringToHex(icmp.checksum) << endl;
-        cout << "Identifier: " << function->stringToHex(icmp.identifier) << endl;
-        cout << "Sequence Number: " << function->stringToHex(icmp.sequenceNumber) << endl;
+        cout << "Type: " << function->byteToHex(icmp.type) << endl;
+        cout << "Code: " << function->byteToHex(icmp.code) << endl;
+        cout << "Checksum: " << function->byteToHex(icmp.checksum) << endl;
+        cout << "Identifier: " << function->byteToHex(icmp.identifier) << endl;
+        cout << "Sequence Number: " << function->byteToHex(icmp.sequenceNumber) << endl;
 
     }
 }
@@ -346,17 +353,17 @@ void Packet::Igmp(string& igmpHeader) {
     if (print) {
 
         cout << "IGMP Header:" << endl;
-        cout << "Type: " << function->stringToHex(igmp.type) << endl;
-        cout << "Max Rest Time: " << function->stringToHex(igmp.maxRestTime) << endl;
-        cout << "Checksum: " << function->stringToHex(igmp.checksum) << endl;
-        cout << "Multicast Address: " << function->stringToHex(igmp.multicastAddress) << endl;
+        cout << "Type: " << function->byteToHex(igmp.type) << endl;
+        cout << "Max Rest Time: " << function->byteToHex(igmp.maxRestTime) << endl;
+        cout << "Checksum: " << function->byteToHex(igmp.checksum) << endl;
+        cout << "Multicast Address: " << function->byteToHex(igmp.multicastAddress) << endl;
 
     }
 
     if (igmpHeader.size() == 12) {
 
-        igmp.v3.supress = function->stringToBool((function->stringToBin(igmpHeader.substr(8, 1))).substr(5, 1));
-        igmp.v3.qrv = (function->stringToBin(igmpHeader.substr(8, 1))).substr(6, 3);
+        igmp.v3.supress = function->stringToBool((function->byteToBin(igmpHeader.substr(8, 1))).substr(5, 1));
+        igmp.v3.qrv = (function->byteToBin(igmpHeader.substr(8, 1))).substr(6, 3);
         igmp.v3.qqic = igmpHeader.substr(9, 1);
         igmp.v3.numSrc = igmpHeader.substr(10, 2);
         start += 4;
@@ -367,23 +374,23 @@ void Packet::Igmp(string& igmpHeader) {
             cout << "  Suppress: " << igmp.v3.supress << endl;
             cout << "  QRV: " << igmp.v3.qrv << endl;
             cout << "  QQIC: " << igmp.v3.qqic << endl;
-            cout << "  Num Src: " << function->stringToHex(igmp.v3.numSrc) << endl;
+            cout << "  Num Src: " << function->byteToHex(igmp.v3.numSrc) << endl;
 
         }        
     }
 }
 void Packet::Gre(string& greHeader) {
 
-    string flags = function->stringToBin(greHeader.substr(0, 2));
+    string flags = function->byteToBin(greHeader.substr(0, 2));
     gre.flags.checksum = function->stringToBool(flags.substr(0, 1));
     gre.flags.routing = function->stringToBool(flags.substr(1, 1));
     gre.flags.key = function->stringToBool(flags.substr(2, 1));
     gre.flags.seqNum = function->stringToBool(flags.substr(3, 1));
     gre.flags.strictSourceRoute = function->stringToBool(flags.substr(4, 1));
-    gre.flags.recursion = (function->stringToBin(greHeader.substr(0, 2))).substr(5, 3);
+    gre.flags.recursion = (function->byteToBin(greHeader.substr(0, 2))).substr(5, 3);
     gre.flags.acknowledgment = function->stringToBool(flags.substr(8, 1));
-    gre.flags.reserved = (function->stringToBin(greHeader.substr(0, 2))).substr(9, 4);
-    gre.flags.version = (function->stringToBin(greHeader.substr(0, 2))).substr(13, 3);
+    gre.flags.reserved = (function->byteToBin(greHeader.substr(0, 2))).substr(9, 4);
+    gre.flags.version = (function->byteToBin(greHeader.substr(0, 2))).substr(13, 3);
     gre.protocol = greHeader.substr(2, 2);
     gre.length = greHeader.substr(4, 2);
     gre.callID = greHeader.substr(6, 2);
@@ -403,10 +410,10 @@ void Packet::Gre(string& greHeader) {
         cout << "   Acknowledgment: " << gre.flags.acknowledgment << endl;
         cout << "   Reserved: " << gre.flags.reserved << endl;
         cout << "   Version: " << gre.flags.version << endl;
-        cout << "Protocol: " << function->stringToHex(gre.protocol) << endl;
-        cout << "Length: " << function->stringToHex(gre.length) << endl;
-        cout << "Call ID: " << function->stringToHex(gre.callID) << endl;
-        cout << "Sequence Number: " << function->stringToHex(gre.seqNum) << endl;
+        cout << "Protocol: " << function->byteToHex(gre.protocol) << endl;
+        cout << "Length: " << function->byteToHex(gre.length) << endl;
+        cout << "Call ID: " << function->byteToHex(gre.callID) << endl;
+        cout << "Sequence Number: " << function->byteToHex(gre.seqNum) << endl;
 
     }
 }
@@ -420,19 +427,19 @@ void Packet::Ppp(string& pppHeader) {
     if (print) {
 
         cout << "PPP: " << endl;
-        cout << "Address: " << function->stringToHex(ppp.address) << endl;
-        cout << "Control: " << function->stringToHex(ppp.control) << endl;
-        cout << "Protocol: " << function->stringToHex(ppp.protocol) << endl;
+        cout << "Address: " << function->byteToHex(ppp.address) << endl;
+        cout << "Control: " << function->byteToHex(ppp.control) << endl;
+        cout << "Protocol: " << function->byteToHex(ppp.protocol) << endl;
 
     }
 }
 void Packet::Frame(string& frameHeader) {
 
-    string relay = function->stringToBin(frameHeader.substr(0, 1));
+    string relay = function->byteToBin(frameHeader.substr(0, 1));
     frame.firstAddress.dlci = function->binToHex(relay.substr(0, 6));
     frame.firstAddress.cr = relay.substr(6, 1);
     frame.firstAddress.ea = relay.substr(7, 1);
-    relay = function->stringToBin(frameHeader.substr(1, 1));
+    relay = function->byteToBin(frameHeader.substr(1, 1));
     frame.secondAddress.dlci = function->binToHex(relay.substr(0, 4));
     frame.secondAddress.fecn = relay.substr(4, 1);
     frame.secondAddress.becn = relay.substr(5, 1);
@@ -452,7 +459,7 @@ void Packet::Frame(string& frameHeader) {
         cout << "Second BECN: " << frame.secondAddress.becn << endl;
         cout << "Second DE: " << frame.secondAddress.de << endl;
         cout << "Second EA: " << frame.secondAddress.ea << endl;
-        cout << "Type: " << function->stringToHex(frame.type) << endl;
+        cout << "Type: " << function->byteToHex(frame.type) << endl;
 
     }
 
@@ -470,12 +477,12 @@ void Packet::Ah(string& ahHeader, uint8_t& ahSize) {
     if (print) {
 
         cout << "AH:" << endl;
-        cout << "Next: " << function->stringToHex(ah.next) << endl;
-        cout << "Length: " << function->stringToHex(ah.length) << endl;
-        cout << "Reserved: " << function->stringToHex(ah.reserved) << endl;
-        cout << "AH SPI: " << function->stringToHex(ah.spi) << endl;
-        cout << "AH Sequence: " << function->stringToHex(ah.sequence) << endl;
-        cout << "AH ICV: " << function->stringToHex(ah.icv) << endl;
+        cout << "Next: " << function->byteToHex(ah.next) << endl;
+        cout << "Length: " << function->byteToHex(ah.length) << endl;
+        cout << "Reserved: " << function->byteToHex(ah.reserved) << endl;
+        cout << "AH SPI: " << function->byteToHex(ah.spi) << endl;
+        cout << "AH Sequence: " << function->byteToHex(ah.sequence) << endl;
+        cout << "AH ICV: " << function->byteToHex(ah.icv) << endl;
 
     }
 
@@ -489,14 +496,14 @@ void Packet::Esp(string& espHeader) {
     if (print) {
 
         cout << "ESP: " << endl;
-        cout << "ESP SPI: " << function->stringToHex(esp.spi) << endl;
-        cout << "ESP Sequence: " << function->stringToHex(esp.sequence) << endl;
+        cout << "ESP SPI: " << function->byteToHex(esp.spi) << endl;
+        cout << "ESP Sequence: " << function->byteToHex(esp.sequence) << endl;
 
     }
 }
 void Packet::Vlan(string& vlanHeader) {
 
-    string vlans = function->stringToBin(vlanHeader.substr(0, 2));
+    string vlans = function->byteToBin(vlanHeader.substr(0, 2));
     vlan.priority = vlans.substr(0, 3);
     vlan.dei = vlans.substr(3, 1);
     vlan.id = function->binToHex(vlans.substr(4, 12));
@@ -509,7 +516,7 @@ void Packet::Vlan(string& vlanHeader) {
         cout << "Priority: " << vlan.priority << endl;
         cout << "DEI: " << vlan.dei << endl;
         cout << "ID: " << vlan.id << endl;
-        cout << "Type: " << function->stringToHex(vlan.type) << endl;
+        cout << "Type: " << function->byteToHex(vlan.type) << endl;
 
     }
 
@@ -522,7 +529,7 @@ void Packet::Lldp(string& lldpHeader) {
         lldpHeader::TLV tlv;
 
         uint16_t typeLength = (lldpHeader[pos] << 8) | lldpHeader[pos + 1];
-        string sec = function->stringToBin(lldpHeader.substr(pos, 2));
+        string sec = function->byteToBin(lldpHeader.substr(pos, 2));
         tlv.type = function->binToDec(sec.substr(0, 7));
         tlv.length = function->binToDec(sec.substr(7, 9));
         pos += 2;

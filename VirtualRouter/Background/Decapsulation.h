@@ -39,7 +39,8 @@ public:
 
     Functions* function = Functions::getInstance();
 
-    void Decapsulate(string& packet);
+    void Inspection(string& packet);
+    void Decapsulate();
 
     PacketInfo packetInfo;
     
@@ -62,12 +63,19 @@ private:
     void Vlan(string& vlanHeader);
     void Lldp(string& lldpHeader);
 
+    void L2_Inspection(string& packet);
+    void L2_5_Inspection(string& packet);
+    void L3_Inspection(string& packet);
+    void L4_Inspection(string& packet);
+
     void L2(string& packet);
     void L2_5(string& packet);
     void L3(string& packet);
     void L4(string& packet);
 
     Variable variable;
+
+public:
 
     ethernetHeader ethernet;
     arpHeader arp;
@@ -85,6 +93,8 @@ private:
     espHeader esp;
     vlanHeader vlan;
     lldpHeader lldp;
+
+private:
 
     bool hasEthernet = false;
     bool hasArp = false;
@@ -106,6 +116,7 @@ private:
     unsigned long start {0};
 
     string Gpacket;
+    string afterPacket;
     bool options;
     bool print = false;
 };

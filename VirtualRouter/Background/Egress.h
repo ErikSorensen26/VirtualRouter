@@ -6,7 +6,7 @@
 #include <vector>
 
 class Egress {
-v89RZ_M8yGaNyME0QnChZRQG1KEJzVDqWzss948RA9b8Ohs6VO6XzJNM64ZlW0UKwNGDxkTmnnVcuklmxNEAYD5xgkimuMvuWg7OgiaPv_aSBJrOHtXxdguJ9ZNMpublic:
+public:
 
     Egress(const std::string& interface);
     ~Egress();

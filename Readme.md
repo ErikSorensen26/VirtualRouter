@@ -160,7 +160,7 @@ prefix-in ───> Private ───> policy update ───> update calculat
   In-Interface      ├──> Input ───┘├──> Input ───┘├──> Input ───┘└─> LocalIn
                    ↓├──> Forward  ↓├──> Forward  ↓├──> Forward        └─> RouterProcess
   Out-Interface     ├──< Output <─┐├──< Output <─┐├──< Output <─┐          └─> LocalOut
-        └────> Encalsulation <─── BridgePort <── MPLS <──────── IPv4/ipv6 <─────┘  ↑│
+        └────> Encalsulation <─── BridgePort <── MPLS <──────── IPv4/ipv6 <─────┘  ↑│w
                     └─────────────> Logincal-Int ───────────────────────────────────┘
 
 

@@ -122,7 +122,7 @@ std::string Functions::hexToByte(const std::string& hexBinaryData) {
     return byteString;
 }
 
-std::string Functions::stringToHex(const std::string& input) {
+std::string Functions::byteToHex(const std::string& input) {
     std::stringstream ss;
     for (size_t i = 0; i < input.length(); ++i) {
         ss << charToHex(static_cast<unsigned char>(input[i]));
@@ -141,7 +141,7 @@ std::string Functions::charToBin(unsigned char byte) {
     return bits.to_string();
 }
 
-std::string Functions::stringToBin(const std::string& input) {
+std::string Functions::byteToBin(const std::string& input) {
     std::stringstream ss;
     for (size_t i = 0; i < input.length(); ++i) {
         ss << charToBin(static_cast<unsigned char>(input[i]));
@@ -189,7 +189,7 @@ int Functions::stringToNum(std::string num) {
     return number;
 }
 
-std::string Functions::byteToHex(const std::vector<uint8_t>& byte_array) {
+std::string Functions::byteArrayToHex(const std::vector<uint8_t>& byte_array) {
     std::stringstream hex_stream;
     for (auto byte : byte_array) {
         hex_stream << std::setw(2) << std::setfill('0') << std::hex << static_cast<int>(byte);
@@ -224,4 +224,12 @@ int oct1, oct2, oct3, oct4;
 #endif
     std::string newmask = intToHex(oct1) + intToHex(oct2) + intToHex(oct3) + intToHex(oct4);
     return newmask;
+}
+
+std::string Functions::getIPAddress(const std::string& ip) {
+    std::string address{};
+    for (size_t i = 0; i < ip.length(); ++i) {
+        address += "." + std::to_string(hexToNum(charToHex(ip[i])));
+    }
+    return address.substr(1);
 }

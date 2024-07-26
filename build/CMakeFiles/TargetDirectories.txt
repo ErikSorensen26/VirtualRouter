@@ -1,0 +1,3 @@
+/workspaces/VirtualRouter/build/CMakeFiles/VirtualRouter.dir
+/workspaces/VirtualRouter/build/CMakeFiles/edit_cache.dir
+/workspaces/VirtualRouter/build/CMakeFiles/rebuild_cache.dir

@@ -93,22 +93,16 @@ void Terminal::Process(string& command) {
 			CurrentInterface = Interfaces->at(interfaceID).get();
 			string mac;
 			if (commandStream[1] == "Ethernet" && macAddressList.Ethernet.size() == 9) {
-				mac = macAddressList.Ethernet[interfaceID];
+				mac = OUI + macAddressList.Ethernet[interfaceID];
 			} else if (commandStream[1] == "FastEthernet" && macAddressList.FastEthernet.size() == 9) {
-				mac = macAddressList.FastEthernet[interfaceID];
+				mac = OUI + macAddressList.FastEthernet[interfaceID];
 			} else if (commandStream[1] == "GigabitEthernet" && macAddressList.GigabitEthernet.size() == 9) {
-				mac = macAddressList.GigabitEthernet[interfaceID];
+				mac = OUI + macAddressList.GigabitEthernet[interfaceID];
 			} else if (commandStream[1] == "Dot11Radio") {
 				mac = OUI + "0d";
-				if (interfaceID < 10) {
-					mac + "000" + interfaceID_temp;
-				} else if (interfaceID < 100) {
-					mac + "00" + interfaceID_temp;
-				} else if (interfaceID < 1000) {
-					mac + "0" + interfaceID_temp;
-				} else {
-					mac + interfaceID_temp;	
-				}
+				char buffer[5];
+    			std::sprintf(buffer, "%04d", interfaceID);
+				mac + buffer;
 			}
 			CurrentInterface->macAddress = mac;
 		}
