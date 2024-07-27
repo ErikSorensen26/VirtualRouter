@@ -9,8 +9,6 @@ file(REMOVE_RECURSE
   "CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o.d"
   "CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o"
   "CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o.d"
-  "CMakeFiles/VirtualRouter.dir/Background/Que.cpp.o"
-  "CMakeFiles/VirtualRouter.dir/Background/Que.cpp.o.d"
   "CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o"
   "CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o.d"
   "CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o"

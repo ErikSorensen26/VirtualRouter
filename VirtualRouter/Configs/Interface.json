@@ -1,11 +1,11 @@
 {
-    "PORT_1": "eth0",
-    "PORT_2": "eth0",
-    "PORT_3": "eth0",
-    "PORT_4": "eth0",
-    "PORT_5": "eth0",
-    "PORT_6": "eth0",
-    "PORT_7": "eth0",
-    "PORT_8": "eth0",
-    "PORT_9": "eth0"
+    "PORT_1": "wlo1",
+    "PORT_2": "wlo1",
+    "PORT_3": "wlo1",
+    "PORT_4": "wlo1",
+    "PORT_5": "wlo1",
+    "PORT_6": "wlo1",
+    "PORT_7": "wlo1",
+    "PORT_8": "wlo1",
+    "PORT_9": "wlo1"
 }

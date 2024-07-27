@@ -22,7 +22,6 @@ set(SOURCES
     CommandProcessing.cpp
     Background/Decapsulation.cpp
     Background/Encapsulation.cpp
-    Background/Que.cpp
     Background/RoutingTable.cpp
     Background/Time.cpp
     Background/Ingress.cpp

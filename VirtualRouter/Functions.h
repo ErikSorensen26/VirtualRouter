@@ -11,6 +11,7 @@
 #include <fstream>
 #include <vector>
 #include <cmath>
+#include <cstdint>
 
 class Functions {
 public:
