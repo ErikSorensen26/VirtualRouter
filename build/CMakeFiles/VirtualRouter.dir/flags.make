@@ -4,7 +4,7 @@
 # compile CXX with /usr/bin/c++
 CXX_DEFINES = 
 
-CXX_INCLUDES = -I/home/erik/VirtualRouter/VirtualRouter/Background -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Libraries -I/home/erik/VirtualRouter/VirtualRouter/Commands -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3
+CXX_INCLUDES = -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3
 
 CXX_FLAGS = -std=gnu++17
 

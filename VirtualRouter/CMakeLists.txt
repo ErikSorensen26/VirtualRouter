@@ -6,28 +6,31 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 
 include_directories(
-    ${PROJECT_SOURCE_DIR}/Background
+    ${PROJECT_SOURCE_DIR}/Background/Packet/include
+    ${PROJECT_SOURCE_DIR}/Background/Protocols/include
+    ${PROJECT_SOURCE_DIR}/Background/Services/include
     ${PROJECT_SOURCE_DIR}/Dir
-    ${PROJECT_SOURCE_DIR}/Libraries
-    ${PROJECT_SOURCE_DIR}/Commands
+    ${PROJECT_SOURCE_DIR}/Common
+    ${PROJECT_SOURCE_DIR}/Configs
+    ${PROJECT_SOURCE_DIR}/include
 )
 
 set(SOURCES
     main.cpp
-    Configs.cpp
-    Console.cpp
-    Functions.cpp
-    Interface.cpp
-    Terminal.cpp
-    CommandProcessing.cpp
-    Background/Decapsulation.cpp
-    Background/Encapsulation.cpp
-    Background/RoutingTable.cpp
-    Background/Time.cpp
-    Background/Ingress.cpp
-    Background/Egress.cpp
-    Background/Process.cpp
-    Libraries/pugixml.cpp
+    src/Configs.cpp
+    src/Console.cpp
+    src/Functions.cpp
+    src/Interface.cpp
+    src/Terminal.cpp
+    src/CommandProcessing.cpp
+    Background/Packet/src/Decapsulation.cpp
+    Background/Packet/src/Encapsulation.cpp
+    Background/Packet/src/RoutingTable.cpp
+    Background/Packet/src/Ingress.cpp
+    Background/Packet/src/Egress.cpp
+    Background/Packet/src/Process.cpp
+    Background/Services/src/Time.cpp
+    Common/pugixml.cpp
 )
 
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g -O0 -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast -Wcast-align -Wunused -Woverloaded-virtual -Wconversion -Wsign-conversion -Wmisleading-indentation -Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wnull-dereference -Wuseless-cast -Wdouble-promotion -Wformat=2")

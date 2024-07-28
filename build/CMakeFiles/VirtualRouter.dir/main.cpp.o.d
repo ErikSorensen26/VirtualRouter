@@ -1,8 +1,8 @@
 CMakeFiles/VirtualRouter.dir/main.cpp.o: \
  /home/erik/VirtualRouter/VirtualRouter/main.cpp \
  /usr/include/stdc-predef.h \
- /home/erik/VirtualRouter/VirtualRouter/Interface.h \
- /home/erik/VirtualRouter/VirtualRouter/Background/Ingress.h \
+ /home/erik/VirtualRouter/VirtualRouter/include/Interface.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Packet/include/Ingress.h \
  /usr/include/c++/13/iostream /usr/include/c++/13/bits/requires_hosted.h \
  /usr/include/x86_64-linux-gnu/c++/13/bits/c++config.h \
  /usr/include/x86_64-linux-gnu/c++/13/bits/os_defines.h \
@@ -193,16 +193,16 @@ CMakeFiles/VirtualRouter.dir/main.cpp.o: \
  /usr/include/c++/13/bits/locale_conv.h \
  /usr/include/c++/13/bits/quoted_string.h /usr/include/c++/13/sstream \
  /usr/include/c++/13/bits/sstream.tcc \
- /home/erik/VirtualRouter/VirtualRouter/Background/Que.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Packet/include/Que.h \
  /usr/include/c++/13/vector /usr/include/c++/13/bits/stl_uninitialized.h \
  /usr/include/c++/13/bits/stl_vector.h \
  /usr/include/c++/13/bits/stl_bvector.h \
  /usr/include/c++/13/bits/vector.tcc \
- /home/erik/VirtualRouter/VirtualRouter/Background/Egress.h \
- /home/erik/VirtualRouter/VirtualRouter/Background/Process.h \
- /home/erik/VirtualRouter/VirtualRouter/Background/Decapsulation.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Packet/include/Egress.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Packet/include/Process.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Packet/include/Decapsulation.h \
  /usr/include/c++/13/cstring /usr/include/string.h /usr/include/strings.h \
- /home/erik/VirtualRouter/VirtualRouter/Background/../Functions.h \
+ /home/erik/VirtualRouter/VirtualRouter/include/Functions.h \
  /usr/include/c++/13/bitset /usr/include/c++/13/cmath /usr/include/math.h \
  /usr/include/x86_64-linux-gnu/bits/math-vector.h \
  /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
@@ -226,16 +226,16 @@ CMakeFiles/VirtualRouter.dir/main.cpp.o: \
  /usr/include/c++/13/tr1/poly_hermite.tcc \
  /usr/include/c++/13/tr1/poly_laguerre.tcc \
  /usr/include/c++/13/tr1/riemann_zeta.tcc /usr/include/c++/13/cstdint \
- /home/erik/VirtualRouter/VirtualRouter/Background/PacketStructure.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Packet/include/PacketStructure.h \
  /usr/include/c++/13/any \
- /home/erik/VirtualRouter/VirtualRouter/Background/RoutingTable.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Packet/include/RoutingTable.h \
  /usr/include/c++/13/map /usr/include/c++/13/bits/stl_tree.h \
  /usr/include/c++/13/ext/aligned_buffer.h \
  /usr/include/c++/13/bits/node_handle.h \
  /usr/include/c++/13/bits/stl_map.h \
  /usr/include/c++/13/bits/stl_multimap.h \
  /usr/include/c++/13/bits/erase_if.h \
- /home/erik/VirtualRouter/VirtualRouter/Functions.h \
+ /home/erik/VirtualRouter/VirtualRouter/include/Functions.h \
  /usr/include/c++/13/thread /usr/include/c++/13/bits/std_thread.h \
  /usr/include/c++/13/bits/unique_ptr.h \
  /usr/include/c++/13/bits/this_thread_sleep.h \
@@ -255,10 +255,10 @@ CMakeFiles/VirtualRouter.dir/main.cpp.o: \
  /usr/include/c++/13/backward/auto_ptr.h \
  /usr/include/c++/13/pstl/glue_memory_defs.h \
  /usr/include/c++/13/pstl/execution_defs.h \
- /home/erik/VirtualRouter/VirtualRouter/Terminal.h \
- /home/erik/VirtualRouter/VirtualRouter/Background/Time.h \
- /home/erik/VirtualRouter/VirtualRouter/Console.h \
- /home/erik/VirtualRouter/VirtualRouter/Configs.h \
+ /home/erik/VirtualRouter/VirtualRouter/include/Terminal.h \
+ /home/erik/VirtualRouter/VirtualRouter/Background/Services/include/Time.h \
+ /home/erik/VirtualRouter/VirtualRouter/include/Console.h \
+ /home/erik/VirtualRouter/VirtualRouter/include/Configs.h \
  /usr/include/c++/13/algorithm /usr/include/c++/13/bits/stl_algo.h \
  /usr/include/c++/13/bits/algorithmfwd.h \
  /usr/include/c++/13/bits/stl_heap.h \
@@ -310,10 +310,10 @@ CMakeFiles/VirtualRouter.dir/main.cpp.o: \
  /usr/include/x86_64-linux-gnu/bits/fcntl-linux.h \
  /usr/include/linux/falloc.h /usr/include/x86_64-linux-gnu/bits/stat.h \
  /usr/include/x86_64-linux-gnu/bits/struct_stat.h \
- /home/erik/VirtualRouter/VirtualRouter/Libraries/pugixml.hpp \
- /home/erik/VirtualRouter/VirtualRouter/Libraries/pugiconfig.hpp \
+ /home/erik/VirtualRouter/VirtualRouter/Common/pugixml.hpp \
+ /home/erik/VirtualRouter/VirtualRouter/Common/pugiconfig.hpp \
  /usr/include/c++/13/iterator /usr/include/c++/13/bits/stream_iterator.h \
- /home/erik/VirtualRouter/VirtualRouter/Libraries/json.hpp \
+ /home/erik/VirtualRouter/VirtualRouter/Common/json.hpp \
  /usr/include/c++/13/functional /usr/include/c++/13/unordered_map \
  /usr/include/c++/13/bits/unordered_map.h \
  /usr/include/c++/13/bits/hashtable.h \

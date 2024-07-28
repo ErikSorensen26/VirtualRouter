@@ -129,341 +129,197 @@ VirtualRouter/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/build
 .PHONY : VirtualRouter/fast
 
-Background/Decapsulation.o: Background/Decapsulation.cpp.o
-.PHONY : Background/Decapsulation.o
+Background/Packet/src/Decapsulation.o: Background/Packet/src/Decapsulation.cpp.o
+.PHONY : Background/Packet/src/Decapsulation.o
 
 # target to build an object file
-Background/Decapsulation.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o
-.PHONY : Background/Decapsulation.cpp.o
+Background/Packet/src/Decapsulation.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o
+.PHONY : Background/Packet/src/Decapsulation.cpp.o
 
-Background/Decapsulation.i: Background/Decapsulation.cpp.i
-.PHONY : Background/Decapsulation.i
+Background/Packet/src/Decapsulation.i: Background/Packet/src/Decapsulation.cpp.i
+.PHONY : Background/Packet/src/Decapsulation.i
 
 # target to preprocess a source file
-Background/Decapsulation.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.i
-.PHONY : Background/Decapsulation.cpp.i
+Background/Packet/src/Decapsulation.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.i
+.PHONY : Background/Packet/src/Decapsulation.cpp.i
 
-Background/Decapsulation.s: Background/Decapsulation.cpp.s
-.PHONY : Background/Decapsulation.s
+Background/Packet/src/Decapsulation.s: Background/Packet/src/Decapsulation.cpp.s
+.PHONY : Background/Packet/src/Decapsulation.s
 
 # target to generate assembly for a file
-Background/Decapsulation.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.s
-.PHONY : Background/Decapsulation.cpp.s
+Background/Packet/src/Decapsulation.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.s
+.PHONY : Background/Packet/src/Decapsulation.cpp.s
 
-Background/Egress.o: Background/Egress.cpp.o
-.PHONY : Background/Egress.o
+Background/Packet/src/Egress.o: Background/Packet/src/Egress.cpp.o
+.PHONY : Background/Packet/src/Egress.o
 
 # target to build an object file
-Background/Egress.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o
-.PHONY : Background/Egress.cpp.o
+Background/Packet/src/Egress.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o
+.PHONY : Background/Packet/src/Egress.cpp.o
 
-Background/Egress.i: Background/Egress.cpp.i
-.PHONY : Background/Egress.i
+Background/Packet/src/Egress.i: Background/Packet/src/Egress.cpp.i
+.PHONY : Background/Packet/src/Egress.i
 
 # target to preprocess a source file
-Background/Egress.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.i
-.PHONY : Background/Egress.cpp.i
+Background/Packet/src/Egress.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.i
+.PHONY : Background/Packet/src/Egress.cpp.i
 
-Background/Egress.s: Background/Egress.cpp.s
-.PHONY : Background/Egress.s
+Background/Packet/src/Egress.s: Background/Packet/src/Egress.cpp.s
+.PHONY : Background/Packet/src/Egress.s
 
 # target to generate assembly for a file
-Background/Egress.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.s
-.PHONY : Background/Egress.cpp.s
+Background/Packet/src/Egress.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.s
+.PHONY : Background/Packet/src/Egress.cpp.s
 
-Background/Encapsulation.o: Background/Encapsulation.cpp.o
-.PHONY : Background/Encapsulation.o
+Background/Packet/src/Encapsulation.o: Background/Packet/src/Encapsulation.cpp.o
+.PHONY : Background/Packet/src/Encapsulation.o
 
 # target to build an object file
-Background/Encapsulation.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o
-.PHONY : Background/Encapsulation.cpp.o
+Background/Packet/src/Encapsulation.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o
+.PHONY : Background/Packet/src/Encapsulation.cpp.o
 
-Background/Encapsulation.i: Background/Encapsulation.cpp.i
-.PHONY : Background/Encapsulation.i
+Background/Packet/src/Encapsulation.i: Background/Packet/src/Encapsulation.cpp.i
+.PHONY : Background/Packet/src/Encapsulation.i
 
 # target to preprocess a source file
-Background/Encapsulation.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.i
-.PHONY : Background/Encapsulation.cpp.i
+Background/Packet/src/Encapsulation.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.i
+.PHONY : Background/Packet/src/Encapsulation.cpp.i
 
-Background/Encapsulation.s: Background/Encapsulation.cpp.s
-.PHONY : Background/Encapsulation.s
+Background/Packet/src/Encapsulation.s: Background/Packet/src/Encapsulation.cpp.s
+.PHONY : Background/Packet/src/Encapsulation.s
 
 # target to generate assembly for a file
-Background/Encapsulation.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.s
-.PHONY : Background/Encapsulation.cpp.s
+Background/Packet/src/Encapsulation.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.s
+.PHONY : Background/Packet/src/Encapsulation.cpp.s
 
-Background/Ingress.o: Background/Ingress.cpp.o
-.PHONY : Background/Ingress.o
+Background/Packet/src/Ingress.o: Background/Packet/src/Ingress.cpp.o
+.PHONY : Background/Packet/src/Ingress.o
 
 # target to build an object file
-Background/Ingress.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o
-.PHONY : Background/Ingress.cpp.o
+Background/Packet/src/Ingress.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o
+.PHONY : Background/Packet/src/Ingress.cpp.o
 
-Background/Ingress.i: Background/Ingress.cpp.i
-.PHONY : Background/Ingress.i
+Background/Packet/src/Ingress.i: Background/Packet/src/Ingress.cpp.i
+.PHONY : Background/Packet/src/Ingress.i
 
 # target to preprocess a source file
-Background/Ingress.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.i
-.PHONY : Background/Ingress.cpp.i
+Background/Packet/src/Ingress.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.i
+.PHONY : Background/Packet/src/Ingress.cpp.i
 
-Background/Ingress.s: Background/Ingress.cpp.s
-.PHONY : Background/Ingress.s
+Background/Packet/src/Ingress.s: Background/Packet/src/Ingress.cpp.s
+.PHONY : Background/Packet/src/Ingress.s
 
 # target to generate assembly for a file
-Background/Ingress.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.s
-.PHONY : Background/Ingress.cpp.s
+Background/Packet/src/Ingress.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.s
+.PHONY : Background/Packet/src/Ingress.cpp.s
 
-Background/Process.o: Background/Process.cpp.o
-.PHONY : Background/Process.o
+Background/Packet/src/Process.o: Background/Packet/src/Process.cpp.o
+.PHONY : Background/Packet/src/Process.o
 
 # target to build an object file
-Background/Process.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o
-.PHONY : Background/Process.cpp.o
+Background/Packet/src/Process.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o
+.PHONY : Background/Packet/src/Process.cpp.o
 
-Background/Process.i: Background/Process.cpp.i
-.PHONY : Background/Process.i
+Background/Packet/src/Process.i: Background/Packet/src/Process.cpp.i
+.PHONY : Background/Packet/src/Process.i
 
 # target to preprocess a source file
-Background/Process.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Process.cpp.i
-.PHONY : Background/Process.cpp.i
+Background/Packet/src/Process.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.i
+.PHONY : Background/Packet/src/Process.cpp.i
 
-Background/Process.s: Background/Process.cpp.s
-.PHONY : Background/Process.s
+Background/Packet/src/Process.s: Background/Packet/src/Process.cpp.s
+.PHONY : Background/Packet/src/Process.s
 
 # target to generate assembly for a file
-Background/Process.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Process.cpp.s
-.PHONY : Background/Process.cpp.s
+Background/Packet/src/Process.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.s
+.PHONY : Background/Packet/src/Process.cpp.s
 
-Background/RoutingTable.o: Background/RoutingTable.cpp.o
-.PHONY : Background/RoutingTable.o
+Background/Packet/src/RoutingTable.o: Background/Packet/src/RoutingTable.cpp.o
+.PHONY : Background/Packet/src/RoutingTable.o
 
 # target to build an object file
-Background/RoutingTable.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o
-.PHONY : Background/RoutingTable.cpp.o
+Background/Packet/src/RoutingTable.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o
+.PHONY : Background/Packet/src/RoutingTable.cpp.o
 
-Background/RoutingTable.i: Background/RoutingTable.cpp.i
-.PHONY : Background/RoutingTable.i
+Background/Packet/src/RoutingTable.i: Background/Packet/src/RoutingTable.cpp.i
+.PHONY : Background/Packet/src/RoutingTable.i
 
 # target to preprocess a source file
-Background/RoutingTable.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.i
-.PHONY : Background/RoutingTable.cpp.i
+Background/Packet/src/RoutingTable.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.i
+.PHONY : Background/Packet/src/RoutingTable.cpp.i
 
-Background/RoutingTable.s: Background/RoutingTable.cpp.s
-.PHONY : Background/RoutingTable.s
+Background/Packet/src/RoutingTable.s: Background/Packet/src/RoutingTable.cpp.s
+.PHONY : Background/Packet/src/RoutingTable.s
 
 # target to generate assembly for a file
-Background/RoutingTable.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.s
-.PHONY : Background/RoutingTable.cpp.s
+Background/Packet/src/RoutingTable.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.s
+.PHONY : Background/Packet/src/RoutingTable.cpp.s
 
-Background/Time.o: Background/Time.cpp.o
-.PHONY : Background/Time.o
+Background/Services/src/Time.o: Background/Services/src/Time.cpp.o
+.PHONY : Background/Services/src/Time.o
 
 # target to build an object file
-Background/Time.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o
-.PHONY : Background/Time.cpp.o
+Background/Services/src/Time.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o
+.PHONY : Background/Services/src/Time.cpp.o
 
-Background/Time.i: Background/Time.cpp.i
-.PHONY : Background/Time.i
+Background/Services/src/Time.i: Background/Services/src/Time.cpp.i
+.PHONY : Background/Services/src/Time.i
 
 # target to preprocess a source file
-Background/Time.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Time.cpp.i
-.PHONY : Background/Time.cpp.i
+Background/Services/src/Time.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.i
+.PHONY : Background/Services/src/Time.cpp.i
 
-Background/Time.s: Background/Time.cpp.s
-.PHONY : Background/Time.s
+Background/Services/src/Time.s: Background/Services/src/Time.cpp.s
+.PHONY : Background/Services/src/Time.s
 
 # target to generate assembly for a file
-Background/Time.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Time.cpp.s
-.PHONY : Background/Time.cpp.s
+Background/Services/src/Time.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.s
+.PHONY : Background/Services/src/Time.cpp.s
 
-CommandProcessing.o: CommandProcessing.cpp.o
-.PHONY : CommandProcessing.o
+Common/pugixml.o: Common/pugixml.cpp.o
+.PHONY : Common/pugixml.o
 
 # target to build an object file
-CommandProcessing.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o
-.PHONY : CommandProcessing.cpp.o
+Common/pugixml.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o
+.PHONY : Common/pugixml.cpp.o
 
-CommandProcessing.i: CommandProcessing.cpp.i
-.PHONY : CommandProcessing.i
-
-# target to preprocess a source file
-CommandProcessing.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.i
-.PHONY : CommandProcessing.cpp.i
-
-CommandProcessing.s: CommandProcessing.cpp.s
-.PHONY : CommandProcessing.s
-
-# target to generate assembly for a file
-CommandProcessing.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.s
-.PHONY : CommandProcessing.cpp.s
-
-Configs.o: Configs.cpp.o
-.PHONY : Configs.o
-
-# target to build an object file
-Configs.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Configs.cpp.o
-.PHONY : Configs.cpp.o
-
-Configs.i: Configs.cpp.i
-.PHONY : Configs.i
+Common/pugixml.i: Common/pugixml.cpp.i
+.PHONY : Common/pugixml.i
 
 # target to preprocess a source file
-Configs.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Configs.cpp.i
-.PHONY : Configs.cpp.i
+Common/pugixml.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.i
+.PHONY : Common/pugixml.cpp.i
 
-Configs.s: Configs.cpp.s
-.PHONY : Configs.s
-
-# target to generate assembly for a file
-Configs.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Configs.cpp.s
-.PHONY : Configs.cpp.s
-
-Console.o: Console.cpp.o
-.PHONY : Console.o
-
-# target to build an object file
-Console.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Console.cpp.o
-.PHONY : Console.cpp.o
-
-Console.i: Console.cpp.i
-.PHONY : Console.i
-
-# target to preprocess a source file
-Console.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Console.cpp.i
-.PHONY : Console.cpp.i
-
-Console.s: Console.cpp.s
-.PHONY : Console.s
+Common/pugixml.s: Common/pugixml.cpp.s
+.PHONY : Common/pugixml.s
 
 # target to generate assembly for a file
-Console.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Console.cpp.s
-.PHONY : Console.cpp.s
-
-Functions.o: Functions.cpp.o
-.PHONY : Functions.o
-
-# target to build an object file
-Functions.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Functions.cpp.o
-.PHONY : Functions.cpp.o
-
-Functions.i: Functions.cpp.i
-.PHONY : Functions.i
-
-# target to preprocess a source file
-Functions.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Functions.cpp.i
-.PHONY : Functions.cpp.i
-
-Functions.s: Functions.cpp.s
-.PHONY : Functions.s
-
-# target to generate assembly for a file
-Functions.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Functions.cpp.s
-.PHONY : Functions.cpp.s
-
-Interface.o: Interface.cpp.o
-.PHONY : Interface.o
-
-# target to build an object file
-Interface.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Interface.cpp.o
-.PHONY : Interface.cpp.o
-
-Interface.i: Interface.cpp.i
-.PHONY : Interface.i
-
-# target to preprocess a source file
-Interface.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Interface.cpp.i
-.PHONY : Interface.cpp.i
-
-Interface.s: Interface.cpp.s
-.PHONY : Interface.s
-
-# target to generate assembly for a file
-Interface.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Interface.cpp.s
-.PHONY : Interface.cpp.s
-
-Libraries/pugixml.o: Libraries/pugixml.cpp.o
-.PHONY : Libraries/pugixml.o
-
-# target to build an object file
-Libraries/pugixml.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o
-.PHONY : Libraries/pugixml.cpp.o
-
-Libraries/pugixml.i: Libraries/pugixml.cpp.i
-.PHONY : Libraries/pugixml.i
-
-# target to preprocess a source file
-Libraries/pugixml.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.i
-.PHONY : Libraries/pugixml.cpp.i
-
-Libraries/pugixml.s: Libraries/pugixml.cpp.s
-.PHONY : Libraries/pugixml.s
-
-# target to generate assembly for a file
-Libraries/pugixml.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.s
-.PHONY : Libraries/pugixml.cpp.s
-
-Terminal.o: Terminal.cpp.o
-.PHONY : Terminal.o
-
-# target to build an object file
-Terminal.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Terminal.cpp.o
-.PHONY : Terminal.cpp.o
-
-Terminal.i: Terminal.cpp.i
-.PHONY : Terminal.i
-
-# target to preprocess a source file
-Terminal.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Terminal.cpp.i
-.PHONY : Terminal.cpp.i
-
-Terminal.s: Terminal.cpp.s
-.PHONY : Terminal.s
-
-# target to generate assembly for a file
-Terminal.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Terminal.cpp.s
-.PHONY : Terminal.cpp.s
+Common/pugixml.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.s
+.PHONY : Common/pugixml.cpp.s
 
 main.o: main.cpp.o
 .PHONY : main.o
@@ -489,6 +345,150 @@ main.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/main.cpp.s
 .PHONY : main.cpp.s
 
+src/CommandProcessing.o: src/CommandProcessing.cpp.o
+.PHONY : src/CommandProcessing.o
+
+# target to build an object file
+src/CommandProcessing.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o
+.PHONY : src/CommandProcessing.cpp.o
+
+src/CommandProcessing.i: src/CommandProcessing.cpp.i
+.PHONY : src/CommandProcessing.i
+
+# target to preprocess a source file
+src/CommandProcessing.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.i
+.PHONY : src/CommandProcessing.cpp.i
+
+src/CommandProcessing.s: src/CommandProcessing.cpp.s
+.PHONY : src/CommandProcessing.s
+
+# target to generate assembly for a file
+src/CommandProcessing.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.s
+.PHONY : src/CommandProcessing.cpp.s
+
+src/Configs.o: src/Configs.cpp.o
+.PHONY : src/Configs.o
+
+# target to build an object file
+src/Configs.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o
+.PHONY : src/Configs.cpp.o
+
+src/Configs.i: src/Configs.cpp.i
+.PHONY : src/Configs.i
+
+# target to preprocess a source file
+src/Configs.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Configs.cpp.i
+.PHONY : src/Configs.cpp.i
+
+src/Configs.s: src/Configs.cpp.s
+.PHONY : src/Configs.s
+
+# target to generate assembly for a file
+src/Configs.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Configs.cpp.s
+.PHONY : src/Configs.cpp.s
+
+src/Console.o: src/Console.cpp.o
+.PHONY : src/Console.o
+
+# target to build an object file
+src/Console.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Console.cpp.o
+.PHONY : src/Console.cpp.o
+
+src/Console.i: src/Console.cpp.i
+.PHONY : src/Console.i
+
+# target to preprocess a source file
+src/Console.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Console.cpp.i
+.PHONY : src/Console.cpp.i
+
+src/Console.s: src/Console.cpp.s
+.PHONY : src/Console.s
+
+# target to generate assembly for a file
+src/Console.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Console.cpp.s
+.PHONY : src/Console.cpp.s
+
+src/Functions.o: src/Functions.cpp.o
+.PHONY : src/Functions.o
+
+# target to build an object file
+src/Functions.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o
+.PHONY : src/Functions.cpp.o
+
+src/Functions.i: src/Functions.cpp.i
+.PHONY : src/Functions.i
+
+# target to preprocess a source file
+src/Functions.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Functions.cpp.i
+.PHONY : src/Functions.cpp.i
+
+src/Functions.s: src/Functions.cpp.s
+.PHONY : src/Functions.s
+
+# target to generate assembly for a file
+src/Functions.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Functions.cpp.s
+.PHONY : src/Functions.cpp.s
+
+src/Interface.o: src/Interface.cpp.o
+.PHONY : src/Interface.o
+
+# target to build an object file
+src/Interface.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o
+.PHONY : src/Interface.cpp.o
+
+src/Interface.i: src/Interface.cpp.i
+.PHONY : src/Interface.i
+
+# target to preprocess a source file
+src/Interface.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Interface.cpp.i
+.PHONY : src/Interface.cpp.i
+
+src/Interface.s: src/Interface.cpp.s
+.PHONY : src/Interface.s
+
+# target to generate assembly for a file
+src/Interface.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Interface.cpp.s
+.PHONY : src/Interface.cpp.s
+
+src/Terminal.o: src/Terminal.cpp.o
+.PHONY : src/Terminal.o
+
+# target to build an object file
+src/Terminal.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o
+.PHONY : src/Terminal.cpp.o
+
+src/Terminal.i: src/Terminal.cpp.i
+.PHONY : src/Terminal.i
+
+# target to preprocess a source file
+src/Terminal.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.i
+.PHONY : src/Terminal.cpp.i
+
+src/Terminal.s: src/Terminal.cpp.s
+.PHONY : src/Terminal.s
+
+# target to generate assembly for a file
+src/Terminal.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/VirtualRouter.dir/build.make CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.s
+.PHONY : src/Terminal.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -498,51 +498,51 @@ help:
 	@echo "... edit_cache"
 	@echo "... rebuild_cache"
 	@echo "... VirtualRouter"
-	@echo "... Background/Decapsulation.o"
-	@echo "... Background/Decapsulation.i"
-	@echo "... Background/Decapsulation.s"
-	@echo "... Background/Egress.o"
-	@echo "... Background/Egress.i"
-	@echo "... Background/Egress.s"
-	@echo "... Background/Encapsulation.o"
-	@echo "... Background/Encapsulation.i"
-	@echo "... Background/Encapsulation.s"
-	@echo "... Background/Ingress.o"
-	@echo "... Background/Ingress.i"
-	@echo "... Background/Ingress.s"
-	@echo "... Background/Process.o"
-	@echo "... Background/Process.i"
-	@echo "... Background/Process.s"
-	@echo "... Background/RoutingTable.o"
-	@echo "... Background/RoutingTable.i"
-	@echo "... Background/RoutingTable.s"
-	@echo "... Background/Time.o"
-	@echo "... Background/Time.i"
-	@echo "... Background/Time.s"
-	@echo "... CommandProcessing.o"
-	@echo "... CommandProcessing.i"
-	@echo "... CommandProcessing.s"
-	@echo "... Configs.o"
-	@echo "... Configs.i"
-	@echo "... Configs.s"
-	@echo "... Console.o"
-	@echo "... Console.i"
-	@echo "... Console.s"
-	@echo "... Functions.o"
-	@echo "... Functions.i"
-	@echo "... Functions.s"
-	@echo "... Interface.o"
-	@echo "... Interface.i"
-	@echo "... Interface.s"
-	@echo "... Libraries/pugixml.o"
-	@echo "... Libraries/pugixml.i"
-	@echo "... Libraries/pugixml.s"
-	@echo "... Terminal.o"
-	@echo "... Terminal.i"
-	@echo "... Terminal.s"
+	@echo "... Background/Packet/src/Decapsulation.o"
+	@echo "... Background/Packet/src/Decapsulation.i"
+	@echo "... Background/Packet/src/Decapsulation.s"
+	@echo "... Background/Packet/src/Egress.o"
+	@echo "... Background/Packet/src/Egress.i"
+	@echo "... Background/Packet/src/Egress.s"
+	@echo "... Background/Packet/src/Encapsulation.o"
+	@echo "... Background/Packet/src/Encapsulation.i"
+	@echo "... Background/Packet/src/Encapsulation.s"
+	@echo "... Background/Packet/src/Ingress.o"
+	@echo "... Background/Packet/src/Ingress.i"
+	@echo "... Background/Packet/src/Ingress.s"
+	@echo "... Background/Packet/src/Process.o"
+	@echo "... Background/Packet/src/Process.i"
+	@echo "... Background/Packet/src/Process.s"
+	@echo "... Background/Packet/src/RoutingTable.o"
+	@echo "... Background/Packet/src/RoutingTable.i"
+	@echo "... Background/Packet/src/RoutingTable.s"
+	@echo "... Background/Services/src/Time.o"
+	@echo "... Background/Services/src/Time.i"
+	@echo "... Background/Services/src/Time.s"
+	@echo "... Common/pugixml.o"
+	@echo "... Common/pugixml.i"
+	@echo "... Common/pugixml.s"
 	@echo "... main.o"
 	@echo "... main.i"
 	@echo "... main.s"
+	@echo "... src/CommandProcessing.o"
+	@echo "... src/CommandProcessing.i"
+	@echo "... src/CommandProcessing.s"
+	@echo "... src/Configs.o"
+	@echo "... src/Configs.i"
+	@echo "... src/Configs.s"
+	@echo "... src/Console.o"
+	@echo "... src/Console.i"
+	@echo "... src/Console.s"
+	@echo "... src/Functions.o"
+	@echo "... src/Functions.i"
+	@echo "... src/Functions.s"
+	@echo "... src/Interface.o"
+	@echo "... src/Interface.i"
+	@echo "... src/Interface.s"
+	@echo "... src/Terminal.o"
+	@echo "... src/Terminal.i"
+	@echo "... src/Terminal.s"
 .PHONY : help
 
 

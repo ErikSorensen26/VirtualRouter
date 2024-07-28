@@ -83,238 +83,238 @@ CMakeFiles/VirtualRouter.dir/main.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/main.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/main.cpp -o CMakeFiles/VirtualRouter.dir/main.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Configs.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Configs.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Configs.cpp
-CMakeFiles/VirtualRouter.dir/Configs.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building CXX object CMakeFiles/VirtualRouter.dir/Configs.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Configs.cpp.o -MF CMakeFiles/VirtualRouter.dir/Configs.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Configs.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Configs.cpp
+CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o: /home/erik/VirtualRouter/VirtualRouter/src/Configs.cpp
+CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building CXX object CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o -MF CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o.d -o CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Configs.cpp
 
-CMakeFiles/VirtualRouter.dir/Configs.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Configs.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Configs.cpp > CMakeFiles/VirtualRouter.dir/Configs.cpp.i
+CMakeFiles/VirtualRouter.dir/src/Configs.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/src/Configs.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/src/Configs.cpp > CMakeFiles/VirtualRouter.dir/src/Configs.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Configs.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Configs.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Configs.cpp -o CMakeFiles/VirtualRouter.dir/Configs.cpp.s
+CMakeFiles/VirtualRouter.dir/src/Configs.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/src/Configs.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/src/Configs.cpp -o CMakeFiles/VirtualRouter.dir/src/Configs.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Console.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Console.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Console.cpp
-CMakeFiles/VirtualRouter.dir/Console.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object CMakeFiles/VirtualRouter.dir/Console.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Console.cpp.o -MF CMakeFiles/VirtualRouter.dir/Console.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Console.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Console.cpp
+CMakeFiles/VirtualRouter.dir/src/Console.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/src/Console.cpp.o: /home/erik/VirtualRouter/VirtualRouter/src/Console.cpp
+CMakeFiles/VirtualRouter.dir/src/Console.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object CMakeFiles/VirtualRouter.dir/src/Console.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/src/Console.cpp.o -MF CMakeFiles/VirtualRouter.dir/src/Console.cpp.o.d -o CMakeFiles/VirtualRouter.dir/src/Console.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Console.cpp
 
-CMakeFiles/VirtualRouter.dir/Console.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Console.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Console.cpp > CMakeFiles/VirtualRouter.dir/Console.cpp.i
+CMakeFiles/VirtualRouter.dir/src/Console.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/src/Console.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/src/Console.cpp > CMakeFiles/VirtualRouter.dir/src/Console.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Console.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Console.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Console.cpp -o CMakeFiles/VirtualRouter.dir/Console.cpp.s
+CMakeFiles/VirtualRouter.dir/src/Console.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/src/Console.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/src/Console.cpp -o CMakeFiles/VirtualRouter.dir/src/Console.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Functions.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Functions.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Functions.cpp
-CMakeFiles/VirtualRouter.dir/Functions.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building CXX object CMakeFiles/VirtualRouter.dir/Functions.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Functions.cpp.o -MF CMakeFiles/VirtualRouter.dir/Functions.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Functions.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Functions.cpp
+CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o: /home/erik/VirtualRouter/VirtualRouter/src/Functions.cpp
+CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building CXX object CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o -MF CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o.d -o CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Functions.cpp
 
-CMakeFiles/VirtualRouter.dir/Functions.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Functions.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Functions.cpp > CMakeFiles/VirtualRouter.dir/Functions.cpp.i
+CMakeFiles/VirtualRouter.dir/src/Functions.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/src/Functions.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/src/Functions.cpp > CMakeFiles/VirtualRouter.dir/src/Functions.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Functions.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Functions.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Functions.cpp -o CMakeFiles/VirtualRouter.dir/Functions.cpp.s
+CMakeFiles/VirtualRouter.dir/src/Functions.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/src/Functions.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/src/Functions.cpp -o CMakeFiles/VirtualRouter.dir/src/Functions.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Interface.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Interface.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Interface.cpp
-CMakeFiles/VirtualRouter.dir/Interface.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building CXX object CMakeFiles/VirtualRouter.dir/Interface.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Interface.cpp.o -MF CMakeFiles/VirtualRouter.dir/Interface.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Interface.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Interface.cpp
+CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o: /home/erik/VirtualRouter/VirtualRouter/src/Interface.cpp
+CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building CXX object CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o -MF CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o.d -o CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Interface.cpp
 
-CMakeFiles/VirtualRouter.dir/Interface.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Interface.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Interface.cpp > CMakeFiles/VirtualRouter.dir/Interface.cpp.i
+CMakeFiles/VirtualRouter.dir/src/Interface.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/src/Interface.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/src/Interface.cpp > CMakeFiles/VirtualRouter.dir/src/Interface.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Interface.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Interface.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Interface.cpp -o CMakeFiles/VirtualRouter.dir/Interface.cpp.s
+CMakeFiles/VirtualRouter.dir/src/Interface.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/src/Interface.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/src/Interface.cpp -o CMakeFiles/VirtualRouter.dir/src/Interface.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Terminal.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Terminal.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Terminal.cpp
-CMakeFiles/VirtualRouter.dir/Terminal.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building CXX object CMakeFiles/VirtualRouter.dir/Terminal.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Terminal.cpp.o -MF CMakeFiles/VirtualRouter.dir/Terminal.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Terminal.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Terminal.cpp
+CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o: /home/erik/VirtualRouter/VirtualRouter/src/Terminal.cpp
+CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building CXX object CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o -MF CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o.d -o CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Terminal.cpp
 
-CMakeFiles/VirtualRouter.dir/Terminal.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Terminal.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Terminal.cpp > CMakeFiles/VirtualRouter.dir/Terminal.cpp.i
+CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/src/Terminal.cpp > CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Terminal.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Terminal.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Terminal.cpp -o CMakeFiles/VirtualRouter.dir/Terminal.cpp.s
+CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/src/Terminal.cpp -o CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.s
 
-CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o: /home/erik/VirtualRouter/VirtualRouter/CommandProcessing.cpp
-CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building CXX object CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o -MF CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o.d -o CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/CommandProcessing.cpp
+CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o: /home/erik/VirtualRouter/VirtualRouter/src/CommandProcessing.cpp
+CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building CXX object CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o -MF CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o.d -o CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/CommandProcessing.cpp
 
-CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/CommandProcessing.cpp > CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.i
+CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/src/CommandProcessing.cpp > CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.i
 
-CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/CommandProcessing.cpp -o CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.s
+CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/src/CommandProcessing.cpp -o CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Decapsulation.cpp
-CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Decapsulation.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Decapsulation.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Decapsulation.cpp
 
-CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Decapsulation.cpp > CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.i
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Decapsulation.cpp > CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Decapsulation.cpp -o CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.s
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Decapsulation.cpp -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Encapsulation.cpp
-CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Encapsulation.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Encapsulation.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Encapsulation.cpp
 
-CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Encapsulation.cpp > CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.i
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Encapsulation.cpp > CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Encapsulation.cpp -o CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.s
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Encapsulation.cpp -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/RoutingTable.cpp
-CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/RoutingTable.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/RoutingTable.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/RoutingTable.cpp
 
-CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/RoutingTable.cpp > CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.i
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/RoutingTable.cpp > CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/RoutingTable.cpp -o CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.s
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/RoutingTable.cpp -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Time.cpp
-CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Time.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Ingress.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Ingress.cpp
 
-CMakeFiles/VirtualRouter.dir/Background/Time.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Time.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Time.cpp > CMakeFiles/VirtualRouter.dir/Background/Time.cpp.i
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Ingress.cpp > CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Background/Time.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Time.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Time.cpp -o CMakeFiles/VirtualRouter.dir/Background/Time.cpp.s
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Ingress.cpp -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Ingress.cpp
-CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Ingress.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Egress.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Egress.cpp
 
-CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Ingress.cpp > CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.i
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Egress.cpp > CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Ingress.cpp -o CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.s
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Egress.cpp -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Egress.cpp
-CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Egress.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Process.cpp
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Process.cpp
 
-CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Egress.cpp > CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.i
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Process.cpp > CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Egress.cpp -o CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.s
+CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Process.cpp -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Process.cpp
-CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Process.cpp
+CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Background/Services/src/Time.cpp
+CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building CXX object CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o -MF CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Services/src/Time.cpp
 
-CMakeFiles/VirtualRouter.dir/Background/Process.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Process.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Process.cpp > CMakeFiles/VirtualRouter.dir/Background/Process.cpp.i
+CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Background/Services/src/Time.cpp > CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Background/Process.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Process.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Process.cpp -o CMakeFiles/VirtualRouter.dir/Background/Process.cpp.s
+CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Background/Services/src/Time.cpp -o CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.s
 
-CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
-CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Libraries/pugixml.cpp
-CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Building CXX object CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o -MF CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Libraries/pugixml.cpp
+CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o: CMakeFiles/VirtualRouter.dir/flags.make
+CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o: /home/erik/VirtualRouter/VirtualRouter/Common/pugixml.cpp
+CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o: CMakeFiles/VirtualRouter.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Building CXX object CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o -MF CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o.d -o CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Common/pugixml.cpp
 
-CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Libraries/pugixml.cpp > CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.i
+CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/erik/VirtualRouter/VirtualRouter/Common/pugixml.cpp > CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.i
 
-CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Libraries/pugixml.cpp -o CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.s
+CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/erik/VirtualRouter/VirtualRouter/Common/pugixml.cpp -o CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.s
 
 # Object files for target VirtualRouter
 VirtualRouter_OBJECTS = \
 "CMakeFiles/VirtualRouter.dir/main.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Configs.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Console.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Functions.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Interface.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Terminal.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o" \
-"CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o"
+"CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/src/Console.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o" \
+"CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o"
 
 # External object files for target VirtualRouter
 VirtualRouter_EXTERNAL_OBJECTS =
 
 VirtualRouter: CMakeFiles/VirtualRouter.dir/main.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Configs.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Console.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Functions.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Interface.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Terminal.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/CommandProcessing.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Decapsulation.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Encapsulation.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/RoutingTable.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Time.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Ingress.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Egress.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Process.cpp.o
-VirtualRouter: CMakeFiles/VirtualRouter.dir/Libraries/pugixml.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/src/Console.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o
+VirtualRouter: CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o
 VirtualRouter: CMakeFiles/VirtualRouter.dir/build.make
 VirtualRouter: CMakeFiles/VirtualRouter.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/erik/VirtualRouter/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_16) "Linking CXX executable VirtualRouter"
