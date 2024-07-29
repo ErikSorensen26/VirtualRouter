@@ -1,5 +1,7 @@
 #pragma once
 
+#include <any>
+
 #include "Decapsulation.h"
 #include "RoutingTable.h"
 
@@ -15,16 +17,6 @@ public:
 
     void Process(PacketInfo& packet, string& vrf);
     bool Print(any param);
-
-    st
-
-    string ProcessEthernet(ethernetHeader& eth);
-
-    string ProcessIPv4(ipv4Header& ipv4);
-
-    string PricessUdp(udpHeader& udp);
-
-    string ProcessDhcp(dhcpHeader& dhcp);
 
 private:
     string currentVrf;
