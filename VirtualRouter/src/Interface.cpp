@@ -79,9 +79,10 @@ void Interface::Process(Ingress& packetCapture) {
                 //cout << function->getIPAddress(p.ipv4.destinationAddress) << endl;
                 p.Decapsulate();
                 PacketInfo PacketInformation = p.packetInfo;
-                ProcessPacket process(PacketInformation, vrf, shutdown//, p.ethernet, p.tcp, p.icmp);
-                );
-                cout << "!";
+                ProcessPacket process(PacketInformation, vrf, shutdown);
+                Encapsulate encap; packet = encap.Process(PacketInformation, p.afterPacket);
+
+                cout << packet;
             }
         }
         std::this_thread::sleep_for(std::chrono::microseconds(1));

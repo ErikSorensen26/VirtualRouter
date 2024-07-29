@@ -24,6 +24,7 @@ bool Functions::isBinary(const std::string& str) {
 }
 
 std::string Functions::binToHex(const std::string& binaryStr) {
+    if (binaryStr.empty()) {return "";}
     std::stringstream ss;
     std::string paddedBinaryStr = binaryStr;
     int padLength = 4 - (binaryStr.length() % 4);
@@ -72,6 +73,7 @@ std::string Functions::hexDigitToBin(char hexDigit) {
 }
 
 std::string Functions::hexToBin(const std::string& hexStr) {
+    if (hexStr.empty()) {return "";}
     std::string binaryStr;
     for (char hexDigit : hexStr) {
         std::string binStr = hexDigitToBin(hexDigit);
@@ -85,6 +87,7 @@ std::string Functions::hexToBin(const std::string& hexStr) {
 }
 
 bool Functions::stringToBool(const std::string& str) {
+    if (str.empty()) {return false;}
     if (str == "1") {
         return true;
     }
@@ -95,6 +98,7 @@ bool Functions::stringToBool(const std::string& str) {
 }
 
 std::string Functions::binToByte(const std::string& binaryData) {
+    if (binaryData.empty()) {return "";}
     std::string byteString;
     for (size_t i = 0; i < binaryData.length(); i += 8) {
         std::string byteStringBinary = binaryData.substr(i, 8);
@@ -108,6 +112,7 @@ std::string Functions::binToByte(const std::string& binaryData) {
 }
 
 std::string Functions::hexToByte(const std::string& hexBinaryData) {
+    if (hexBinaryData.empty()) {return "";}
     std::string byteString;
     size_t length = hexBinaryData.length();
     if (length % 2 != 0) {
@@ -123,6 +128,7 @@ std::string Functions::hexToByte(const std::string& hexBinaryData) {
 }
 
 std::string Functions::byteToHex(const std::string& input) {
+    if (input.empty()) {return "";}
     std::stringstream ss;
     for (size_t i = 0; i < input.length(); ++i) {
         ss << charToHex(static_cast<unsigned char>(input[i]));
@@ -142,6 +148,7 @@ std::string Functions::charToBin(unsigned char byte) {
 }
 
 std::string Functions::byteToBin(const std::string& input) {
+    if (input.empty()) {return "";}
     std::stringstream ss;
     for (size_t i = 0; i < input.length(); ++i) {
         ss << charToBin(static_cast<unsigned char>(input[i]));
@@ -167,6 +174,7 @@ void Functions::printVector(const std::vector<std::string>& vec) {
 }
 
 std::string Functions::lowerCase(std::string str) {
+    if (str.empty()) {return "";}
     std::string normalize;
     for (char c : str) {
 		if (isspace(c) || c == '\t') {
@@ -190,6 +198,7 @@ int Functions::stringToNum(std::string num) {
 }
 
 std::string Functions::byteArrayToHex(const std::vector<uint8_t>& byte_array) {
+    if (byte_array.empty()) {return "";}
     std::stringstream hex_stream;
     for (auto byte : byte_array) {
         hex_stream << std::setw(2) << std::setfill('0') << std::hex << static_cast<int>(byte);

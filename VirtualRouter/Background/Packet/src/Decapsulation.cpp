@@ -205,9 +205,9 @@ void Packet::Ipv4(string& ipv4Header, uint8_t& ipv4Size) {
 
     string fragmentFlag = function->byteToBin(ipv4Header.substr(6, 2));
 
-    ipv4.fragmentFlag.reserved = function->stringToBool(fragmentFlag.substr(0, 1));
-    ipv4.fragmentFlag.fragment = function->stringToBool(fragmentFlag.substr(1, 1));
-    ipv4.fragmentFlag.moreFragment = function->stringToBool(fragmentFlag.substr(2, 1));
+    ipv4.fragmentFlag.reserved = fragmentFlag.substr(0, 1);
+    ipv4.fragmentFlag.fragment = fragmentFlag.substr(1, 1);
+    ipv4.fragmentFlag.moreFragment = fragmentFlag.substr(2, 1);
     ipv4.fragmentFlag.fragmentOffset = fragmentFlag.substr(3, 5);
 
     if (print) {
@@ -234,7 +234,7 @@ void Packet::Ipv4(string& ipv4Header, uint8_t& ipv4Size) {
     if (ipv4Size > 20) {
 
         string type = function->byteToBin(ipv4Header.substr(20, 1));
-        ipv4.options.type.copy = function->stringToBool(type.substr(0, 1));
+        ipv4.options.type.copy = type.substr(0, 1);
         ipv4.options.type.classControl = type.substr(1, 2);
         ipv4.options.type.routerAlert = type.substr(3, 5);
         ipv4.options.length = ipv4Header.substr(21, 1);
@@ -255,9 +255,9 @@ void Packet::Ipv4(string& ipv4Header, uint8_t& ipv4Size) {
 }
 void Packet::Mpls(string& mplsHeader) {
 
-    mpls.label = function->hexToBin(mplsHeader.substr(0, 5));
+    mpls.label = mplsHeader.substr(0, 5);
     mpls.expBit = (function->hexToBin(mplsHeader.substr(5, 1))).substr(0, 3);
-    mpls.bottomLabelStack = function->stringToBool((function->hexToBin(mplsHeader.substr(5, 1))).substr(3, 1));
+    mpls.bottomLabelStack = (function->hexToBin(mplsHeader.substr(5, 1))).substr(3, 1);
     mpls.TTL = mplsHeader.substr(6, 2);
     start += 4;
     
@@ -285,14 +285,14 @@ void Packet::Tcp(string& tcpHeader, uint8_t& tcpSize) {
 
     string flags = function->byteToBin(tcpHeader.substr(13, 1));
 
-    tcp.flags.congestionWindowReduced = function->stringToBool(flags.substr(0, 1));
-    tcp.flags.ecnEcho = function->stringToBool(flags.substr(1, 1));
-    tcp.flags.urgent = function->stringToBool(flags.substr(2, 1));
-    tcp.flags.acknowledgement = function->stringToBool(flags.substr(3, 1));
-    tcp.flags.push = function->stringToBool(flags.substr(4, 1));
-    tcp.flags.reset = function->stringToBool(flags.substr(5, 1));
-    tcp.flags.syn = function->stringToBool(flags.substr(6, 1));
-    tcp.flags.fin = function->stringToBool(flags.substr(7, 1));
+    tcp.flags.congestionWindowReduced = flags.substr(0, 1);
+    tcp.flags.ecnEcho = flags.substr(1, 1);
+    tcp.flags.urgent = flags.substr(2, 1);
+    tcp.flags.acknowledgement = flags.substr(3, 1);
+    tcp.flags.push = flags.substr(4, 1);
+    tcp.flags.reset = flags.substr(5, 1);
+    tcp.flags.syn = flags.substr(6, 1);
+    tcp.flags.fin = flags.substr(7, 1);
 
     if (print) {
     
@@ -375,7 +375,7 @@ void Packet::Igmp(string& igmpHeader) {
 
     if (igmpHeader.size() == 12) {
 
-        igmp.v3.supress = function->stringToBool((function->byteToBin(igmpHeader.substr(8, 1))).substr(5, 1));
+        igmp.v3.supress = (function->byteToBin(igmpHeader.substr(8, 1))).substr(5, 1);
         igmp.v3.qrv = (function->byteToBin(igmpHeader.substr(8, 1))).substr(6, 3);
         igmp.v3.qqic = igmpHeader.substr(9, 1);
         igmp.v3.numSrc = igmpHeader.substr(10, 2);
@@ -395,13 +395,13 @@ void Packet::Igmp(string& igmpHeader) {
 void Packet::Gre(string& greHeader) {
 
     string flags = function->byteToBin(greHeader.substr(0, 2));
-    gre.flags.checksum = function->stringToBool(flags.substr(0, 1));
-    gre.flags.routing = function->stringToBool(flags.substr(1, 1));
-    gre.flags.key = function->stringToBool(flags.substr(2, 1));
-    gre.flags.seqNum = function->stringToBool(flags.substr(3, 1));
-    gre.flags.strictSourceRoute = function->stringToBool(flags.substr(4, 1));
+    gre.flags.checksum = flags.substr(0, 1);
+    gre.flags.routing = flags.substr(1, 1);
+    gre.flags.key = flags.substr(2, 1);
+    gre.flags.seqNum = flags.substr(3, 1);
+    gre.flags.strictSourceRoute = flags.substr(4, 1);
     gre.flags.recursion = (function->byteToBin(greHeader.substr(0, 2))).substr(5, 3);
-    gre.flags.acknowledgment = function->stringToBool(flags.substr(8, 1));
+    gre.flags.acknowledgment = flags.substr(8, 1);
     gre.flags.reserved = (function->byteToBin(greHeader.substr(0, 2))).substr(9, 4);
     gre.flags.version = (function->byteToBin(greHeader.substr(0, 2))).substr(13, 3);
     gre.protocol = greHeader.substr(2, 2);
@@ -615,7 +615,7 @@ void Packet::Dhcp(string& dhcpHeader) {
     dhcp.transID = dhcpHeader.substr(4, 4);
     dhcp.secondsElapsed = dhcpHeader.substr(8, 2);
     string flags = function->byteToBin(dhcpHeader.substr(10, 2));
-    dhcp.bootpFlags.broadcast = function->stringToBool(flags.substr(0, 1));
+    dhcp.bootpFlags.broadcast = flags.substr(0, 1);
     dhcp.bootpFlags.reserved = flags.substr(1, 7);
     dhcp.clientIP = dhcpHeader.substr(12, 4);
     dhcp.yourClientIP = dhcpHeader.substr(16, 4);

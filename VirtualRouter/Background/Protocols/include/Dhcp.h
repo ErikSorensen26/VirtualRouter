@@ -7,6 +7,7 @@
 using namespace std;
 
 PacketInfo DhcpDiscover(string& hostname, string& mac) {
+    Variable variable;
     Functions* function = Functions::getInstance();
     PacketInfo dhcpPacket;
     

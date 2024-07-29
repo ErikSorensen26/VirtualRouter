@@ -57,7 +57,7 @@ struct Variable {
         string bootfile = Functions::hexToByte("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000");
         string magicCookie = Functions::hexToByte("63825363");
     } dhcp;
-} variable;
+};
 
 struct ethernetHeader {
     string 
@@ -78,7 +78,7 @@ struct arpHeader {
         targetIpAddress{};
 };
 struct mplsHeader {
-    bool bottomLabelStack;
+    string bottomLabelStack{};
     string
         label{},
         expBit{},
@@ -98,22 +98,22 @@ struct ipv4Header {
         destinationAddress{};
 
     struct fragmentFlag {
-        bool reserved,
-            fragment,
-            moreFragment;
+        string reserved{},
+            fragment{},
+            moreFragment{};
         string fragmentOffset{};
     } fragmentFlag;
 
     struct options {
         struct type {
-            bool copy;
+            string copy{};
             string 
                 classControl{},
                 routerAlert{};
         } type;
         string
-            length{{}},
-            routerAlert{{}};
+            length{},
+            routerAlert{};
     } options;
 };
 struct tcpHeader {
@@ -128,9 +128,9 @@ struct tcpHeader {
         urgentPointer{};
 
     struct flags {
-        bool congestionWindowReduced,
-            ecnEcho, urgent, acknowledgement,
-            push, reset, syn, fin;
+        string congestionWindowReduced{},
+            ecnEcho{}, urgent{}, acknowledgement{},
+            push{}, reset{}, syn{}, fin{};
     } flags;
 };
 struct udpHeader {
@@ -156,7 +156,7 @@ struct igmpHeader {
         multicastAddress{};
 
     struct v3 {
-        bool supress;
+        string supress{};
         string
             qrv{}, qqic{},
             numSrc{};
@@ -170,13 +170,13 @@ struct tlsHeader {
 };
 struct greHeade {
     struct flags {
-        bool
-            checksum,
-            routing,
-            key,
-            seqNum,
-            strictSourceRoute,
-            acknowledgment;
+        string
+            checksum{},
+            routing{},
+            key{},
+            seqNum{},
+            strictSourceRoute{},
+            acknowledgment{};
         string
             recursion{},
             reserved{},
@@ -262,7 +262,7 @@ struct dhcpHeader {
         end{};
     
     struct BootpFlags {
-        bool broadcast;
+        string broadcast{};
         string reserved{};
     } bootpFlags;
 

@@ -21,4 +21,6 @@ public:
 private:
     string currentVrf;
     vector<any> data{};
+
+    Variable variable;
 };

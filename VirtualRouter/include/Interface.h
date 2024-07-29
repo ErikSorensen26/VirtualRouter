@@ -3,6 +3,7 @@
 #include <Ingress.h>
 #include <Egress.h>
 #include <Process.h>
+#include <Encapsulation.h>
 #include "Functions.h"
 
 #include <map>

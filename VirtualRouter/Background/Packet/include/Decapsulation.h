@@ -19,6 +19,8 @@ public:
     void Decapsulate();
 
     PacketInfo packetInfo;
+
+    string afterPacket;
     
 private:
 
@@ -45,6 +47,8 @@ private:
     void L3(string& packet);
     void L4(string& packet);
     void L5(string& packet);
+
+    Variable variable;
 
 public:
 
@@ -89,7 +93,6 @@ private:
     unsigned long start {0};
 
     string Gpacket;
-    string afterPacket;
     bool options;
     bool print = false;
 };
