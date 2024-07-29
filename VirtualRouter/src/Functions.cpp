@@ -209,10 +209,8 @@ int Functions::hexToNum(const std::string& hexStr) {
 
 std::string Functions::intToHex(int num) {
     std::stringstream ss;
-    ss << std::hex << num;
-    std::string hexString = ss.str();
-
-    return hexString;
+    ss << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << num;
+    return ss.str();
 }
 
 std::string Functions::maskToHex(const std::string& mask) {
@@ -232,4 +230,12 @@ std::string Functions::getIPAddress(const std::string& ip) {
         address += "." + std::to_string(hexToNum(charToHex(ip[i])));
     }
     return address.substr(1);
+}
+
+std::string Functions::boolToString(bool bol) {
+    if (bol) {
+        return "1";
+    } else {
+        return "0";
+    }
 }

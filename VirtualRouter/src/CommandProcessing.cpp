@@ -1,4 +1,5 @@
 #include <Terminal.h>
+#include <Dhcp.h>
 
 void Terminal::Process(string& command) {
 	
@@ -113,6 +114,8 @@ void Terminal::Process(string& command) {
 		if (commandStream[0] == "ip" && commandStream[1] == "address") {
 			if (commandStream[2] != "dhcp") {
 				CurrentInterface->setIPv4(commandStream[2], commandStream[3]);
+				DhcpDiscover(hostname, CurrentInterface->macAddress);
+				
 			}
 		}
 		cout << CurrentInterface->Get().ip;

@@ -25,7 +25,7 @@ public:
     bool stringToBool(const std::string& str);
     // converts binary to hex
     std::string binToHex(const std::string& binaryStr);
-    // converts single hex digit to 
+    // converts single hex digit to binary
     std::string hexDigitToBin(char hexDigit);
     // converts hex to binary
     std::string hexToBin(const std::string& hexStr);
@@ -55,6 +55,7 @@ public:
     std::string byteArrayToHex(const std::vector<uint8_t>& byte_array);
     // converts hex to decimal number
     int hexToNum(const std::string& hexStr);
+    // converts int to hex
     std::string intToHex(int num);
     // converts a subnet mask/ip to hex
     std::string maskToHex(const std::string& mask);
@@ -62,6 +63,9 @@ public:
     std::string getIPAddress(const std::string& ip);
     // converts a mac address
     std::string getMacAddress(const std::string& mac);
+    // bool to string
+    std::string boolToString(bool bol);
+
 private:
     Functions();
     static Functions* singleton;

@@ -1,0 +1,92 @@
+[
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/main.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/main.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/main.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/main.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Configs.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/src/Configs.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/src/Configs.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/src/Console.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Console.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/src/Console.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/src/Console.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Functions.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/src/Functions.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/src/Functions.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Interface.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/src/Interface.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/src/Interface.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/Terminal.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/src/Terminal.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/src/Terminal.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/src/CommandProcessing.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/src/CommandProcessing.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/src/CommandProcessing.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Decapsulation.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Decapsulation.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Background/Packet/src/Decapsulation.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Encapsulation.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Encapsulation.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Background/Packet/src/Encapsulation.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/RoutingTable.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/RoutingTable.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Background/Packet/src/RoutingTable.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Ingress.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Ingress.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Background/Packet/src/Ingress.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Egress.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Egress.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Background/Packet/src/Egress.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Process.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Background/Packet/src/Process.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Background/Packet/src/Process.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Background/Services/src/Time.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Background/Services/src/Time.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Background/Services/src/Time.cpp.o"
+},
+{
+  "directory": "/home/erik/VirtualRouter/build",
+  "command": "/usr/bin/c++  -I/home/erik/VirtualRouter/VirtualRouter/Background/Packet/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Protocols/include -I/home/erik/VirtualRouter/VirtualRouter/Background/Services/include -I/home/erik/VirtualRouter/VirtualRouter/Dir -I/home/erik/VirtualRouter/VirtualRouter/Common -I/home/erik/VirtualRouter/VirtualRouter/Configs -I/home/erik/VirtualRouter/VirtualRouter/include -I/usr/include/dbus-1.0 -I/usr/lib/x86_64-linux-gnu/dbus-1.0/include -I/usr/include/libnl3 -std=gnu++17 -o CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o -c /home/erik/VirtualRouter/VirtualRouter/Common/pugixml.cpp",
+  "file": "/home/erik/VirtualRouter/VirtualRouter/Common/pugixml.cpp",
+  "output": "CMakeFiles/VirtualRouter.dir/Common/pugixml.cpp.o"
+}
+]

@@ -59,3 +59,22 @@ bool ProcessPacket::Print(any param) {
     }
     return false;
 }
+
+string ProcessPacket::ProcessEthernet(ethernetHeader& eth) {
+    return string(eth.destinationMac + eth.sourceMac + eth.type);
+}
+
+string ProcessPacket::ProcessIPv4(ipv4Header& ipv4) {
+    string header;
+    header = ipv4.version + ipv4.headerLength + ipv4.serviceField + ipv4.totalLength + ipv4.identification;
+    header += (ipv4.fragmentFlag.reserved) + ipv4.fragmentFlag.fragment + ipv4.fragmentFlag.moreFragment + ipv4.fragmentFlag.fragmentOffset;
+     ipv4.TTL + ipv4.protocol + ipv4.checksum + ipv4.sourceAddress + ipv4.destinationAddress + 
+}
+
+string ProcessPacket::PricessUdp(udpHeader& udp) {
+
+}
+
+string ProcessPacket::ProcessDhcp(dhcpHeader& dhcp) {
+
+}

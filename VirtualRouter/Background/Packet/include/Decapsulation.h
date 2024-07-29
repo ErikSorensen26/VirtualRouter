@@ -8,30 +8,6 @@
 
 using namespace std;
 
-struct Variable {
-    struct ethernet {
-        string arp = Functions::hexToByte("0806");
-        string ipv4 = Functions::hexToByte("0800");
-        string mpls = Functions::hexToByte("8847");
-        string vlan = Functions::hexToByte("86dd");
-        string lldp = Functions::hexToByte("88cc");
-    } ethernet;
-    struct ipv4 {
-        string gre = Functions::hexToByte("2f");
-        string tcp = Functions::hexToByte("06");
-        string udp = Functions::hexToByte("11");
-        string icmp = Functions::hexToByte("01");
-        string igmp = Functions::hexToByte("02");
-        string ah = Functions::hexToByte("33");
-    } ipv4;
-    struct gre {
-        string ppp = Functions::hexToByte("880b");
-    } gre;
-    struct ah {
-        string esp = Functions::hexToByte("32");
-    } ah;
-};
-
 class Packet {
 public:
     //Packet(string& packet, bool p);
@@ -69,8 +45,6 @@ private:
     void L3(string& packet);
     void L4(string& packet);
     void L5(string& packet);
-
-    Variable variable;
 
 public:
 
