@@ -112,18 +112,26 @@ std::string Functions::binToByte(const std::string& binaryData) {
 }
 
 std::string Functions::hexToByte(const std::string& hexBinaryData) {
-    if (hexBinaryData.empty()) {return "";}
+    if (hexBinaryData.empty()) {
+        return "";
+    }
+    
     std::string byteString;
     size_t length = hexBinaryData.length();
+    
     if (length % 2 != 0) {
         std::cerr << "Error: Hexadecimal string length must be even." << std::endl;
         return byteString;
     }
+    
+    byteString.reserve(length / 2);  // Reserve space to avoid multiple allocations
+    
     for (size_t i = 0; i < length; i += 2) {
         std::string byteStr = hexBinaryData.substr(i, 2);
         unsigned char byte = static_cast<unsigned char>(std::stoi(byteStr, nullptr, 16));
-        byteString += byte;
+        byteString.push_back(byte);
     }
+    
     return byteString;
 }
 

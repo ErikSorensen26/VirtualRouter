@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cstdint>
 
+//Functions* function = Functions::getInstance();
+
 class Functions {
 public:
     static Functions* getInstance();
