@@ -14,7 +14,6 @@
  * touching the walker in ConfigSerializer.hpp.
  */
 
-#if 0
 #ifndef CONFIG_SERIALIZER_VALUE_FORMAT_HPP
 #define CONFIG_SERIALIZER_VALUE_FORMAT_HPP
 
@@ -157,4 +156,3 @@ std::string formatValue(E v)
 }
 
 #endif // CONFIG_SERIALIZER_VALUE_FORMAT_HPP
-#endif

@@ -11,7 +11,6 @@
  * writer alone.
  */
 
-#if 0
 #ifndef CONFIG_SERIALIZER_CONFIG_WRITER_HPP
 #define CONFIG_SERIALIZER_CONFIG_WRITER_HPP
 
@@ -88,4 +87,3 @@ private:
 }
 
 #endif // CONFIG_SERIALIZER_CONFIG_WRITER_HPP
-#endif

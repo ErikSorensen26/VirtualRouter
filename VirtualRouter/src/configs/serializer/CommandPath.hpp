@@ -20,8 +20,6 @@
  * member it names; see @ref CommandKey.
  */
 
-#if 0
-
 #ifndef CONFIG_SERIALIZER_COMMAND_PATH_HPP
 #define CONFIG_SERIALIZER_COMMAND_PATH_HPP
 
@@ -29,11 +27,14 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
+#include "cli/session/Token.hpp"
 #include "cli/tree/CommandTree.h"
 #include "cli/tree/nodes/Command.h"
 #include "cli/tree/nodes/ModeEntry.h"
+#include "interface/configs/InterfaceType.hpp"
 
 namespace config::serializer
 {
@@ -117,10 +118,14 @@ public:
     void build(const cli::tree::CommandTree& tree)
     {
         table.clear();
+        modedRegistries.clear();
         sourceTree = &tree;
         for (size_t m = 0; m < tree.modeCount(); ++m)
         {
             cli::tree::ModeEntry mode = tree.modeEntry(m);
+            if (mode.hasRegistry())
+                modedRegistries.insert(mode.registryId());
+
             cli::tree::Command root = mode.commands();
             walk(root);
         }
@@ -138,10 +143,33 @@ public:
         return lookupKey(CommandKey{configId, member, 0xFFFFu});
     }
 
+    /// @brief The canonical path for one member of a tuple-valued field that is itself an enum,
+    /// naming the specific enum member -- the tuple counterpart of lookupEnumMember.
+    CommandWords lookupTupleEnumMember(uint32_t configId, uint16_t member, uint16_t enumMember) const
+    {
+        return lookupKey(CommandKey{configId, member, enumMember});
+    }
+
     /// @brief The canonical path for one member of an enum-valued field.
     CommandWords lookupEnumMember(uint32_t configId, uint16_t member) const
     {
         return lookupKey(CommandKey{configId, 0xFFFFu, member});
+    }
+
+    /**
+     * @brief True when some mode's commands write directly into this registry.
+     *
+     * Distinguishes a genuine CLI sub-mode (BGP's neighbor sub-mode, OSPF's
+     * own `router ospf 1` mode) from a registry only ever reached by a
+     * mid-command rescope with no mode of its own (OSPF's `area <N>`: every
+     * `range`/`stub`/... command is one full line typed at the `router ospf`
+     * prompt, restating the area number, never a separate `(config-router-area)#`).
+     * The two need different serialized shapes -- see @ref
+     * config::serializer::ConfigSerializer::serializeOwnedList.
+     */
+    bool hasOwnMode(uint16_t registryId) const
+    {
+        return modedRegistries.contains(registryId);
     }
 
 private:
@@ -174,7 +202,28 @@ private:
             walk(child);
     }
 
-    /// @brief Walks a resolved node back to its mode's root, then reverses the collected names.
+    /**
+     * @brief Walks a resolved node back to its mode's root, then reverses the collected names.
+     *
+     * A placeholder ancestor (`A.B.C.D`, `<0-16777215>`, ...) contributes no
+     * word of its own -- its *name* is the pattern it matches against, not
+     * literal command text, so printing it verbatim would spell "range
+     * A.B.C.D 100" instead of "range 10.0.0.0 100". Its value is what the
+     * caller's formatValue(accessor.load()) supplies instead. The genuine
+     * two-token case (an address and a mask, both placeholders, both fixed
+     * grammar positions) still resolves correctly this way: both ends are
+     * skipped here and the caller is responsible for both values, same as it
+     * already is for a lone placeholder.
+     *
+     * An interface-type ancestor ("GigabitEthernet", "Loopback", ...) is
+     * skipped the same way, though it is a literal keyword rather than a
+     * placeholder pattern: the grammar spells an interface as that keyword
+     * plus a number (see Variables.json's "interface" definition), but
+     * @c formatValue(InterfaceKey) already reconstructs both tokens on its
+     * own (ValueFormat.hpp). Keeping the keyword here as well as in the
+     * value would print it twice -- "passive-interface GigabitEthernet
+     * GigabitEthernet 0" instead of "passive-interface GigabitEthernet 0".
+     */
     CommandWords buildWords(uint32_t nodeIndex) const
     {
         CommandWords out;
@@ -184,8 +233,10 @@ private:
         for (cli::tree::Command c = out.node; c; c = c.parent())
         {
             std::string_view name = c.name();
-            if (!name.empty() && name != "<cr>")
-                reversed.push_back(name);
+            if (name.empty() || name == "<cr>") continue;
+            if (cli::matchVolatilePattern(name) != cli::P_NONE) continue;
+            if (interface::getInterfaceType(name) != interface::InterfaceType::UNDEFINED) continue;
+            reversed.push_back(name);
         }
 
         out.words.assign(reversed.rbegin(), reversed.rend());
@@ -194,8 +245,8 @@ private:
 
     const cli::tree::CommandTree* sourceTree = nullptr;
     std::unordered_map<CommandKey, uint32_t, CommandKeyHash> table;
+    std::unordered_set<uint16_t> modedRegistries;
 };
 }
 
 #endif // CONFIG_SERIALIZER_COMMAND_PATH_HPP
-#endif

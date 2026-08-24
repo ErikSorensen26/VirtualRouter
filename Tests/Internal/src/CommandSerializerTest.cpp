@@ -1,30 +1,119 @@
 // Internal_CommandSerializerTest.cpp
 
-#if 0
-
 #include <gtest/gtest.h>
-#include <gmock/gmock.h>
-#include <vector>
-#include <string>
+
+#include <atomic>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <string>
+#include <unistd.h>
+#include <vector>
 
-#include "configs/serializer/CommandPath.hpp"
-#include "configs/serializer/ConfigSerializer.hpp"
-#include "configs/serializer/ConfigWriter.hpp"
-#include "configs/serializer/ValueFormat.hpp"
-#include "cli/tree/CommandTree.h"
-#include "cli/tree/nodes/Command.h"
+#include <cli/tree/CommandTree.h>
+#include <cli/tree/nodes/Command.h>
+#include <configs/registry/router/EigrpRegistry.h>
+#include <configs/registry/router/OspfRegistry.h>
+#include <configs/serializer/CommandPath.hpp>
+#include <configs/serializer/ConfigSerializer.hpp>
+#include <configs/serializer/ConfigWriter.hpp>
+#include <configs/serializer/ValueFormat.hpp>
 
+using namespace cli;
+using namespace cli::tree;
 using namespace config::serializer;
-using namespace testing;
+
+namespace
+{
+// A grammar directory that deletes itself. Mirrors CliTreeTest.cpp's helper of
+// the same shape -- flattenDir reads the grammar off disk, so a case that
+// states its grammar inline needs it materialized somewhere first.
+class TempGrammarDir
+{
+public:
+    TempGrammarDir()
+    {
+        static std::atomic<unsigned> counter{0};
+        dir = std::filesystem::temp_directory_path()
+            / ("cmdserializer-test-" + std::to_string(::getpid())
+               + "-" + std::to_string(counter++));
+        std::filesystem::create_directories(dir);
+    }
+
+    ~TempGrammarDir()
+    {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+
+    TempGrammarDir(const TempGrammarDir&) = delete;
+    TempGrammarDir& operator=(const TempGrammarDir&) = delete;
+
+    void write(const std::string& stem, const std::string& text) const
+    {
+        std::ofstream out(dir / (stem + ".json"));
+        out << text;
+    }
+
+    std::string path() const { return dir.string(); }
+
+private:
+    std::filesystem::path dir;
+};
+
+// One mode, prompt fixed to "(config-router)#" -- every case here only cares
+// about the command list, not mode navigation.
+CommandTree buildCommands(const std::string& commandsArray)
+{
+    TempGrammarDir dir;
+    dir.write("Mode0",
+        "{\n  \"prompt\": \"(config-router)#\",\n"
+        "  \"commands\": " + commandsArray + "\n}");
+    return CommandTree(parser::flattenDir(dir.path()));
+}
+
+// Builds the tree and indexes it in one step, since every test needs both.
+//
+// CommandPathIndex keeps a pointer into the tree it was built from
+// (CommandPath.hpp's sourceTree), captured once at construction. The tree
+// therefore has to sit at a stable address before indexing starts and stay
+// there afterward -- returning a CommandTree by value (even via a structured
+// binding, which still move-constructs the bound object) would leave
+// sourceTree pointing at a since-relocated CommandTree. Heap-allocating it
+// sidesteps that: the CommandTree object itself never moves again once
+// built, only the owning pointer returned alongside the index does.
+std::pair<std::unique_ptr<CommandTree>, CommandPathIndex> buildIndexed(const std::string& commandsArray)
+{
+    auto tree = std::make_unique<CommandTree>(buildCommands(commandsArray));
+    CommandPathIndex index(*tree);
+    return {std::move(tree), std::move(index)};
+}
+
+/// @brief Wraps a pre-built CommandTree with its index, same lifetime contract as buildIndexed.
+std::pair<std::unique_ptr<CommandTree>, CommandPathIndex> indexTree(CommandTree tree)
+{
+    auto owned = std::make_unique<CommandTree>(std::move(tree));
+    CommandPathIndex index(*owned);
+    return {std::move(owned), std::move(index)};
+}
+
+/// @brief Builds a tree from one or more complete mode-file JSON objects, for cases that need
+/// to control a mode's "registry" key directly (buildCommands's fixed template omits it).
+CommandTree buildModes(std::initializer_list<std::string> modeFiles)
+{
+    TempGrammarDir dir;
+    size_t n = 0;
+    for (const std::string& modeJson : modeFiles)
+        dir.write("Mode" + std::to_string(n++), modeJson);
+    return CommandTree(parser::flattenDir(dir.path()));
+}
+}
 
 // ============================================================================
-// ConfigWriter Tests
+// ConfigWriter
 // ============================================================================
 
-class ConfigWriterTest : public ::testing::Test {};
-
-TEST_F(ConfigWriterTest, SingleLineWrite)
+TEST(Internal_ConfigWriterTest, SingleLineWrite)
 {
     ConfigWriter writer;
     writer.line("router ospf 1");
@@ -32,17 +121,16 @@ TEST_F(ConfigWriterTest, SingleLineWrite)
     EXPECT_EQ(writer.str(), "router ospf 1\n");
 }
 
-TEST_F(ConfigWriterTest, MultipleLines)
+TEST(Internal_ConfigWriterTest, MultipleLines)
 {
     ConfigWriter writer;
     writer.line("router ospf 1");
     writer.line("area 0 range 10.0.0.0 255.255.255.0");
 
-    std::string expected = "router ospf 1\narea 0 range 10.0.0.0 255.255.255.0\n";
-    EXPECT_EQ(writer.str(), expected);
+    EXPECT_EQ(writer.str(), "router ospf 1\narea 0 range 10.0.0.0 255.255.255.0\n");
 }
 
-TEST_F(ConfigWriterTest, IndentedScope)
+TEST(Internal_ConfigWriterTest, IndentedScope)
 {
     ConfigWriter writer;
     writer.line("router ospf 1");
@@ -52,11 +140,11 @@ TEST_F(ConfigWriterTest, IndentedScope)
     }
     writer.line("router bgp 65000");
 
-    std::string expected = "router ospf 1\n area 0 range 10.0.0.0 255.255.255.0\nrouter bgp 65000\n";
-    EXPECT_EQ(writer.str(), expected);
+    EXPECT_EQ(writer.str(),
+        "router ospf 1\n area 0 range 10.0.0.0 255.255.255.0\nrouter bgp 65000\n");
 }
 
-TEST_F(ConfigWriterTest, NestedScopes)
+TEST(Internal_ConfigWriterTest, NestedScopes)
 {
     ConfigWriter writer;
     writer.line("router ospf 1");
@@ -69,11 +157,10 @@ TEST_F(ConfigWriterTest, NestedScopes)
         }
     }
 
-    std::string expected = "router ospf 1\n area 1\n  range 10.0.0.0 255.255.255.0\n";
-    EXPECT_EQ(writer.str(), expected);
+    EXPECT_EQ(writer.str(), "router ospf 1\n area 1\n  range 10.0.0.0 255.255.255.0\n");
 }
 
-TEST_F(ConfigWriterTest, CustomIndentWidth)
+TEST(Internal_ConfigWriterTest, CustomIndentWidth)
 {
     ConfigWriter writer(4);
     writer.line("router ospf 1");
@@ -82,45 +169,28 @@ TEST_F(ConfigWriterTest, CustomIndentWidth)
         writer.line("area 0");
     }
 
-    std::string expected = "router ospf 1\n    area 0\n";
-    EXPECT_EQ(writer.str(), expected);
+    EXPECT_EQ(writer.str(), "router ospf 1\n    area 0\n");
 }
 
-TEST_F(ConfigWriterTest, BlankLineInsertion)
+TEST(Internal_ConfigWriterTest, BlankLineInsertion)
 {
     ConfigWriter writer;
     writer.line("router ospf 1");
     writer.blank();
     writer.line("router bgp 65000");
 
-    std::string expected = "router ospf 1\n\nrouter bgp 65000\n";
-    EXPECT_EQ(writer.str(), expected);
+    EXPECT_EQ(writer.str(), "router ospf 1\n\nrouter bgp 65000\n");
 }
 
-TEST_F(ConfigWriterTest, VectorOfWordsJoin)
+TEST(Internal_ConfigWriterTest, VectorOfWordsJoin)
 {
     ConfigWriter writer;
-    std::vector<std::string> words = {"ip", "address", "10.0.0.1"};
-    writer.line(words);
+    writer.line(std::vector<std::string>{"ip", "address", "10.0.0.1"});
 
     EXPECT_EQ(writer.str(), "ip address 10.0.0.1\n");
 }
 
-TEST_F(ConfigWriterTest, VectorOfWordsIndented)
-{
-    ConfigWriter writer;
-    writer.line("interface GigabitEthernet 0/0");
-    {
-        ConfigWriter::Scope scope = writer.scope();
-        std::vector<std::string> words = {"ip", "address", "10.0.0.1", "255.255.255.0"};
-        writer.line(words);
-    }
-
-    std::string expected = "interface GigabitEthernet 0/0\n ip address 10.0.0.1 255.255.255.0\n";
-    EXPECT_EQ(writer.str(), expected);
-}
-
-TEST_F(ConfigWriterTest, ScopePopRestoresDepth)
+TEST(Internal_ConfigWriterTest, ScopePopRestoresDepth)
 {
     ConfigWriter writer;
     writer.line("level 0");
@@ -130,11 +200,10 @@ TEST_F(ConfigWriterTest, ScopePopRestoresDepth)
     }
     writer.line("back to level 0");
 
-    std::string expected = "level 0\n level 1\nback to level 0\n";
-    EXPECT_EQ(writer.str(), expected);
+    EXPECT_EQ(writer.str(), "level 0\n level 1\nback to level 0\n");
 }
 
-TEST_F(ConfigWriterTest, DepthBoundary)
+TEST(Internal_ConfigWriterTest, DepthBoundary)
 {
     ConfigWriter writer;
     writer.pop();
@@ -144,7 +213,7 @@ TEST_F(ConfigWriterTest, DepthBoundary)
     EXPECT_EQ(writer.str(), "depth should not go negative\n");
 }
 
-TEST_F(ConfigWriterTest, Take)
+TEST(Internal_ConfigWriterTest, Take)
 {
     ConfigWriter writer;
     writer.line("test");
@@ -154,7 +223,7 @@ TEST_F(ConfigWriterTest, Take)
     EXPECT_EQ(writer.str(), "");
 }
 
-TEST_F(ConfigWriterTest, ZeroIndentWidth)
+TEST(Internal_ConfigWriterTest, ZeroIndentWidth)
 {
     ConfigWriter writer(0);
     writer.line("root");
@@ -163,970 +232,743 @@ TEST_F(ConfigWriterTest, ZeroIndentWidth)
         writer.line("child");
     }
 
-    std::string expected = "root\nchild\n";
-    EXPECT_EQ(writer.str(), expected);
+    EXPECT_EQ(writer.str(), "root\nchild\n");
 }
 
-// ============================================================================
-// ValueFormat Tests
-// ============================================================================
-
-class ValueFormatTest : public ::testing::Test
+TEST(Internal_ConfigWriterTest, DeepNestedScopes)
 {
-};
-
-TEST_F(ValueFormatTest, FormatUint32)
-{
-    EXPECT_EQ(formatValue(uint32_t(42)), "42");
-    EXPECT_EQ(formatValue(uint32_t(0)), "0");
-    EXPECT_EQ(formatValue(uint32_t(65535)), "65535");
-}
-
-TEST_F(ValueFormatTest, FormatInt32)
-{
-    EXPECT_EQ(formatValue(int32_t(42)), "42");
-    EXPECT_EQ(formatValue(int32_t(-42)), "-42");
-}
-
-TEST_F(ValueFormatTest, FormatUint8)
-{
-    EXPECT_EQ(formatValue(uint8_t(255)), "255");
-    EXPECT_EQ(formatValue(uint8_t(0)), "0");
-}
-
-TEST_F(ValueFormatTest, FormatInt8)
-{
-    EXPECT_EQ(formatValue(int8_t(127)), "127");
-    EXPECT_EQ(formatValue(int8_t(-128)), "-128");
-}
-
-TEST_F(ValueFormatTest, FormatUint16)
-{
-    EXPECT_EQ(formatValue(uint16_t(1234)), "1234");
-}
-
-TEST_F(ValueFormatTest, FormatString)
-{
-    EXPECT_EQ(formatValue(std::string("hello")), "hello");
-    EXPECT_EQ(formatValue(std::string("world")), "world");
-}
-
-TEST_F(ValueFormatTest, FormatStringView)
-{
-    std::string_view sv = "test";
-    EXPECT_EQ(formatValue(sv), "test");
-}
-
-TEST_F(ValueFormatTest, FormatIPv4Address)
-{
-    types::IPv4Address addr(0xC0A80101);
-    EXPECT_EQ(formatValue(addr), "192.168.1.1");
-}
-
-TEST_F(ValueFormatTest, FormatIPv4AddressZero)
-{
-    types::IPv4Address addr(uint32_t{0});
-    EXPECT_EQ(formatValue(addr), "0.0.0.0");
-}
-
-TEST_F(ValueFormatTest, FormatIPv4AddressMax)
-{
-    types::IPv4Address addr(~uint32_t{0});
-    EXPECT_EQ(formatValue(addr), "255.255.255.255");
-}
-
-TEST_F(ValueFormatTest, FormatIPv4Prefix)
-{
-    types::IPv4Prefix prefix(0x0A000000, 8);
-    EXPECT_EQ(formatValue(prefix), "10.0.0.0/8");
-}
-
-TEST_F(ValueFormatTest, FormatIPv4PrefixSlash32)
-{
-    types::IPv4Prefix prefix(0xC0A80101, 32);
-    EXPECT_EQ(formatValue(prefix), "192.168.1.1/32");
-}
-
-TEST_F(ValueFormatTest, FormatIPv6Address)
-{
-    types::IPv6Address addr;
-    addr.addr = (static_cast<__uint128_t>(0x20010db800000000) << 64) | 0000000000000001ULL;
-    std::string result = formatValue(addr);
-    EXPECT_NE(result.find("2001:db8"), std::string::npos);
-    EXPECT_NE(result.find(":0001"), std::string::npos);
-}
-
-TEST_F(ValueFormatTest, FormatIPv6Prefix)
-{
-    types::IPAddress addr;
-    addr.raw = static_cast<__uint128_t>(0x20010db800000000) << 64;
-    types::IPv6Prefix prefix(addr, 32);
-    std::string result = formatValue(prefix);
-    EXPECT_NE(result.find("/32"), std::string::npos);
-}
-
-// ============================================================================
-// CommandKey Tests
-// ============================================================================
-
-class CommandKeyTest : public ::testing::Test {};
-
-TEST_F(CommandKeyTest, DefaultConstruction)
-{
-    CommandKey key;
-    EXPECT_EQ(key.configId, ~0u);
-    EXPECT_EQ(key.tupleMember, 0xFFFFu);
-    EXPECT_EQ(key.enumMember, 0xFFFFu);
-}
-
-TEST_F(CommandKeyTest, EqualityPlainKey)
-{
-    CommandKey k1{123, 0xFFFFu, 0xFFFFu};
-    CommandKey k2{123, 0xFFFFu, 0xFFFFu};
-    EXPECT_EQ(k1, k2);
-}
-
-TEST_F(CommandKeyTest, InequalityConfigId)
-{
-    CommandKey k1{123, 0xFFFFu, 0xFFFFu};
-    CommandKey k2{456, 0xFFFFu, 0xFFFFu};
-    EXPECT_NE(k1, k2);
-}
-
-TEST_F(CommandKeyTest, InequalityTupleMember)
-{
-    CommandKey k1{123, 0, 0xFFFFu};
-    CommandKey k2{123, 1, 0xFFFFu};
-    EXPECT_NE(k1, k2);
-}
-
-TEST_F(CommandKeyTest, InequalityEnumMember)
-{
-    CommandKey k1{123, 0xFFFFu, 0};
-    CommandKey k2{123, 0xFFFFu, 1};
-    EXPECT_NE(k1, k2);
-}
-
-TEST_F(CommandKeyTest, TupleKey)
-{
-    CommandKey key{100, 5, 0xFFFFu};
-    EXPECT_EQ(key.configId, 100);
-    EXPECT_EQ(key.tupleMember, 5);
-    EXPECT_EQ(key.enumMember, 0xFFFFu);
-}
-
-TEST_F(CommandKeyTest, EnumKey)
-{
-    CommandKey key{100, 0xFFFFu, 3};
-    EXPECT_EQ(key.configId, 100);
-    EXPECT_EQ(key.tupleMember, 0xFFFFu);
-    EXPECT_EQ(key.enumMember, 3);
-}
-
-// ============================================================================
-// CommandKeyHash Tests
-// ============================================================================
-
-class CommandKeyHashTest : public ::testing::Test
-{
-};
-
-TEST_F(CommandKeyHashTest, HashConsistency)
-{
-    CommandKey k1{123, 0xFFFFu, 0xFFFFu};
-    CommandKey k2{123, 0xFFFFu, 0xFFFFu};
-
-    CommandKeyHash h;
-    EXPECT_EQ(h(k1), h(k2));
-}
-
-TEST_F(CommandKeyHashTest, HashDifferentForDifferentConfigId)
-{
-    CommandKey k1{123, 0xFFFFu, 0xFFFFu};
-    CommandKey k2{456, 0xFFFFu, 0xFFFFu};
-
-    CommandKeyHash h;
-    EXPECT_NE(h(k1), h(k2));
-}
-
-TEST_F(CommandKeyHashTest, HashDifferentForDifferentTuple)
-{
-    CommandKey k1{123, 0, 0xFFFFu};
-    CommandKey k2{123, 1, 0xFFFFu};
-
-    CommandKeyHash h;
-    EXPECT_NE(h(k1), h(k2));
-}
-
-TEST_F(CommandKeyHashTest, HashDifferentForDifferentEnum)
-{
-    CommandKey k1{123, 0xFFFFu, 0};
-    CommandKey k2{123, 0xFFFFu, 1};
-
-    CommandKeyHash h;
-    EXPECT_NE(h(k1), h(k2));
-}
-
-// ============================================================================
-// CommandWords Tests
-// ============================================================================
-
-class CommandWordsTest : public ::testing::Test
-{
-};
-
-TEST_F(CommandWordsTest, EmptyWords)
-{
-    CommandWords words;
-    EXPECT_TRUE(words.words.empty());
-}
-
-TEST_F(CommandWordsTest, SingleWord)
-{
-    CommandWords words;
-    words.words.push_back("router");
-
-    EXPECT_EQ(words.words.size(), 1);
-    EXPECT_EQ(words.words[0], "router");
-}
-
-TEST_F(CommandWordsTest, MultipleWords)
-{
-    CommandWords words;
-    words.words.push_back("router");
-    words.words.push_back("ospf");
-    words.words.push_back("1");
-
-    EXPECT_EQ(words.words.size(), 3);
-    EXPECT_EQ(words.words[0], "router");
-    EXPECT_EQ(words.words[1], "ospf");
-    EXPECT_EQ(words.words[2], "1");
-}
-
-// ============================================================================
-// ConfigSerializer Tests (Mock-based)
-// ============================================================================
-
-class MockCommandPathIndex : public CommandPathIndex
-{
-public:
-    MOCK_METHOD(CommandWords, lookup, (uint32_t), (const));
-    MOCK_METHOD(CommandWords, lookupTupleMember, (uint32_t, uint16_t), (const));
-    MOCK_METHOD(CommandWords, lookupEnumMember, (uint32_t, uint16_t), (const));
-};
-
-class MockConfigWriter : public ConfigWriter
-{
-public:
-    MockConfigWriter() : ConfigWriter(1) {}
-    MOCK_METHOD(void, line, (std::string_view), (override));
-    MOCK_METHOD(void, line, (const std::vector<std::string>&), (override));
-    MOCK_METHOD(void, blank, (), (override));
-};
-
-class ConfigSerializerTest : public ::testing::Test
-{
-protected:
-    MockCommandPathIndex mockIndex;
-    MockConfigWriter mockWriter;
-
-    ConfigSerializer serializer{mockIndex, mockWriter};
-};
-
-// ============================================================================
-// Integration-style Tests
-// ============================================================================
-
-class ConfigSerializerIntegrationTest : public ::testing::Test
-{
-protected:
-    CommandPathIndex pathIndex;
+    // Scope is move-only RAII, so depth is driven with push()/pop() directly
+    // rather than holding a vector of live scopes.
     ConfigWriter writer;
-    ConfigSerializer serializer{pathIndex, writer};
-
-    void SetUp() override
-    {
-        writer.str();
-    }
-};
-
-TEST_F(ConfigSerializerIntegrationTest, WriterBasicOutput)
-{
-    std::vector<std::string> line = {"ip", "address", "10.0.0.1"};
-    writer.line(line);
-
-    EXPECT_EQ(writer.str(), "ip address 10.0.0.1\n");
-}
-
-TEST_F(ConfigSerializerIntegrationTest, WriterNestedConfig)
-{
-    writer.line("router ospf 1");
-    {
-        ConfigWriter::Scope s = writer.scope();
-        std::vector<std::string> line = {"area", "0", "range", "10.0.0.0", "255.255.255.0"};
-        writer.line(line);
-    }
-
-    std::string expected = "router ospf 1\n area 0 range 10.0.0.0 255.255.255.0\n";
-    EXPECT_EQ(writer.str(), expected);
-}
-
-// ============================================================================
-// Edge Case Tests
-// ============================================================================
-
-class EdgeCaseTests : public ::testing::Test
-{
-};
-
-TEST_F(EdgeCaseTests, EmptyCommandWords)
-{
-    CommandWords words;
-    words.words.clear();
-    EXPECT_TRUE(words.words.empty());
-}
-
-TEST_F(EdgeCaseTests, VeryLongWord)
-{
-    std::string longWord(1000, 'a');
-    EXPECT_EQ(formatValue(longWord), longWord);
-}
-
-TEST_F(EdgeCaseTests, SpecialCharactersInString)
-{
-    std::string special = "hello@world#test";
-    EXPECT_EQ(formatValue(special), special);
-}
-
-TEST_F(EdgeCaseTests, NumericEdges)
-{
-    EXPECT_EQ(formatValue(uint32_t(0)), "0");
-    EXPECT_EQ(formatValue(uint32_t(1)), "1");
-    EXPECT_EQ(formatValue(uint32_t(~0u)), std::to_string(~0u));
-}
-
-TEST_F(EdgeCaseTests, WriterLargeIndentDepth)
-{
-    ConfigWriter writer;
-    for (int i = 0; i < 10; ++i)
-        writer.push();
-
-    writer.line("deeply nested");
-
-    std::string expected(10, ' ');
-    expected += "deeply nested\n";
-    EXPECT_EQ(writer.str(), expected);
-}
-
-TEST_F(EdgeCaseTests, WriterManyLines)
-{
-    ConfigWriter writer;
-    for (int i = 0; i < 100; ++i)
-        writer.line("line " + std::to_string(i));
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("line 0"), std::string::npos);
-    EXPECT_NE(result.find("line 99"), std::string::npos);
-}
-
-TEST_F(EdgeCaseTests, KeyHashUniformDistribution)
-{
-    CommandKeyHash h;
-    std::set<size_t> hashes;
-
-    for (uint32_t id = 0; id < 100; ++id)
-    {
-        CommandKey k{id, 0xFFFFu, 0xFFFFu};
-        hashes.insert(h(k));
-    }
-
-    EXPECT_GT(hashes.size(), 90);
-}
-
-// ============================================================================
-// Stress Tests
-// ============================================================================
-
-class StressTests : public ::testing::Test
-{
-};
-
-TEST_F(StressTests, ConfigWriterLargeOutput)
-{
-    ConfigWriter writer;
-
-    for (int i = 0; i < 1000; ++i)
-    {
-        std::vector<std::string> line = {"command", std::to_string(i)};
-        writer.line(line);
-    }
-
-    std::string result = writer.str();
-    EXPECT_GT(result.size(), 10000);
-}
-
-TEST_F(StressTests, DeepNestedScopes)
-{
-    ConfigWriter writer;
-    std::vector<ConfigWriter::Scope> scopes;
 
     for (int i = 0; i < 50; ++i)
     {
         writer.line("level " + std::to_string(i));
-        scopes.emplace_back(writer.scope());
+        writer.push();
     }
-
     writer.line("deepest");
 
-    std::string result = writer.str();
-    EXPECT_NE(result.find("deepest"), std::string::npos);
-}
-
-TEST_F(StressTests, ManyCommandKeys)
-{
-    std::unordered_map<CommandKey, uint32_t, CommandKeyHash> map;
-
-    for (uint32_t id = 0; id < 10000; ++id)
-    {
-        CommandKey k{id, 0xFFFFu, 0xFFFFu};
-        map[k] = id;
-    }
-
-    EXPECT_EQ(map.size(), 10000);
-
-    for (uint32_t id = 0; id < 10000; ++id)
-    {
-        CommandKey k{id, 0xFFFFu, 0xFFFFu};
-        EXPECT_EQ(map[k], id);
-    }
+    EXPECT_NE(writer.str().find("deepest"), std::string::npos);
+    EXPECT_EQ(writer.str().find("level 0"), 0u);
 }
 
 // ============================================================================
-// Formatter Type Constraints Tests
+// ValueFormat
 // ============================================================================
 
-class FormatterConstraintsTest : public ::testing::Test
+TEST(Internal_ValueFormatTest, FormatIntegers)
 {
-};
-
-TEST_F(FormatterConstraintsTest, BoolFormatNotAllowed)
-{
-    EXPECT_FALSE(requires(const bool& v) { formatValue(v); });
+    EXPECT_EQ(formatValue(uint32_t(42)), "42");
+    EXPECT_EQ(formatValue(uint32_t(0)), "0");
+    EXPECT_EQ(formatValue(int32_t(-42)), "-42");
+    EXPECT_EQ(formatValue(uint8_t(255)), "255");
+    EXPECT_EQ(formatValue(int8_t(-128)), "-128");
+    EXPECT_EQ(formatValue(uint16_t(1234)), "1234");
 }
 
-TEST_F(FormatterConstraintsTest, IntegralTypes)
+TEST(Internal_ValueFormatTest, FormatString)
 {
-    EXPECT_TRUE(requires(uint32_t v) { formatValue(v); });
-    EXPECT_TRUE(requires(int32_t v) { formatValue(v); });
-    EXPECT_TRUE(requires(uint16_t v) { formatValue(v); });
-    EXPECT_TRUE(requires(int16_t v) { formatValue(v); });
+    EXPECT_EQ(formatValue(std::string("hello")), "hello");
+    std::string_view sv = "test";
+    EXPECT_EQ(formatValue(sv), "test");
 }
 
-TEST_F(FormatterConstraintsTest, StringTypes)
+TEST(Internal_ValueFormatTest, FormatIPv4Address)
 {
-    EXPECT_TRUE(requires(const std::string& v) { formatValue(v); });
-    EXPECT_TRUE(requires(std::string_view v) { formatValue(v); });
+    EXPECT_EQ(formatValue(types::IPv4Address(0xC0A80101)), "192.168.1.1");
+    EXPECT_EQ(formatValue(types::IPv4Address(uint32_t{0})), "0.0.0.0");
+    EXPECT_EQ(formatValue(types::IPv4Address(~uint32_t{0})), "255.255.255.255");
 }
 
-// ============================================================================
-// Parser/Serialization Round-trip Tests (conceptual)
-// ============================================================================
-
-class RoundTripTest : public ::testing::Test
+TEST(Internal_ValueFormatTest, FormatIPv4Prefix)
 {
-};
-
-TEST_F(RoundTripTest, SimpleConfigLine)
-{
-    ConfigWriter writer;
-    std::vector<std::string> config = {"router", "ospf", "1"};
-    writer.line(config);
-
-    EXPECT_EQ(writer.str(), "router ospf 1\n");
+    EXPECT_EQ(formatValue(types::IPv4Prefix(0x0A000000, 8)), "10.0.0.0/8");
+    EXPECT_EQ(formatValue(types::IPv4Prefix(0xC0A80101, 32)), "192.168.1.1/32");
 }
 
-TEST_F(RoundTripTest, ConfigWithIPv4)
+TEST(Internal_ValueFormatTest, FormatBoolIsDeleted)
 {
-    ConfigWriter writer;
-    types::IPv4Address addr(192, 168, 1, 1);
-
-    std::vector<std::string> line = {"interface", "Gi0/0"};
-    writer.line(line);
-    {
-        ConfigWriter::Scope s = writer.scope();
-        line.clear();
-        line = {"ip", "address", formatValue(addr)};
-        writer.line(line);
-    }
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("192.168.1.1"), std::string::npos);
+    // formatValue(bool) is a hard =delete rather than SFINAE'd away, so a
+    // bool argument is a compile error at the call site -- checked here via
+    // the serializer's own SerializableScalar concept, which is what
+    // actually gates a bool field away from the generic "path + value" path.
+    EXPECT_FALSE(SerializableScalar<bool>);
+    EXPECT_TRUE(SerializableScalar<uint32_t>);
 }
 
-TEST_F(RoundTripTest, ConfigWithPrefix)
+TEST(Internal_ValueFormatTest, FormatInterfaceKey)
 {
-    ConfigWriter writer;
-    types::IPv4Prefix prefix(types::IPv4Address(10, 0, 0, 0), 8);
+    interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, 0.0f);
+    EXPECT_EQ(formatValue(key), "GigabitEthernet 0");
+}
 
-    std::vector<std::string> line = {"network", formatValue(prefix)};
-    writer.line(line);
+TEST(Internal_ValueFormatTest, FormatInterfaceKeySubInterface)
+{
+    // The sub-interface number is fixed-point at 1/256 (encodeInterfaceKey),
+    // so only a multiple of 1/256 round-trips exactly through formatValue --
+    // 0.5 (128/256) does; 0.1 does not (it prints as 0.097656).
+    interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, 0.5f);
+    EXPECT_EQ(formatValue(key), "GigabitEthernet 0.5");
+}
 
-    EXPECT_EQ(writer.str(), "network 10.0.0.0/8\n");
+TEST(Internal_ValueFormatTest, FormatEnumMember)
+{
+    EXPECT_EQ(formatValue(config::ospf::AreaType::STUB), "stub");
+    EXPECT_EQ(formatValue(config::ospf::AreaType::NORMAL), "normal");
 }
 
 // ============================================================================
-// Registry-based Serialization Tests
+// CommandPathIndex
 // ============================================================================
 
-// Mock field accessor for testing scalar values
-template <typename T>
-class MockScalarAccessor
+TEST(Internal_CommandPathIndexTest, LookupUnknownFieldReturnsEmpty)
 {
-public:
-    using Field = typename std::remove_cvref_t<T>;
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "hostname", "description": "", "config": "Ospf::HELLO_QUEUE_DEPTH::depth",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] }
+    ])");
 
-    explicit MockScalarAccessor(const T& val, bool overridden = true)
-        : value(val), is_overridden(overridden)
-    {}
-
-    const T& load() const { return value; }
-    bool overridden() const { return is_overridden; }
-
-private:
-    T value;
-    bool is_overridden;
-};
-
-// Mock container accessor for testing child registries
-class MockContainerRegistry
-{
-public:
-    using type = uint32_t;
-
-    MockContainerRegistry() = default;
-
-    template <typename Callback>
-    void visit(size_t /*idx*/, Callback&& /*cb*/)
-    {
-    }
-};
-
-// Simulated field enum for testing
-enum class TestFieldEnum : uint16_t
-{
-    ENABLED = 0,
-    INTERFACE_NAME = 1,
-    IP_ADDRESS = 2,
-    PRIORITY = 3,
-    COUNT
-};
-
-class RegistrySerializationTest : public ::testing::Test
-{
-protected:
-    CommandPathIndex pathIndex;
-    ConfigWriter writer;
-    ConfigSerializer serializer{pathIndex, writer};
-
-    // Helper to create command words for testing
-    CommandWords createCommandWords(const std::vector<std::string_view>& words_list)
-    {
-        CommandWords words;
-        words.words.assign(words_list.begin(), words_list.end());
-        return words;
-    }
-};
-
-TEST_F(RegistrySerializationTest, SerializeScalarBoolTrue)
-{
-    ConfigWriter writer;
-    MockScalarAccessor<bool> accessor(true, true);
-
-    std::vector<std::string> line = {"shutdown"};
-    writer.line(line);
-
-    std::string result = writer.str();
-    EXPECT_EQ(result, "shutdown\n");
+    CommandWords words = index.lookup(cli::tree::CommandNode::packConfig(9999, 0));
+    EXPECT_TRUE(words.words.empty());
 }
 
-TEST_F(RegistrySerializationTest, SerializeScalarBoolFalse)
+TEST(Internal_CommandPathIndexTest, LookupPlainField)
 {
-    ConfigWriter writer;
-    MockScalarAccessor<bool> accessor(false, true);
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "router-id", "description": "",
+          "config": "Ospf::ROUTER_ID",
+          "subcommands": [
+            { "name": "<1-4294967295>", "description": "", "config": "Ospf::ROUTER_ID",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] }
+    ])");
 
-    std::vector<std::string> line = {"no", "shutdown"};
-    writer.line(line);
+    const uint16_t regId = config::registryIdV<config::Ospf>;
+    const uint32_t configId = cli::tree::CommandNode::packConfig(
+        regId, static_cast<uint32_t>(config::Ospf::ROUTER_ID));
 
-    std::string result = writer.str();
-    EXPECT_EQ(result, "no shutdown\n");
+    CommandWords words = index.lookup(configId);
+    ASSERT_EQ(words.words.size(), 1u);
+    EXPECT_EQ(words.words[0], "router-id");
 }
 
-TEST_F(RegistrySerializationTest, SerializeScalarUint32)
+TEST(Internal_CommandPathIndexTest, FirstSeenWinsOnDuplicateBinding)
 {
-    ConfigWriter writer;
-    uint32_t value = 65000;
-    MockScalarAccessor<uint32_t> accessor(value, true);
+    // Two nodes bind the same bool field (a value form and its "no" form would
+    // be the real-world shape); the walk keeps whichever it reaches first.
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] },
+        { "name": "alias-nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] }
+    ])");
 
-    std::vector<std::string> line = {"router", "bgp", formatValue(value)};
-    writer.line(line);
+    const uint16_t regId = config::registryIdV<config::OspfArea>;
+    const uint32_t configId = cli::tree::CommandNode::packConfig(
+        regId, static_cast<uint32_t>(config::OspfArea::NSSA_DEFAULT_ORIGINATE));
 
-    std::string result = writer.str();
-    EXPECT_NE(result.find("65000"), std::string::npos);
+    CommandWords words = index.lookup(configId);
+    ASSERT_EQ(words.words.size(), 1u);
+    EXPECT_EQ(words.words[0], "nssa-default-originate");
 }
 
-TEST_F(RegistrySerializationTest, SerializeScalarIPv4Address)
+// ============================================================================
+// ConfigSerializer -- scalar fields
+// ============================================================================
+
+TEST(Internal_ConfigSerializerTest, SkipsUnoverriddenFields)
 {
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "router-id", "description": "", "config": "Ospf::ROUTER_ID",
+          "subcommands": [
+            { "name": "<1-4294967295>", "description": "", "config": "Ospf::ROUTER_ID",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] }
+    ])");
+
+    config::OspfRegistry reg;
     ConfigWriter writer;
-    types::IPv4Address addr(192, 168, 1, 1);
-    MockScalarAccessor<types::IPv4Address> accessor(addr, true);
-
-    std::vector<std::string> line = {"ip", "address", formatValue(addr)};
-    writer.line(line);
-
-    std::string result = writer.str();
-    EXPECT_EQ(result, "ip address 192.168.1.1\n");
-}
-
-TEST_F(RegistrySerializationTest, SerializeScalarIPv4Prefix)
-{
-    ConfigWriter writer;
-    types::IPv4Prefix prefix(types::IPv4Address(10, 1, 0, 0), 16);
-    MockScalarAccessor<types::IPv4Prefix> accessor(prefix, true);
-
-    std::vector<std::string> line = {"network", formatValue(prefix)};
-    writer.line(line);
-
-    std::string result = writer.str();
-    EXPECT_EQ(result, "network 10.1.0.0/16\n");
-}
-
-TEST_F(RegistrySerializationTest, SerializeScalarString)
-{
-    ConfigWriter writer;
-    std::string hostname = "router1";
-    MockScalarAccessor<std::string> accessor(hostname, true);
-
-    std::vector<std::string> line = {"hostname", formatValue(hostname)};
-    writer.line(line);
-
-    std::string result = writer.str();
-    EXPECT_EQ(result, "hostname router1\n");
-}
-
-TEST_F(RegistrySerializationTest, SerializeNotOverriddenField)
-{
-    ConfigWriter writer;
-    MockScalarAccessor<uint32_t> accessor(100, false);
-
-    // Should not output anything for non-overridden fields
-    if (accessor.overridden())
-    {
-        std::vector<std::string> line = {"value", formatValue(accessor.load())};
-        writer.line(line);
-    }
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
 
     EXPECT_EQ(writer.str(), "");
 }
 
-TEST_F(RegistrySerializationTest, SerializeMultipleScalarFields)
+TEST(Internal_ConfigSerializerTest, SerializesOverriddenScalar)
 {
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "router-id", "description": "", "config": "Ospf::ROUTER_ID",
+          "subcommands": [
+            { "name": "<1-4294967295>", "description": "", "config": "Ospf::ROUTER_ID",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] }
+    ])");
+
+    config::OspfRegistry reg;
+    reg.get<config::Ospf::ROUTER_ID>().set(16843009u); // 1.1.1.1 packed as a plain uint32_t
+
     ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
 
-    // Simulate multiple fields being serialized
-    std::vector<std::string> line1 = {"router", "ospf", "1"};
-    writer.line(line1);
-
-    {
-        ConfigWriter::Scope s = writer.scope();
-        std::vector<std::string> line2 = {"router-id", formatValue(types::IPv4Address(10, 0, 0, 1))};
-        writer.line(line2);
-
-        std::vector<std::string> line3 = {"network", formatValue(types::IPv4Prefix(10, 0, 0, 0, 8))};
-        writer.line(line3);
-    }
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("router ospf 1"), std::string::npos);
-    EXPECT_NE(result.find("router-id 10.0.0.1"), std::string::npos);
+    EXPECT_EQ(writer.str(), "router-id 16843009\n");
 }
 
-TEST_F(RegistrySerializationTest, SerializeNestedOwnedList)
+TEST(Internal_ConfigSerializerTest, BoolTrueOmitsNegation)
 {
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] }
+    ])");
+
+    config::OspfAreaRegistry area;
+    area.get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().set(true);
+
     ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
 
-    // Simulate owned-list serialization (e.g., router ospf -> areas)
-    std::vector<std::string> line1 = {"router", "ospf", "1"};
-    writer.line(line1);
-
-    {
-        ConfigWriter::Scope scope = writer.scope();
-
-        // First area
-        std::vector<std::string> area1 = {"area", "0"};
-        writer.line(area1);
-        {
-            ConfigWriter::Scope area_scope = writer.scope();
-            std::vector<std::string> range = {"range", formatValue(types::IPv4Prefix(10, 0, 0, 0, 8))};
-            writer.line(range);
-        }
-
-        // Second area
-        std::vector<std::string> area2 = {"area", "1"};
-        writer.line(area2);
-        {
-            ConfigWriter::Scope area_scope = writer.scope();
-            std::vector<std::string> range2 = {"range", formatValue(types::IPv4Prefix(10, 1, 0, 0, 16))};
-            writer.line(range2);
-        }
-    }
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("router ospf 1"), std::string::npos);
-    EXPECT_NE(result.find("area 0"), std::string::npos);
-    EXPECT_NE(result.find("area 1"), std::string::npos);
-    EXPECT_NE(result.find("10.0.0.0/8"), std::string::npos);
-    EXPECT_NE(result.find("10.1.0.0/16"), std::string::npos);
+    EXPECT_EQ(writer.str(), "nssa-default-originate\n");
 }
 
-TEST_F(RegistrySerializationTest, SerializeEnumField)
+TEST(Internal_ConfigSerializerTest, BoolFalsePrependsNo)
 {
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] }
+    ])");
+
+    config::OspfAreaRegistry area;
+    area.get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().set(false);
+
     ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
 
-    // Simulate enum field serialization where the leaf keyword is the value
-    std::vector<std::string> line = {"area", "0", "type", "stub"};
-    writer.line(line);
-
-    std::string result = writer.str();
-    EXPECT_EQ(result, "area 0 type stub\n");
+    EXPECT_EQ(writer.str(), "no nssa-default-originate\n");
 }
 
-TEST_F(RegistrySerializationTest, SerializeEnumBitMap)
+TEST(Internal_ConfigSerializerTest, MultipleBoolFieldsAllSerializeIndependently)
 {
+    // Regression: serializeScalar's "no formatValue overload -> skip" branch
+    // used to run before the bool check, so formatValue(bool)'s deliberate
+    // =delete made every bool field look unformattable and get silently
+    // dropped -- not just the field under test, every bool field on the
+    // registry. Exercises three at once so a fix that only special-cases the
+    // one field under direct test would not be enough to pass this.
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] },
+        { "name": "nssa-no-redistribution", "description": "", "config": "OspfArea::NSSA_NO_REDISTRIBUTION",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] },
+        { "name": "no-summary", "description": "", "config": "OspfArea::NO_SUMMARY",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] }
+    ])");
+
+    config::OspfAreaRegistry area;
+    area.get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().set(true);
+    area.get<config::OspfArea::NSSA_NO_REDISTRIBUTION>().set(false);
+    area.get<config::OspfArea::NO_SUMMARY>().set(true);
+
     ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
 
-    // Simulate bitmap field serialization (multiple flags on one line)
-    std::vector<std::string> line = {"ip", "access-list", "route-map", "permit", "reject"};
-    writer.line(line);
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("permit"), std::string::npos);
-    EXPECT_NE(result.find("reject"), std::string::npos);
+    const std::string out = writer.str();
+    EXPECT_NE(out.find("nssa-default-originate\n"), std::string::npos);
+    EXPECT_NE(out.find("no nssa-no-redistribution\n"), std::string::npos);
+    EXPECT_NE(out.find("no-summary\n"), std::string::npos);
 }
 
-TEST_F(RegistrySerializationTest, SerializeBGPConfiguration)
+TEST(Internal_ConfigSerializerTest, PlaceholderTypeFieldSkippedNotCrashed)
 {
+    // Ospf::REDISTRIBUTE is declared std::nullptr_t (a registry TODO stub) --
+    // formatValue has no overload for it, so it must still hit the "skip"
+    // branch cleanly, with no grammar node for it at all. Distinguishes that
+    // branch from the bool-only bug above: this one really has no way to
+    // print and should stay silent, not crash on an empty CommandPathIndex.
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "router-id", "description": "", "config": "Ospf::ROUTER_ID",
+          "subcommands": [
+            { "name": "<1-4294967295>", "description": "", "config": "Ospf::ROUTER_ID",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] }
+    ])");
+
+    config::OspfRegistry reg;
+    reg.get<config::Ospf::REDISTRIBUTE>().set(nullptr);
+
     ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
 
-    // Complete BGP config example
-    std::vector<std::string> bgp = {"router", "bgp", "65000"};
-    writer.line(bgp);
-
-    {
-        ConfigWriter::Scope bgp_scope = writer.scope();
-
-        std::vector<std::string> rid = {"bgp", "router-id", formatValue(types::IPv4Address(1, 1, 1, 1))};
-        writer.line(rid);
-
-        std::vector<std::string> neighbor = {"neighbor", formatValue(types::IPv4Address(192, 168, 1, 1))};
-        writer.line(neighbor);
-
-        {
-            ConfigWriter::Scope neighbor_scope = writer.scope();
-            std::vector<std::string> remote_as = {"remote-as", "65001"};
-            writer.line(remote_as);
-        }
-    }
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("router bgp 65000"), std::string::npos);
-    EXPECT_NE(result.find("bgp router-id 1.1.1.1"), std::string::npos);
-    EXPECT_NE(result.find("neighbor 192.168.1.1"), std::string::npos);
-}
-
-TEST_F(RegistrySerializationTest, SerializeOSPFConfiguration)
-{
-    ConfigWriter writer;
-
-    // Complete OSPF config example
-    std::vector<std::string> ospf = {"router", "ospf", "1"};
-    writer.line(ospf);
-
-    {
-        ConfigWriter::Scope ospf_scope = writer.scope();
-
-        std::vector<std::string> rid = {"router-id", formatValue(types::IPv4Address(2, 2, 2, 2))};
-        writer.line(rid);
-
-        std::vector<std::string> area = {"area", "0"};
-        writer.line(area);
-
-        {
-            ConfigWriter::Scope area_scope = writer.scope();
-            std::vector<std::string> range = {"range", formatValue(types::IPv4Prefix(192, 168, 0, 0, 16))};
-            writer.line(range);
-
-            std::vector<std::string> network = {"network", formatValue(types::IPv4Prefix(10, 0, 0, 0, 8)), "area", "0"};
-            writer.line(network);
-        }
-    }
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("router ospf 1"), std::string::npos);
-    EXPECT_NE(result.find("router-id 2.2.2.2"), std::string::npos);
-    EXPECT_NE(result.find("area 0"), std::string::npos);
-}
-
-TEST_F(RegistrySerializationTest, SerializeInterfaceConfiguration)
-{
-    ConfigWriter writer;
-
-    // Complete interface config example
-    std::vector<std::string> iface = {"interface", "GigabitEthernet", "0/0"};
-    writer.line(iface);
-
-    {
-        ConfigWriter::Scope iface_scope = writer.scope();
-
-        std::vector<std::string> desc = {"description", "WAN link to ISP"};
-        writer.line(desc);
-
-        std::vector<std::string> ip = {"ip", "address", formatValue(types::IPv4Address(203, 0, 113, 1)), formatValue(types::IPv4Address(255, 255, 255, 0))};
-        writer.line(ip);
-
-        std::vector<std::string> no_shut = {"no", "shutdown"};
-        writer.line(no_shut);
-    }
-
-    std::string result = writer.str();
-    EXPECT_NE(result.find("interface GigabitEthernet 0/0"), std::string::npos);
-    EXPECT_NE(result.find("description WAN link to ISP"), std::string::npos);
-    EXPECT_NE(result.find("203.0.113.1"), std::string::npos);
-}
-
-TEST_F(RegistrySerializationTest, SerializeWithDifferentIndentWidths)
-{
-    // Test with 2-space indent
-    {
-        ConfigWriter writer(2);
-        std::vector<std::string> line1 = {"router", "bgp", "65000"};
-        writer.line(line1);
-
-        {
-            ConfigWriter::Scope s = writer.scope();
-            std::vector<std::string> line2 = {"bgp", "router-id", "1.1.1.1"};
-            writer.line(line2);
-        }
-
-        std::string result = writer.str();
-        EXPECT_NE(result.find("  bgp router-id"), std::string::npos);
-    }
-
-    // Test with 4-space indent
-    {
-        ConfigWriter writer(4);
-        std::vector<std::string> line1 = {"router", "ospf", "1"};
-        writer.line(line1);
-
-        {
-            ConfigWriter::Scope s = writer.scope();
-            std::vector<std::string> line2 = {"router-id", "2.2.2.2"};
-            writer.line(line2);
-        }
-
-        std::string result = writer.str();
-        EXPECT_NE(result.find("    router-id"), std::string::npos);
-    }
-}
-
-TEST_F(RegistrySerializationTest, SerializeEmptyRegistry)
-{
-    ConfigWriter writer;
-    // No fields to serialize
     EXPECT_EQ(writer.str(), "");
 }
 
-TEST_F(RegistrySerializationTest, SerializeAllFieldTypes)
+TEST(Internal_ConfigSerializerTest, EnumChangeNodePrintsBareKeyword)
 {
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "area", "description": "",
+          "subcommands": [
+            { "name": "<0-4294967295>", "description": "",
+              "subcommands": [
+                { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
+                  "enum": "AreaType::STUB",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] },
+                { "name": "normal", "description": "", "config": "OspfArea::AREA_TYPE",
+                  "enum": "AreaType::NORMAL",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] }
+              ] }
+          ] }
+    ])");
+
+    config::OspfAreaRegistry area;
+    area.get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+
     ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
 
-    // Simulate a registry with all field types
-    writer.line("router ospf 1");
-    {
-        ConfigWriter::Scope s = writer.scope();
-
-        // Bool field
-        writer.line("no shutdown");
-
-        // Uint32 field
-        writer.line("default-cost 100");
-
-        // String field
-        writer.line("description Core OSPF Process");
-
-        // IPv4Address field
-        writer.line("router-id 192.168.255.1");
-
-        // IPv4Prefix field
-        writer.line("summary-address 10.0.0.0 255.255.255.0");
-
-        // Nested owned-list (area)
-        writer.line("area 0");
-        {
-            ConfigWriter::Scope area_scope = writer.scope();
-            writer.line("range 10.0.0.0 255.255.255.0");
-        }
-    }
-
-    std::string result = writer.str();
-    EXPECT_GT(result.size(), 50);
-    EXPECT_NE(result.find("router ospf"), std::string::npos);
-    EXPECT_NE(result.find("shutdown"), std::string::npos);
-    EXPECT_NE(result.find("192.168.255.1"), std::string::npos);
+    // Only "stub" prints -- the leaf keyword already names the value, so no
+    // trailing value token follows it the way a plain scalar's would.
+    EXPECT_EQ(writer.str(), "area stub\n");
 }
 
-TEST_F(RegistrySerializationTest, SerializeComplexHierarchy)
+// ============================================================================
+// ConfigSerializer -- bitmap fields
+// ============================================================================
+
+TEST(Internal_ConfigSerializerTest, BitMapPrintsEverySetMemberOnOneLine)
 {
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "stub", "description": "", "config": "Eigrp::STUB",
+          "properties": ["recursive"],
+          "subcommands": [
+            { "name": "connected", "description": "", "config": "Eigrp::STUB",
+              "enum": "Stub::CONNECTED",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] },
+            { "name": "summary", "description": "", "config": "Eigrp::STUB",
+              "enum": "Stub::SUMMARY",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] }
+    ])");
+
+    config::EigrpRegistry reg;
+    types::EnumBitMap<config::eigrp::Stub> bits;
+    bits.set(config::eigrp::Stub::CONNECTED);
+    bits.set(config::eigrp::Stub::SUMMARY);
+    reg.get<config::Eigrp::STUB>().set(bits);
+
     ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Eigrp>(reg);
 
-    // Multi-level hierarchy
-    writer.line("router bgp 65000");
-    {
-        ConfigWriter::Scope bgp = writer.scope();
-        writer.line("bgp router-id 1.1.1.1");
-
-        // VRF (owned-list)
-        writer.line("address-family ipv4 vrf CUSTOMER1");
-        {
-            ConfigWriter::Scope vrf = writer.scope();
-            writer.line("network 10.0.0.0 255.0.0.0");
-            writer.line("redistribute ospf 1");
-
-            // Neighbor under VRF
-            writer.line("neighbor 192.168.1.1");
-            {
-                ConfigWriter::Scope neighbor = writer.scope();
-                writer.line("remote-as 65001");
-                writer.line("route-map IN in");
-            }
-        }
-
-        // Another VRF
-        writer.line("address-family ipv4 vrf CUSTOMER2");
-        {
-            ConfigWriter::Scope vrf2 = writer.scope();
-            writer.line("network 172.16.0.0 255.255.0.0");
-        }
-    }
-
-    std::string result = writer.str();
-    size_t bgp_pos = result.find("router bgp 65000");
-    size_t vrf1_pos = result.find("CUSTOMER1");
-    size_t vrf2_pos = result.find("CUSTOMER2");
-
-    EXPECT_NE(bgp_pos, std::string::npos);
-    EXPECT_NE(vrf1_pos, std::string::npos);
-    EXPECT_NE(vrf2_pos, std::string::npos);
-    EXPECT_LT(bgp_pos, vrf1_pos);
-    EXPECT_LT(vrf1_pos, vrf2_pos);
+    // Enum declaration order is CONNECTED, RECEIVE_ONLY, REDISTRIBUTED,
+    // STATIC, SUMMARY -- the bitmap walk visits in that order, so CONNECTED's
+    // node supplies the shared "stub" keyword and SUMMARY appends its own leaf.
+    EXPECT_EQ(writer.str(), "stub connected summary\n");
 }
-#endif
+
+TEST(Internal_ConfigSerializerTest, BitMapSingleMemberPrintsOneLine)
+{
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "stub", "description": "", "config": "Eigrp::STUB",
+          "properties": ["recursive"],
+          "subcommands": [
+            { "name": "receive-only", "description": "", "config": "Eigrp::STUB",
+              "enum": "Stub::RECEIVE_ONLY",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] }
+    ])");
+
+    config::EigrpRegistry reg;
+    types::EnumBitMap<config::eigrp::Stub> bits;
+    bits.set(config::eigrp::Stub::RECEIVE_ONLY);
+    reg.get<config::Eigrp::STUB>().set(bits);
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Eigrp>(reg);
+
+    EXPECT_EQ(writer.str(), "stub receive-only\n");
+}
+
+// ============================================================================
+// ConfigSerializer -- tuple-list fields (OSPF area range)
+// ============================================================================
+
+constexpr const char* AREA_RANGE_GRAMMAR = R"([
+    { "name": "range", "description": "",
+      "subcommands": [
+        { "name": "A.B.C.D/nn", "description": "", "config": "OspfArea::RANGE::prefix",
+          "subcommands": [
+            { "name": "<cr>", "description": "" },
+            { "name": "not-advertise", "description": "", "config": "OspfArea::RANGE::notAdvertise",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] },
+            { "name": "cost", "description": "",
+              "subcommands": [
+                { "name": "<0-16777215>", "description": "", "config": "OspfArea::RANGE::cost",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] }
+              ] }
+          ] }
+      ] }
+])";
+
+TEST(Internal_ConfigSerializerTest, TupleListPrintsOneLinePerEntry)
+{
+    auto [tree, index] = buildIndexed(AREA_RANGE_GRAMMAR);
+
+    config::OspfAreaRegistry area;
+    area.get<config::OspfArea::RANGE>().add(
+        config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::nullopt});
+    area.get<config::OspfArea::RANGE>().add(
+        config::OspfAreaRange{types::IPv4Prefix(0xC0A80000, 16), true, std::optional<uint32_t>{100}});
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
+
+    const std::string out = writer.str();
+    EXPECT_NE(out.find("range 10.0.0.0/8\n"), std::string::npos);
+    EXPECT_NE(out.find("range 192.168.0.0/16 not-advertise cost 100\n"), std::string::npos);
+}
+
+TEST(Internal_ConfigSerializerTest, TupleListOmitsUnsetOptionalMember)
+{
+    auto [tree, index] = buildIndexed(AREA_RANGE_GRAMMAR);
+
+    config::OspfAreaRegistry area;
+    area.get<config::OspfArea::RANGE>().add(
+        config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::nullopt});
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
+
+    EXPECT_EQ(writer.str(), "range 10.0.0.0/8\n");
+}
+
+TEST(Internal_ConfigSerializerTest, TupleListOmitsFalseBoolMember)
+{
+    auto [tree, index] = buildIndexed(AREA_RANGE_GRAMMAR);
+
+    config::OspfAreaRegistry area;
+    area.get<config::OspfArea::RANGE>().add(
+        config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::optional<uint32_t>{50}});
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
+
+    EXPECT_EQ(writer.str(), "range 10.0.0.0/8 cost 50\n");
+}
+
+TEST(Internal_ConfigSerializerTest, TupleListEmptyListPrintsNothing)
+{
+    auto [tree, index] = buildIndexed(AREA_RANGE_GRAMMAR);
+
+    config::OspfAreaRegistry area;
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::OspfArea>(area);
+
+    EXPECT_EQ(writer.str(), "");
+}
+
+// ============================================================================
+// ConfigSerializer -- scalar field storing a tuple schema (OspfQueueDepth)
+// ============================================================================
+
+constexpr const char* QUEUE_DEPTH_GRAMMAR = R"([
+    { "name": "hello-queue-depth", "description": "",
+      "subcommands": [
+        { "name": "unlimited", "description": "", "config": "Ospf::HELLO_QUEUE_DEPTH::unlimited",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] },
+        { "name": "<1-4294967295>", "description": "", "config": "Ospf::HELLO_QUEUE_DEPTH::depth",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] }
+      ] }
+])";
+
+TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaPrintsMembersOnOneLine)
+{
+    auto [tree, index] = buildIndexed(QUEUE_DEPTH_GRAMMAR);
+
+    config::OspfRegistry reg;
+    reg.get<config::Ospf::HELLO_QUEUE_DEPTH>().set(config::OspfQueueDepth{false, 500});
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    EXPECT_EQ(writer.str(), "hello-queue-depth 500\n");
+}
+
+TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaBoolMemberPrintsAlongsideValueMember)
+{
+    auto [tree, index] = buildIndexed(QUEUE_DEPTH_GRAMMAR);
+
+    config::OspfRegistry reg;
+    reg.get<config::Ospf::HELLO_QUEUE_DEPTH>().set(config::OspfQueueDepth{true, 0});
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    // unlimited (bool, true) and depth (plain uint32_t, no "unset" state of
+    // its own) both print on the tuple's one line -- unlike an optional or
+    // bool member, a plain integer member has no absent value to omit, so it
+    // prints even at 0. depth's own path is fully consumed as the line's
+    // shared "hello-queue-depth" prefix (it carries no keyword of its own),
+    // so only its bare value follows.
+    EXPECT_EQ(writer.str(), "hello-queue-depth unlimited 0\n");
+}
+
+TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaNotOverriddenPrintsNothing)
+{
+    auto [tree, index] = buildIndexed(QUEUE_DEPTH_GRAMMAR);
+
+    config::OspfRegistry reg;
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    EXPECT_EQ(writer.str(), "");
+}
+
+// ============================================================================
+// ConfigSerializer -- owned-list fields (areas, nested scopes)
+// ============================================================================
+
+constexpr const char* OSPF_PROCESS_GRAMMAR = R"([
+    { "name": "router-id", "description": "",
+      "subcommands": [
+        { "name": "<1-4294967295>", "description": "", "config": "Ospf::ROUTER_ID",
+          "subcommands": [ { "name": "<cr>", "description": "" } ] }
+      ] },
+    { "name": "area", "description": "",
+      "subcommands": [
+        { "name": "<0-4294967295>", "description": "", "config": "Ospf::AREA_CONFIGS",
+          "subcommands": [
+            { "name": "<cr>", "description": "" },
+            { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
+              "enum": "AreaType::STUB",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] }
+      ] }
+])";
+
+TEST(Internal_CommandPathIndexTest, HasOwnModeTrueForModeDeclaringRegistry)
+{
+    CommandTree tree = buildModes({
+        R"({ "prompt": "(config-router)#", "registry": "Ospf", "commands": [
+              { "name": "hello", "description": "", "subcommands": [ { "name": "<cr>", "description": "" } ] }
+        ] })"
+    });
+    CommandPathIndex index(tree);
+
+    EXPECT_TRUE(index.hasOwnMode(config::registryIdV<config::Ospf>));
+    EXPECT_FALSE(index.hasOwnMode(config::registryIdV<config::OspfArea>));
+}
+
+TEST(Internal_CommandPathIndexTest, HasOwnModeFalseWhenNoModeDeclaresIt)
+{
+    CommandTree tree = buildModes({
+        R"({ "prompt": "(config-router)#", "commands": [
+              { "name": "hello", "description": "", "subcommands": [ { "name": "<cr>", "description": "" } ] }
+        ] })"
+    });
+    CommandPathIndex index(tree);
+
+    EXPECT_FALSE(index.hasOwnMode(config::registryIdV<config::Ospf>));
+    EXPECT_FALSE(index.hasOwnMode(config::registryIdV<config::OspfArea>));
+}
+
+TEST(Internal_ConfigSerializerTest, OwnedListWithNoOwnModePrintsFlatRestatingKey)
+{
+    // OspfArea is real production shape: every "area <N> ..." command is one
+    // full line typed at the router-ospf prompt (see Ospf.json), never a
+    // separate mode -- so this must print flat, restating "area 1" on every
+    // line, the way real Cisco config actually reads. An indented "area
+    // stub" under a bare "area 1" header is not valid input for this grammar.
+    auto [tree, index] = buildIndexed(OSPF_PROCESS_GRAMMAR);
+
+    config::OspfRegistry reg;
+    reg.get<config::Ospf::ROUTER_ID>().set(16843009u); // 1.1.1.1 packed as a plain uint32_t
+    auto* area1 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
+    area1->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    // Field order follows OspfRegistry's own declared field order (the
+    // registry's visit(i, ...) walk), not the order fields happen to appear
+    // in this test's grammar -- AREA_CONFIGS is declared ahead of ROUTER_ID.
+    EXPECT_EQ(writer.str(), "area 1 stub\nrouter-id 16843009\n");
+}
+
+TEST(Internal_ConfigSerializerTest, OwnedListWithNoOwnModePrintsEveryChildOnItsOwnLine)
+{
+    auto [tree, index] = buildIndexed(OSPF_PROCESS_GRAMMAR);
+
+    config::OspfRegistry reg;
+    auto* area0 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(0);
+    area0->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1); // left at defaults: contributes no line at all
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    // Area 1 has nothing overridden, and flat printing has no header line to
+    // fall back on the way nested printing's "area 1\n" would -- an
+    // all-default child key contributes nothing whatsoever.
+    EXPECT_EQ(writer.str(), "area 0 stub\n");
+}
+
+TEST(Internal_ConfigSerializerTest, OwnedListWithOwnModeStillPrintsNestedScope)
+{
+    // The general case: a registry that genuinely has its own grammar mode
+    // (a real CLI sub-mode, e.g. BGP's neighbor sub-mode) keeps the original
+    // header-plus-indent shape. Built from two synthetic modes directly
+    // (rather than OSPF_PROCESS_GRAMMAR's single-mode helper) so OspfArea
+    // has a mode of its own for this tree, proving the branch is a real
+    // decision and not just "flat because nothing ever has a mode".
+    CommandTree tree = buildModes({
+        R"({ "prompt": "(config-router)#", "registry": "Ospf", "commands": [
+              { "name": "area", "description": "", "subcommands": [
+                { "name": "<0-4294967295>", "description": "", "config": "Ospf::AREA_CONFIGS",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] }
+              ] }
+        ] })",
+        R"({ "prompt": "(config-router-area)#", "registry": "OspfArea", "commands": [
+              { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
+                "enum": "AreaType::STUB",
+                "subcommands": [ { "name": "<cr>", "description": "" } ] }
+        ] })"
+    });
+    auto [ownedTree, index] = indexTree(std::move(tree));
+
+    config::OspfRegistry reg;
+    auto* area1 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
+    area1->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    EXPECT_EQ(writer.str(), "area 1\n stub\n");
+}
+
+TEST(Internal_ConfigSerializerTest, OwnedListEmptyPrintsNothing)
+{
+    auto [tree, index] = buildIndexed(OSPF_PROCESS_GRAMMAR);
+
+    config::OspfRegistry reg;
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    EXPECT_EQ(writer.str(), "");
+}
+
+// ============================================================================
+// ConfigSerializer -- plain-value list fields (not tuple-schema elements)
+// ============================================================================
+
+TEST(Internal_ConfigSerializerTest, PlainValueListPrintsOneLinePerElement)
+{
+    // Regression: the grammar spells an interface as a type keyword plus a
+    // number, matching Variables.json's real "interface" definition
+    // ("GigabitEthernet" then "<Type>", both binding the field) -- but
+    // formatValue(InterfaceKey) already reconstructs both tokens on its own.
+    // Without CommandPath.hpp excluding a recognized interface-type keyword
+    // the same way it excludes a placeholder, this printed the type name
+    // twice: "passive-interface GigabitEthernet GigabitEthernet 0".
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "passive-interface", "description": "",
+          "subcommands": [
+            { "name": "GigabitEthernet", "description": "", "config": "Ospf::PASSIVE_INTERFACES",
+              "subcommands": [
+                { "name": "<0>", "description": "", "config": "Ospf::PASSIVE_INTERFACES",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] }
+              ] }
+          ] }
+    ])");
+
+    config::OspfRegistry reg;
+    reg.get<config::Ospf::PASSIVE_INTERFACES>().add(
+        interface::InterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, 0.0f));
+    reg.get<config::Ospf::PASSIVE_INTERFACES>().add(
+        interface::InterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, 1.0f));
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    const std::string out = writer.str();
+    EXPECT_NE(out.find("passive-interface GigabitEthernet 0\n"), std::string::npos);
+    EXPECT_NE(out.find("passive-interface GigabitEthernet 1\n"), std::string::npos);
+}
+
+// ============================================================================
+// ConfigSerializer -- full multi-field integration
+// ============================================================================
+
+TEST(Internal_ConfigSerializerTest, FullOspfProcessRoundTripsToExpectedText)
+{
+    auto [tree, index] = buildIndexed(R"([
+        { "name": "router-id", "description": "",
+          "subcommands": [
+            { "name": "<1-4294967295>", "description": "", "config": "Ospf::ROUTER_ID",
+              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+          ] },
+        { "name": "area", "description": "",
+          "subcommands": [
+            { "name": "<0-4294967295>", "description": "", "config": "Ospf::AREA_CONFIGS",
+              "subcommands": [
+                { "name": "<cr>", "description": "" },
+                { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
+                  "enum": "AreaType::STUB",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] },
+                { "name": "range", "description": "",
+                  "subcommands": [
+                    { "name": "A.B.C.D/nn", "description": "", "config": "OspfArea::RANGE::prefix",
+                      "subcommands": [
+                        { "name": "<cr>", "description": "" },
+                        { "name": "cost", "description": "",
+                          "subcommands": [
+                            { "name": "<0-16777215>", "description": "", "config": "OspfArea::RANGE::cost",
+                              "subcommands": [ { "name": "<cr>", "description": "" } ] }
+                          ] }
+                      ] }
+                  ] }
+              ] }
+          ] }
+    ])");
+
+    config::OspfRegistry reg;
+    reg.get<config::Ospf::ROUTER_ID>().set(33686018u); // 2.2.2.2 packed as a plain uint32_t
+
+    auto* area1 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
+    area1->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    area1->get<config::OspfArea::RANGE>().add(
+        config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::optional<uint32_t>{10}});
+
+    ConfigWriter writer;
+    ConfigSerializer ser(index, writer);
+    ser.serialize<config::Ospf>(reg);
+
+    // OspfArea has no mode of its own in this grammar (matching real
+    // production Ospf.json), so each area command is flat and restates
+    // "area 1" -- real Cisco config, not an indented sub-mode block. Field
+    // order (area before router-id) follows OspfRegistry's own declared
+    // field order, not the grammar's.
+    EXPECT_EQ(writer.str(),
+        "area 1 stub\n"
+        "area 1 range 10.0.0.0/8 cost 10\n"
+        "router-id 33686018\n");
+}
