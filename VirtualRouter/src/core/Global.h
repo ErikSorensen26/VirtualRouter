@@ -54,7 +54,21 @@ namespace core
 class VirtualRouter;
 
 /**
- * TODO add doxy comment
+ * @struct GlobalProperties
+ * @brief Property object holding global properties.
+ * @ingroup Core
+ *
+ * This property object is used for setting specific options for @ref Global
+ * to use during its lifetime, it holds options like core pools, queue policies 
+ * that should probably be set somewhere else, the file system, command tree,
+ * and a couple of other options that can be played with.
+ *
+ * You can do fun things like using a derived class that always points to only
+ * one file, or adding your own pre-configuration for the global registry. This
+ * mostly gives flexability for testing.
+ *
+ * @note If you don't provide a command tree, the user interface will be disabled,
+ * you could probably still use the API if I set that up correctly. 
  */
 struct GlobalProperties
 {
@@ -66,6 +80,7 @@ struct GlobalProperties
     cli::FileSystem& fileSystem;
     cli::StartupFiles stfs;
 
+    // Configs
     cli::tree::CommandTree* tree = nullptr;
     config::GlobalRegistry* registry = nullptr;
 
@@ -78,10 +93,10 @@ struct GlobalProperties
     qos::egress::CpuPolicy txQueuePolicy = qos::egress::CpuPolicy::EqualShare;
     qos::ingress::CpuPolicy rxQueuePolicy = qos::ingress::CpuPolicy::EqualShare;
 
-    bool txQdiscBypass = false;
-    bool enableRouting = false;
-    bool enableDummies = false;
-    bool test = false;
+    bool txQdiscBypass = false;  ///< Whether or not qdisk is bypassed in the kernel, you wont see packets in wireshark if this is disabled.
+    bool enableRouting = false;  ///< Whether routing is enabled, this is mostly for testing purposes.
+    bool enableDummies = false;  ///< Whether or not dummy interfaces can dynamically be created.
+    bool test = false;           ///< I guess this means I'm running tests, so don't worry about it.
 };
 
 /**
@@ -89,18 +104,18 @@ struct GlobalProperties
  * @brief Central control-plane and process-wide manager for all router subsystems.
  * @ingroup CORE
  *
- * The Global class acts as the top-level orchestration object for the entire virtual
- * router system. It owns and manages all global services that must be accessible from
- * any subsystem, including:
+ * This global class is the central routing engine for the system. It owns and manages
+ * global services that must be accessible from other subsystems, including:
  *
  * - Global configuration state (AAA, IPv6 routing, NSF parameters, ARP/NDP settings)
  * - interface::Interface lifecycle management (creation, deletion, lookup)
  * - Virtual routing instances (VRFs)
  * - DHCPv4 / DHCPv6 server instances
- * - Global thread pool and timing subsystem
- * - CLI engine entry point
+ * - Thread pools and timing subsystem
+ * - CLI engine (if you didn't forget the command tree)
  * - Hardware TX/RX queue managers
  * - Authentication key-chain infrastructure
+ * - A single global BGP instance.
  *
  * ## Design Role
  * Global serves as the “system controller” of the router, analogous to the process-level
@@ -372,7 +387,7 @@ public:
 
     core::ThreadPool threadPool;       ///< Global thread pool for off-loading.
     core::TimeManager timeManager;     ///< Global time manager for time keeping.
-    ControlScheduler scheduler;  ///< Global control plane execution engine.
+    ControlScheduler scheduler;        ///< Global control plane execution engine.
 
     // AUTHENTICATION
 

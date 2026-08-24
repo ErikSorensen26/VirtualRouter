@@ -21,6 +21,7 @@
 namespace processing { class PacketBuilder; }
 namespace types { struct IPAddress; }
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 namespace routing::ospf
 {
 class UnicastPacket;
@@ -60,6 +61,7 @@ class NeighborTable;
 class PacketDispatcher
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
     /**
      * @brief Constructs the dispatcher and binds it to an interface.

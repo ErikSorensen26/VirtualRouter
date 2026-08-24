@@ -31,7 +31,7 @@ namespace {
 // Change kTestIface to run on a different interface.
 // "dummy0" measures pure software TX throughput (NIC drops frames instantly).
 // "lo"     measures TX + loopback RX processing (slower).
-static constexpr const char* kTestIface   = "lo";
+static constexpr const char* kTestIface   = "test0";
 static constexpr int         kDurationSec = 10;
 static constexpr uint32_t    kFrameSize   = 512;
 
@@ -99,6 +99,7 @@ TEST_F(EgressTest, TxBenchmark)
     core::GlobalProperties props(fs);
     props.enableDummies = true;
     props.enableRouting = false;
+    props.txQdiscBypass = true;
     props.threadPoolCapacity = (1 << 8);
 
     core::Global global(props);

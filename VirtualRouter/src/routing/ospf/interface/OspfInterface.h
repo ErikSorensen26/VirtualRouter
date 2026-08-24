@@ -69,6 +69,7 @@ struct DrCandidate
 class OspfInterface : public OspfInterfaceBase
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
 
     /**
@@ -284,6 +285,7 @@ private:
     private:
         friend class OspfInterface;
         friend class ::Internal_OspfTest;
+        friend class ::OspfBenchmarkTest;
 
         std::atomic<uint16_t> cost;            ///< Current interface cost in OSPF metric units.
 

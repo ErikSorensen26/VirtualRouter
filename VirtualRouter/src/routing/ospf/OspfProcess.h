@@ -122,6 +122,7 @@ struct Ospfv3InterfaceInstance
 class OspfProcess
 {
     friend ::Internal_OspfTest;
+    friend ::OspfBenchmarkTest;
 public:
 
     /**

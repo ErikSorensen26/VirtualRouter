@@ -9,6 +9,7 @@
 #include <cstdint>
 
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
 namespace routing::ospf
 {
@@ -35,6 +36,7 @@ class OriginatorContext;
 class OpaqueOriginatorV2
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
     /**
      * @brief Constructs the opaque originator bound to its owning area's origination context.

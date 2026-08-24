@@ -9,6 +9,7 @@
 #include <cstdint>
 
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
 namespace routing::ospf
 {
@@ -34,6 +35,7 @@ enum class GraceRestartReason : uint8_t;
 class GracefulRestartManager
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
     explicit GracefulRestartManager(OspfInterfaceBase& iface);
 

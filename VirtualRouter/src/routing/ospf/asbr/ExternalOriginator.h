@@ -10,6 +10,7 @@
 #include "ospf/database/LsdbTypes.hpp"
 
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
 namespace routing::ospf
 {
@@ -62,6 +63,7 @@ struct ExternalOriginateContext
 class ExternalOriginator
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
     /**
      * @brief Constructs the ASBR originator bound to its owning process.

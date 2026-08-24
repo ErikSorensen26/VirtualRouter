@@ -10,6 +10,7 @@
 
 namespace config { struct OspfAreaRegistry; struct OspfRegistry; struct OspfInterfaceBaseBaseRegistry; }
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
 namespace routing::ospf
 {
@@ -62,6 +63,7 @@ class Neighbor;
 class IntraOriginator
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 
     friend class OriginatorContext;
 public:

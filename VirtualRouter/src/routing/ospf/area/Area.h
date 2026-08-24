@@ -25,6 +25,7 @@
 namespace config::ospf { enum class AreaType : uint8_t; }
 namespace config { struct OspfInterfaceBaseRegistry; }
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
 namespace routing::ospf
 {
@@ -150,6 +151,7 @@ CalcResults runLsaCalculations(const LsaHeader& hdr, const LsaKey& key, const Ls
 class Area
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
 
     /**
@@ -504,6 +506,7 @@ private:
     private:
         friend class Area;
         friend class ::Internal_OspfTest;
+        friend class ::OspfBenchmarkTest;
 
         Private(Area& area);
 

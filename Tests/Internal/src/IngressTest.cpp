@@ -30,7 +30,7 @@
 
 namespace {
 
-static constexpr const char* kTestIface   = "lo";
+static constexpr const char* kTestIface   = "test0";
 static constexpr int         kDurationSec = 10;
 static constexpr uint32_t    kFrameSize   = 512;
 

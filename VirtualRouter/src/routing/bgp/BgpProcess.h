@@ -16,6 +16,7 @@
 namespace core { class Global; }
 
 class Internal_BgpTest;
+class BenchmarkBgpTest;
 
 namespace routing::bgp
 {
@@ -99,6 +100,7 @@ private:
     friend class BgpScope;
     friend class PeerTemplateTable;
     friend class ::Internal_BgpTest;
+    friend class ::BenchmarkBgpTest;
     friend class BgpRx; // resolves findAddressFamily() while dispatching inbound UPDATEs
 
     AttributeManager attrMgr;     ///< Flyweight store for path attributes shared across all sessions.

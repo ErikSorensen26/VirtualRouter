@@ -83,6 +83,7 @@ struct LsaHeader;
 class OspfInterfaceBase
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
 
     /**
@@ -486,6 +487,7 @@ private:
     private:
         friend class OspfInterfaceBase;
         friend class ::Internal_OspfTest;
+        friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 
         std::chrono::seconds helloTime;        ///< Configured Hello interval.
         std::chrono::seconds deadTime;         ///< Configured Dead interval (must be > helloTime).

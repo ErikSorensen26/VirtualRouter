@@ -43,6 +43,8 @@
 #include <ospf/topology/RoutingTable.h>
 #include <ByteUtils.hpp>
 #include <security/Encryption.hpp>
+#include <security/Checksums.h>
+#include <packet/headers/IpHeaders.hpp>
 #include <VirtualRouter.h>
 #include <MockInterface.hpp>
 #include <MockFileSystem.hpp>
@@ -811,10 +813,18 @@ protected:
         packet::Ospfv2Header hdr;
         hdr.setBuffer(buf);
         hdr.setChecksum(0);
-        ChecksumFletcher check;
-        check.addBytes(buf, 12);
-        check.addBytes(buf + 14, packetLen - 14);
-        hdr.setChecksum(check.finalize());
+
+        uint32_t sum = 0;
+        auto addRange = [&sum](const uint8_t* p, size_t n) {
+            size_t i = 0;
+            for (; i + 1 < n; i += 2) sum += (static_cast<uint32_t>(p[i]) << 8) | p[i + 1];
+            if (i < n) sum += static_cast<uint32_t>(p[i]) << 8;
+        };
+        addRange(buf, 12);
+        addRange(buf + 14, 2);
+        addRange(buf + 24, packetLen - 24);
+        while (sum >> 16) sum = (sum & 0xFFFF) + (sum >> 16);
+        hdr.setChecksum(static_cast<uint16_t>(~sum));
     }
 
     uint16_t buildHelloV2(uint8_t* buf, uint32_t routerId, uint32_t areaId,
@@ -1035,15 +1045,18 @@ protected:
 
     // OSPFv3 packet helpers
 
+    // Placeholder at build time: OSPFv3's checksum needs the real IPv6
+    // source/destination (see deliverV3, which recomputes it once both are
+    // known -- unlike OSPFv2, the OSPFv3 checksum is computed over an IPv6
+    // pseudo-header per RFC 5340, not a plain header-only checksum, so it
+    // cannot be finalized until delivery time). Left as a no-op zero-write
+    // so build*V3 callers don't need to change; deliverV3 overwrites it.
     void finalizeOspfV3Checksum(uint8_t* buf, uint16_t packetLen)
     {
         packet::Ospfv3Header hdr;
         hdr.setBuffer(buf);
         hdr.setChecksum(0);
-        ChecksumFletcher check;
-        check.addBytes(buf, 12);
-        check.addBytes(buf + 14, packetLen - 14);
-        hdr.setChecksum(check.finalize());
+        (void)packetLen;
     }
 
     // Writes the OSPFv3 common header fields shared by all packet types.
@@ -1092,17 +1105,38 @@ protected:
 
     // Feeds a built OSPFv3 packet through the dispatcher's ingress path.
     void deliverV3(uint8_t* buf, const types::IPv6Address& sourceIp,
-                    bool multicast = true, OspfInterface* iface = nullptr)
+                    bool multicast = true, OspfInterface* iface = nullptr,
+                    const types::IPv6Address& destIp = types::IPv6Address{
+                        (static_cast<__uint128_t>(0xFF02000000000000ULL) << 64) | 0x0000000000000005ULL},
+                    bool computeChecksum = true)
     {
         packet::Ospfv3Header hdr;
         hdr.setBuffer(buf);
+        uint16_t packetLen = hdr.getPacketLen();
         hdr.trailing = std::span<uint8_t>(buf + packet::Ospfv3Header::fixedSize,
-                                           hdr.getPacketLen() - packet::Ospfv3Header::fixedSize);
+                                           packetLen - packet::Ospfv3Header::fixedSize);
         uint8_t srcBytes[16];
         utils::write<__uint128_t>(srcBytes, sourceIp.addr);
+
+        uint8_t ipHeader[40] = {0};
+        ipHeader[0] = 0x60; // version=6 in the top nibble
+        utils::write<__uint128_t>(ipHeader + 8, sourceIp.addr);
+        utils::write<__uint128_t>(ipHeader + 24, destIp.addr);
+
+        if (computeChecksum)
+        {
+            hdr.setChecksum(0);
+            uint8_t pseudoHeader[40];
+            std::memcpy(pseudoHeader, ipHeader + 8, 32); // source + destination
+            utils::write<uint32_t>(pseudoHeader + 32, static_cast<uint32_t>(packetLen));
+            std::memset(pseudoHeader + 36, 0, 3);
+            pseudoHeader[39] = IP_OSPF;
+            security::checksum::calculateChecksum(buf, packetLen, 12, 2, pseudoHeader, 40);
+        }
+
         OspfInterface* i = iface ? iface : ospfv3Interface;
         std::lock_guard lock(i->process.scheduler.getLock());
-        getDispatcherV3(i).handleIncoming(hdr, srcBytes, multicast);
+        getDispatcherV3(i).handleIncoming(hdr, srcBytes, multicast, ipHeader);
     }
 
     uint16_t buildDBDV3(uint8_t* buf, uint32_t routerId, uint32_t areaId,
@@ -8227,6 +8261,8 @@ TEST_F(Internal_OspfTest, Resync_ReceivedResyncBit_ReflooedsFullLsdbToNeighbor_W
     check.addBytes(lls + 2, 10); // 12-byte block minus the 2-byte checksum field
     utils::write<uint16_t>(lls, check.finalize());
 
+    finalizeOspfV2Checksum(testPacket, static_cast<uint16_t>(packetLen + 12));
+
     deliverV2(testPacket, types::IPv4Address{0xC0A80102}, false /* unicast */, nullptr, 12 /* LLS block size */);
     wait();
 
@@ -9292,13 +9328,14 @@ TEST_F(Internal_OspfTest, RxV3_Rejects_Packet_With_Bad_Checksum)
                   ospfv3Interface->interfaceId, helloInterval, static_cast<uint16_t>(deadInterval),
                   1, 0, 0, {});
 
-    // Corrupt the checksum field after finalizeOspfV3Checksum has run.
+    // Corrupt the checksum field
     packet::Ospfv3Header hdr;
     hdr.setBuffer(testPacket);
     hdr.setChecksum(hdr.getChecksum() ^ 0xFFFF);
 
     types::IPv6Address nbrIp6 = (static_cast<__uint128_t>(0xFE80000000000000) << 64) | 0x0000000000000002;
-    deliverV3(testPacket, nbrIp6);
+    types::IPv6Address defaultDest{(static_cast<__uint128_t>(0xFF02000000000000ULL) << 64) | 0x0000000000000005ULL};
+    deliverV3(testPacket, nbrIp6, true, nullptr, defaultDest, /*computeChecksum=*/false);
 
     // Packet was dropped before processHello could create a neighbor.
     EXPECT_EQ(getNeighbor(neighborRouterId, ospfv3Interface), nullptr);

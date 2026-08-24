@@ -50,6 +50,7 @@ class NeighborTable;
 class PacketDispatcherV3 : public PacketDispatcher
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
     /**
      * @brief Constructs the dispatcher and binds it to an OSPFv3 interface.
