@@ -9,8 +9,8 @@
 #include <cstdint>
 #include <unordered_map>
 
-#include "configs/RegistryReference.hpp"
-#include "configs/registry/router/EigrpInterfaceRegistry.h"
+#include "registry/config/ConfigReference.hpp"
+#include "registry/components/router/EigrpInterfaceRegistry.h"
 
 #include "interface/configs/InterfaceType.hpp"
 namespace interface { class Interface; }

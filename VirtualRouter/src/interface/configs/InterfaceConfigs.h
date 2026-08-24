@@ -22,9 +22,9 @@
 #include <Mac.hpp>
 #include <optional>
 
-#include "configs/registry/router/OspfInterfaceRegistry.h"
-#include "configs/registry/router/EigrpInterfaceRegistry.h"
-#include "configs/registry/interface/InterfaceRegistry.h"
+#include "registry/components/router/OspfInterfaceRegistry.h"
+#include "registry/components/router/EigrpInterfaceRegistry.h"
+#include "registry/components/interface/InterfaceRegistry.h"
 #include "InterfaceType.hpp"
 
 namespace core { class Global; class TimeManager; }

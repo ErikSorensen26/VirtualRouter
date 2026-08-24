@@ -22,7 +22,7 @@
 #include <VirtualRouter.h>
 
 #include "ScopeAccessor.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 #include "bgp/BgpTypes.hpp"
 #include "bgp/session/Session.h"
 #include "bgp/rib/RibTypes.hpp"

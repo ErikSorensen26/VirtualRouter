@@ -33,7 +33,7 @@
 #include "interface/InterfaceManager.h"
 #include "Topology.h"
 #include "RouteManager.h"
-#include "configs/registry/router/EigrpRegistry.h"
+#include "registry/components/router/EigrpRegistry.h"
 
 namespace core { class VirtualRouter; }
 namespace interface { enum class InterfaceType : uint8_t; }

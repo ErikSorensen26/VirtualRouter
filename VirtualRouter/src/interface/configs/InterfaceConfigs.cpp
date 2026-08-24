@@ -4,7 +4,7 @@
 
 #include <Global.h>
 #include <VirtualRouter.h>
-#include "configs/registry/global/GlobalRegistry.h"
+#include "registry/components/global/GlobalRegistry.h"
 #include <ControlScheduler.h>
 
 #include "InterfaceConfigs.h"

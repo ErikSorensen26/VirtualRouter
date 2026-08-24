@@ -24,7 +24,7 @@
 #include "hardware/PacketSlot.hpp"
 #include "qos/egress/TxDistributor.h"
 #include "cli/session/Configs.h"
-#include <configs/registry/global/GlobalRegistry.h>
+#include <registry/components/global/GlobalRegistry.h>
 
 namespace {
 

@@ -14,8 +14,8 @@
 #include <IPAddress.h>
 #include <Mac.hpp>
 #include <ControlScheduler.h>
-#include "configs/RegistryReference.hpp"
-#include "configs/registry/interface/ArpRegistry.h"
+#include "registry/config/ConfigReference.hpp"
+#include "registry/components/interface/ArpRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "routing/rib/Rib.hpp"
 

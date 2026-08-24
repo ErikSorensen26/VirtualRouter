@@ -5,13 +5,13 @@
 #include <mutex>
 
 #include "Global.h"
-#include "configs/registry/global/GlobalRegistry.h"
-#include "configs/registry/global/VrfRegistry.h"
-#include "configs/registry/interface/InterfaceRegistry.h"
+#include "registry/components/global/GlobalRegistry.h"
+#include "registry/components/global/VrfRegistry.h"
+#include "registry/components/interface/InterfaceRegistry.h"
 #include "VirtualRouter.h"
 #include "interface/Interface.h"
 #include "hardware/HardwareManager.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 #include "bgp/BgpProcess.h"
 
 namespace core

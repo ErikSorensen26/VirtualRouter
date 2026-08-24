@@ -36,7 +36,7 @@ class Internal_GeneratedCommandTest;
 #include <cli/tree/nodes/Command.h>
 #include <cli/tree/nodes/ModeEntry.h>
 #include <core/Global.h>
-#include <configs/RegistryTable.hpp>
+#include <registry/RegistryTable.hpp>
 
 #include <algorithm>
 #include <charconv>

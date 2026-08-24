@@ -14,7 +14,7 @@
 #include <IPAddress.h>
 #include <interface/configs/InterfaceType.hpp>
 
-#include "configs/registry/global/GlobalRegistry.h"
+#include "registry/components/global/GlobalRegistry.h"
 #include "bgp/BgpProcess.h"
 #include "bgp/BgpScope.h"
 #include "bgp/af/ScopeAccessor.h"
@@ -40,7 +40,7 @@
 #include "bgp/af/Nlri.hpp"
 #include "packet/headers/BgpHeader.hpp"
 #include "packet/headers/embedded/bgp/BgpOpenHeader.hpp"
-#include "configs/registry/router/BgpRegistry.h"
+#include "registry/components/router/BgpRegistry.h"
 #include "tcp/Tcp.h"
 #include "tcp/Connection.h"
 #include "tcp/rx/RxConsumer.h"

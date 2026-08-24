@@ -12,7 +12,7 @@
 #ifndef PACKET_DISPATCHER_H
 #define PACKET_DISPATCHER_H
 
-#include "configs/registry/router/OspfInterfaceRegistry.h"
+#include "registry/components/router/OspfInterfaceRegistry.h"
 #include "ospf/database/LsdbTypes.hpp"
 #include "ospf/neighbor/RetransmissionList.h"
 #include "ospf/interface/OspfInterfaceBase.h"

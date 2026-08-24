@@ -26,7 +26,7 @@
 #include <VirtualRouter.h>
 #include <MockInterface.hpp>
 #include <MockFileSystem.hpp>
-#include <configs/FieldAccessor.hpp>
+#include <registry/FieldAccessor.hpp>
 #include <types/IPAddress.h>
 #include <mutex>
 #include <condition_variable>

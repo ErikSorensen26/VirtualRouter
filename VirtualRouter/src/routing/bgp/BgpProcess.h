@@ -7,7 +7,7 @@
 #ifndef BGP_PROCESS_H
 #define BGP_PROCESS_H
 
-#include "configs/registry/router/BgpRegistry.h"
+#include "registry/components/router/BgpRegistry.h"
 #include "BgpTypes.hpp"
 #include "af/DirtyState.hpp"
 #include "attributes/AttributeManager.hpp"

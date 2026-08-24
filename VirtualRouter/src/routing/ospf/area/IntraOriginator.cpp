@@ -4,14 +4,14 @@
 #include <VirtualRouter.h>
 #include "IntraOriginator.h"
 #include "Area.h"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/components/router/OspfRegistry.h"
 #include "interface/Interface.h"
 #include "ospf/OspfProcess.h"
 #include "ospf/interface/OspfInterfaceBase.h"
 #include "ospf/neighbor/Neighbor.h"
 #include "interface/Interface.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/components/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

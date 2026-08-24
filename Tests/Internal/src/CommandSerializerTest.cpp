@@ -12,12 +12,12 @@
 
 #include <cli/tree/CommandTree.h>
 #include <cli/tree/nodes/Command.h>
-#include <configs/registry/router/EigrpRegistry.h>
-#include <configs/registry/router/OspfRegistry.h>
-#include <configs/serializer/CommandPath.hpp>
-#include <configs/serializer/ConfigSerializer.hpp>
-#include <configs/serializer/ConfigWriter.hpp>
-#include <configs/serializer/ValueFormat.hpp>
+#include <registry/components/router/EigrpRegistry.h>
+#include <registry/components/router/OspfRegistry.h>
+#include <registry/serializer/CommandPath.hpp>
+#include <registry/serializer/ConfigSerializer.hpp>
+#include <registry/serializer/ConfigWriter.hpp>
+#include <registry/serializer/ValueFormat.hpp>
 
 using namespace cli;
 using namespace cli::tree;

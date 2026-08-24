@@ -53,7 +53,7 @@
 #include <condition_variable>
 #include <infrastructure/Arp.h>
 #include <infrastructure/Ndp.h>
-#include <configs/FieldAccessor.hpp>
+#include <registry/FieldAccessor.hpp>
 #include <types/IPAddress.h>
 
 using namespace routing::ospf;

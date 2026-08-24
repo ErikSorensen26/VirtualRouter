@@ -10,13 +10,13 @@
 #include <MockFileSystem.hpp>
 #include <interface/Interface.h>
 #include <Global.h>
-#include <configs/registry/global/GlobalRegistry.h>
+#include <registry/components/global/GlobalRegistry.h>
 #include <processing/PacketBuilder.hpp>
 #include <packet/headers/ArpHeader.hpp>
 #include <packet/headers/EthernetHeader.hpp>
 #include <packet/PacketStructure.h>
 #include <packet/HeaderHelpers.hpp>
-#include <configs/FieldAccessor.hpp>
+#include <registry/FieldAccessor.hpp>
 
 using namespace utils;
 using namespace packet;

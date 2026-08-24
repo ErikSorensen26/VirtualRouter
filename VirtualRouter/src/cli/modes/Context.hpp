@@ -17,7 +17,7 @@
 #ifndef CONTEXT_HPP
 #define CONTEXT_HPP
 
-#include "configs/SubRegistry.hpp"
+#include "registry/config/ConfigRegistry.hpp"
 namespace cli { struct CliModeParserFlag {}; }
 
 /// @brief Entry type tag: plain @ref Command descriptor.

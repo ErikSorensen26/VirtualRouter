@@ -14,7 +14,7 @@
 #include <mutex>
 #include <unordered_map>
 #include <EventManager.hpp>
-#include "configs/InterfaceType.hpp"
+#include "interface/configs/InterfaceType.hpp"
 
 namespace types { struct IPPrefix; }
 

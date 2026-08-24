@@ -12,7 +12,7 @@ class Internal_CliTest;
 #include <cli/session/Configs.h>
 #include <cli/modes/Mode.hpp>
 #include <core/Global.h>
-#include <configs/registry/global/GlobalRegistry.h>
+#include <registry/components/global/GlobalRegistry.h>
 
 using cli::CliEngine;
 using cli::CliSession;

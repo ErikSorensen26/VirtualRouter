@@ -2,14 +2,14 @@
 
 #include <gtest/gtest.h>
 
-#include "configs/EnumSchema.hpp"
-#include "configs/RegistryTable.hpp"
-#include "configs/TupleSchema.hpp"
-#include "configs/registry/global/VrfRegistry.h"
-#include "configs/registry/policy/RouteMapRegistry.h"
-#include "configs/registry/router/BgpRegistry.h"
-#include "configs/registry/router/EigrpRegistry.h"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/EnumSchema.hpp"
+#include "registry/RegistryTable.hpp"
+#include "registry/TupleSchema.hpp"
+#include "registry/components/global/VrfRegistry.h"
+#include "registry/components/policy/RouteMapRegistry.h"
+#include "registry/components/router/BgpRegistry.h"
+#include "registry/components/router/EigrpRegistry.h"
+#include "registry/components/router/OspfRegistry.h"
 
 using namespace config;
 

@@ -7,7 +7,7 @@
 #define OSPF_VIRTUAL_LINK_H
 
 #include "OspfInterfaceBase.h"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/components/router/OspfRegistry.h"
 #include "ospf/topology/TopologyTypes.hpp"
 
 namespace routing::ospf

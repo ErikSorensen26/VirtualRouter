@@ -10,7 +10,7 @@
 #include "eigrp/rtp/Neighbor.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "interface/Interface.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 
 namespace routing::eigrp
 {

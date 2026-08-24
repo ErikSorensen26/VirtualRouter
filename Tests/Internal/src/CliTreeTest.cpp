@@ -9,10 +9,10 @@
 #include <cli/tree/nodes/Command.h>
 #include <cli/tree/nodes/ModeEntry.h>
 #include <cli/tree/nodes/GrammarKeys.h>
-#include <configs/RegistryTable.hpp>
-#include <configs/registry/policy/PolicyHelpers.hpp>
-#include <configs/registry/router/EigrpRegistry.h>
-#include <configs/registry/router/OspfRegistry.h>
+#include <registry/RegistryTable.hpp>
+#include <registry/components/policy/PolicyHelpers.hpp>
+#include <registry/components/router/EigrpRegistry.h>
+#include <registry/components/router/OspfRegistry.h>
 #include <utils/Json.hpp>
 
 #include <atomic>

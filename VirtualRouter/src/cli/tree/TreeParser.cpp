@@ -7,7 +7,7 @@
 #include "nodes/Command.h"
 #include "nodes/GrammarKeys.h"
 #include "nodes/FileHeader.hpp"
-#include "configs/RegistryTable.hpp"
+#include "registry/RegistryTable.hpp"
 #include "cli/modes/Mode.hpp"
 #include "security/Digest.hpp"
 #include <deque>

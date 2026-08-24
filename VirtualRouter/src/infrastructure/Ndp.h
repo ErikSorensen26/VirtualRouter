@@ -17,8 +17,8 @@
 #include <ControlScheduler.h>
 #include <AtomicHashMap.hpp>
 
-#include "configs/RegistryReference.hpp"
-#include "configs/registry/interface/NdpRegistry.h"
+#include "registry/config/ConfigReference.hpp"
+#include "registry/components/interface/NdpRegistry.h"
 #include "interface/configs/InterfaceConfigs.h"
 #include "packet/PacketStructure.h"
 

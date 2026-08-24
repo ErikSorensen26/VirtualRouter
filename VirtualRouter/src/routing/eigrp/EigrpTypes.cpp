@@ -3,8 +3,8 @@
 #include <EnumBitMap.hpp>
 
 #include "EigrpTypes.hpp"
-#include "configs/registry/router/EigrpRegistry.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/components/router/EigrpRegistry.h"
+#include "registry/FieldAccessor.hpp"
 
 namespace routing::eigrp
 {

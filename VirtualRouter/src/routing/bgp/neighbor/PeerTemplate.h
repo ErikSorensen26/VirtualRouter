@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <cstring>
 
-#include "configs/registry/router/BgpRegistry.h"
+#include "registry/components/router/BgpRegistry.h"
 #include "bgp/BgpTypes.hpp"
 
 namespace routing::bgp

@@ -5,7 +5,7 @@
 #include <VirtualRouter.h>
 
 #include "Interface.h"
-#include "configs/InterfaceConfigs.h"
+#include "interface/configs/InterfaceConfigs.h"
 #include "dhcp/dhcpv4/DhcpClient.h"
 //#include <Dhcpv6.h>
 

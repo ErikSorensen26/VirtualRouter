@@ -8,7 +8,7 @@
 
 #include <bitset>
 
-#include "configs/registry/router/BgpRegistry.h"
+#include "registry/components/router/BgpRegistry.h"
 #include "bgp/neighbor/PeerTemplate.h"
 
 namespace routing::bgp

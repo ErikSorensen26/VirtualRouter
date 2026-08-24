@@ -20,8 +20,8 @@
 #include <infrastructure/Ndp.h>
 #include <security/keys/KeyChain.h>
 #include <security/keys/KeyChainManager.h>
-#include <configs/FieldAccessor.hpp>
-#include <configs/registry/global/GlobalRegistry.h>
+#include <registry/FieldAccessor.hpp>
+#include <registry/components/global/GlobalRegistry.h>
 
 using namespace routing::eigrp;
 

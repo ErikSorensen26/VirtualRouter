@@ -12,7 +12,7 @@
 #include "ospf/OspfTypes.hpp"
 #include "ospf/neighbor/Neighbor.h"
 #include "ospf/neighbor/NeighborTable.h"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/components/router/OspfRegistry.h"
 #include "ospf/transmission/PacketDispatcher.h"
 
 namespace routing::ospf

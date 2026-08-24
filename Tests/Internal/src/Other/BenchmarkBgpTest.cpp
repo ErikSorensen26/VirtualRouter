@@ -22,7 +22,7 @@
 #include "bgp/rib/RibTypes.hpp"
 #include "bgp/attributes/AttributeManager.hpp"
 #include "bgp/attributes/AttributeTypes.hpp"
-#include "configs/registry/router/BgpRegistry.h"
+#include "registry/components/router/BgpRegistry.h"
 #include "core/routing/RoutingTable.h"
 #include "core/routing/rib/RibEntry.hpp"
 #include "interface/configs/InterfaceType.hpp"

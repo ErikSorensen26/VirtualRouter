@@ -6,7 +6,7 @@
 #ifndef OSPF_INTERFACE_H
 #define OSPF_INTERFACE_H
 
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/components/router/OspfRegistry.h"
 #include "ospf/FlagManager.hpp"
 #include "ospf/neighbor/NeighborTable.h"
 #include "ospf/interface/InterfaceTimers.h"

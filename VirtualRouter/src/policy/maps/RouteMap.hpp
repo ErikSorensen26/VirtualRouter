@@ -13,7 +13,7 @@
 
 #include <vector>
 #include <cstdint>
-#include <configs/registry/policy/RouteMapRegistry.h>
+#include <registry/components/policy/RouteMapRegistry.h>
 
 namespace policy
 {

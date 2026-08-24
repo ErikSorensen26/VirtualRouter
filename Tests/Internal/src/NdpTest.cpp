@@ -7,7 +7,7 @@
 #include <chrono>
 #include <processing/PacketBuilder.hpp>
 #include <infrastructure/IPPacket.h>
-#include <configs/FieldAccessor.hpp>
+#include <registry/FieldAccessor.hpp>
 
 class Internal_NdpTest : public ::testing::Test
 {

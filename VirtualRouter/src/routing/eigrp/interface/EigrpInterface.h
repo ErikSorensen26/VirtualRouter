@@ -25,9 +25,9 @@
 #include "TopologyController.h"
 #include "eigrp/rtp/ReliableTransport.h"
 #include "eigrp/rtp/NeighborTable.h"
-#include "configs/registry/router/EigrpInterfaceRegistry.h"
+#include "registry/components/router/EigrpInterfaceRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 
 namespace interface { class Interface; class InterfaceConfigs; }
 namespace config { class EigrpRegistry; }

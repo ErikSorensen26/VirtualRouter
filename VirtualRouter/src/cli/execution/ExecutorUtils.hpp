@@ -24,13 +24,13 @@
 #include <IPAddress.h>
 #include <algorithm>
 #include "cli/session/CliUtils.h"
-#include "configs/RegistryTypes.hpp"
-#include "configs/RegistryDefaultTable.hpp"
-#include "configs/RegistryTable.hpp"
+#include "registry/config/ConfigTypes.hpp"
+#include "registry/config/ConfigDefaultTable.hpp"
+#include "registry/RegistryTable.hpp"
 #include "cli/modes/Context.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/session/Token.hpp"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 
 /**
  * @namespace cli::execution::utils

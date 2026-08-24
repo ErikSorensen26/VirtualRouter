@@ -2,14 +2,14 @@
 
 #include <Global.h>
 #include <VirtualRouter.h>
-#include "configs/registry/global/GlobalRegistry.h"
+#include "registry/components/global/GlobalRegistry.h"
 #include <ControlScheduler.h>
 #include <RCU.hpp>
 
 #include "OspfProcess.h"
 #include "area/Area.h"
 #include "area/IntraOriginator.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 #include "interface/OspfInterface.h"
 #include "interface/OspfInterfaceBase.h"
 #include "ospfv2/transmission/PacketDispatcherV2.h"

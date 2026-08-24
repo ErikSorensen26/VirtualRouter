@@ -22,7 +22,7 @@
 
 #include "infrastructure/Arp.h"
 #include "infrastructure/Ndp.h"
-#include "configs/InterfaceConfigs.h"
+#include "interface/configs/InterfaceConfigs.h"
 
 namespace core { class VirtualRouter; }
 namespace config { struct InterfaceRegistry; }

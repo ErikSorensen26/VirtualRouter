@@ -2,7 +2,7 @@
 
 #include <Global.h>
 #include <VirtualRouter.h>
-#include "configs/registry/global/GlobalRegistry.h"
+#include "registry/components/global/GlobalRegistry.h"
 #include <ByteUtils.hpp>
 
 #include "Arp.h"
@@ -10,7 +10,7 @@
 #include "packet/headers/ArpHeader.hpp"
 #include "processing/PacketBuilder.hpp"
 #include "Ethernet.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 
 // TODO: Have the ability to insert entries when shutdown
 

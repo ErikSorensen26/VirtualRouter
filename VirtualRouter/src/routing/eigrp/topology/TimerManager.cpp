@@ -5,7 +5,7 @@
 #include "TimerManager.h"
 #include "eigrp/core/Eigrp.h"
 #include "DualEngine.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 
 namespace routing::eigrp
 {

@@ -13,7 +13,7 @@
 #include "Ethernet.h"
 #include "processing/PacketBuilder.hpp"
 #include "interface/Interface.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
 
 namespace infrastructure
 {
