@@ -17,7 +17,7 @@
 #include <Mac.hpp>
 
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "registry/components/router/OspfInterfaceRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
@@ -31,39 +31,25 @@
 struct IncompleteIf {};
 enum class EmptyIf { COUNT };
 struct EmptyIfFields : config::FieldTuple<> {};
-struct EmptyRegistryIf : public config::SubRegistry<EmptyRegistryIf, EmptyIf, EmptyIfFields>
-{ using config::SubRegistry<EmptyRegistryIf, EmptyIf, EmptyIfFields>::SubRegistry; };
+struct EmptyRegistryIf : public config::ConfigRegistry<EmptyRegistryIf, EmptyIf, EmptyIfFields>
+{ using config::ConfigRegistry<EmptyRegistryIf, EmptyIf, EmptyIfFields>::ConfigRegistry; };
 
 namespace interface { struct InterfaceKey; }
-
-namespace config
-{
-
-/**
- * @brief Reserved base enum for shared interface field indices (currently unused).
- * @ingroup CONFIG_INTERFACE
- */
-enum class InterfaceBase
-{
-};
-
-void interfaceIPAddress(void*);
-void interfaceIPAddressSecondary(void*);
-void interfaceShutdown(void*);
-void interfaceIPv6Eigrp(void*);
 
 #define INTERFACE_SECONDARY_ADDRESS_FIELDS(X) \
     X(types::IPv4Prefix,  prefix) \
     X(std::string,        vrf)
 
-DEFINE_TUPLE_SCHEMA(InterfaceSecondaryAddress, INTERFACE_SECONDARY_ADDRESS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(InterfaceSecondaryAddress, INTERFACE_SECONDARY_ADDRESS_FIELDS);
+#undef INTERFACE_SECONDARY_ADDRESS_FIELDS
 
 #define INTERFACE_HELPER_ADDRESS_FIELDS(X) \
     X(types::IPv4Address, address) \
     X(bool,               global) \
     X(std::string,        vrf)
 
-DEFINE_TUPLE_SCHEMA(InterfaceHelperAddress, INTERFACE_HELPER_ADDRESS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(InterfaceHelperAddress, INTERFACE_HELPER_ADDRESS_FIELDS);
+#undef INTERFACE_HELPER_ADDRESS_FIELDS
 
 #define INTERFACE_IPV6_ADDRESS_FIELDS(X) \
     X(types::IPv6Address, address) \
@@ -71,7 +57,8 @@ DEFINE_TUPLE_SCHEMA(InterfaceHelperAddress, INTERFACE_HELPER_ADDRESS_FIELDS);
     X(IGNOR(bool),        eui64) \
     X(IGNOR(bool),        anycast)
 
-DEFINE_TUPLE_SCHEMA(InterfaceIPv6Address, INTERFACE_IPV6_ADDRESS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(InterfaceIPv6Address, INTERFACE_IPV6_ADDRESS_FIELDS);
+#undef INTERFACE_IPV6_ADDRESS_FIELDS
 
 #define INTERFACE_FIELD_LIST(X, Y) \
     VALUE_FIELD(X, Y, AAA_CONNECTION_INFO, std::string) TODO \
@@ -114,7 +101,7 @@ DEFINE_TUPLE_SCHEMA(InterfaceIPv6Address, INTERFACE_IPV6_ADDRESS_FIELDS);
     OPTIONAL_ATOMIC_FIELD(X, Y, IP_FLOW_MONITOR, IncompleteIf) TODO \
     LIST_FIELD(X, Y, IP_HELPER_ADDRESS, InterfaceHelperAddress) TODO \
     OPTIONAL_ATOMIC_FIELD(X, Y, IP_IGMP, IncompleteIf) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y, IP_LISP_SOURCE_LOCATOR, interface::InterfaceKey) TODO \
+    OPTIONAL_ATOMIC_FIELD(X, Y, IP_LISP_SOURCE_LOCATOR, ::interface::InterfaceKey) TODO \
     ATOMIC_FIELD(X, Y, IP_LOAD_SHARING_PER_DESTINATION, bool, true) TODO \
     ATOMIC_FIELD(X, Y, IP_LOAD_SHARING_PER_PACKET, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_LOCAL_PROXY_ARP, bool, false) TODO \
@@ -160,7 +147,7 @@ DEFINE_TUPLE_SCHEMA(InterfaceIPv6Address, INTERFACE_IPV6_ADDRESS_FIELDS);
     ATOMIC_FIELD(X, Y, IPV6_CEF, bool, true) TODO \
     OPTIONAL_ATOMIC_FIELD(X, Y, IPV6_DHCP, IncompleteIf) TODO \
     ATOMIC_FIELD(X, Y, IPV6_FLOW_MONITOR, bool, false) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y, IPV6_LIST_SOURCE_LOCATOR, interface::InterfaceKey) TODO \
+    OPTIONAL_ATOMIC_FIELD(X, Y, IPV6_LIST_SOURCE_LOCATOR, ::interface::InterfaceKey) TODO \
     ATOMIC_FIELD(X, Y, IPV6_MFIB_CEF_INPUT, bool, true) TODO \
     ATOMIC_FIELD(X, Y, IPV6_MFIB_CEF_OUTPUT, bool, true) TODO \
     ATOMIC_FIELD(X, Y, IPV6_MFIB_FORWARDING_INPUT, bool, false) TODO \
@@ -209,8 +196,7 @@ DEFINE_TUPLE_SCHEMA(InterfaceIPv6Address, INTERFACE_IPV6_ADDRESS_FIELDS);
     VALUE_FIELD(X, Y, VRF_FORWARDING, std::string) TODO \
     OPTIONAL_ATOMIC_FIELD(X, Y, VRRP, IncompleteIf) TODO
 
-DEFINE_CONFIG_GROUP(Interface, INTERFACE_FIELD_LIST)
-
-}
+DEFINE_CONFIG_REGISTRY(Interface, INTERFACE_FIELD_LIST)
+#undef INTERFACE_FIELD_LIST
 
 #endif // INTERFACE_REGISTRY_H

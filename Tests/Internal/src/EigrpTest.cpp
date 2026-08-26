@@ -611,7 +611,7 @@ TEST_F(Internal_EigrpTest, AuthTLV_MD5_Correct)
     auto* kc = global->keyChainManager.create("key");
     kc->addKey(key);
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::eigrp::AuthType::MD5);
+    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set(kc->name);
 
     // Block enqueues
@@ -642,7 +642,7 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA1_Correct)
     auto optNeighbor = getNeighbor(neighborIp);
     ASSERT_TRUE(optNeighbor);
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::eigrp::AuthType::SHA256);
+    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set("PASSWORD");
 
     // Block enqueues
@@ -664,7 +664,7 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA1_Correct)
 // Test: AuthTLV_Disabled_NoTLV
 TEST_F(Internal_EigrpTest, AuthTLV_Disabled_NoTLV) 
 {
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::eigrp::AuthType::NONE);
+    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::NONE);
 
     // Block enqueues
     mockInterface->blockEnqueues();
@@ -1398,7 +1398,7 @@ TEST_F(Internal_EigrpTest, Authentication_TLV_Insertion_Correct)
     types::IPAddress neighborIp = uint32_t{0xC0A8011E};
     addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::eigrp::AuthType::MD5);
+    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set("1");
     
     processing::PacketBuilder helloPacket(mockInterface);
@@ -3519,7 +3519,7 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA256_HmacUsesConfiguredKeyNotZeroed)
 {
     const std::string password = "PASSWORD";
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::eigrp::AuthType::SHA256);
+    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set(password);
 
     mockInterface->blockEnqueues();
@@ -3543,7 +3543,7 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA256_HmacUsesConfiguredKeyNotZeroed)
 
 TEST_F(Internal_EigrpTest, AuthTLV_SHA256_EncodedWith52ByteValue)
 {
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::eigrp::AuthType::SHA256);
+    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set("PASSWORD");
 
     mockInterface->blockEnqueues();
@@ -3560,14 +3560,14 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA256_EncodedWith52ByteValue)
 
     // 20 byte header + 32 byte SHA256 digest
     EXPECT_EQ(shaIt->valueSize, 52u);
-    EXPECT_EQ(utils::read<uint16_t>(shaIt->value), static_cast<uint16_t>(config::eigrp::AuthType::SHA256));
+    EXPECT_EQ(utils::read<uint16_t>(shaIt->value), static_cast<uint16_t>(config::EigrpAuthType::SHA256));
     EXPECT_EQ(utils::read<uint16_t>(shaIt->value + 2), 32u);
 
     // MD5 on the same builder must still encode 36, not SHA256's 52
     security::authentication::KeyChain::Key key{1, "PASSWORD", {}};
     auto* kc = global->keyChainManager.create("md5chain");
     kc->addKey(key);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::eigrp::AuthType::MD5);
+    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set(kc->name);
 
     processing::PacketBuilder md5(mockInterface);

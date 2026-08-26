@@ -308,7 +308,7 @@
                 "CONFIG_OUT": "$CONFIG_OUT",
                 "IN_INTERFACE": "$IN_INTERFACE",
                 "OUT_INTERFACE": "$OUT_INTERFACE",
-                "ENUM": "DistributeListType::ACL",
+                "ENUM": "PolicyDistributeListType::ACL",
                 "IN": "$IN",
                 "OUT": "$OUT"
             }
@@ -321,7 +321,7 @@
                 "CONFIG_OUT": "$CONFIG_OUT",
                 "IN_INTERFACE": "$IN_INTERFACE",
                 "OUT_INTERFACE": "$OUT_INTERFACE",
-                "ENUM": "DistributeListType::ACL",
+                "ENUM": "PolicyDistributeListType::ACL",
                 "IN": "$IN",
                 "OUT": "$OUT"
             }
@@ -334,7 +334,7 @@
                 "CONFIG_OUT": "$CONFIG_OUT",
                 "IN_INTERFACE": "$IN_INTERFACE",
                 "OUT_INTERFACE": "$OUT_INTERFACE",
-                "ENUM": "DistributeListType::ACL",
+                "ENUM": "PolicyDistributeListType::ACL",
                 "IN": "$IN",
                 "OUT": "$OUT"
             }
@@ -351,7 +351,7 @@
                         "CONFIG_OUT": "$CONFIG_OUT",
                         "IN_INTERFACE": "$IN_INTERFACE",
                         "OUT_INTERFACE": "$OUT_INTERFACE",
-                        "ENUM": "DistributeListType::GATEWAY",
+                        "ENUM": "PolicyDistributeListType::GATEWAY",
                         "IN": "$IN",
                         "OUT": "$OUT"
                     }
@@ -378,7 +378,7 @@
                                         "CONFIG_OUT": "$CONFIG_OUT",
                                         "IN_INTERFACE": "$IN_INTERFACE",
                                         "OUT_INTERFACE": "$OUT_INTERFACE",
-                                        "ENUM": "DistributeListType::PREFIX_GATEWAY",
+                                        "ENUM": "PolicyDistributeListType::PREFIX_GATEWAY",
                                         "IN": "$IN",
                                         "OUT": "$OUT"
                                     }
@@ -389,7 +389,7 @@
                             "description": "Filter incoming routing updates",
                             "name": "in",
                             "config": "$IN",
-                            "enum": "DistributeListType::PREFIX",
+                            "enum": "PolicyDistributeListType::PREFIX",
                             "args": {
                                 "CONFIG": "$PREFIX_LIST_IN"
                             },
@@ -417,7 +417,7 @@
                             "description": "Filter outgoing routing updates",
                             "name": "out",
                             "config": "$OUT",
-                            "enum": "DistributeListType::PREFIX",
+                            "enum": "PolicyDistributeListType::PREFIX",
                             "args": {
                                 "CONFIG": "$PREFIX_LIST_OUT"
                             },

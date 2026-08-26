@@ -45,7 +45,7 @@ void Arp::initiateArp()
 {
     interface::InterfaceKey localKey = iface.configs.key;
     iface.getVRF()->getConfigs().get<config::Vrf::ARP_STATIC_ENTRY>().readEach(
-        [&](const config::StaticArpEntry& entry)
+        [&](const config::VrfStaticArpEntry& entry)
         {
             const auto& key = entry.key();
             if (localKey == key.value_or(localKey))

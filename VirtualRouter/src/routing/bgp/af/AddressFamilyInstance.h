@@ -1352,7 +1352,7 @@ private:
             auto localAsField = nbrCfgs.get<config::BgpNeighborSession::LOCAL_AS>();
             bool localAsEnabled = localAsField.hasValue();
             auto localProps = localAsField.hasValue() ? localAsField.load().props() : 0;
-            bool dualAs = localProps.test(config::bgp::BgpLocalAsProps::DUAL_AS);
+            bool dualAs = localProps.test(config::BgpLocalAsProps::DUAL_AS);
 
             const NeighborAfConfigs& nbrAfCfgs = route.sourceNeighbor->configs;
             bool allowAsIn = nbrAfCfgs.get<config::BgpNeighbor::ALLOWAS_IN>().load();
@@ -1573,7 +1573,7 @@ private:
                 // Slow peer: defer if STATIC mode or TX buffer is backed up past detection threshold.
                 {
                     auto slowMode = nbrAfCfgs.get<config::BgpAfBase::SLOW_PEER_MODE>();
-                    bool isStatic = slowMode.hasValue() && slowMode.load() == config::bgp::SlowPeerMode::STATIC;
+                    bool isStatic = slowMode.hasValue() && slowMode.load() == config::BgpSlowPeerMode::STATIC;
 
                     bool backlogged = false;
                     if (!isStatic && nbrAf.isSlowPeer)
@@ -1583,7 +1583,7 @@ private:
                         if (!backlogged)
                         {
                             // Recover unless DYNAMIC_PERMANENT (check config live).
-                            bool permanent = slowMode.load() == config::bgp::SlowPeerMode::DYNAMIC_PERMANENT;
+                            bool permanent = slowMode.load() == config::BgpSlowPeerMode::DYNAMIC_PERMANENT;
                             if (!permanent)
                             {
                                 nbrAf.isSlowPeer = false;
@@ -1976,9 +1976,9 @@ public:
 
             if (!localAsField.hasValue())
                 seg.asns.push_back(confedId);
-            else if (localProps.test(config::bgp::BgpLocalAsProps::REPLACE_AS))
+            else if (localProps.test(config::BgpLocalAsProps::REPLACE_AS))
                 seg.asns.push_back(localAsField.load().as());
-            else if (localProps.test(config::bgp::BgpLocalAsProps::NO_PREPEND))
+            else if (localProps.test(config::BgpLocalAsProps::NO_PREPEND))
                 seg.asns.push_back(confedId);
             else
             {

@@ -62,11 +62,11 @@ void PacketDispatcherV2::handleIncoming(const packet::Ospfv2Header& ospfHeader, 
 
     switch (authType)
     {
-        case config::ospf::AuthType::CRYPTO:
+        case config::OspfAuthType::CRYPTO:
             if (!processOspfCryptoAuthentication(info, ospfHeader))
                 return;
             break; // Break to skip checksum (crypto covers checkum).
-        case config::ospf::AuthType::SIMPLE:
+        case config::OspfAuthType::SIMPLE:
             if (!processOspfSimpleAuthentication(ospfHeader))
                 return;
             // Simple still requires checksum so no break.
@@ -141,7 +141,7 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
     }
 
     auto ntype = iface.getNetworkType();
-    bool multiAccess = ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST;
+    bool multiAccess = ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST;
 
     if (multiAccess)
     {
@@ -173,7 +173,7 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
         return;
     }
 
-    if (ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         uint8_t* neighborList = info.payload + packet::Ospfv2HelloHeader::fixedSize;
         size_t listSize = info.payloadSize - packet::Ospfv2HelloHeader::fixedSize;
@@ -522,7 +522,7 @@ void PacketDispatcherV2::processLLSDataBlock(PacketDispatcher::HeaderInfo& info)
     if (llsLen < 4 || info.offset + llsLen > info.packetSize)
         return;
 
-    bool authEnabled = info.authType == static_cast<uint8_t>(config::ospf::AuthType::CRYPTO) &&
+    bool authEnabled = info.authType == static_cast<uint8_t>(config::OspfAuthType::CRYPTO) &&
         getAuthKey().has_value() && getAuthKeyId().has_value();
 
     uint32_t extension{0};
@@ -603,7 +603,7 @@ bool PacketDispatcherV2::processOspfSimpleAuthentication(const packet::Ospfv2Hea
 {
     auto secretVal = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>();
     if (!secretVal.hasValue()) return true; // Auth not fully enabled.
-    if (hdr.getAuthType() != static_cast<uint16_t>(config::ospf::AuthType::SIMPLE))
+    if (hdr.getAuthType() != static_cast<uint16_t>(config::OspfAuthType::SIMPLE))
         return false;
     uint8_t secret[8] = {};
     utils::write<uint64_t>(secret, secretVal.load());
@@ -618,7 +618,7 @@ bool PacketDispatcherV2::processOspfCryptoAuthentication(HeaderInfo& info, const
         return true; // Auth not fully enabled
     if (info.packetSize < hdr.getPacketLen() + 16)
         return false; // No size for proper auth.
-    if (hdr.getAuthType() != static_cast<uint16_t>(config::ospf::AuthType::CRYPTO))
+    if (hdr.getAuthType() != static_cast<uint16_t>(config::OspfAuthType::CRYPTO))
         return false;
     uint8_t* auth = hdr.getAuthentication();
     if (auth[2] != id.value())

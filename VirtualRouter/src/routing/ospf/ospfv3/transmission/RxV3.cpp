@@ -39,7 +39,7 @@ void PacketDispatcherV3::handleIncoming(const packet::Ospfv3Header& ospfHeader, 
 
     // Check if
     auto ntype = iface.getNetworkType();
-    if (multicast && (ntype == config::ospf::NetworkType::NON_BROADCAST || ntype == config::ospf::NetworkType::POINT_TO_MULTIPOINT))
+    if (multicast && (ntype == config::OspfNetworkType::NON_BROADCAST || ntype == config::OspfNetworkType::POINT_TO_MULTIPOINT))
         return;
 
     // Check passive
@@ -143,7 +143,7 @@ void PacketDispatcherV3::processHello(PacketDispatcher::HeaderInfo& info, bool u
     }
 
     auto ntype = iface.getNetworkType();
-    bool multiAccess = ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST;
+    bool multiAccess = ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST;
 
     // Create neighbor if first Hello from this router
     if (!info.neighbor)
@@ -165,7 +165,7 @@ void PacketDispatcherV3::processHello(PacketDispatcher::HeaderInfo& info, bool u
         return;
     }
 
-    if (ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         uint8_t* neighborList = info.payload + packet::Ospfv3HelloHeader::fixedSize;
         size_t listSize = info.payloadSize - packet::Ospfv3HelloHeader::fixedSize;

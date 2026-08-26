@@ -6,8 +6,6 @@
 #include "Global.h"
 #include "VirtualRouter.h"
 
-namespace config
-{
 DEFINE_CONFIG_APPLIER(Eigrp, AUTO_SUMMARIZATION, ctx, sum)
 {
     if (routing::eigrp::Eigrp* eigrp = Context::cast<routing::eigrp::Eigrp*>(ctx); eigrp)
@@ -129,4 +127,4 @@ DEFINE_CONFIG_VALIDATOR(EigrpNamed, V4_INSTANCES, ctx, key)
     }
     return false;
 }
-}
+

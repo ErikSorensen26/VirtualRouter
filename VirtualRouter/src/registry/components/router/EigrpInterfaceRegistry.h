@@ -14,27 +14,24 @@
 #include <string>
 #include <IPAddress.h>
 
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "registry/EnumSchema.hpp"
 
-namespace config
-{
-namespace eigrp
-{
 #define EIGRP_AUTH_TYPES(X) \
     X(NONE, 0x0000) \
     X(MD5, 0x0002) \
     X(SHA256, 0x0003)
 
-DEFINE_CONFIG_VALUE_ENUM_NS(eigrp, AuthType, EIGRP_AUTH_TYPES, uint16_t);
-}
+DEFINE_CONFIG_VALUE_ENUM(EigrpAuthType, EIGRP_AUTH_TYPES, uint16_t);
+#undef EIGRP_AUTH_TYPES
 
 #define EIGRP_SUMMARY_ADDRESS_FIELDS(X) \
     X(types::IPPrefix,                prefix) \
     X(std::optional<std::string>,     leakMap)
 
-DEFINE_TUPLE_SCHEMA(EigrpSummaryAddress, EIGRP_SUMMARY_ADDRESS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(EigrpSummaryAddress, EIGRP_SUMMARY_ADDRESS_FIELDS);
+#undef EIGRP_SUMMARY_ADDRESS_FIELDS
 
 /**
  * @brief Per-interface EIGRP configuration fields (metric weights, timers, passive/summarization).
@@ -43,7 +40,7 @@ DEFINE_TUPLE_SCHEMA(EigrpSummaryAddress, EIGRP_SUMMARY_ADDRESS_FIELDS);
 #define EIGRP_INTERFACE_FIELD_LIST(X, Y) \
     OPTIONAL_ATOMIC_FIELD(X, Y, ADD_PATHS, uint8_t) \
     VALUE_FIELD(X, Y, AUTHENTICATION_KEYCHAIN, std::string) \
-    ATOMIC_FIELD(X, Y, AUTHENTICATION_MODE, config::eigrp::AuthType, config::eigrp::AuthType::NONE) \
+    ATOMIC_FIELD(X, Y, AUTHENTICATION_MODE, config::EigrpAuthType, config::EigrpAuthType::NONE) \
     ATOMIC_FIELD(X, Y, BANDWIDTH_PERCENTAGE, uint32_t, 50) \
     ATOMIC_FIELD(X, Y, BFD, bool, false) \
     ATOMIC_FIELD(X, Y, DAMPENING_CHANGE, bool, false) \
@@ -58,8 +55,7 @@ DEFINE_TUPLE_SCHEMA(EigrpSummaryAddress, EIGRP_SUMMARY_ADDRESS_FIELDS);
     ATOMIC_FIELD(X, Y, SPLIT_HORIZON, bool, true) \
     LIST_FIELD_CB(X, Y, SUMMARY_ADDRESS, EigrpSummaryAddress)
 
-DEFINE_CONFIG_GROUP(EigrpInterface, EIGRP_INTERFACE_FIELD_LIST)
-
-}
+DEFINE_CONFIG_REGISTRY(EigrpInterface, EIGRP_INTERFACE_FIELD_LIST)
+#undef EIGRP_INTERFACE_FIELD_LIST
 
 #endif // EIGRP_INTERFACE_REGISTRY_H

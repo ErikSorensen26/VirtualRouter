@@ -167,7 +167,7 @@ public:
      * always reports POINT_TO_POINT (RFC 2328 SS15 -- virtual links behave as
      * unnumbered point-to-point links).
      */
-    virtual config::ospf::NetworkType getNetworkType() const = 0;
+    virtual config::OspfNetworkType getNetworkType() const = 0;
 
     /**
      * @brief Whether this interface is administratively passive.

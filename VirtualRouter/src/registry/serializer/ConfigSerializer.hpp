@@ -10,9 +10,9 @@
  * The inverse of the CLI executor: where @ref cli::execution::Executor turns a
  * parsed line into a config write, this turns the config back into lines that
  * would produce it. It drives off the same generic field-visitation machinery
- * the grammar generator and the executor already use -- @c SubRegistry::visit,
- * @ref config::visitField, @c RegistryTable.hpp's registry list -- so it needs
- * no per-protocol code: adding a registry to REGISTRY_ID_LIST is enough for its
+ * the grammar generator and the executor already use -- @c ConfigRegistry::visit,
+ * @ref config::visitField, @c ConfigTable.hpp's registry list -- so it needs
+ * no per-protocol code: adding a registry to CONFIG_ID_LIST is enough for its
  * fields to serialize.
  *
  * ## What gets printed
@@ -79,8 +79,7 @@
 
 #include <EnumBitMap.hpp>
 
-#include "registry/RegistryTable.hpp"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/ConfigTable.hpp"
 #include "registry/TupleSchema.hpp"
 #include "registry/serializer/CommandPath.hpp"
 #include "registry/serializer/ConfigWriter.hpp"
@@ -131,7 +130,7 @@ public:
      * @brief Serializes every overridden field of @p reg, recursing into child scopes.
      *
      * @tparam ENUM Field enum of @p reg's registry type; drives which
-     *              REGISTRY_ID_LIST entry supplies configId's registry half.
+     *              CONFIG_ID_LIST entry supplies configId's registry half.
      */
     template <typename ENUM, typename Registry>
     void serialize(Registry& reg)
@@ -232,7 +231,7 @@ private:
             // would otherwise read as "unformattable" and fall in here too,
             // silently dropping every bool field.
         }
-        else if constexpr (std::is_enum_v<Value> && config::hasEnumSchemaV<Value>)
+        else if constexpr (std::is_enum_v<Value> && registry::hasEnumSchemaV<Value>)
         {
             // An enum-valued field is indexed per member (walk() keys each
             // enum-change node by which member it names, same as a tuple's
@@ -384,7 +383,7 @@ private:
             if (!elem.has_value()) return;
             appendValueMember(configId, member, *elem, line, prefixLen);
         }
-        else if constexpr (std::is_enum_v<Elem> && config::hasEnumSchemaV<Elem>)
+        else if constexpr (std::is_enum_v<Elem> && registry::hasEnumSchemaV<Elem>)
         {
             // The keyword alone names the value, the way a plain enum-change
             // command's leaf word does -- no value token follows it.

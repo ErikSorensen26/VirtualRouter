@@ -145,10 +145,10 @@ inline std::string formatValue(const interface::InterfaceKey& v)
  * has CLI casing, which would silently drift if that convention ever changed.
  */
 template <typename E>
-requires std::is_enum_v<E> && config::hasEnumSchemaV<E>
+requires std::is_enum_v<E> && registry::hasEnumSchemaV<E>
 std::string formatValue(E v)
 {
-    std::string_view name = config::enumMemberName<E>(static_cast<uint16_t>(v));
+    std::string_view name = registry::enumMemberName<E>(static_cast<uint16_t>(v));
     std::string out(name);
     for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return out;

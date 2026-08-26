@@ -119,7 +119,7 @@ void OspfInterfaceBase::syncTimers()
         else
         {
             auto net = getNetworkType();
-            if (net == config::ospf::NetworkType::NON_BROADCAST || net == config::ospf::NetworkType::POINT_TO_MULTIPOINT_BROADCAST || net == config::ospf::NetworkType::POINT_TO_MULTIPOINT)
+            if (net == config::OspfNetworkType::NON_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT)
                 ht = OSPF_MU_HELLO_TIME;
             else
                 ht = OSPF_HELLO_TIME;

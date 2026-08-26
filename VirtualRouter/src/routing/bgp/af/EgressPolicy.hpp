@@ -114,11 +114,11 @@ public:
         const uint32_t localAs = localAsTuple.as();
         const auto& localAsProps = localAsTuple.props();
 
-        if (localAsProps.test(config::bgp::BgpLocalAsProps::NO_PREPEND))
+        if (localAsProps.test(config::BgpLocalAsProps::NO_PREPEND))
             return; // no-prepend: advertise the AS-PATH unchanged
 
         AsPathSegment& seg = getAsSegment(attrs);
-        if (localAsProps.test(config::bgp::BgpLocalAsProps::REPLACE_AS))
+        if (localAsProps.test(config::BgpLocalAsProps::REPLACE_AS))
             seg.asns.insert(seg.asns.begin(), localAs);
         else
         {

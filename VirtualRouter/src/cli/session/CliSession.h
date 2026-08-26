@@ -53,7 +53,7 @@ class Configs;
  * `CliSession` is the boundary between the terminal layer (@ref Console /
  * @ref ConsoleController) and the config registries. It holds no protocol or
  * routing state directly — parsing resolves a command to a tree node, and the
- * field applier bound to that node writes through @ref ContextBase.
+ * field applier bound to that node writes through @ref Context.
  *
  * The shared command tree and global engine state live in @ref CliEngine;
  * `CliSession` only holds per-user view state (current mode, working directory
@@ -113,12 +113,12 @@ public:
 
     /// Enters a sub-mode, pushing the current one so `popMode` can return here.
     template <typename S>
-    requires config::IsSubRegistryWrapper<S>
+    requires config::IsConfigRegistryWrapper<S>
     bool changeMode(CliMode mode, S& configs) { return nav.changeMode(mode, configs); }
 
     /// Jumps to a fixed mode and clears the nav stack (`end`, Ctrl-Z).
     template <typename S>
-    requires config::IsSubRegistryWrapper<S>
+    requires config::IsConfigRegistryWrapper<S>
     bool resetAndChangeMode(CliMode mode, S& configs) { return nav.resetAndChangeMode(mode, configs); }
 
     /// Returns to the previous mode; false if already at the bottom.
@@ -235,7 +235,7 @@ private:
 
     /// Carries the active mode's config pointer, plus the negate/default flags a
     /// command line sets. Declared before nav, which binds a reference to it.
-    ContextBase context;
+    Context context;
 
     // CONFIG-TREE TRACKING
 

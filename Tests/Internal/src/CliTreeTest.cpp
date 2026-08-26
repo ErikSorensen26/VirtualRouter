@@ -9,10 +9,7 @@
 #include <cli/tree/nodes/Command.h>
 #include <cli/tree/nodes/ModeEntry.h>
 #include <cli/tree/nodes/GrammarKeys.h>
-#include <registry/RegistryTable.hpp>
-#include <registry/components/policy/PolicyHelpers.hpp>
-#include <registry/components/router/EigrpRegistry.h>
-#include <registry/components/router/OspfRegistry.h>
+#include <registry/config/ConfigTable.hpp>
 #include <utils/Json.hpp>
 
 #include <atomic>
@@ -85,7 +82,7 @@ constexpr const char* DISTRIBUTE_GRAMMAR = R"([
           "subcommands": [
             { "name": "acl", "description": "",
               "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-              "enum": "DistributeListType::ACL",
+              "enum": "PolicyDistributeListType::ACL",
               "subcommands": [
                 { "name": "<cr>", "description": "" },
                 { "name": "max-event-log-size", "description": "",
@@ -97,7 +94,7 @@ constexpr const char* DISTRIBUTE_GRAMMAR = R"([
               ] },
             { "name": "route-map", "description": "",
               "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-              "enum": "DistributeListType::ROUTE_MAP",
+              "enum": "PolicyDistributeListType::ROUTE_MAP",
               "subcommands": [ { "name": "<cr>", "description": "" } ] }
           ] }
       ] }
@@ -139,7 +136,7 @@ struct BasicFixture
 
     Registry             reg;
     CommandTree          tree;
-    ContextBase          ctx;
+    Context          ctx;
     TreeNavigator        nav;
     execution::Executor  exec;
 };
@@ -147,9 +144,9 @@ struct BasicFixture
 using Fixture     = BasicFixture<config::EigrpRegistry>;
 using OspfFixture = BasicFixture<config::OspfRegistry>;
 
-std::vector<config::policy::DistributeList> entriesOf(config::EigrpRegistry& reg)
+std::vector<config::PolicyDistributeList> entriesOf(config::EigrpRegistry& reg)
 {
-    std::vector<config::policy::DistributeList> out = 
+    std::vector<config::PolicyDistributeList> out = 
         reg.get<config::Eigrp::DISTRIBUTE_LIST_IN>().get();
     return out;
 }
@@ -683,7 +680,7 @@ TEST_F(Internal_CliTreeTest, TheKeywordWritesItsEnumIntoTheEntry)
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
 
-    EXPECT_EQ(std::get<0>(entries[0]), config::policy::DistributeListType::ACL);
+    EXPECT_EQ(std::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
     EXPECT_EQ(std::get<2>(entries[0]), "FILTER");
 }
 
@@ -706,7 +703,7 @@ TEST_F(Internal_CliTreeTest, TheSiblingKeywordWritesTheOtherValue)
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
 
-    EXPECT_EQ(std::get<0>(entries[0]), config::policy::DistributeListType::ROUTE_MAP);
+    EXPECT_EQ(std::get<0>(entries[0]), config::PolicyDistributeListType::ROUTE_MAP);
 }
 
 TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
@@ -731,7 +728,7 @@ TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
 
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
-    EXPECT_EQ(std::get<0>(entries[0]), config::policy::DistributeListType::ACL);
+    EXPECT_EQ(std::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
 
     // The word behind the keyword reached the command it belonged to.
     EXPECT_EQ(f.reg.get<config::Eigrp::MAX_EVENT_LOG_SIZE>().load(), 900u);
@@ -842,7 +839,7 @@ TEST_F(Internal_CliTreeTest, EnumKeyResolvesToTheMemberValue)
 {
     CommandTree t = buildCommands(R"([
         { "name": "stub", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::STUB" }
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::STUB" }
     ])");
 
     const Command c = commandAt(t, 0);
@@ -852,33 +849,33 @@ TEST_F(Internal_CliTreeTest, EnumKeyResolvesToTheMemberValue)
 
     // The stored value is the member's own enum value, so it is written to the
     // field without a second lookup at execution.
-    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::ospf::AreaType::STUB));
+    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 }
 
 TEST_F(Internal_CliTreeTest, EachMemberGetsItsOwnValue)
 {
     CommandTree t = buildCommands(R"([
         { "name": "normal", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::NORMAL" },
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::NORMAL" },
         { "name": "nssa", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::NSSA" }
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::NSSA" }
     ])");
 
     EXPECT_EQ(commandAt(t, 0).node().configExt,
-              static_cast<uint8_t>(config::ospf::AreaType::NORMAL));
+              static_cast<uint8_t>(config::OspfAreaType::NORMAL));
     EXPECT_EQ(commandAt(t, 1).node().configExt,
-              static_cast<uint8_t>(config::ospf::AreaType::NSSA));
+              static_cast<uint8_t>(config::OspfAreaType::NSSA));
 }
 
 TEST_F(Internal_CliTreeTest, EnumMembersShareOneFieldWithoutColliding)
 {
     EXPECT_NO_THROW(buildCommands(R"([
         { "name": "normal", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::NORMAL" },
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::NORMAL" },
         { "name": "stub", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::STUB" },
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::STUB" },
         { "name": "nssa", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::NSSA" }
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::NSSA" }
     ])"));
 }
 
@@ -895,7 +892,7 @@ TEST_F(Internal_CliTreeTest, EnumNamingAnAbsentMemberIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::NO_SUCH_MEMBER" }
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::NO_SUCH_MEMBER" }
     ])"), std::runtime_error);
 }
 
@@ -903,7 +900,7 @@ TEST_F(Internal_CliTreeTest, EnumNamingCountIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::COUNT" }
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::COUNT" }
     ])"), std::runtime_error);
 }
 
@@ -911,14 +908,14 @@ TEST_F(Internal_CliTreeTest, EnumOnANonEnumFieldIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "OspfArea::RANGE", "enum": "AreaType::STUB" }
+          "config": "OspfArea::RANGE", "enum": "OspfAreaType::STUB" }
     ])"), std::runtime_error);
 }
 
 TEST_F(Internal_CliTreeTest, EnumWithoutAConfigKeyIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
-        { "name": "x", "description": "", "enum": "AreaType::STUB" }
+        { "name": "x", "description": "", "enum": "OspfAreaType::STUB" }
     ])"), std::runtime_error);
 }
 
@@ -1002,7 +999,7 @@ TEST_F(Internal_CliTreeTest, EnumAndNonEnumTupleMemberTogetherAreRejected)
 {
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "OspfArea::RANGE::cost", "enum": "AreaType::STUB" }
+          "config": "OspfArea::RANGE::cost", "enum": "OspfAreaType::STUB" }
     ])"), std::runtime_error);
 }
 
@@ -1013,7 +1010,7 @@ TEST_F(Internal_CliTreeTest, AnEnumOnATupleMemberPacksBothIndexes)
     CommandTree t = buildCommands(R"([
         { "name": "acl", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-          "enum": "DistributeListType::ACL" }
+          "enum": "PolicyDistributeListType::ACL" }
     ])");
 
     const Command c = commandAt(t, 0);
@@ -1025,10 +1022,10 @@ TEST_F(Internal_CliTreeTest, AnEnumOnATupleMemberPacksBothIndexes)
     EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::Eigrp::DISTRIBUTE_LIST_IN));
 
     // distribution is the first member of DistributeList, ACL the first
-    // member of DistributeListType.
+    // member of PolicyDistributeListType.
     EXPECT_EQ(n.tupleMember(), 0u);
     EXPECT_EQ(n.tupleEnumIndex(),
-              static_cast<uint8_t>(config::policy::DistributeListType::ACL));
+              static_cast<uint8_t>(config::PolicyDistributeListType::ACL));
 }
 
 TEST_F(Internal_CliTreeTest, SiblingsOnOneMemberDifferOnlyInTheEnum)
@@ -1036,10 +1033,10 @@ TEST_F(Internal_CliTreeTest, SiblingsOnOneMemberDifferOnlyInTheEnum)
     CommandTree t = buildCommands(R"([
         { "name": "acl", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-          "enum": "DistributeListType::ACL" },
+          "enum": "PolicyDistributeListType::ACL" },
         { "name": "route-map", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-          "enum": "DistributeListType::ROUTE_MAP" }
+          "enum": "PolicyDistributeListType::ROUTE_MAP" }
     ])");
 
     const CommandNode& acl = commandAt(t, 0).node();
@@ -1049,7 +1046,7 @@ TEST_F(Internal_CliTreeTest, SiblingsOnOneMemberDifferOnlyInTheEnum)
     EXPECT_EQ(acl.tupleMember(), rm.tupleMember());
 
     EXPECT_EQ(rm.tupleEnumIndex(),
-              static_cast<uint8_t>(config::policy::DistributeListType::ROUTE_MAP));
+              static_cast<uint8_t>(config::PolicyDistributeListType::ROUTE_MAP));
     EXPECT_NE(acl.tupleEnumIndex(), rm.tupleEnumIndex());
 }
 
@@ -1058,7 +1055,7 @@ TEST_F(Internal_CliTreeTest, TheEnumTypeIsCheckedAgainstTheMemberNotTheField)
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-          "enum": "AreaType::STUB" }
+          "enum": "OspfAreaType::STUB" }
     ])"), std::runtime_error);
 }
 
@@ -1067,7 +1064,7 @@ TEST_F(Internal_CliTreeTest, AnUnknownMemberOfATupleMemberEnumIsRejected)
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-          "enum": "DistributeListType::NO_SUCH_MEMBER" }
+          "enum": "PolicyDistributeListType::NO_SUCH_MEMBER" }
     ])"), std::runtime_error);
 }
 
@@ -1092,7 +1089,7 @@ TEST_F(Internal_CliTreeTest, AnEnumValuedMemberIsNotAnEnumFieldChange)
     CommandTree t = buildCommands(R"([
         { "name": "acl", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-          "enum": "DistributeListType::ACL" }
+          "enum": "PolicyDistributeListType::ACL" }
     ])");
 
     const CommandNode& n = commandAt(t, 0).node();
@@ -1107,7 +1104,7 @@ TEST_F(Internal_CliTreeTest, TheEnumMemberSplitSurvivesSerialization)
     CommandTree t(flattenCommands(R"([
         { "name": "route-map", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
-          "enum": "DistributeListType::ROUTE_MAP" }
+          "enum": "PolicyDistributeListType::ROUTE_MAP" }
     ])"));
 
     const CommandNode& n = commandAt(t, 0).node();
@@ -1115,7 +1112,7 @@ TEST_F(Internal_CliTreeTest, TheEnumMemberSplitSurvivesSerialization)
     ASSERT_TRUE(n.hasTupleEnum());
     EXPECT_EQ(n.tupleMember(), 0u);
     EXPECT_EQ(n.tupleEnumIndex(),
-              static_cast<uint8_t>(config::policy::DistributeListType::ROUTE_MAP));
+              static_cast<uint8_t>(config::PolicyDistributeListType::ROUTE_MAP));
 }
 
 // ROUND TRIP
@@ -1124,7 +1121,7 @@ TEST_F(Internal_CliTreeTest, BindingsSurviveSerialization)
 {
     const std::string grammar = R"([
         { "name": "stub", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::STUB" },
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::STUB" },
         { "name": "cost", "description": "", "config": "OspfArea::RANGE::cost" }
     ])";
 
@@ -1133,7 +1130,7 @@ TEST_F(Internal_CliTreeTest, BindingsSurviveSerialization)
     const Command ec = commandAt(t, 0);
     const CommandNode& en = ec.node();
     EXPECT_TRUE(en.hasEnumChange());
-    EXPECT_EQ(en.configExt, static_cast<uint8_t>(config::ospf::AreaType::STUB));
+    EXPECT_EQ(en.configExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 
     const Command tc = commandAt(t, 1);
     const CommandNode& tup = tc.node();
@@ -1150,9 +1147,9 @@ TEST_F(Internal_CliTreeTest, RuntimeTupleLookupMatchesTheTypedOne)
     constexpr uint16_t fld = static_cast<uint16_t>(config::OspfArea::RANGE);
 
     static_assert(config::findTupleMemberAt(config::RegistryEntries{}, reg, fld,
-                      config::tokenHash("cost")) == 2);
+                      registry::tokenHash("cost")) == 2);
     static_assert(config::findTupleMemberAt(config::RegistryEntries{}, reg, fld,
-                      config::tokenHash("nope")) == config::TUPLE_NOT_FOUND);
+                      registry::tokenHash("nope")) == config::TUPLE_NOT_FOUND);
     SUCCEED();
 }
 
@@ -1163,21 +1160,21 @@ TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
 
     constexpr config::EnumResolution good = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
-        config::tokenHash("AreaType"), config::tokenHash("STUB"));
+        registry::tokenHash("OspfAreaType"), registry::tokenHash("STUB"));
 
     static_assert(good.fieldIsEnum);
     static_assert(good.typeMatched);
-    static_assert(good.index == static_cast<uint16_t>(config::ospf::AreaType::STUB));
+    static_assert(good.index == static_cast<uint16_t>(config::OspfAreaType::STUB));
 
     // Right member name, wrong enum: caught by the type half rather than
     // resolving against whatever table happened to hold a "STUB".
     constexpr config::EnumResolution wrongType = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
-        config::tokenHash("Duplex"), config::tokenHash("STUB"));
+        registry::tokenHash("Duplex"), registry::tokenHash("STUB"));
 
     static_assert(wrongType.fieldIsEnum);
     static_assert(!wrongType.typeMatched);
-    static_assert(wrongType.index == config::ENUM_NOT_FOUND);
+    static_assert(wrongType.index == registry::ENUM_NOT_FOUND);
 
     SUCCEED();
 }
@@ -1189,7 +1186,7 @@ TEST_F(Internal_CliTreeTest, NonEnumFieldReportsItselfAsSuch)
 
     constexpr config::EnumResolution res = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
-        config::tokenHash("AreaType"), config::tokenHash("STUB"));
+        registry::tokenHash("AreaType"), registry::tokenHash("STUB"));
 
     static_assert(!res.fieldIsEnum);
     SUCCEED();
@@ -1290,7 +1287,7 @@ TEST_F(Internal_CliTreeTest, ArgumentCarriesAModeAndEnumToo)
             { "name": "area", "description": "", "subcommands": [
                 { "name": "<kinds>", "description": "",
                   "args": { "config": "OspfArea::AREA_TYPE",
-                            "kind": "AreaType::STUB" } }
+                            "kind": "OspfAreaType::STUB" } }
             ] }
         ])",
         R"({ "kinds": [ { "name": "stub", "description": "",
@@ -1299,7 +1296,7 @@ TEST_F(Internal_CliTreeTest, ArgumentCarriesAModeAndEnumToo)
     const CommandNode& n = commandAt(t, 0).at(0).node();
 
     ASSERT_TRUE(n.hasEnumChange());
-    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::ospf::AreaType::STUB));
+    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 }
 
 TEST_F(Internal_CliTreeTest, NonObjectArgsIsRejected)
@@ -1377,21 +1374,21 @@ TEST_F(Internal_CliTreeTest, EnumOnABitMapFieldResolvesTheMember)
 {
     CommandTree t = buildCommands(R"([
         { "name": "connected", "description": "",
-          "config": "Eigrp::STUB", "enum": "Stub::CONNECTED" }
+          "config": "Eigrp::STUB", "enum": "EigrpStub::CONNECTED" }
     ])");
 
     const CommandNode& n = commandAt(t, 0).node();
 
     ASSERT_TRUE(n.hasEnumChange());
     EXPECT_TRUE(n.hasEnumBitMap());
-    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::eigrp::Stub::CONNECTED));
+    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
 }
 
 TEST_F(Internal_CliTreeTest, EnumOnAValueFieldIsNotMarkedAsABitMap)
 {
     CommandTree t = buildCommands(R"([
         { "name": "stub", "description": "",
-          "config": "OspfArea::AREA_TYPE", "enum": "AreaType::STUB" }
+          "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::STUB" }
     ])");
 
     const CommandNode& n = commandAt(t, 0).node();
@@ -1404,26 +1401,26 @@ TEST_F(Internal_CliTreeTest, BitMapMembersShareOneFieldWithoutColliding)
 {
     CommandTree t = buildCommands(R"([
         { "name": "connected", "description": "",
-          "config": "Eigrp::STUB", "enum": "Stub::CONNECTED" },
+          "config": "Eigrp::STUB", "enum": "EigrpStub::CONNECTED" },
         { "name": "summary", "description": "",
-          "config": "Eigrp::STUB", "enum": "Stub::SUMMARY" },
+          "config": "Eigrp::STUB", "enum": "EigrpStub::SUMMARY" },
         { "name": "static", "description": "",
-          "config": "Eigrp::STUB", "enum": "Stub::STATIC" }
+          "config": "Eigrp::STUB", "enum": "EigrpStub::STATIC" }
     ])");
 
     EXPECT_EQ(commandAt(t, 0).node().configExt,
-              static_cast<uint8_t>(config::eigrp::Stub::CONNECTED));
+              static_cast<uint8_t>(config::EigrpStub::CONNECTED));
     EXPECT_EQ(commandAt(t, 1).node().configExt,
-              static_cast<uint8_t>(config::eigrp::Stub::SUMMARY));
+              static_cast<uint8_t>(config::EigrpStub::SUMMARY));
     EXPECT_EQ(commandAt(t, 2).node().configExt,
-              static_cast<uint8_t>(config::eigrp::Stub::STATIC));
+              static_cast<uint8_t>(config::EigrpStub::STATIC));
 }
 
 TEST_F(Internal_CliTreeTest, BitMapEnumNamingAnAbsentMemberIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "Eigrp::STUB", "enum": "Stub::NO_SUCH_FLAG" }
+          "config": "Eigrp::STUB", "enum": "EigrpStub::NO_SUCH_FLAG" }
     ])"), std::runtime_error);
 }
 
@@ -1431,7 +1428,7 @@ TEST_F(Internal_CliTreeTest, BitMapEnumNamingTheWrongTypeIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "Eigrp::STUB", "enum": "AreaType::STUB" }
+          "config": "Eigrp::STUB", "enum": "OspfAreaType::STUB" }
     ])"), std::runtime_error);
 }
 
@@ -1479,7 +1476,7 @@ TEST_F(Internal_CliTreeTest, AContainerThatAlsoSetsAnEnumIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
         { "name": "x", "description": "", "config": "Ospf::AREA_CONFIGS",
-          "enum": "AreaType::STUB" }
+          "enum": "OspfAreaType::STUB" }
     ])"), std::runtime_error);
 }
 
@@ -1489,7 +1486,7 @@ TEST_F(Internal_CliTreeTest, ADescendantOfTheRescopedRegistryIsAccepted)
         { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
-              "enum": "AreaType::STUB" }
+              "enum": "OspfAreaType::STUB" }
           ] }
     ])");
 
@@ -1566,13 +1563,13 @@ TEST_F(Internal_CliTreeTest, NewFlagsSurviveSerialization)
 {
     CommandTree t(flattenCommands(R"([
         { "name": "connected", "description": "",
-          "config": "Eigrp::STUB", "enum": "Stub::CONNECTED" },
+          "config": "Eigrp::STUB", "enum": "EigrpStub::CONNECTED" },
         { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS" }
     ])"));
 
     const CommandNode& flag = commandAt(t, 0).node();
     EXPECT_TRUE(flag.hasEnumBitMap());
-    EXPECT_EQ(flag.configExt, static_cast<uint8_t>(config::eigrp::Stub::CONNECTED));
+    EXPECT_EQ(flag.configExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
 
     EXPECT_TRUE(commandAt(t, 1).node().hasRegistryChange());
 }
@@ -1687,7 +1684,7 @@ TEST_F(Internal_CliTreeTest, DeferredAlongsideAnEnumMemberIsAccepted)
 {
     CommandTree t = buildCommands(R"([
         { "name": "x", "description": "", "config": "OspfArea::AREA_TYPE",
-          "enum": "AreaType::STUB", "deferred": "k" },
+          "enum": "OspfAreaType::STUB", "deferred": "k" },
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 

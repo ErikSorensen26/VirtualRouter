@@ -63,7 +63,7 @@ inline size_t bitMapRunEnd(std::span<Token*> toks, size_t i)
  * would name a node that cannot reproduce the rest of them.
  */
 template <typename Accessor>
-bool applyBitMapFlags(Accessor accessor, cli::ContextBase& ctx, std::span<Token*> toks)
+bool applyBitMapFlags(Accessor accessor, cli::Context& ctx, std::span<Token*> toks)
 {
     using Value = std::remove_cvref_t<typename Accessor::Field::type>;
 

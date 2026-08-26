@@ -22,15 +22,13 @@
 
 #include <type_traits>
 #include <IPAddress.h>
-#include <algorithm>
 #include "cli/session/CliUtils.h"
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigDefaultTable.hpp"
-#include "registry/RegistryTable.hpp"
+#include "registry/config/ConfigTable.hpp"
 #include "cli/modes/Context.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/session/Token.hpp"
-#include "registry/FieldAccessor.hpp"
 
 /**
  * @namespace cli::execution::utils
@@ -252,7 +250,7 @@ bool translateEitherArity(T& value, const Token* t1, const Token* t2)
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool handleValueReset(T field, cli::ContextBase& ctx)
+bool handleValueReset(T field, cli::Context& ctx)
 {
     if (ctx.negate)
     {
@@ -281,7 +279,7 @@ bool handleValueReset(T field, cli::ContextBase& ctx)
  */
 template <typename T>
 requires (config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>)
-void setToggleValue(T toggle, cli::ContextBase& ctx,
+void setToggleValue(T toggle, cli::Context& ctx,
                     uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
     static_assert(std::is_same_v<bool, typename T::Field::type>,
@@ -315,7 +313,7 @@ void setToggleValue(T toggle, cli::ContextBase& ctx,
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool setFieldValue(T field, cli::ContextBase& ctx, const Token* t)
+bool setFieldValue(T field, cli::Context& ctx, const Token* t)
 {
     if (handleValueReset(field, ctx))
         return true;
@@ -345,7 +343,7 @@ bool setFieldValue(T field, cli::ContextBase& ctx, const Token* t)
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-void setFieldValueWithFallback(T field, cli::ContextBase& ctx, const Token* t)
+void setFieldValueWithFallback(T field, cli::Context& ctx, const Token* t)
 {
     if (!setFieldValue(field, ctx, t))
         field.setDefault();
@@ -385,7 +383,7 @@ inline bool setValue(T& value, const Token* t)
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool setDoubleFieldValue(T field, cli::ContextBase& ctx, const Token* t1, const Token* t2)
+bool setDoubleFieldValue(T field, cli::Context& ctx, const Token* t1, const Token* t2)
 {
     if (handleValueReset(field, ctx))
         return true;
@@ -411,7 +409,7 @@ bool setDoubleFieldValue(T field, cli::ContextBase& ctx, const Token* t1, const 
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-void setDoubleFieldValueWithFallback(T& field, cli::ContextBase& ctx, const Token* t1, const Token* t2)
+void setDoubleFieldValueWithFallback(T& field, cli::Context& ctx, const Token* t1, const Token* t2)
 {
     if (!setDoubleFieldValue(field, ctx, t1, t2))
         field.setDefault();
@@ -533,7 +531,7 @@ bool compareTuple(const Tuple& lhs, const Tuple& rhs)
  */
 template <typename T>
 requires config::IsListField<typename T::Field>
-bool setListEntry(T& field, cli::ContextBase& ctx, typename T::Field::element& tup,
+bool setListEntry(T& field, cli::Context& ctx, typename T::Field::element& tup,
                   uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
     using type = typename T::Field::element;
@@ -571,7 +569,7 @@ bool setListEntry(T& field, cli::ContextBase& ctx, typename T::Field::element& t
  */
 template <typename T>
 requires config::IsValueField<typename T::Field>
-bool setValueEntry(T& field, cli::ContextBase& ctx, typename T::Field::type& tup,
+bool setValueEntry(T& field, cli::Context& ctx, typename T::Field::type& tup,
                    uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
     if (ctx.negate)
@@ -597,7 +595,7 @@ bool setValueEntry(T& field, cli::ContextBase& ctx, typename T::Field::type& tup
  */
 template <typename T>
 requires config::IsOwnedListField<typename T::Field>
-void setOwnedField(T& field, cli::ContextBase& ctx, typename T::Field::key& key,
+void setOwnedField(T& field, cli::Context& ctx, typename T::Field::key& key,
                    uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
     if (ctx.negate || ctx.defaulted)
@@ -716,7 +714,7 @@ size_t nextBound(std::span<Token*> toks, size_t i, Pred head)
  * the cast and the visit are ordinary compile-time code by the time they run;
  * the runtime id never appears past this point.
  *
- * A registry with no RegistryOf specialization refuses rather than failing to
+ * A registry with no ConfigRegistryOf specialization refuses rather than failing to
  * compile. A templated registry -- PrefixListRegistry<P> is one per family --
  * has no single type for the void* to be cast back to, and it still holds an
  * id and its slots, so the alternative is a hole in a lookup the caller is
@@ -729,19 +727,19 @@ size_t nextBound(std::span<Token*> toks, size_t i, Pred head)
  * address it is handed.
  */
 template <typename ENUM, typename Fn>
-bool visitOne(cli::ContextBase& ctx, uint16_t field, Fn& fn)
+bool visitOne(cli::Context& ctx, uint16_t field, Fn& fn)
 {
-    if constexpr (config::hasRegistryV<ENUM>)
+    if constexpr (config::hasConfigRegistryV<ENUM>)
     {
         if (field >= config::registrySlotsV<ENUM>) return false;
 
         if (!ctx.ctx) return false;
 
-        if (ctx.ctxRegistry != ContextBase::NO_REGISTRY
+        if (ctx.ctxRegistry != Context::NO_REGISTRY
             && ctx.ctxRegistry != config::registryIdV<ENUM>)
             return false;
 
-        static_cast<config::RegistryOfT<ENUM>*>(ctx.ctx)->visit(field, fn);
+        static_cast<config::ConfigRegistryOfT<ENUM>*>(ctx.ctx)->visit(field, fn);
         return true;
     }
     else
@@ -768,7 +766,7 @@ bool visitOne(cli::ContextBase& ctx, uint16_t field, Fn& fn)
  * usual shape, and kinds it does not handle should simply do nothing.
  */
 template <typename Fn>
-bool visitBound(cli::ContextBase& ctx, const tree::CommandNode& n, Fn&& fn)
+bool visitBound(cli::Context& ctx, const tree::CommandNode& n, Fn&& fn)
 {
     if (!n.hasConfig()) return false;
 

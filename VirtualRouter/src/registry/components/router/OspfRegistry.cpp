@@ -6,33 +6,31 @@
 #include "Global.h"
 #include "VirtualRouter.h"
 
-namespace config
-{
 DEFINE_CONFIG_APPLIER(OspfArea, AREA_TYPE, ctx, newType)
 {
     if (routing::ospf::Area* area = Context::cast<routing::ospf::Area*>(ctx); area)
         area->enqueueReset(newType);
 }
 
-DEFINE_CONFIG_APPLIER(OspfArea, RANGE, ctx, range, add)
+DEFINE_CONFIG_APPLIER(OspfArea, RANGE, ctx,,)
 {
     if (routing::ospf::Area* area = Context::cast<routing::ospf::Area*>(ctx); area)
         area->enqueueSyncRanges();
 }
 
-DEFINE_CONFIG_APPLIER(Ospf, NEIGHBORS, ctx, nbr, add)
+DEFINE_CONFIG_APPLIER(Ospf, NEIGHBORS, ctx,,)
 {
     if (routing::ospf::OspfProcess* base = Context::cast<routing::ospf::OspfProcess*>(ctx); base)
         base->enqueueSyncNeighbor();
 }
 
-DEFINE_CONFIG_APPLIER(Ospf, NETWORKS, ctx, net, add)
+DEFINE_CONFIG_APPLIER(Ospf, NETWORKS, ctx,,)
 {
     if (routing::ospf::OspfProcess* base = Context::cast<routing::ospf::OspfProcess*>(ctx); base)
         base->enqueueSyncNetworks();
 }
 
-DEFINE_CONFIG_APPLIER(Ospf, SUMMARY_ADDRESS, ctx, sum, add)
+DEFINE_CONFIG_APPLIER(Ospf, SUMMARY_ADDRESS, ctx,,)
 {
     if (routing::ospf::OspfProcess* base = Context::cast<routing::ospf::OspfProcess*>(ctx); base)
         base->enqueueSyncSummaries();
@@ -99,4 +97,4 @@ DEFINE_CONFIG_VALIDATOR(Ospf, IPV6_INSTANCES, ctx, key)
     }
     return false;
 }
-}
+

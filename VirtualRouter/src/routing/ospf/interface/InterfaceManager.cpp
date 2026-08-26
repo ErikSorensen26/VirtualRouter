@@ -85,7 +85,7 @@ void InterfaceManager::broadcastLsu(Area& area, std::vector<std::pair<FloodInfo,
         if (iface.getDatabaseFilter())
             continue;
 
-        if (iface.getNetworkType() == config::ospf::NetworkType::BROADCAST)
+        if (iface.getNetworkType() == config::OspfNetworkType::BROADCAST)
         {
             if (iface.ntable.size() > 0)
                 iface.dispatcher.sendReliableLsu(nullptr, records);

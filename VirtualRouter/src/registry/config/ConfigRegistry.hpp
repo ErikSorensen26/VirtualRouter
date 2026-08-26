@@ -4,8 +4,8 @@
  * @ingroup CONFIG
  */
 
-#ifndef SUB_REGISTRY_HPP
-#define SUB_REGISTRY_HPP
+#ifndef CONFIG_REGISTRY_HPP
+#define CONFIG_REGISTRY_HPP
 
 #include <tuple>
 #include <utility>
@@ -32,23 +32,23 @@ template <auto E>
 inline constexpr size_t toIndex = static_cast<size_t>(E);
 
 /**
- * @brief Empty base tag that identifies a type as a `SubRegistry` specialization.
+ * @brief Empty base tag that identifies a type as a `ConfigRegistry` specialization.
  *
- * All `SubRegistry<ENUM, Fields...>` instances inherit from this struct so that
- * the `IsSubRegistry` concept can detect them without depending on the full
+ * All `ConfigRegistry<ENUM, Fields...>` instances inherit from this struct so that
+ * the `IsConfigRegistry` concept can detect them without depending on the full
  * template parameter list.
  */
-struct SubRegistryFlag {};
+struct ConfigRegistryFlag {};
 
 template <typename T>
-concept IsSubRegistry = 
-    std::derived_from<T, SubRegistryFlag>;
+concept IsConfigRegistry = 
+    std::derived_from<T, ConfigRegistryFlag>;
 
 template <typename T>
-concept IsSubRegistryWrapper =
+concept IsConfigRegistryWrapper =
     requires(T& object) {
         []<typename ENUM, typename... Fields>
-        (SubRegistry<T, ENUM, Fields...>&) {}(object);
+        (ConfigRegistry<T, ENUM, Fields...>&) {}(object);
     };
 
 template <typename T>
@@ -56,10 +56,10 @@ concept IsFieldTuple =
     requires(T* obj) { []<typename... Fields>(FieldTuple<Fields...>*){}(obj); };
 
 /**
- * @brief Declares the field list for a @ref SubRegistry as a named base class.
+ * @brief Declares the field list for a @ref ConfigRegistry as a named base class.
  *
  * Registries name their fields by deriving from this rather than passing the
- * pack to @ref SubRegistry directly, so that one field list can be shared by
+ * pack to @ref ConfigRegistry directly, so that one field list can be shared by
  * several registries and matched by the @ref IsFieldTuple concept.
  *
  * @tparam Field Field types in enum order; position `i` must correspond to
@@ -72,7 +72,7 @@ struct FieldTuple
 };
 
 /**
- * @class SubRegistry
+ * @class ConfigRegistry
  * @brief Hierarchical configuration registry with field masking and inheritance.
  *
  * Template-based registry that stores typed configuration fields indexed by an enum.
@@ -102,12 +102,12 @@ struct FieldTuple
  * @see ConfigTypes.hpp, ConfigDefaultTable.hpp
  */
 template <typename Base, typename ENUM, typename Fields>
-class SubRegistry : public SubRegistryFlag
+class ConfigRegistry : public ConfigRegistryFlag
 {
 public:
     static_assert(IsFieldTuple<Fields>, "Must be a FieldTuple type.");
 
-    using sub     = SubRegistry;
+    using sub     = ConfigRegistry;
     using type    = ENUM;
 
     // Meta tuple: used ONLY for compile-time checks / type indexing.
@@ -119,7 +119,7 @@ public:
 
     static_assert(std::tuple_size_v<FieldTuple> == config::toIndex<ENUM::COUNT>);
 
-    SubRegistry()
+    ConfigRegistry()
         : ctxProvider(),
           fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
           parent(this)
@@ -127,10 +127,10 @@ public:
         installDefaults(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
     }
 
-    ~SubRegistry()
+    ~ConfigRegistry()
     {
         removeMask();
-        for (SubRegistry* sub : std::vector(derived))
+        for (ConfigRegistry* sub : std::vector(derived))
             sub->removeMask();
         std::destroy_at(&fields);
     }
@@ -261,7 +261,7 @@ public:
      * @b not updated by `setMask()`. See the `@warning` on `getInherited()`.
      *
      * @return True if this registry was constructed via the masking
-     * constructor (`SubRegistry(P&, SubRegistry&)`).
+     * constructor (`ConfigRegistry(P&, ConfigRegistry&)`).
      */
     bool isMasked() const noexcept
     {
@@ -285,10 +285,10 @@ public:
      * template it now masks against) and does @b not update `base` (see the
      * `@warning` on `isMasked()`/`getInherited()`).
      *
-     * @param mask Pointer to the new mask/parent SubRegistry, or `nullptr` to
+     * @param mask Pointer to the new mask/parent ConfigRegistry, or `nullptr` to
      * clear masking (all `INHERIT` fields fall back to their own defaults).
      */
-    void setMask(SubRegistry* mask)
+    void setMask(ConfigRegistry* mask)
     {
         if (inherited && inherited != mask)
             inherited->unregisterDerived(this);
@@ -320,7 +320,7 @@ public:
      * `RegistryContainer`/`OptionalRegistryContainer` fields default-construct
      * their contained registry with no knowledge of what owns them, so
      * `resolveParent()` on a fresh container child would always throw. Callers
-     * that hand out such a child (see `SubRegistry::get()`) call this first to
+     * that hand out such a child (see `ConfigRegistry::get()`) call this first to
      * wire it up, matching what `OwnedListFieldAccessor::emplaceBack()` does
      * for map-backed children.
      *
@@ -350,7 +350,7 @@ public:
         }
         if constexpr (IsMaskable<F>)
         {
-            for (SubRegistry* ctx : derived)
+            for (ConfigRegistry* ctx : derived)
             {
                 F& derivedField = ctx->template getValue<EF>();
                 if (derivedCall && derivedField.state.load(std::memory_order_relaxed) != FieldState::INHERIT)
@@ -400,7 +400,7 @@ public:
      * requiring a separate `emplace()` call at the use site.
      *
      * @note The nested `U` created here is a brand-new, independent
-     * `SubRegistry` with its own blank `ctxProvider` -- it is not related to
+     * `ConfigRegistry` with its own blank `ctxProvider` -- it is not related to
      * this (enclosing) registry's masking or context in any way. If fields
      * inside that nested registry need live notification, its owner must
      * call `.context().set(owner)` on it directly; nothing here does that
@@ -444,7 +444,7 @@ private:
      *
      * @param p Owner of this registry, retained for scope traversal.
      */
-    explicit SubRegistry(utils::Any& p) noexcept
+    explicit ConfigRegistry(utils::Any& p) noexcept
         : ctxProvider(),
           fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
           parent(p)
@@ -469,7 +469,7 @@ private:
      * @param p Owner of this registry, retained for scope traversal.
      * @param mask Registry of the same type whose values are inherited.
      */
-    SubRegistry(utils::Any& p, SubRegistry& mask)
+    ConfigRegistry(utils::Any& p, ConfigRegistry& mask)
         : ctxProvider(mask.ctxProvider),
           fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
           parent(p),
@@ -553,7 +553,7 @@ private:
      * always non-null, so it can never signal "clear the mask").
      */
     template <size_t... I>
-    void applyMask(SubRegistry* mask, std::index_sequence<I...>) noexcept
+    void applyMask(ConfigRegistry* mask, std::index_sequence<I...>) noexcept
     {
         ([&]<size_t Index>() {
             using Field = std::tuple_element_t<Index, FieldTuple>;
@@ -593,7 +593,7 @@ private:
      * Called from @ref setMask when a child newly masks against this registry,
      * so @ref removeMask() (no-arg, on `this`) knows to cascade to `ctx` too.
      */
-    void registerDerived(SubRegistry* ctx)
+    void registerDerived(ConfigRegistry* ctx)
     {
         derived.push_back(ctx);
     }
@@ -605,7 +605,7 @@ private:
      * registry (re-masked elsewhere, or cleared). `ctx` must currently be
      * present in `derived`.
      */
-    void unregisterDerived(SubRegistry* ctx)
+    void unregisterDerived(ConfigRegistry* ctx)
     {
         derived.erase(std::find(
             derived.begin(),
@@ -634,9 +634,9 @@ private:
     utils::Any parent;
     
     /// Pointer to parent registry for field inheritance (nullptr if root).
-    SubRegistry* inherited{nullptr};
-    std::vector<SubRegistry*> derived;
+    ConfigRegistry* inherited{nullptr};
+    std::vector<ConfigRegistry*> derived;
 };
 }
 
-#endif // SUB_REGISTRY_HPP
+#endif // CONFIG_REGISTRY_HPP

@@ -14,11 +14,11 @@
 #define GLOBAL_REGISTRY_HPP
 
 #include <IPAddress.h>
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 #include "VrfRegistry.h"
 #include "registry/TupleSchema.hpp"
+#include "registry/EnumSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
-
 #include "registry/components/policy/AccessListRegistry.hpp"
 #include "registry/components/policy/RouteMapRegistry.h"
 #include "registry/components/policy/PrefixListRegistry.hpp"
@@ -34,104 +34,105 @@ struct OspfRegistry;
 #undef IP_TCP
 #undef IP_RSVP
 
-namespace config
-{
-namespace global
-{
-
 /**
  * @brief Naming convention for multilink bundle interfaces.
  * @ingroup CONFIG_GLOBAL
  */
-enum class MultilinkBundleName
-{
-    AUTHENTICATED,
-    BOTH,
-    ENDPOINT,
-    RFC
-};
+#define MULTILINK_BUNDLE_NAME(X) \
+    X(AUTHENTICATED) \
+    X(BOTH) \
+    X(ENDPOINT) \
+    X(RFC) \
+
+DEFINE_CONFIG_ENUM(GlobalMultilinkBundleName, MULTILINK_BUNDLE_NAME);
+#undef MULTILINK_BUNDLE_NAME
 
 /**
  * @brief IP address pool allocation strategy.
  * @ingroup CONFIG_GLOBAL
  */
-enum class AddressPoolMode
-{
-    DHCP_POOL,
-    DHCP_PROXY_CLIENT,
-    LOCAL
-};
+#define ADDRESS_POOL_MODE(X) \
+    X(DHCP_POOL) \
+    X(DHCP_PROXY_CLIENT) \
+    X(LOCAL) \
+
+DEFINE_CONFIG_ENUM(GlobalAddressPoolMode, ADDRESS_POOL_MODE);
+#undef ADDRESS_POOL_MODE
 
 /**
  * @brief Scope of gratuitous ARP announcements sent on interface events.
  * @ingroup CONFIG_GLOBAL
  */
-enum class GratuitousType
-{
-    LOCAL,
-    NONE,
-    ALL
-};
+#define GRATUITOUS_TYPE(X) \
+    X(LOCAL) \
+    X(NONE) \
+    X(ALL) \
+
+DEFINE_CONFIG_ENUM(GlobalGratuitousType, GRATUITOUS_TYPE);
+#undef GRATUITOUS_TYPE
 
 /**
  * @brief IP protocol number aliases used in extended ACL protocol matching.
  * @ingroup CONFIG_GLOBAL
  */
-enum class ExtendedAclTypes : uint8_t
-{
-    IP = 0,
-    ICMP = 1,
-    IGMP = 2,
-    IP_IN_IP = 4,
-    TCP = 6,
-    UDP = 17,
-    GRE = 47,
-    ESP = 50,
-    AHP = 51,
-    EIGRP = 88,
-    OSPF = 89,
-    NOS = 94,
-    PIM = 103,
-    PCP = 108
-};
+#define EXTENDED_ACL_TYPES(X) \
+    X(IP, 0) \
+    X(ICMP, 1) \
+    X(IGMP, 2) \
+    X(IP_IN_IP, 4) \
+    X(TCP, 6) \
+    X(UDP, 17) \
+    X(GRE, 47) \
+    X(ESP, 50) \
+    X(AHP, 51) \
+    X(EIGRP, 88) \
+    X(OSPF, 89) \
+    X(NOS, 94) \
+    X(PIM, 103) \
+    X(PCP, 108) \
+
+DEFINE_CONFIG_VALUE_ENUM(GlobalExtendedAclType, EXTENDED_ACL_TYPES, uint8_t);
+#undef EXTENDED_ACL_TYPES
 
 /**
  * @brief DSCP codepoint values for QoS classification in ACL matching.
  * @ingroup CONFIG_GLOBAL
  */
-enum class Dscp : uint8_t
-{
-    AF11 = 0b001010,
-    AF12 = 0b001100,
-    AF13 = 0b001110,
-    AF21 = 0b010010,
-    AF22 = 0b010100,
-    AF23 = 0b010110,
-    AF31 = 0b011010,
-    AF32 = 0b011100,
-    AF33 = 0b011110,
-    AF41 = 0b100010,
-    AF42 = 0b100100,
-    AF43 = 0b100110,
-    DSCP_CS1 = 0b001000,
-    DSCP_CS2 = 0b010000,
-    DSCP_CS3 = 0b011000,
-    DSCP_CS4 = 0b100000,
-    DSCP_CS5 = 0b101000,
-    DSCP_CS6 = 0b110000,
-    DSCP_CS7 = 0b111000,
-    DF = 000000,
-    EF = 0b101110
-};
+#define DSCP_VALUES(X) \
+    X(AF11, 0b001010) \
+    X(AF12, 0b001100) \
+    X(AF13, 0b001110) \
+    X(AF21, 0b010010) \
+    X(AF22, 0b010100) \
+    X(AF23, 0b010110) \
+    X(AF31, 0b011010) \
+    X(AF32, 0b011100) \
+    X(AF33, 0b011110) \
+    X(AF41, 0b100010) \
+    X(AF42, 0b100100) \
+    X(AF43, 0b100110) \
+    X(DSCP_CS1, 0b001000) \
+    X(DSCP_CS2, 0b010000) \
+    X(DSCP_CS3, 0b011000) \
+    X(DSCP_CS4, 0b100000) \
+    X(DSCP_CS5, 0b101000) \
+    X(DSCP_CS6, 0b110000) \
+    X(DSCP_CS7, 0b111000) \
+    X(DF, 000000) \
+    X(EF, 0b101110) \
+
+DEFINE_CONFIG_VALUE_ENUM(GlobalDscp, DSCP_VALUES, uint8_t);
+#undef DSCP_VALUES
 
 /**
  * @brief IP header option types for extended ACL matching.
  * @ingroup CONFIG_GLOBAL
  */
-enum class IPOption : uint8_t
-{
-};
-}
+#define IP_OPTION(X) \
+    X(option, 1)
+
+DEFINE_CONFIG_VALUE_ENUM(GlobalIPOption, IP_OPTION, uint8_t);
+#undef IP_OPTION
 
 #define IP_EXTENDED_ACL_FIELDS(X) \
     X(uint32_t,    sequence) \
@@ -140,29 +141,27 @@ enum class IPOption : uint8_t
     X(types::IPv4Prefix, destination) \
     X(bool,              log) \
     X(bool,              logInput) \
-    X(global::Dscp,      dscp) \
-    X(bool,              fragments)
+    X(config::GlobalDscp, dscp) \
+    X(bool,              fragments) \
 
-DEFINE_TUPLE_SCHEMA(IPExtendedAcl, IP_EXTENDED_ACL_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(GlobalIPExtendedAcl, IP_EXTENDED_ACL_FIELDS);
+#undef IP_EXTENDED_ACL_FIELDS
 
 #define GLOBAL_IPV6_NEIGHBOR_FIELDS(X) \
     X(types::IPv6Address,       address) \
-    X(interface::InterfaceKey,  iface) \
-    X(types::Mac,               mac)
+    X(::interface::InterfaceKey,  iface) \
+    X(types::Mac,               mac) \
 
-DEFINE_TUPLE_SCHEMA(GlobalIPv6Neighbor, GLOBAL_IPV6_NEIGHBOR_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(GlobalIPv6Neighbor, GLOBAL_IPV6_NEIGHBOR_FIELDS);
+#undef GLOBAL_IPV6_NEIGHBOR_FIELDS
 
-/**
- * @brief Configuration fields for the global system scope.
- * @ingroup CONFIG_GLOBAL
- *
- * This enum indexes every configurable parameter at the global level — from banners
- * and hostname through IP routing, ACLs, prefix-lists, route-maps, and protocol
- * process containers. Fields marked `// TODO` are schema placeholders whose registry
- * types are not yet fully implemented.
- */
-// Aliased because VALUE_FIELD() is fixed arity and cannot absorb the type's comma.
-using GlobalLineRange = std::pair<uint16_t, uint16_t>;
+#define GLOBAL_LINK_RANGE_FIELDS(X) \
+    X(uint16_t, start) \
+    X(uint16_t, end) \
+
+DEFINE_CONFIG_TUPLE_SCHEMA(GlobalLineRange, GLOBAL_LINK_RANGE_FIELDS);
+
+
 
 #define GLOBAL_FIELD_LIST(X, Y) \
     ATOMIC_FIELD(X, Y, ARCHIVE, bool, false) TODO \
@@ -191,15 +190,15 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     OWNED_LIST_FIELD(X, Y, FLOW_RECORD, EmptyRegistry, std::string) TODO \
     OWNED_LIST_FIELD(X, Y, FLOW_SAMPLER_MAP, EmptyRegistry, std::string) TODO \
     VALUE_FIELD(X, Y, HOSTNAME, std::string) TODO \
-    OWNED_LIST_FIELD_CB(X, Y, INTERFACE, InterfaceRegistry, interface::InterfaceKey) \
-    OWNED_LIST_FIELD(X, Y, IP_ACCESS_LIST_EXTENDED, ExtendedACLRegistry, std::string) \
+    OWNED_LIST_FIELD_CB(X, Y, INTERFACE, config::InterfaceRegistry, ::interface::InterfaceKey) \
+    OWNED_LIST_FIELD(X, Y, IP_ACCESS_LIST_EXTENDED, config::ExtendedACLRegistry, std::string) \
     ATOMIC_FIELD(X, Y, IP_ACCESS_LIST_HELPER_EGRESS_CHECK, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_ACCESS_LIST_LOG_UPDATE_THRESHOLD, uint32_t, 0) TODO \
     ATOMIC_FIELD(X, Y, IP_ACCESS_LIST_LOGGING_HASH_GENERATION, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_ACCESS_LIST_LOGGING_INTERVAL, uint32_t, 0) TODO \
     ATOMIC_FIELD(X, Y, IP_ACCESS_LIST_MATCH_LOCAL_TRAFFIC, bool, false) TODO \
     VALUE_FIELD(X, Y, IP_ACCESS_LIST_ROLE_BASED, Incomplete) TODO \
-    OWNED_LIST_FIELD(X, Y, IP_ACCESS_LIST_STANDARD, StandardACLRegistry, std::string) \
+    OWNED_LIST_FIELD(X, Y, IP_ACCESS_LIST_STANDARD, config::StandardACLRegistry, std::string) \
     LIST_FIELD(X, Y, IP_ACCOUNTING_LIST, Incomplete) TODO \
     ATOMIC_FIELD(X, Y, IP_ACCOUNTING_THRESHOLD, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_ACCOUNTING_TRANSITS, bool, false) TODO \
@@ -248,7 +247,7 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     ATOMIC_FIELD(X, Y, IP_FLOW_CAPTURE_VLAN_ID, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_FLOW_CAPTURE_EGRESS_INPUT_INTERFACE, bool, false) TODO \
     LIST_FIELD(X, Y, IP_FLOW_EXPORT_DESTINATION, Incomplete) TODO \
-    VALUE_FIELD(X, Y, IP_FLOW_EXPORT_SOURCE, interface::InterfaceKey) TODO \
+    VALUE_FIELD(X, Y, IP_FLOW_EXPORT_SOURCE, ::interface::InterfaceKey) TODO \
     ATOMIC_FIELD(X, Y, IP_FLOW_EXPORT_TEMPLATE_OPTIONS_EXPORT_STATS, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_FLOW_EXPORT_TEMPLATE_OPTIONS_REFRESH_RATE, uint16_t, 0) TODO \
     ATOMIC_FIELD(X, Y, IP_FLOW_EXPORT_TEMPLATE_OPTIONA_TIMEOUT_RATE, uint16_t, 0) TODO \
@@ -268,7 +267,7 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     ATOMIC_FIELD(X, Y, IP_ICMP_RATE_LIMIT_UNREACHABLE_LOG_PER_MS, uint32_t, 0) TODO \
     ATOMIC_FIELD(X, Y, IP_ICMP_REDIRECT_HOST, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_ICMP_REDIRECT_SUBNET, bool, false) TODO \
-    VALUE_FIELD(X, Y, IP_KERBEROS_SOURCE_INTERFACE, interface::InterfaceKey) TODO \
+    VALUE_FIELD(X, Y, IP_KERBEROS_SOURCE_INTERFACE, ::interface::InterfaceKey) TODO \
     VALUE_FIELD(X, Y, IP_LOCAL_POLICY_ROUTE_MAP, std::string) TODO \
     LIST_FIELD(X, Y, IP_LOCAL_POOL, Incomplete) TODO \
     ATOMIC_FIELD(X, Y, IP_MFIB, bool, false) TODO \
@@ -276,7 +275,7 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     LIST_FIELD(X, Y, IP_NBAR, Incomplete) TODO \
     ATOMIC_FIELD(X, Y, IP_OSPF_NAME_LOOKUP, bool, false) TODO \
     LIST_FIELD(X, Y, IP_POLICY_LIST, Incomplete) TODO \
-    OWNED_LIST_FIELD(X, Y, IP_PREFIX_LIST, PrefixListRegistry<types::IPv4Prefix>, std::string) \
+    OWNED_LIST_FIELD(X, Y, IP_PREFIX_LIST, config::PrefixListRegistry<types::IPv4Prefix>, std::string) \
     ATOMIC_FIELD(X, Y, IP_REFLEXIVE_LIST_TIMEOUT, uint32_t, 0) TODO \
     ATOMIC_FIELD(X, Y, IP_ROUTING, bool, true) TODO \
     LIST_FIELD(X, Y, IP_ROUTING_PROTOCOL_PURGE_INTERFACE, Incomplete) TODO \
@@ -289,7 +288,7 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     LIST_FIELD(X, Y, IP_SSH, Incomplete) TODO \
     ATOMIC_FIELD(X, Y, IP_STICKY_ARP, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IP_SUBNET_ZERO, bool, false) TODO \
-    VALUE_FIELD(X, Y, IP_TACACS_SOURCE_INTERFACE, interface::InterfaceKey) TODO \
+    VALUE_FIELD(X, Y, IP_TACACS_SOURCE_INTERFACE, ::interface::InterfaceKey) TODO \
     LIST_FIELD(X, Y, IP_TCP, Incomplete) TODO \
     LIST_FIELD(X, Y, IP_TELNET, Incomplete) TODO \
     LIST_FIELD(X, Y, IP_TFTP, Incomplete) TODO \
@@ -298,7 +297,7 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     ATOMIC_FIELD(X, Y, IP_VERIFY_DROP_RATE_COMPUTE_WINDOW, uint16_t, 0) TODO \
     ATOMIC_FIELD(X, Y, IP_VERIFY_DROP_RATE_NOTIFY_HOLD_DOWN, uint16_t, 0) TODO \
     OWNED_LIST_FIELD(X, Y, IP_VRF, EmptyRegistry, std::string) TODO \
-    OWNED_LIST_FIELD(X, Y, IPV6_ACCESS_LIST, ExtendedACLRegistry, std::string) \
+    OWNED_LIST_FIELD(X, Y, IPV6_ACCESS_LIST, config::ExtendedACLRegistry, std::string) \
     ATOMIC_FIELD(X, Y, IPV6_ACCESS_LIST_LOG_UPDATE_THRESHOLD, uint32_t, 0) TODO \
     OWNED_LIST_FIELD(X, Y, IPV6_ACCESS_LIST_ROLE_BASED, EmptyRegistry, std::string) TODO \
     LIST_FIELD(X, Y, IPV6_CEF, Incomplete) TODO \
@@ -313,15 +312,15 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     ATOMIC_FIELD(X, Y, IPV6_ICMP_BUCKET_SIZE, uint16_t, 0) TODO \
     VALUE_FIELD(X, Y, IPV6_LOCAL_POLICY_ROUTE_MAP, std::string) TODO \
     ATOMIC_FIELD(X, Y, IPV6_MFIB, bool, false) TODO \
-    REGISTRY_CONTAINER(X, Y, IPV6_ND, NdpBaseRegistry) TODO \
+    REGISTRY_CONTAINER(X, Y, IPV6_ND, config::NdpBaseRegistry) TODO \
     LIST_FIELD(X, Y, IPV6_NEIGHBOR, GlobalIPv6Neighbor) TODO \
     ATOMIC_FIELD(X, Y, IPV6_OSPF_NAME_LOOKUP, bool, false) TODO \
-    OWNED_LIST_FIELD(X, Y, IPV6_PREFIX_LIST, PrefixListRegistry<types::IPv6Prefix>, std::string) \
+    OWNED_LIST_FIELD(X, Y, IPV6_PREFIX_LIST, config::PrefixListRegistry<types::IPv6Prefix>, std::string) \
     LIST_FIELD(X, Y, IPV6_PREFIX_POOL, Incomplete) TODO \
-    VALUE_FIELD(X, Y, IPV6_RADIUS_SOURCE_INTERFACE, interface::InterfaceKey) TODO \
+    VALUE_FIELD(X, Y, IPV6_RADIUS_SOURCE_INTERFACE, ::interface::InterfaceKey) TODO \
     ATOMIC_FIELD(X, Y, IPV6_SPD_QUEUE_MAX_THRESHOLD, uint16_t, 0) TODO \
     ATOMIC_FIELD(X, Y, IPV6_SPD_QUEUE_MIN_THRESHOLD, uint16_t, 0) TODO \
-    VALUE_FIELD(X, Y, IPV6_TACACS_SOURCE_INTERFACE, interface::InterfaceKey) TODO \
+    VALUE_FIELD(X, Y, IPV6_TACACS_SOURCE_INTERFACE, ::interface::InterfaceKey) TODO \
     ATOMIC_FIELD(X, Y, IPV6_TRAFFIC_INTERFACE_STATISTICS, bool, false) TODO \
     ATOMIC_FIELD(X, Y, IPV6_TRAFFIC_INTERFACE_STATISTICS_UNCLEARABLE, bool, false) TODO \
     LIST_FIELD(X, Y, KERBEROS, Incomplete) TODO \
@@ -371,12 +370,12 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     LIST_FIELD(X, Y, PRIVILEGED, Incomplete) TODO \
     ATOMIC_FIELD(X, Y, QOS_POLICE_ORDER_PARENT_FIRST, bool, false) TODO \
     ATOMIC_FIELD(X, Y, QOS_SHAME_TIMER, int, 0) TODO \
-    OWNED_LIST_FIELD(X, Y, ROUTE_MAP, RouteMapRegistry, std::string) \
+    OWNED_LIST_FIELD(X, Y, ROUTE_MAP, config::RouteMapRegistry, std::string) \
     OWNED_LIST_FIELD(X, Y, ROUTE_TAG_LIST, EmptyRegistry, std::string) TODO \
     ATOMIC_FIELD(X, Y, ROUTE_TAG_NOTATION_DOTTED_DECIMAL, bool, false) TODO \
-    OWNED_LIST_FIELD_CB_VA(X, Y, ROUTER_BGP, BgpRegistry, uint32_t) \
-    OWNED_LIST_FIELD_CB(X, Y, ROUTER_EIGRP, EigrpNamedRegistry, uint16_t) \
-    OWNED_LIST_FIELD_CB(X, Y, ROUTER_OSPFV3, OspfRegistry, uint16_t) \
+    OWNED_LIST_FIELD_CB_VA(X, Y, ROUTER_BGP, config::BgpRegistry, uint32_t) \
+    OWNED_LIST_FIELD_CB(X, Y, ROUTER_EIGRP, config::EigrpNamedRegistry, uint16_t) \
+    OWNED_LIST_FIELD_CB(X, Y, ROUTER_OSPFV3, config::OspfRegistry, uint16_t) \
     OWNED_LIST_FIELD(X, Y, SAMPLER, EmptyRegistry, std::string) TODO \
     OWNED_LIST_FIELD(X, Y, SASL_PROFILE, EmptyRegistry, std::string) TODO \
     LIST_FIELD(X, Y, SCRIPTING_TCL_ENCDIR, Incomplete) TODO \
@@ -402,7 +401,7 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     ATOMIC_FIELD(X, Y, TRACK_RESOLUTION_IP_ROUTE_OSPF, uint32_t, 0) TODO \
     ATOMIC_FIELD(X, Y, TRACK_RESOLUTION_IP_ROUTE_STATIC, uint32_t, 0) TODO \
     LIST_FIELD(X, Y, USERNAME, Incomplete) TODO \
-    OWNED_LIST_FIELD_CB(X, Y, VRF_CONFIGS, VrfRegistry, std::string) \
+    OWNED_LIST_FIELD_CB(X, Y, VRF_CONFIGS, config::VrfRegistry, std::string) \
     OWNED_LIST_FIELD(X, Y, VRF_LIST, EmptyRegistry, std::string) TODO \
     LIST_FIELD(X, Y, VRF_SELECTION, Incomplete) TODO \
     ATOMIC_FIELD(X, Y, WARM_REBOOT, bool, false) TODO \
@@ -411,7 +410,7 @@ using GlobalLineRange = std::pair<uint16_t, uint16_t>;
     ATOMIC_FIELD(X, Y, XCONNECT_LOGGING_PSEUDOWIRE_STATUS, bool, false) TODO \
     ATOMIC_FIELD(X, Y, XCONNECT_LOGGING_REDUNDANCY, bool, false) TODO
 
-DEFINE_CONFIG_GROUP(Global, GLOBAL_FIELD_LIST)
-}
+DEFINE_CONFIG_REGISTRY(Global, GLOBAL_FIELD_LIST)
+#undef GLOBLA_FIELD_LIST
 
 #endif // GLOBAL_REGISTRY_HPP

@@ -15,7 +15,7 @@
 #include <EnumBitMap.hpp>
 
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "registry/components/policy/PolicyHelpers.hpp"
 #include "interface/configs/InterfaceType.hpp"
@@ -23,20 +23,16 @@
 
 namespace routing::eigrp { class Eigrp; } ///< EIGRP process object bound via this registry's ContextProvider.
 
-namespace config
-{
-namespace eigrp
-{
-
 /**
  * @brief Traffic sharing strategy across equal-cost EIGRP paths.
  * @ingroup EIGRP
  */
 #define TRAFFIC_SHARE_MODES(X) \
     X(BALENCED) \
-    X(MINIMUM)
+    X(MINIMUM) \
 
-DEFINE_CONFIG_ENUM_NS(eigrp, TrafficShareMode, TRAFFIC_SHARE_MODES);
+DEFINE_CONFIG_ENUM(EigrpTrafficShareMode, TRAFFIC_SHARE_MODES);
+#undef TRAFFIC_SHARE_MODES
 
 /**
  * @brief Tie-breaking criteria for EIGRP LFA reroute path selection.
@@ -46,9 +42,10 @@ DEFINE_CONFIG_ENUM_NS(eigrp, TrafficShareMode, TRAFFIC_SHARE_MODES);
     X(INTERFACE_DISJOINT) \
     X(LINECARD_DISJOINT) \
     X(LOWEST_BACKUP_PATH_METRIC) \
-    X(SRLG_DISJOINT)
+    X(SRLG_DISJOINT) \
 
-DEFINE_CONFIG_ENUM_NS(eigrp, RerouteTieBreak, EIGRP_REROUTE_TIE_BREAK);
+DEFINE_CONFIG_ENUM(EigrpRerouteTieBreak, EIGRP_REROUTE_TIE_BREAK);
+#undef EIGRP_REROUTE_TIE_BREAK
 
 /**
  * @brief EIGRP stub router advertisement flags.
@@ -59,17 +56,18 @@ DEFINE_CONFIG_ENUM_NS(eigrp, RerouteTieBreak, EIGRP_REROUTE_TIE_BREAK);
     X(RECEIVE_ONLY) \
     X(REDISTRIBUTED) \
     X(STATIC) \
-    X(SUMMARY)
+    X(SUMMARY) \
 
-DEFINE_CONFIG_ENUM_NS(eigrp, Stub, EIGRP_STUB_FLAGS);
-} // namespace config::eigrp
+DEFINE_CONFIG_ENUM(EigrpStub, EIGRP_STUB_FLAGS);
+#undef EIGRP_STUB_FLAGS
 
 #define EIGRP_OFFSET_LIST_FIELDS(X) \
     X(std::string,             list) \
     X(uint32_t,                offset) \
-    X(interface::InterfaceKey, interface)
+    X(::interface::InterfaceKey, interface) \
 
-DEFINE_TUPLE_SCHEMA(EigrpOffsetList, EIGRP_OFFSET_LIST_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(EigrpOffsetList, EIGRP_OFFSET_LIST_FIELDS);
+#undef EIGRP_OFFSET_LIST_FIELDS
 
 #define EIGRP_DEFAULT_METRICS_FIELDS(X) \
     X(uint32_t, bandwidth) \
@@ -78,7 +76,8 @@ DEFINE_TUPLE_SCHEMA(EigrpOffsetList, EIGRP_OFFSET_LIST_FIELDS);
     X(uint8_t,  load) \
     X(uint16_t, mtu)
 
-DEFINE_TUPLE_SCHEMA(EigrpDefaultMetrics, EIGRP_DEFAULT_METRICS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(EigrpDefaultMetrics, EIGRP_DEFAULT_METRICS_FIELDS);
+#undef EIGRP_DEFAULT_METRICS_FIELDS
 
 #define EIGRP_ADMIN_DISTANCE_RANGE_FIELDS(X) \
     X(uint8_t,           distance) \
@@ -86,7 +85,8 @@ DEFINE_TUPLE_SCHEMA(EigrpDefaultMetrics, EIGRP_DEFAULT_METRICS_FIELDS);
     X(types::IPAddress,  wildcard) \
     X(std::string,       accessList)
 
-DEFINE_TUPLE_SCHEMA(EigrpAdminDistanceRange, EIGRP_ADMIN_DISTANCE_RANGE_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(EigrpAdminDistanceRange, EIGRP_ADMIN_DISTANCE_RANGE_FIELDS);
+#undef EIGRP_ADMIN_DISTANCE_RANGE_FIELDS
 
 #define EIGRP_SUMMARY_METRIC_FIELDS(X) \
     X(types::IPPrefix,  prefix) \
@@ -97,7 +97,8 @@ DEFINE_TUPLE_SCHEMA(EigrpAdminDistanceRange, EIGRP_ADMIN_DISTANCE_RANGE_FIELDS);
     X(IGNOR(uint16_t),  mtu) \
     X(IGNOR(uint8_t),   distance)
 
-DEFINE_TUPLE_SCHEMA(EigrpSummaryMetric, EIGRP_SUMMARY_METRIC_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(EigrpSummaryMetric, EIGRP_SUMMARY_METRIC_FIELDS);
+#undef EIGRP_ADMIN_DISTANCE_RANGE_FIELDS
 
 #define EIGRP_WEIGHT_FIELDS(X) \
     X(uint8_t, w1) \
@@ -107,21 +108,22 @@ DEFINE_TUPLE_SCHEMA(EigrpSummaryMetric, EIGRP_SUMMARY_METRIC_FIELDS);
     X(uint8_t, w5) \
     X(uint8_t, w6)
 
-DEFINE_TUPLE_SCHEMA(EigrpWeight, EIGRP_WEIGHT_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(EigrpWeight, EIGRP_WEIGHT_FIELDS);
+#undef EIGRP_WEIGHT_FIELDS
 
 /**
  * @brief Static-neighbor EIGRP configuration fields (used for non-multicast-capable links).
  * @ingroup EIGRP
  */
 #define EIGRP_NEIGHBOR_FIELDS(X, Y) \
-    OPTIONAL_ATOMIC_FIELD_CB(X, Y, INTERFACE, interface::InterfaceKey) \
+    OPTIONAL_ATOMIC_FIELD_CB(X, Y, INTERFACE, ::interface::InterfaceKey) \
     ATOMIC_FIELD(X, Y, MAXIMUM_PREFIX, uint32_t, 0) \
     ATOMIC_FIELD(X, Y, MAXIMUM_PREFIX_THRESHOLD, uint8_t, 75) \
     ATOMIC_FIELD(X, Y, MAXIMUM_PREFIX_WARNINGS, bool, false) \
     VALUE_FIELD(X, Y, DESCRIPTION, std::string)
 
-DEFINE_CONFIG_GROUP(EigrpNeighbor, EIGRP_NEIGHBOR_FIELDS)
-
+DEFINE_CONFIG_REGISTRY(EigrpNeighbor, EIGRP_NEIGHBOR_FIELDS)
+#undef EIGRP_NEIGHBOR_FIELDS
 
 /**
  * @brief EIGRP process-level configuration fields.
@@ -129,25 +131,25 @@ DEFINE_CONFIG_GROUP(EigrpNeighbor, EIGRP_NEIGHBOR_FIELDS)
  */
 #define EIGRP_FIELD_LIST(X, Y) \
     ATOMIC_FIELD_CB(X, Y, AUTO_SUMMARIZATION, bool, false) \
-    OWNED_LIST_FIELD_CB(X, Y, AF_INTERFACE, config::EigrpInterfaceRegistry, interface::InterfaceKey) \
+    OWNED_LIST_FIELD_CB(X, Y, AF_INTERFACE, config::EigrpInterfaceRegistry, ::interface::InterfaceKey) \
     REGISTRY_CONTAINER(X, Y, AF_INTERFACE_DEFAULT, config::EigrpInterfaceRegistry) \
     ATOMIC_FIELD(X, Y, BFD_ALL_INTERFACE, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, BFD_INTERFACE, interface::InterfaceKey) \
+    OPTIONAL_ATOMIC_FIELD(X, Y, BFD_INTERFACE, ::interface::InterfaceKey) \
     VALUE_FIELD(X, Y, DEFAULT_INFORMATION_IN, std::string) \
     VALUE_FIELD(X, Y, DEFAULT_INFORMATION_OUT, std::string) \
     VALUE_FIELD(X, Y, DEFAULT_METRICS, EigrpDefaultMetrics) \
     LIST_FIELD(X, Y, ADMIN_DISTANCE_RANGES, EigrpAdminDistanceRange) \
     ATOMIC_FIELD(X, Y, INTERNAL_ADMIN_DISTANCE, uint8_t, 90) \
     ATOMIC_FIELD(X, Y, EXTERNAL_ADMIN_DISTANCE, uint8_t, 170) \
-    LIST_FIELD(X, Y, DISTRIBUTE_LIST_IN, policy::DistributeList) \
-    LIST_FIELD(X, Y, DISTRIBUTE_LIST_OUT, policy::DistributeList) \
+    LIST_FIELD(X, Y, DISTRIBUTE_LIST_IN, config::PolicyDistributeList) \
+    LIST_FIELD(X, Y, DISTRIBUTE_LIST_OUT, config::PolicyDistributeList) \
     ATOMIC_FIELD(X, Y, MAX_EVENT_LOG_SIZE, uint32_t, 500) \
     OPTIONAL_ATOMIC_FIELD(X, Y, DEFAULT_ROUTE_TAG, uint32_t) TODO /*implement*/ \
     ATOMIC_FIELD(X, Y, LOG_NEIGHBOR_CHANGES, bool, true) \
     ATOMIC_FIELD(X, Y, LOG_NEIGHBOR_WARNINGS, bool, false) \
     ATOMIC_FIELD(X, Y, LOG_NEIGHBOR_WARNINGS_INTERVAL, uint16_t, 10) \
     OPTIONAL_ATOMIC_FIELD_CB(X, Y, ROUTER_ID, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, STUB, types::EnumBitMap<eigrp::Stub>) \
+    OPTIONAL_ATOMIC_FIELD(X, Y, STUB, types::EnumBitMap<config::EigrpStub>) \
     VALUE_FIELD(X, Y, STUB_LEAK_MAP, std::string) \
     OPTIONAL_ATOMIC_FIELD(X, Y, STUB_SITE, uint64_t) TODO \
     ATOMIC_FIELD(X, Y, FAST_REROUTE_LOAD_SHARING, bool, false) \
@@ -160,10 +162,10 @@ DEFINE_CONFIG_GROUP(EigrpNeighbor, EIGRP_NEIGHBOR_FIELDS)
     ATOMIC_FIELD(X, Y, MAX_PATHS, uint8_t, 4) \
     ATOMIC_FIELD(X, Y, MAX_HOPS, uint8_t, 100) \
     VALUE_FIELD_CB(X, Y, WEIGHTS, EigrpWeight) \
-    OWNED_LIST_FIELD_CB(X, Y, NEIGHBOR, EigrpNeighborRegistry, types::IPAddress) \
+    OWNED_LIST_FIELD_CB(X, Y, NEIGHBOR, config::EigrpNeighborRegistry, types::IPAddress) \
     VALUE_FIELD(X, Y, OFFSET_LIST_IN, EigrpOffsetList) \
     VALUE_FIELD(X, Y, OFFSET_LIST_OUT, EigrpOffsetList) \
-    LIST_FIELD_CB(X, Y, PASSIVE_INTERFACES, interface::InterfaceKey) \
+    LIST_FIELD_CB(X, Y, PASSIVE_INTERFACES, ::interface::InterfaceKey) \
     ATOMIC_FIELD_CB(X, Y, SHUTDOWN, bool, false) \
     LIST_FIELD(X, Y, SUMMARY_METRIC, EigrpSummaryMetric) \
     OPTIONAL_ATOMIC_FIELD(X, Y, ACTIVE_TIME, uint16_t) /* add a callback */ \
@@ -187,27 +189,23 @@ DEFINE_CONFIG_GROUP(EigrpNeighbor, EIGRP_NEIGHBOR_FIELDS)
     ATOMIC_FIELD(X, Y, NEIGHBOR_MAXIMUM_PREFIX_RESTART, uint16_t, 0) \
     ATOMIC_FIELD(X, Y, NEIGHBOR_MAXIMUM_PREFIX_RESTART_COUNT, uint16_t, 1) \
     ATOMIC_FIELD(X, Y, SOFT_SIA, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, TRAFFIC_SHARE, eigrp::TrafficShareMode, eigrp::TrafficShareMode::BALENCED) \
+    ATOMIC_FIELD(X, Y, TRAFFIC_SHARE, config::EigrpTrafficShareMode, config::EigrpTrafficShareMode::BALENCED) \
     ATOMIC_FIELD_CB(X, Y, VARIANCE, uint8_t, 1)
 
-DEFINE_CONFIG_GROUP(Eigrp, EIGRP_FIELD_LIST)
-
-void eigrpNamedV4(config::Context&, EigrpRegistry*, std::string&); ///< Applier for `EigrpNamed::V4_INSTANCES` insert/erase.
-bool eigrpNamedV4Validation(config::Context&, std::string&);      ///< Validator for `EigrpNamed::V4_INSTANCES` keys.
-void eigrpNamedV6(config::Context&, EigrpRegistry*, std::string&); ///< Applier for `EigrpNamed::V6_INSTANCES` insert/erase.
-bool eigrpNamedV6Validation(config::Context&, std::string&);      ///< Validator for `EigrpNamed::V6_INSTANCES` keys.
+DEFINE_CONFIG_REGISTRY(Eigrp, EIGRP_FIELD_LIST)
+#undef EIGRP_FIELD_LIST
 
 #define EIGRP_NAMED_FIELD_LIST(X, Y) \
     OPTIONAL_ATOMIC_FIELD(X, Y, AS, uint16_t) \
-    OWNED_LIST_FIELD_CB_VA(X, Y, V4_INSTANCES, EigrpRegistry, std::string) \
-    OWNED_LIST_FIELD_CB_VA(X, Y, V6_INSTANCES, EigrpRegistry, std::string) \
+    OWNED_LIST_FIELD_CB_VA(X, Y, V4_INSTANCES, config::EigrpRegistry, std::string) \
+    OWNED_LIST_FIELD_CB_VA(X, Y, V6_INSTANCES, config::EigrpRegistry, std::string) \
     ATOMIC_FIELD(X, Y, SHUTDOWN, bool, false)
 
 /**
  * @brief Named-mode EIGRP container fields (IPv4 and IPv6 AF instances, shutdown).
  * @ingroup EIGRP
  */
-DEFINE_CONFIG_GROUP(EigrpNamed, EIGRP_NAMED_FIELD_LIST)
-}
+DEFINE_CONFIG_REGISTRY(EigrpNamed, EIGRP_NAMED_FIELD_LIST)
+#undef EIGRP_NAMED_FIELD_LIST
 
 #endif // EIGRP_REGISTRY_H

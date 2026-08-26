@@ -532,7 +532,7 @@
                             "description": "Specify a NSSA area",
                             "name": "nssa",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::NSSA",
+                            "enum": "OspfAreaType::NSSA",
                             "properties": [
                                 "recursive"
                             ],
@@ -661,7 +661,7 @@
                             "description": "Specify a stub area",
                             "name": "stub",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::STUB",
+                            "enum": "OspfAreaType::STUB",
                             "properties": [
                                 "recursive"
                             ],
@@ -1144,7 +1144,7 @@
                             "description": "Specify a NSSA area",
                             "name": "nssa",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::NSSA",
+                            "enum": "OspfAreaType::NSSA",
                             "properties": [
                                 "recursive"
                             ],
@@ -1273,7 +1273,7 @@
                             "description": "Specify a stub area",
                             "name": "stub",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::STUB",
+                            "enum": "OspfAreaType::STUB",
                             "properties": [
                                 "recursive"
                             ],

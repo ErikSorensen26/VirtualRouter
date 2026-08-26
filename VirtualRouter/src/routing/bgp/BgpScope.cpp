@@ -87,7 +87,7 @@ void BgpScope::unshutdownNeighbor(Neighbor& nbr)
 {
     auto& cfgs = nbr.getConfigs();
     auto connMode = cfgs.get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
-    bool passive = connMode.hasValue() && connMode.load() == config::bgp::BgpConnectionMode::PASSIVE;
+    bool passive = connMode.hasValue() && connMode.load() == config::BgpConnectionMode::PASSIVE;
 
     // If a session already exists (likely in IDLE after being shut down), restart it in place.
     auto it = sessions.find(nbr.neighborAddress);
@@ -214,7 +214,7 @@ void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept
     // Check if accepting a connection is allowed
     auto allowPassive = [&]() {
         auto connMode = nbr->getConfigs().get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
-        return !(connMode.hasValue() && connMode.load() == config::bgp::BgpConnectionMode::ACTIVE);
+        return !(connMode.hasValue() && connMode.load() == config::BgpConnectionMode::ACTIVE);
     };
 
     auto check = [&]() {

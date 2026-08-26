@@ -6,11 +6,9 @@
 #include "ospf/OspfProcess.h"
 #include "ospf/interface/InterfaceId.hpp"
 
-namespace config
-{
 DEFINE_CONFIG_APPLIER(Interface, OSPFV3, ctx, reg, procId)
 {
-    interface::Interface* iface = Context::cast<interface::Interface*>(ctx);
+    ::interface::Interface* iface = Context::cast<::interface::Interface*>(ctx);
     if (!iface)
         return;
 
@@ -39,7 +37,7 @@ DEFINE_CONFIG_APPLIER(Interface, OSPFV3, ctx, reg, procId)
 
 DEFINE_CONFIG_APPLIER(Interface, IP_ADDRESS, i, ip)
 {
-    if (interface::Interface* iface = Context::cast<interface::Interface*>(i); iface)
+    if (::interface::Interface* iface = Context::cast<::interface::Interface*>(i); iface)
     {
         if (ip)
             iface->setIPv4(*ip);
@@ -50,7 +48,7 @@ DEFINE_CONFIG_APPLIER(Interface, IP_ADDRESS, i, ip)
 
 DEFINE_CONFIG_APPLIER(Interface, IP_ADDRESS_SECONDARY, i, ip, add)
 {
-    if (interface::Interface* iface = Context::cast<interface::Interface*>(i); iface)
+    if (::interface::Interface* iface = Context::cast<::interface::Interface*>(i); iface)
     {
         if (add)
             iface->setIPv4(ip.prefix(), true);
@@ -59,16 +57,16 @@ DEFINE_CONFIG_APPLIER(Interface, IP_ADDRESS_SECONDARY, i, ip, add)
     }
 }
 
-DEFINE_CONFIG_APPLIER(Interface, IP_ADDRESS_DHCP, i, dhcp)
+DEFINE_CONFIG_APPLIER(Interface, IP_ADDRESS_DHCP, i,)
 {
-    if (interface::Interface* iface = Context::cast<interface::Interface*>(i); iface)
+    if (::interface::Interface* iface = Context::cast<::interface::Interface*>(i); iface)
         iface->configs.syncPrimaryIP(); // TODO
 }
 
 DEFINE_CONFIG_APPLIER(Interface, SHUTDOWN, i, shut)
 {
-    if (interface::Interface* iface = Context::cast<interface::Interface*>(i); iface)
+    if (::interface::Interface* iface = Context::cast<::interface::Interface*>(i); iface)
         iface->shutdown(shut);
 }
-}
+
 

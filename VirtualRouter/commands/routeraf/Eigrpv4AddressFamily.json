@@ -522,7 +522,7 @@
                             "description": "Do advertise connected routes",
                             "name": "connected",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::CONNECTED",
+                            "enum": "EigrpStub::CONNECTED",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -554,7 +554,7 @@
                             "description": "Set receive only neighbor",
                             "name": "receive-only",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::RECEIVE_ONLY",
+                            "enum": "EigrpStub::RECEIVE_ONLY",
                             "properties": [
                                 "recurse_exclude_all",
                                 "recurse_hide"
@@ -570,7 +570,7 @@
                             "description": "Do advertise redistributed routes",
                             "name": "redistributed",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::REDISTRIBUTED",
+                            "enum": "EigrpStub::REDISTRIBUTED",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -582,7 +582,7 @@
                             "description": "Do advertise static routes",
                             "name": "static",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::STATIC",
+                            "enum": "EigrpStub::STATIC",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -594,7 +594,7 @@
                             "description": "Do advertise summary routes",
                             "name": "summary",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::SUMMARY",
+                            "enum": "EigrpStub::SUMMARY",
                             "subcommands": [
                                 {
                                     "description": "",

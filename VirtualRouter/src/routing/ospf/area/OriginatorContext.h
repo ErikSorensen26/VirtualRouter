@@ -13,7 +13,7 @@
 class Internal_OspfTest;
 class OspfBenchmarkTest;
 
-namespace config::ospf { enum class AreaType : uint8_t; }
+namespace config { enum class OspfAreaType; }
 namespace config { struct OspfAreaRegistry; struct OspfRegistry; }
 
 namespace routing::ospf

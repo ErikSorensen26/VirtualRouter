@@ -22,7 +22,7 @@
 #include "OriginatorContext.h"
 #include "ospf/ospfv2/area/OpaqueOriginatorV2.h"
 
-namespace config::ospf { enum class AreaType : uint8_t; }
+namespace config { enum class OspfAreaType; }
 namespace config { struct OspfInterfaceBaseRegistry; }
 class Internal_OspfTest;
 class OspfBenchmarkTest;
@@ -176,7 +176,7 @@ public:
 
     // PUBLIC GETTERS
 
-    config::ospf::AreaType getType() const { return priv.type.load(std::memory_order_relaxed); }
+    config::OspfAreaType getType() const { return priv.type.load(std::memory_order_relaxed); }
     bool isDcCompatible() const { return priv.dcCompatible.load(std::memory_order_relaxed); }
 
     // ENQUEUE
@@ -198,7 +198,7 @@ public:
      *
      * @param newType The area type just written to config.
      */
-    void enqueueReset(config::ospf::AreaType newType);
+    void enqueueReset(config::OspfAreaType newType);
 
     /**
      * @brief Schedules `syncRangeConfig()` on the process queue.
@@ -381,7 +381,7 @@ private:
      *
      * @param newType The area type to reload with.
      */
-    void reset(config::ospf::AreaType newType);
+    void reset(config::OspfAreaType newType);
 
     /**
      * @brief Reloads the area type from configuration and synchronizes options flags.
@@ -398,7 +398,7 @@ private:
      *
      * @param newType The area type to reload with.
      */
-    void reloadType(config::ospf::AreaType newType);
+    void reloadType(config::OspfAreaType newType);
 
     /**
      * @brief Shared body of `reset()`/`reset(AreaType)`: flushes self-originated
@@ -667,7 +667,7 @@ private:
         bool compareLsaBody(const LsaBody& a, const LsaBody& b);
 
         std::atomic<uint8_t> options; ///< Area options byte advertised in Hello and DD packets; updated atomically.
-        std::atomic<config::ospf::AreaType> type;        ///< Area type (backbone, stub, NSSA, etc.); updated via reloadType().
+        std::atomic<config::OspfAreaType> type;        ///< Area type (backbone, stub, NSSA, etc.); updated via reloadType().
         std::unordered_map<types::IPPrefix, AreaRange> ranges; ///< Active area-range entries keyed by aggregate prefix.
         std::unordered_set<types::IPPrefix> rangePrefixes;     ///< Fast-lookup set of all configured range prefixes.
         std::atomic<bool> dcCompatible{true}; ///< True while all routers in the area support Demand Circuit operation (RFC 1793).

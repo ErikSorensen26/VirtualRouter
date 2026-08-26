@@ -21,15 +21,12 @@
 #define TUPLE_SCHEMA_HPP
 
 #include <array>
-#include <tuple>
-#include <utility>      // std::declval
-#include <cstddef>      // std::size_t
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
-#include <type_traits>  // std::tuple_element_t
+#include <type_traits>
 
-#include "registry/config/ConfigMeta.hpp"
-#include "registry/config/ConfigTraits.hpp"
+#include "registry/RegistryHash.hpp"
 
 namespace config
 {
@@ -154,25 +151,26 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
 
 #define TS_INDEX_ELEM(T, NAME) Index_##NAME,
 #define TS_TUPLE_ELEM(T, NAME) std::declval<std::tuple<TS_TYPE(T)>>(),
-#define TS_HASH_ELEM(T, NAME)  config::tokenHash(#NAME),
+#define TS_HASH_ELEM(T, NAME)  registry::tokenHash(#NAME),
 #define TS_NAME_ELEM(T, NAME)  std::string_view(#NAME),
 
 #define TS_ACCESSOR_ELEM(T, NAME)                                                         \
-    TS_TYPE(T)& NAME() noexcept {                                                          \
-        return std::get<static_cast<size_t>(Index::Index_##NAME)>(*this); }                \
-    const TS_TYPE(T)& NAME() const noexcept {                                              \
+    TS_TYPE(T)& NAME() noexcept {                                                         \
+        return std::get<static_cast<size_t>(Index::Index_##NAME)>(*this); }               \
+    const TS_TYPE(T)& NAME() const noexcept {                                             \
         return std::get<static_cast<size_t>(Index::Index_##NAME)>(*this); }
 
-#define DEFINE_TUPLE_SCHEMA(SCHEMA, FIELD_LIST)                                           \
+#define DEFINE_TUPLE_SCHEMA_IMPL(NS, SCHEMA, FIELD_LIST)                                  \
+    namespace NS {                                                                        \
     using SCHEMA##_TupleT = decltype(std::tuple_cat(FIELD_LIST(TS_TUPLE_ELEM)             \
-                                          std::declval<std::tuple<>>()));                  \
+                                          std::declval<std::tuple<>>()));                 \
     struct SCHEMA final : SCHEMA##_TupleT {                                               \
         using Tuple = SCHEMA##_TupleT;                                                    \
         using Tuple::Tuple;                                                               \
         enum class Index : std::size_t { FIELD_LIST(TS_INDEX_ELEM) Count };               \
         static constexpr size_t count = static_cast<size_t>(Index::Count);                \
         static constexpr std::string_view typeName = std::string_view(#SCHEMA);           \
-        static constexpr uint32_t typeHash = config::tokenHash(#SCHEMA);                  \
+        static constexpr uint32_t typeHash = registry::tokenHash(#SCHEMA);                \
         static constexpr std::array<uint32_t, count> members =                            \
             { FIELD_LIST(TS_HASH_ELEM) };                                                 \
         static constexpr std::array<std::string_view, count> names =                      \
@@ -183,6 +181,9 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
         template <Index I>                                                                \
         using FieldType = std::tuple_element_t<static_cast<size_t>(I), Tuple>;            \
         FIELD_LIST(TS_ACCESSOR_ELEM)                                                      \
-    }
+    }; }
+
+#define DEFINE_CONFIG_TUPLE_SCHEMA(SCHEMA, FIELD_LIST) DEFINE_TUPLE_SCHEMA_IMPL(config, SCHEMA, FIELD_LIST)
+#define DEFINE_ACTION_TUPLE_SCHEMA(SCHEMA, FIELD_LIST) DEFINE_TUPLE_SCHEMA_IMPL(action, SCHEMA, FIELD_LIST)
 
 #endif // TUPLE_SCHEMA_HPP

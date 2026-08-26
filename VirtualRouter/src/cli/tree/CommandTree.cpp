@@ -2,7 +2,7 @@
 
 #include "CommandTree.h"
 #include "nodes/FileHeader.hpp"
-#include "registry/RegistryTable.hpp"
+#include "registry/config/ConfigTable.hpp"
 #include <Json.hpp>
 #include <fstream>
 #include <cstdio>

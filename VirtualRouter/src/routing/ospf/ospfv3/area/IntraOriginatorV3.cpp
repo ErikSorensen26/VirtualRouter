@@ -298,7 +298,7 @@ void IntraOriginatorV3::addRouterPrefixLsaImpl(std::vector<std::pair<LsaKey, std
 
             auto& config = ifaceMgr.getGlobalInterfaceConfigs(*iface);
 
-            bool isP2MP = config.get<config::OspfGlobalInterface::BASE>().get().get<config::OspfInterface::NETWORK>().load() == config::ospf::NetworkType::POINT_TO_MULTIPOINT;
+            bool isP2MP = config.get<config::OspfGlobalInterface::BASE>().get().get<config::OspfInterface::NETWORK>().load() == config::OspfNetworkType::POINT_TO_MULTIPOINT;
 
             uint16_t cost = iface->getCost();
 

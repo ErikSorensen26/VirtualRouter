@@ -56,7 +56,7 @@ struct FileHeader
      * @brief config::REGISTRY_FIELD_HASH at the time this file was written.
      *
      * Both halves of a configId are positions: the registry id is a position in
-     * REGISTRY_ID_LIST, the field index a position in that registry's enum. A
+     * CONFIG_ID_LIST, the field index a position in that registry's enum. A
      * build that adds, removes, renames or reorders either shifts them, so a
      * mismatch here means the ids in this file no longer mean what this build
      * thinks they mean, and the tree is regenerated rather than misread.

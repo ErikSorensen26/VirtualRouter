@@ -3,15 +3,15 @@
  * @brief Reference-counted handles to config registry slots.
  */
 
-#ifndef REGISTRY_REFERENCE_HPP
-#define REGISTRY_REFERENCE_HPP
+#ifndef CONFIG_REFERENCE_HPP
+#define CONFIG_REFERENCE_HPP
 
 #include "registry/config/ConfigTypes.hpp"
 
 namespace config
 {
 /**
- * @brief Always-present slot-reference field inside a `SubRegistry` struct.
+ * @brief Always-present slot-reference field inside a `ConfigRegistry` struct.
  * @ingroup CONFIG
  *
  * A `RegistryContainer` owns a heap-allocated `T`, unconditionally allocated
@@ -21,7 +21,7 @@ namespace config
  * @tparam T  Registry struct type of the referenced scope.
  *
  * @see OptionalRegistryContainer
- * @see SubRegistry
+ * @see ConfigRegistry
  */
 template <typename T, auto H = nullptr, auto V = nullptr>
 class RegistryContainer : public CallbackHolder<RefContainerFieldFlag, T, H, V>
@@ -58,7 +58,7 @@ private:
 };
 
 /**
- * @brief Lazily-allocated, resettable slot-reference field inside a `SubRegistry` struct.
+ * @brief Lazily-allocated, resettable slot-reference field inside a `ConfigRegistry` struct.
  * @ingroup CONFIG
  *
  * An `OptionalRegistryContainer` owns a heap-allocated `T`, allocated on first
@@ -70,7 +70,7 @@ private:
  * @tparam V  Optional validator callback, invoked like other `CallbackHolder` fields.
  *
  * @see RegistryContainer
- * @see SubRegistry
+ * @see ConfigRegistry
  */
 template <typename T, auto H = nullptr, auto V = nullptr>
 class OptionalRegistryContainer : public OptionalCallbackHolder<OptionalRefContainerFieldFlag, T, H, V>
@@ -135,4 +135,4 @@ private:
 };
 }
 
-#endif // REGISTRY_REFERENCE_HPP
+#endif // CONFIG_REFERENCE_HPP

@@ -72,7 +72,7 @@ OspfInterface::OspfInterface(
     tmgr.startHello();
 }
 
-void OspfInterface::enqueueSyncNetworkType(config::ospf::NetworkType ntype)
+void OspfInterface::enqueueSyncNetworkType(config::OspfNetworkType ntype)
 {
     getScheduler().post([this, ntype] {
         syncNetworkType(ntype);
@@ -335,13 +335,13 @@ void OspfInterface::election()
     }
 }
 
-void OspfInterface::syncNetworkType(config::ospf::NetworkType ntype)
+void OspfInterface::syncNetworkType(config::OspfNetworkType ntype)
 {
     syncTimers();
     isMulticast.store(
-        ntype == config::ospf::NetworkType::BROADCAST ||
-        ntype == config::ospf::NetworkType::POINT_TO_MULTIPOINT_BROADCAST ||
-        ntype == config::ospf::NetworkType::POINT_TO_POINT,
+        ntype == config::OspfNetworkType::BROADCAST ||
+        ntype == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST ||
+        ntype == config::OspfNetworkType::POINT_TO_POINT,
         std::memory_order_release
     );
     ntable.syncUnicast();

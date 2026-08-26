@@ -23,7 +23,7 @@
  * The tables are found through EnumSchema<ENUM>, which DEFINE_CONFIG_ENUM cannot
  * specialize itself: the enums live in nested namespaces (config::ospf) and an
  * explicit specialization has to be written where the primary template is. So
- * registration is the separate REGISTER_CONFIG_ENUM step, used at config scope,
+ * registration is the separate enum step, used at config scope,
  * and ENUM_ID_LIST in EnumTable.hpp gathers the registered ones so a name with
  * no type in hand can be searched for.
  *
@@ -35,20 +35,19 @@
 #ifndef ENUM_SCHEMA_HPP
 #define ENUM_SCHEMA_HPP
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <type_traits>
 
-#include "registry/config/ConfigMeta.hpp"
+#include "registry/RegistryHash.hpp"
 
-namespace config
+namespace registry
 {
 /**
- * @brief Maps a config value enum to its generated member table.
+ * @brief Maps a registry value enum to its generated member table.
  *
- * Left undefined for anything REGISTER_CONFIG_ENUM did not name, so a field
+ * Left undefined for anything enum did not name, so a field
  * whose type is a hand written enum reports hasEnumSchemaV == false rather than
  * resolving names against a table that does not exist.
  */
@@ -72,7 +71,7 @@ using EnumTableOf = typename EnumSchema<ENUM>::table;
 /**
  * @brief Index of a hashed member name within one enum, or ENUM_NOT_FOUND.
  *
- * The index is the member's value: DEFINE_CONFIG_ENUM assigns no explicit
+ * The index is the member's value: DEFINE_REGISTRY_ENUM assigns no explicit
  * values, so position and value are the same number and the flattener can store
  * what it finds here directly.
  */
@@ -137,71 +136,58 @@ constexpr std::size_t enumMemberCount()
 }
 }
 
-#define CONFIG_ENUM_M(NAME) NAME,
-#define CONFIG_VALUE_ENUM_M(NAME, VALUE) NAME = VALUE,
+#define REGISTRY_ENUM_M(NAME) NAME,
+#define REGISTRY_VALUE_ENUM_M(NAME, VALUE) NAME = VALUE,
 
-#define CONFIG_ENUM_M_HASH(NAME) config::tokenHash(#NAME),
-#define CONFIG_VALUE_ENUM_M_HASH(NAME, VALUE) config::tokenHash(#NAME),
+#define REGISTRY_ENUM_M_HASH(NAME) registry::tokenHash(#NAME),
+#define REGISTRY_VALUE_ENUM_M_HASH(NAME, VALUE) registry::tokenHash(#NAME),
 
-#define CONFIG_ENUM_M_NAME(NAME) std::string_view(#NAME),
-#define CONFIG_VALUE_ENUM_M_NAME(NAME, VALUE) std::string_view(#NAME),
+#define REGISTRY_ENUM_M_NAME(NAME) std::string_view(#NAME),
+#define REGISTRY_VALUE_ENUM_M_NAME(NAME, VALUE) std::string_view(#NAME),
 
-#define CONFIG_VALUE_ENUM_M_VALUE(NAME, VALUE) static_cast<uint32_t>(VALUE),
+#define REGISTRY_VALUE_ENUM_M_VALUE(NAME, VALUE) static_cast<uint32_t>(VALUE),
 
-#define DEFINE_CONFIG_ENUM(NAME, MEMBER_LIST, MACRO_TYPE, HASH_TYPE, NAME_TYPE, TYPE)     \
-    enum class NAME TYPE { MEMBER_LIST(MACRO_TYPE) COUNT };                               \
+#define DEFINE_REGISTRY_ENUM(NS, NAME, MEMBER_LIST)                                       \
+    namespace NS                                                                          \
+    {                                                                                     \
+    enum class NAME { MEMBER_LIST(REGISTRY_ENUM_M) COUNT };                               \
     struct NAME##EnumTable                                                                \
     {                                                                                     \
         using type = NAME;                                                                \
-        static constexpr uint32_t typeHash = config::tokenHash(#NAME);                    \
+        static constexpr uint32_t typeHash = registry::tokenHash(#NAME);                  \
         static constexpr std::string_view typeName = std::string_view(#NAME);             \
         static constexpr std::size_t count = static_cast<std::size_t>(NAME::COUNT);       \
-        static constexpr std::array<uint32_t, count> members =                            \
-            { MEMBER_LIST(HASH_TYPE) };                                                   \
-        static constexpr std::array<std::string_view, count> names =                      \
-            { MEMBER_LIST(NAME_TYPE) };                                                   \
-    }
+        static constexpr std::array members = { MEMBER_LIST(REGISTRY_ENUM_M_HASH) };      \
+        static constexpr std::array names = { MEMBER_LIST(REGISTRY_ENUM_M_NAME) };        \
+    };                                                                                    \
+    }                                                                                     \
+    namespace registry                                                                    \
+    { template <> struct EnumSchema<NS::NAME> { using table = NS::NAME##EnumTable; }; }   \
+    static_assert(registry::hasEnumSchemaV<NS::NAME>, "enum registration did not take effect")
 
-#define DEFINE_CONFIG_VALUE_ENUM(NAME, MEMBER_LIST, TYPE)                                 \
-    enum class NAME : TYPE { MEMBER_LIST(CONFIG_VALUE_ENUM_M) COUNT };                    \
+#define DEFINE_REGISTRY_VALUE_ENUM(NS, NAME, MEMBER_LIST, TYPE)                           \
+    namespace NS                                                                          \
+    {                                                                                     \
+    enum class NAME : TYPE { MEMBER_LIST(REGISTRY_VALUE_ENUM_M) COUNT };                  \
     struct NAME##EnumTable                                                                \
     {                                                                                     \
         using type = NAME;                                                                \
-        static constexpr uint32_t typeHash = config::tokenHash(#NAME);                    \
+        static constexpr uint32_t typeHash = registry::tokenHash(#NAME);                  \
         static constexpr std::string_view typeName = std::string_view(#NAME);             \
-        static constexpr std::array members = { MEMBER_LIST(CONFIG_VALUE_ENUM_M_HASH) };  \
-        static constexpr std::array names = { MEMBER_LIST(CONFIG_VALUE_ENUM_M_NAME) };    \
-        static constexpr std::array values = { MEMBER_LIST(CONFIG_VALUE_ENUM_M_VALUE) };  \
+        static constexpr std::array members = { MEMBER_LIST(REGISTRY_VALUE_ENUM_M_HASH) };\
+        static constexpr std::array names = { MEMBER_LIST(REGISTRY_VALUE_ENUM_M_NAME) };  \
+        static constexpr std::array values = { MEMBER_LIST(REGISTRY_VALUE_ENUM_M_VALUE) };\
         static constexpr std::size_t count = members.size();                              \
-    }
-
-#define DEFINE_CONFIG_ENUM_HERE(NAME, MEMBER_LIST)                                        \
-    DEFINE_CONFIG_ENUM(NAME, MEMBER_LIST, CONFIG_ENUM_M, CONFIG_ENUM_M_HASH, CONFIG_ENUM_M_NAME, : uint8_t ); \
-    template <>                                                                           \
-    struct EnumSchema<NAME> { using table = NAME##EnumTable; }
-
-#define DEFINE_CONFIG_ENUM_NS(NS, NAME, MEMBER_LIST)                                      \
-    DEFINE_CONFIG_ENUM(NAME, MEMBER_LIST, CONFIG_ENUM_M, CONFIG_ENUM_M_HASH, CONFIG_ENUM_M_NAME, : uint8_t ); \
+    };                                                                                    \
     }                                                                                     \
-    template <>                                                                           \
-    struct EnumSchema<NS::NAME> { using table = NS::NAME##EnumTable; };                   \
-    namespace NS                                                                          \
-    {                                                                                     \
-    static_assert(hasEnumSchemaV<NAME>, "enum registration did not take effect")
+    namespace registry                                                                    \
+    { template <> struct EnumSchema<NS::NAME> { using table = NS::NAME##EnumTable; }; }   \
+    static_assert(registry::hasEnumSchemaV<NS::NAME>, "enum registration did not take effect")
 
+#define DEFINE_CONFIG_ENUM(NAME, MEMBER_LIST) DEFINE_REGISTRY_ENUM(config, NAME, MEMBER_LIST)
+#define DEFINE_ACTION_ENUM(NAME, MEMBER_LIST) DEFINE_REGISTRY_ENUM(action, NAME, MEMBER_LIST)
 
-#define DEFINE_CONFIG_VALUE_ENUM_HERE(NAME, MEMBER_LIST, TYPE)                            \
-    DEFINE_CONFIG_VALUE_ENUM(NAME, MEMBER_LIST, TYPE);                                    \
-    template <>                                                                           \
-    struct EnumSchema<NAME> { using table = NAME##EnumTable; }
-
-#define DEFINE_CONFIG_VALUE_ENUM_NS(NS, NAME, MEMBER_LIST, TYPE)                          \
-    DEFINE_CONFIG_VALUE_ENUM(NAME, MEMBER_LIST, TYPE);                                    \
-    }                                                                                     \
-    template <>                                                                           \
-    struct EnumSchema<NS::NAME> { using table = NS::NAME##EnumTable; };                   \
-    namespace NS                                                                          \
-    {                                                                                     \
-    static_assert(hasEnumSchemaV<NAME>, "enum registration did not take effect")
+#define DEFINE_CONFIG_VALUE_ENUM(NAME, MEMBER_LIST, TYPE) DEFINE_REGISTRY_VALUE_ENUM(config, NAME, MEMBER_LIST, TYPE)
+#define DEFINE_ACTION_VALUE_ENUM(NAME, MEMBER_LIST, TYPE) DEFINE_REGISTRY_VALUE_ENUM(action, NAME, MEMBER_LIST, TYPE)
 
 #endif // ENUM_SCHEMA_HPP

@@ -1,6 +1,6 @@
 /**
  * @file FieldAccessor.hpp
- * @brief Typed accessor wrappers returned by SubRegistry::get().
+ * @brief Typed accessor wrappers returned by ConfigRegistry::get().
  * @ingroup CONFIG
  */
 
@@ -44,14 +44,14 @@ class AtomicFieldAccessor
 public:
     using Field = F;
 
-    template <IsSubRegistry S, auto EF>
+    template <IsConfigRegistry S, auto EF>
     requires (!std::is_const_v<std::remove_reference<S>>)
     AtomicFieldAccessor(S& sub, AccessorField<EF>)
         : field(sub.template getValue<EF>()),
           getDefaultValue(getDefaultGetter<typename F::type, EF>()),
           provider(&sub)
     {
-        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this sub-registry.");
+        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this config registry.");
     }
 
     AtomicFieldAccessor(const AtomicFieldAccessor&) = default;
@@ -135,12 +135,12 @@ class OptionalAtomicFieldAccessor
 public:
     using Field = F;
 
-    template <IsSubRegistry S, auto EF>
+    template <IsConfigRegistry S, auto EF>
     OptionalAtomicFieldAccessor(S& sub, AccessorField<EF>)
         : field(sub.template getValue<EF>()),
           provider(&sub)
     {
-        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this sub-registry.");
+        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this config registry.");
     }
 
     OptionalAtomicFieldAccessor(const OptionalAtomicFieldAccessor&) = default;
@@ -237,12 +237,12 @@ class ValueFieldAccessor
 public:
     using Field = F;
     
-    template <IsSubRegistry S, auto EF>
+    template <IsConfigRegistry S, auto EF>
     ValueFieldAccessor(S& sub, AccessorField<EF>)
         : field(sub.template getValue<EF>()),
           provider(&sub)
     {
-        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this sub-registry.");
+        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this config registry.");
     }
 
     ValueFieldAccessor(const ValueFieldAccessor&) = default;
@@ -354,13 +354,13 @@ class ListFieldAccessor
 public:
     using Field = F;
 
-    template <IsSubRegistry S, auto EF>
+    template <IsConfigRegistry S, auto EF>
     ListFieldAccessor(S& sub, AccessorField<EF>)
         : field(sub.template getValue<EF>()),
           mu(sub.mu),
           provider(&sub)
     {
-        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this sub-registry.");
+        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this config registry.");
     }
 
     ListFieldAccessor(const ListFieldAccessor&) = default;
@@ -518,13 +518,13 @@ public:
     using type = F::type;
     using key = F::key;
 
-    template <IsSubRegistry S, auto EF>
+    template <IsConfigRegistry S, auto EF>
     OwnedListFieldAccessor(S& sub, AccessorField<EF>)
         : field(sub.template getValue<EF>()),
           parent(&sub),
           provider(&sub)
     {
-        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this sub-registry.");
+        static_assert(std::is_same_v<decltype(EF), typename S::type>, "The provided field does not belong to this config registry.");
     }
 
     OwnedListFieldAccessor(const OwnedListFieldAccessor&) = default;
@@ -668,7 +668,7 @@ private:
 
 template <typename Base, typename ENUM, typename Fields>
 template <ENUM F>
-decltype(auto) SubRegistry<Base, ENUM, Fields>::get() noexcept
+decltype(auto) ConfigRegistry<Base, ENUM, Fields>::get() noexcept
 {
     using Field = FieldTypeAt<F>;
     if constexpr (IsRefContainer<Field>)
@@ -697,9 +697,9 @@ decltype(auto) SubRegistry<Base, ENUM, Fields>::get() noexcept
 
 template <typename Base, typename ENUM, typename Fields>
 template <ENUM F>
-decltype(auto) SubRegistry<Base, ENUM, Fields>::get() const noexcept
+decltype(auto) ConfigRegistry<Base, ENUM, Fields>::get() const noexcept
 {
-    return const_cast<SubRegistry&>(*this).template get<F>();
+    return const_cast<ConfigRegistry&>(*this).template get<F>();
 }
 }
 

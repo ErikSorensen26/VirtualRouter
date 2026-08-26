@@ -1,29 +1,30 @@
 /**
- * @file RegistryBuilder.hpp
+ * @file ConfigBuilder.hpp
  * @brief The macros a registry is written in, and everything generated from one.
  * @ingroup CONFIG
  *
  * A registry is declared as a single field list -- one line per field, naming
- * its kind, type and default -- and DEFINE_CONFIG_GROUP expands that one list
+ * its kind, type and default -- and DEFINE_CONFIG_REGISTRY expands that one list
  * into all the parallel things that have to agree about it: the field enum, the
  * name-hash table the grammar resolves against, the per-field default
- * specializations, the storage tuple, and the SubRegistry that owns them.
+ * specializations, the storage tuple, and the ConfigRegistry that owns them.
  *
  * Deriving them from one list is the point. The enum's order is the tuple's
  * order is the hash table's order, and a field added in the middle moves all
  * three together, so there is no way for them to drift apart.
  *
- * @see RegistryTable.hpp, which gathers the registries into the id list.
+ * @see ConfigTable.hpp, which gathers the registries into the id list.
  */
 
-#ifndef REGISTRY_BUILDER_HPP
-#define REGISTRY_BUILDER_HPP
+#ifndef CONFIG_BUILDER_HPP
+#define CONFIG_BUILDER_HPP
 
 #include <type_traits> // IWYU pragma: keep
 #include <string_view> // IWYU pragma: keep
 #include <cstdint> // IWYU pragma: keep
 
 #include "registry/TupleSchema.hpp" // IWYU pragma: keep
+#include "registry/RegistryHash.hpp" // IWYU pragma: keep
 #include "registry/config/ConfigTraits.hpp" // IWYU pragma: keep
 #include "registry/config/ConfigDefaultTable.hpp" // IWYU pragma: keep
 #include "registry/config/ConfigRegistry.hpp" // IWYU pragma: keep
@@ -72,7 +73,7 @@
 #define OPTIONAL_REGISTRY_CONTAINER_CB_VA(X, E, NAME, TYPE)         X(E, OptionalRegistryContainer, NAME, TYPE, 0, ~, 5, 1, ~)
 
 #define CONFIG_ENUM_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) NAME,
-#define CONFIG_HASH_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) tokenHash(#NAME),
+#define CONFIG_HASH_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) registry::tokenHash(#NAME),
 
 #define CONFIG_DEF_ENTRY_SPEC_1(E, NAME, DEF) \
     template <> \
@@ -122,22 +123,23 @@
 #define CONFIG_FIELDTUPLE_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
     , CONFIG_CAT(CONFIG_FIELD_SPEC_, SPEC)(KIND, TYPE, E, NAME, KEY)
 
-#define DEFINE_CONFIG_GROUP(NAME, LIST) \
+#define DEFINE_CONFIG_REGISTRY(NAME, LIST) \
+    namespace config { \
     namespace NAME##Handlers { LIST(CONFIG_CBH_VALID_ENTRY, NAME) } \
     enum class NAME { LIST(CONFIG_ENUM_ENTRY, NAME) COUNT }; \
     static constexpr uint32_t NAME##Hashes[] = \
-    { LIST(CONFIG_HASH_ENTRY, NAME) tokenHash("COUNT") }; \
+    { LIST(CONFIG_HASH_ENTRY, NAME) registry::tokenHash("COUNT") }; \
     template <> \
-    struct HashRegistry<NAME> \
+    struct HashConfigRegistry<NAME> \
     { static constexpr decltype(NAME##Hashes)& hashes = NAME##Hashes; }; \
     LIST(CONFIG_DEF_ENTRY, NAME) \
     struct NAME##Fields : FieldTuple< \
         CONFIG_STRIP_LEADING_COMMA(LIST(CONFIG_FIELDTUPLE_ENTRY, NAME)) \
     > {}; \
-    struct NAME##Registry : public SubRegistry<NAME##Registry, NAME, NAME##Fields> \
-    { using SubRegistry<NAME##Registry, NAME, NAME##Fields>::SubRegistry; }; \
+    struct NAME##Registry : public ConfigRegistry<NAME##Registry, NAME, NAME##Fields> \
+    { using ConfigRegistry<NAME##Registry, NAME, NAME##Fields>::ConfigRegistry; }; \
     template <> \
-    struct RegistryOf<NAME> { using type = NAME##Registry; };
+    struct ConfigRegistryOf<NAME> { using type = NAME##Registry; }; }
 
 // FUNCTION CREATION
 
@@ -166,7 +168,6 @@ struct FnTraits<bool(*)(config::Context&, T&)>
 #define CONFIG_GET_MACRO(_1, _2, _3, NAME, ...) NAME
 
 #define CONFIG_EXPAND(X) X
-
 #define CONFIG_DISPATCH_2(FUNC_NAME, TYPE, V1, V2) \
     static_assert(std::is_void_v<FnTraits<TYPE>::T2>, "Put that other param back bud"); \
     typename FnTraits<TYPE>::Ret FUNC_NAME( \
@@ -182,13 +183,13 @@ struct FnTraits<bool(*)(config::Context&, T&)>
 #define DEFINE_CONFIG_APPLIER(REG, FIELD, ...) \
     CONFIG_EXPAND(CONFIG_VA_INVOKE( \
         CONFIG_EXPAND(CONFIG_GET_MACRO(__VA_ARGS__, CONFIG_DISPATCH_3, CONFIG_DISPATCH_2, )), \
-        (REG##Handlers::FIELD##_CB, CONFIG_EXPAND(std::remove_const_t<decltype(REG##Registry::FieldTypeAt<REG::FIELD>::applier)>), __VA_ARGS__) \
+        (config::REG##Handlers::FIELD##_CB, CONFIG_EXPAND(std::remove_const_t<decltype(config::REG##Registry::FieldTypeAt<config::REG::FIELD>::applier)>), __VA_ARGS__) \
     ))
 
 #define DEFINE_CONFIG_VALIDATOR(REG, FIELD, ...) \
     CONFIG_EXPAND(CONFIG_VA_INVOKE( \
         CONFIG_EXPAND(CONFIG_GET_MACRO(__VA_ARGS__, CONFIG_DISPATCH_3, CONFIG_DISPATCH_2, )), \
-        (REG##Handlers::FIELD##_VA, CONFIG_EXPAND(std::remove_const_t<decltype(REG##Registry::FieldTypeAt<REG::FIELD>::validator)>), __VA_ARGS__) \
+        (config::REG##Handlers::FIELD##_VA, CONFIG_EXPAND(std::remove_const_t<decltype(config::REG##Registry::FieldTypeAt<config::REG::FIELD>::validator)>), __VA_ARGS__) \
     ))
 
-#endif // REGISTRY_BUILDER_HPP
+#endif // CONFIG_BUILDER_HPP

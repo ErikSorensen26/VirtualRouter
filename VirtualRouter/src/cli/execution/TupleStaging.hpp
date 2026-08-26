@@ -45,7 +45,7 @@ namespace cli::execution
  * does the write.
  */
 template <typename Node>
-bool writeTupleMember(cli::ContextBase& ctx, Node& staging, Token* value, Token* extra)
+bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* extra)
 {
     const tree::CommandNode& bound = value->node.node();
 
@@ -116,7 +116,7 @@ bool writeTupleMember(cli::ContextBase& ctx, Node& staging, Token* value, Token*
  * way nothing downstream can detect.
  */
 template <typename Node>
-bool fillTuple(cli::ContextBase& ctx, Node& staging, std::span<Token*> members)
+bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
 {
     bool filled = true;
 
@@ -148,7 +148,7 @@ bool fillTuple(cli::ContextBase& ctx, Node& staging, std::span<Token*> members)
  * inserts one entry among many, a value field holds exactly one -- so the
  * staging and filling above is shared and only the write is chosen per kind.
  */
-inline bool commitOneTuple(cli::ContextBase& ctx, std::span<Token*> members)
+inline bool commitOneTuple(cli::Context& ctx, std::span<Token*> members)
 {
     // Every member in the span shares a field, so any of them identifies it.
     const tree::CommandNode probe{ .configId = members[0]->node.node().configId };
@@ -200,7 +200,7 @@ inline bool commitOneTuple(cli::ContextBase& ctx, std::span<Token*> members)
  * which is what makes `range A.B.C.D` and `range A.B.C.D cost 100` differ
  * only in the cost rather than in how many entries they leave behind.
  */
-inline bool commitTuples(cli::ContextBase& ctx, std::vector<Token*>& staged)
+inline bool commitTuples(cli::Context& ctx, std::vector<Token*>& staged)
 {
     if (staged.empty()) return true;
 

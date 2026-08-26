@@ -37,10 +37,10 @@ void PacketDispatcherV2::finalizeHeader(packet::Ospfv2Header& hdr, OspfBuilder& 
     bool resync = nbr && nbr->resyncRequested.exchange(false, std::memory_order_relaxed);
 
     auto authField = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>();
-    config::ospf::AuthType auth = authField.hasValue()
-        ? authField.load() : config::ospf::AuthType::NULL_AUTH;
+    config::OspfAuthType auth = authField.hasValue()
+        ? authField.load() : config::OspfAuthType::NULL_AUTH;
 
-    if (auth == config::ospf::AuthType::CRYPTO)
+    if (auth == config::OspfAuthType::CRYPTO)
     {
         auto id = getAuthKeyId();
         auto key = getAuthKey();
@@ -74,7 +74,7 @@ void PacketDispatcherV2::finalizeHeader(packet::Ospfv2Header& hdr, OspfBuilder& 
             builder.offset += size;
         }
 
-        if (auth == config::ospf::AuthType::SIMPLE)
+        if (auth == config::OspfAuthType::SIMPLE)
         {
             auto key = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>();
             if (key.hasValue()) buildOspfSimpleAuthentication(hdr, key.load());
@@ -369,7 +369,7 @@ std::optional<packet::Ospfv2HelloHeader> PacketDispatcherV2::buildHello(OspfBuil
     hello.setPriority(iface.getPriority());
     hello.setDeadInterval(getDeadInterval());
     auto ntype = iface.getNetworkType();
-    if (iface.getNetworkType() != config::ospf::NetworkType::POINT_TO_POINT)
+    if (iface.getNetworkType() != config::OspfNetworkType::POINT_TO_POINT)
     {
         hello.setDR(static_cast<OspfInterface*>(&iface)->getDrRid());
         hello.setBDR(static_cast<OspfInterface*>(&iface)->getBdrRid());
@@ -380,8 +380,8 @@ std::optional<packet::Ospfv2HelloHeader> PacketDispatcherV2::buildHello(OspfBuil
         hello.setBDR(0);
     }
 
-    if (ntype == config::ospf::NetworkType::BROADCAST ||
-        ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::BROADCAST ||
+        ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         auto result = ntable.addNeighborList(builder.getBuf(), builder.maxSize - builder.offset);
         if (!result.has_value()) return std::nullopt;
@@ -568,14 +568,14 @@ bool PacketDispatcherV2::buildLLSAuthentication(OspfBuilder& info, uint16_t llsS
 
 void PacketDispatcherV2::buildOspfSimpleAuthentication(packet::Ospfv2Header& hdr, uint64_t secret)
 {
-    hdr.setAuthType(static_cast<uint16_t>(config::ospf::AuthType::SIMPLE));
+    hdr.setAuthType(static_cast<uint16_t>(config::OspfAuthType::SIMPLE));
     uint8_t* auth = hdr.getAuthentication();
     utils::write<uint64_t>(auth, secret);
 }
 
 bool PacketDispatcherV2::buildOspfCryptoAuthentication(OspfBuilder& info, packet::Ospfv2Header& hdr, uint32_t seq, uint8_t id, uint8_t* secret)
 {
-    hdr.setAuthType(static_cast<uint16_t>(config::ospf::AuthType::CRYPTO));
+    hdr.setAuthType(static_cast<uint16_t>(config::OspfAuthType::CRYPTO));
     if (info.offset + 16 > info.maxSize) return false;
     uint8_t* auth = hdr.getAuthentication();
     utils::write<uint16_t>(auth, 0);

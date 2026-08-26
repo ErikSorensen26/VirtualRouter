@@ -13,15 +13,15 @@ AuthHandler::AuthHandler(config::EigrpInterfaceRegistry& configs, security::auth
 
 uint16_t AuthHandler::buildAuthTLV(uint8_t* out)
 {
-    config::eigrp::AuthType authType = configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load();
-    if (authType == config::eigrp::AuthType::NONE)
+    config::EigrpAuthType authType = configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load();
+    if (authType == config::EigrpAuthType::NONE)
         return 0;
 
     uint16_t digestLen = 0;
     switch (authType)
     {
-        case config::eigrp::AuthType::MD5: digestLen = security::authentication::MD5_DIGEST_LENGTH; break;
-        case config::eigrp::AuthType::SHA256: digestLen = security::authentication::SHA256_DIGEST_LENGTH; break;
+        case config::EigrpAuthType::MD5: digestLen = security::authentication::MD5_DIGEST_LENGTH; break;
+        case config::EigrpAuthType::SHA256: digestLen = security::authentication::SHA256_DIGEST_LENGTH; break;
         default: return 0;
     }
 
@@ -29,7 +29,7 @@ uint16_t AuthHandler::buildAuthTLV(uint8_t* out)
     utils::write<uint16_t>(out + 2, digestLen);
     std::memset(out + 4, 0, 16 + digestLen);
 
-    if (authType == config::eigrp::AuthType::SHA256 && configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().hasValue())
+    if (authType == config::EigrpAuthType::SHA256 && configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().hasValue())
     {
         std::string keyPayload = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().load();
         if (keyPayload.empty() || keyPayload.size() > 32)
@@ -42,19 +42,19 @@ uint16_t AuthHandler::buildAuthTLV(uint8_t* out)
 
 bool AuthHandler::validateAuth(const uint8_t* packetStart, size_t size, const packet::TLV16Option* authOpt)
 {
-    if (configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load() == config::eigrp::AuthType::NONE)
+    if (configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load() == config::EigrpAuthType::NONE)
         return true;
     if (!authOpt)
         return false;
 
-    config::eigrp::AuthType authType = static_cast<config::eigrp::AuthType>(utils::read<uint16_t>(authOpt->value));
+    config::EigrpAuthType authType = static_cast<config::EigrpAuthType>(utils::read<uint16_t>(authOpt->value));
     uint16_t digestLen = utils::read<uint16_t>(authOpt->value + 2);
 
     if (authType != configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load())
         return false;
-    if (authType == config::eigrp::AuthType::MD5 && (authOpt->valueSize != 36 || digestLen != 16))
+    if (authType == config::EigrpAuthType::MD5 && (authOpt->valueSize != 36 || digestLen != 16))
         return false;
-    if (authType == config::eigrp::AuthType::SHA256 && (authOpt->valueSize != 52 || digestLen != 32))
+    if (authType == config::EigrpAuthType::SHA256 && (authOpt->valueSize != 52 || digestLen != 32))
         return false;
 
     uint8_t* digestIdx = const_cast<uint8_t*>(authOpt->value) + 20;
@@ -64,7 +64,7 @@ bool AuthHandler::validateAuth(const uint8_t* packetStart, size_t size, const pa
 
     bool hasKeychain = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().hasValue();
 
-    if (authType == config::eigrp::AuthType::MD5 && hasKeychain)
+    if (authType == config::EigrpAuthType::MD5 && hasKeychain)
     {
         std::string chainName = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().load();
         const auto* key = keyMgr.lookup(chainName);
@@ -73,7 +73,7 @@ bool AuthHandler::validateAuth(const uint8_t* packetStart, size_t size, const pa
         uint32_t keyId = utils::read<uint32_t>(authOpt->value + 4);
         return key->validate(digest, computed, keyId, packetStart, size, security::authentication::HmacType::MD5);
     }
-    else if (authType == config::eigrp::AuthType::SHA256 && hasKeychain)
+    else if (authType == config::EigrpAuthType::SHA256 && hasKeychain)
     {
         uint8_t computed[security::authentication::SHA256_DIGEST_LENGTH];
         std::string key = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().load();
@@ -108,15 +108,15 @@ bool AuthHandler::appendAuthHMAC(core::Global& global, const std::string& chainN
         if (type == EIGRP_OPTION_AUTHENTICATION)
         {
             authTLV = cursor + 4;
-            config::eigrp::AuthType authType = static_cast<config::eigrp::AuthType>(utils::read<uint16_t>(authTLV));
+            config::EigrpAuthType authType = static_cast<config::EigrpAuthType>(utils::read<uint16_t>(authTLV));
             uint16_t digestLen = utils::read<uint16_t>(authTLV + 2);
 
-            if (authType == config::eigrp::AuthType::MD5 && (length != 36 || digestLen != 16))
+            if (authType == config::EigrpAuthType::MD5 && (length != 36 || digestLen != 16))
                 return false;
-            if (authType == config::eigrp::AuthType::SHA256 && (length != 52 || digestLen != 32))
+            if (authType == config::EigrpAuthType::SHA256 && (length != 52 || digestLen != 32))
                 return false;
 
-            if (authType == config::eigrp::AuthType::SHA256)
+            if (authType == config::EigrpAuthType::SHA256)
             {
                 if (authTLV[20] == 0x00) return false;
                 uint8_t pass[32] = {0};

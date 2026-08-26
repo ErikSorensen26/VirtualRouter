@@ -1,25 +1,4 @@
-// Every command in the shipped grammar, run against the live config, generated
-// rather than written out.
-//
-// The hand-written suites (EigrpConfigTest, CliTest) each cover one mode with a
-// list of lines someone typed by hand. That scales badly and rots quietly: a
-// node added to a mode nobody listed is a node nothing runs, and a binding that
-// stops writing looks exactly like a binding that was never tested.
-//
-// So this walks the tree instead. For every mode in the mode table it enumerates
-// the root-to-<cr> paths under it, synthesizes an argument for each placeholder
-// on the way down, stands a session in that mode, and runs the line. What it
-// then checks is the part that matters: a command claiming to bind a config
-// field has to have *changed* that field.
-//
-// The check is a registry snapshot, not a per-field assertion. Every field of
-// every registry the command could reach is hashed before and after the line;
-// if a command binds config and the hash is unchanged, it wrote nothing. That
-// avoids naming fields one by one -- which is what makes this survive grammar
-// edits -- while still catching the failure the hand-written tests catch.
-//
-// Failures are reported per command line, so a break names the line and the
-// mode rather than "the generated test failed".
+// GeneratedCommandTest.hpp
 
 class Internal_GeneratedCommandTest;
 
@@ -36,10 +15,9 @@ class Internal_GeneratedCommandTest;
 #include <cli/tree/nodes/Command.h>
 #include <cli/tree/nodes/ModeEntry.h>
 #include <core/Global.h>
-#include <registry/RegistryTable.hpp>
+#include <registry/config/ConfigTable.hpp>
 
 #include <algorithm>
-#include <charconv>
 #include <iterator>
 #include <sstream>
 #include <string>
@@ -215,7 +193,7 @@ uint64_t hashRegistry(void* ptr)
     if (!ptr) return 0;
 
     uint64_t h = 0xcbf29ce484222325ull;
-    auto& reg = *static_cast<config::RegistryOfT<ENUM>*>(ptr);
+    auto& reg = *static_cast<config::ConfigRegistryOfT<ENUM>*>(ptr);
 
     for (size_t i = 0; i < config::registrySlotsV<ENUM>; ++i)
     {
@@ -322,15 +300,15 @@ uint64_t hashRegistry(void* ptr)
 }
 
 // Dispatches hashRegistry on a registry id known only at runtime.
-uint64_t hashContext(const cli::ContextBase& ctx)
+uint64_t hashContext(const cli::Context& ctx)
 {
-    if (ctx.ctxRegistry == cli::ContextBase::NO_REGISTRY) return 0;
+    if (ctx.ctxRegistry == cli::Context::NO_REGISTRY) return 0;
 
     uint64_t h = 0;
     config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()
     {
         using ENUM = typename Entry::type;
-        if constexpr (config::hasRegistryV<ENUM>)
+        if constexpr (config::hasConfigRegistryV<ENUM>)
             if (config::registryIdV<ENUM> == ctx.ctxRegistry)
                 h = hashRegistry<ENUM>(ctx.ctx);
     });
@@ -472,7 +450,7 @@ public:
         return "?";
     }
 
-    const cli::ContextBase& sessionContext() const { return terminal->context; }
+    const cli::Context& sessionContext() const { return terminal->context; }
     CliMode currentMode() { return terminal->getMode(); }
 
     struct ModeLines
@@ -538,9 +516,9 @@ public:
         config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()
         {
             using ENUM = typename Entry::type;
-            if constexpr (config::hasRegistryV<ENUM>)
+            if constexpr (config::hasConfigRegistryV<ENUM>)
             {
-                using Reg = config::RegistryOfT<ENUM>;
+                using Reg = config::ConfigRegistryOfT<ENUM>;
                 if (config::registryIdV<ENUM> != ml.registryId || ok) return;
 
                 if constexpr (std::is_default_constructible_v<Reg>)
@@ -677,7 +655,7 @@ TEST_F(Internal_GeneratedCommandTest, EveryBindingCommandChangesTheConfig)
 
             nudgeOff(line.text);
 
-            const cli::ContextBase& ctx = sessionContext();
+            const cli::Context& ctx = sessionContext();
             const uint64_t before = hashContext(ctx);
 
             const bool ran = handleInput(line.text);
@@ -723,7 +701,7 @@ TEST_F(Internal_GeneratedCommandTest, ModeChangesRoundTripBackToWhereTheyStarted
 
             if (!standIn(ml)) break;
 
-            const cli::ContextBase& ctx = sessionContext();
+            const cli::Context& ctx = sessionContext();
             void* const    homePtr = ctx.ctx;
             const uint16_t homeReg = ctx.ctxRegistry;
 
@@ -770,9 +748,9 @@ TEST_F(Internal_GeneratedCommandTest, EveryEnteredModeCarriesItsRegistryTag)
             if (!handleInput(line.text)) continue;
             if (currentMode() == ml.mode) continue;
 
-            const cli::ContextBase& ctx = sessionContext();
+            const cli::Context& ctx = sessionContext();
             if (ctx.ctx != nullptr
-                && ctx.ctxRegistry == cli::ContextBase::NO_REGISTRY
+                && ctx.ctxRegistry == cli::Context::NO_REGISTRY
                 && untagged.size() < 40)
             {
                 untagged.push_back(ml.modeName + ": " + line.text);

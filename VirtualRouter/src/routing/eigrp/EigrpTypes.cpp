@@ -23,12 +23,12 @@ StubConfig getStubConfig(const config::EigrpRegistry& configs)
     auto stubField = configs.get<config::Eigrp::STUB>();
     s.isStub = stubField.hasValue();
     if (s.isStub) {
-        types::EnumBitMap<config::eigrp::Stub> bm(stubField.load());
-        s.advertiseConnected     = bm.test(config::eigrp::Stub::CONNECTED);
-        s.advertiseStatic        = bm.test(config::eigrp::Stub::STATIC);
-        s.advertiseSummary       = bm.test(config::eigrp::Stub::SUMMARY);
-        s.advertiseRedistributed = bm.test(config::eigrp::Stub::REDISTRIBUTED);
-        s.receiveOnly            = bm.test(config::eigrp::Stub::RECEIVE_ONLY);
+        types::EnumBitMap<config::EigrpStub> bm(stubField.load());
+        s.advertiseConnected     = bm.test(config::EigrpStub::CONNECTED);
+        s.advertiseStatic        = bm.test(config::EigrpStub::STATIC);
+        s.advertiseSummary       = bm.test(config::EigrpStub::SUMMARY);
+        s.advertiseRedistributed = bm.test(config::EigrpStub::REDISTRIBUTED);
+        s.receiveOnly            = bm.test(config::EigrpStub::RECEIVE_ONLY);
     }
     auto leakMap = configs.get<config::Eigrp::STUB_LEAK_MAP>();
     s.advertiseLeakMap = leakMap.hasValue();

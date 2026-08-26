@@ -8,23 +8,17 @@
 #define NDP_REGISTRY
 
 #include <IPAddress.h>
-#include "registry/config/ConfigTypes.hpp"
-#include "registry/RegistryBuilder.hpp"
-#include "registry/config/ConfigReference.hpp"
+#include "registry/EnumSchema.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 
-namespace config
-{
-namespace ndp
-{
-/**
- * @brief Router preference for default route selection (RFC 4191).
- * @ingroup CONFIG_INTERFACE
- */
-enum class Preference { HIGH, MEDIUM, LOW };
-}
+#define PREFERENCE(X) \
+    X(HIGH) \
+    X(MEDIUM) \
+    X(LOW) \
 
-// ROUTE_OWNER carries no default row in the old table; false is the value the
-// zero-initialized field already reported, so stating it changes nothing.
+DEFINE_CONFIG_ENUM(NdpPreference, PREFERENCE);
+#undef PREFERENCE
+
 #define NDP_BASE_FIELD_LIST(X, Y) \
     ATOMIC_FIELD(X, Y, CACHE_EXPIRE, uint16_t, 14400) \
     ATOMIC_FIELD(X, Y, CACHE_REFRESH, bool, false) \
@@ -45,11 +39,9 @@ enum class Preference { HIGH, MEDIUM, LOW };
  * @brief Global NDP cache and resolution tuning parameters.
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_GROUP(NdpBase, NDP_BASE_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY(NdpBase, NDP_BASE_FIELD_LIST)
+#undef NDP_BASE_FIELD_LIST
 
-// VALID_LIFETIME and PREFERRED_LIFETIME are optional fields: their old default
-// rows named a value the field kind cannot hold, since absence is what the
-// registry stores until a prefix is advertised. They stay defaultless here.
 #define NDP_ENTRY_FIELD_LIST(X, Y) \
     OPTIONAL_ATOMIC_FIELD(X, Y, VALID_LIFETIME, uint32_t) \
     OPTIONAL_ATOMIC_FIELD(X, Y, PREFERRED_LIFETIME, uint32_t) \
@@ -63,7 +55,8 @@ DEFINE_CONFIG_GROUP(NdpBase, NDP_BASE_FIELD_LIST)
  * @brief Per-prefix RA advertisement parameters (lifetime, autoconfig flags, on-link).
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_GROUP(NdpEntry, NDP_ENTRY_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY(NdpEntry, NDP_ENTRY_FIELD_LIST)
+#undef NDP_ENTRY_FIELD_LIST
 
 #define NDP_FIELD_LIST(X, Y) \
     REGISTRY_CONTAINER(X, Y, BASE, NdpBaseRegistry) \
@@ -91,13 +84,13 @@ DEFINE_CONFIG_GROUP(NdpEntry, NDP_ENTRY_FIELD_LIST)
     ATOMIC_FIELD(X, Y, RA_MTU_SUPPRESS, bool, false) \
     ATOMIC_FIELD(X, Y, RA_SUPPRESS, bool, false) \
     ATOMIC_FIELD(X, Y, RA_SUPPRESS_ALL, bool, false) \
-    ATOMIC_FIELD(X, Y, ROUTER_PREFERENCE, ndp::Preference, ndp::Preference::MEDIUM)
+    ATOMIC_FIELD(X, Y, ROUTER_PREFERENCE, config::NdpPreference, config::NdpPreference::MEDIUM)
 
 /**
  * @brief Per-interface NDP configuration fields (RA generation, DAD, NUD, prefix table).
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_GROUP(Ndp, NDP_FIELD_LIST)
-}
+DEFINE_CONFIG_REGISTRY(Ndp, NDP_FIELD_LIST)
+#undef NDP_FIELD_LIST
 
 #endif // NDP_REGISTRY

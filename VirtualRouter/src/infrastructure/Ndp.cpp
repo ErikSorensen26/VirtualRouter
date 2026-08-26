@@ -1194,8 +1194,8 @@ void Ndp::routeAdvertisement(processing::PacketBuilder& packet, types::Mac curre
 
     switch (configs.get<config::Ndp::ROUTER_PREFERENCE>().load())
     {
-        case config::ndp::Preference::LOW:  reserved[1] |= 0x18; break; // 11
-        case config::ndp::Preference::HIGH: reserved[1] |= 0x08; break; // 01
+        case config::NdpPreference::LOW:  reserved[1] |= 0x18; break; // 11
+        case config::NdpPreference::HIGH: reserved[1] |= 0x08; break; // 01
         default: break;                                                   // 00 = MEDIUM
     }
 

@@ -5,8 +5,6 @@
 #include "ospf/area/Area.h"
 #include "ospf/OspfProcess.h"
 
-namespace config
-{
 DEFINE_CONFIG_APPLIER(OspfInterfaceBase, DEAD_INTERVAL, ctx, dead)
 {
     if (routing::ospf::OspfInterfaceBase* iface = Context::cast<routing::ospf::OspfInterfaceBase*>(ctx); iface)
@@ -71,5 +69,4 @@ DEFINE_CONFIG_APPLIER(OspfGlobalInterface, PREFIX_SUPPRESSION, ctx, suppress)
 {
     if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
         iface->enqueueSyncPrefixSuppression();
-}
 }

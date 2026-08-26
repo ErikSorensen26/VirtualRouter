@@ -49,7 +49,7 @@
                             "description": "HMAC-SHA-256 Authentication",
                             "name": "hmac-sha-256",
                             "config": "EigrpInterface::AUTHENTICATION_MODE",
-                            "enum": "AuthType::SHA256",
+                            "enum": "EigrpAuthType::SHA256",
                             "subcommands": [
                                 {
                                     "description": "Encryption type (0 to disable encryption, 7 for proprietary)",
@@ -85,7 +85,7 @@
                             "description": "Keyed message digest",
                             "name": "md5",
                             "config": "EigrpInterface::AUTHENTICATION_MODE",
-                            "enum": "AuthType::MD5",
+                            "enum": "EigrpAuthType::MD5",
                             "subcommands": [
                                 {
                                     "description": "",

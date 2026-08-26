@@ -421,9 +421,9 @@ protected:
 
         Area& transitArea = getArea(transitAreaId);
         OspfInterface& iface1 = createIface(*mockInterface, OspfInterfaceId(ipIntv4.addr, transitAreaId));
-        getIfaceConfigs(&iface1).get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+        getIfaceConfigs(&iface1).get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
         getIfaceConfigs(&iface1).get<config::OspfInterface::COST>().set(5);
-        iface1.enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+        iface1.enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
         calculateCost(&iface1);
         wait();
 
@@ -2104,9 +2104,9 @@ TEST_F(Internal_OspfTest, Interface_SetBdr_Succeeds_For_Known_Neighbor)
 // Test: Interface_SyncNetworkType_PointToPoint_Sets_NonMulticast_False
 TEST_F(Internal_OspfTest, Interface_SyncNetworkType_PointToPoint_Sets_NonMulticast_False)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::NON_BROADCAST);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::NON_BROADCAST);
 
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::NON_BROADCAST);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::NON_BROADCAST);
     wait();
 
     EXPECT_FALSE(getIsMulticast());
@@ -2115,9 +2115,9 @@ TEST_F(Internal_OspfTest, Interface_SyncNetworkType_PointToPoint_Sets_NonMultica
 // Test: Interface_SyncNetworkType_Broadcast_Sets_Multicast_True
 TEST_F(Internal_OspfTest, Interface_SyncNetworkType_Broadcast_Sets_Multicast_True)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::BROADCAST);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::BROADCAST);
 
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::BROADCAST);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::BROADCAST);
     wait();
 
     EXPECT_TRUE(getIsMulticast());
@@ -3671,8 +3671,8 @@ TEST_F(Internal_OspfTest, OriginateV2_RouterLsa_AddTransitLink_For_DR_Broadcast)
 // Test: OriginateV2_RouterLsa_AddP2PLink_For_PointToPoint_FullNeighbor
 TEST_F(Internal_OspfTest, OriginateV2_RouterLsa_AddP2PLink_For_PointToPoint_FullNeighbor)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{neighborRouterId});
@@ -3941,7 +3941,7 @@ TEST_F(Internal_OspfTest, OriginateV2_StubArea_AddStubDefaultRoute_Originates_Ty
 {
     // Pre-configure area 1 as STUB before construction.
     getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1)
-        ->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+        ->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
     // Create a second interface in area 1 so the process becomes an ABR
     // (insureArea(1) alongside existing area 0).
@@ -3979,7 +3979,7 @@ TEST_F(Internal_OspfTest, OriginateV2_NssaArea_NssaDefaultOriginate_Type7_Defaul
     // Pre-configure area 1 as NSSA with default-originate enabled before construction.
     auto* area1Cfg = getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
     ASSERT_NE(area1Cfg, nullptr);
-    area1Cfg->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::NSSA);
+    area1Cfg->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::NSSA);
     area1Cfg->get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().set(true);
 
     auto& iface1 = createIface(
@@ -4554,8 +4554,8 @@ TEST_F(Internal_OspfTest, Spf_RunFull_Computes_Shortest_Path_Single_Router)
 // Test: Spf_RunFull_Computes_Shortest_Path_Multi_Hop_Topology
 TEST_F(Internal_OspfTest, Spf_RunFull_Computes_Shortest_Path_Multi_Hop_Topology)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{neighborRouterId});
@@ -4614,8 +4614,8 @@ TEST_F(Internal_OspfTest, Spf_RunFull_Ecmp_Equal_Cost_Paths_Both_Confirmed)
 {
     getConfigs().get<config::Ospf::LSA_ARRIVAL>().set(0);
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{neighborRouterId});
@@ -4641,8 +4641,8 @@ TEST_F(Internal_OspfTest, Spf_RunFull_Ecmp_Equal_Cost_Paths_Both_Confirmed)
     LsaBody nbrLsaBody{nbrLsa};
     processLsa<PolicyV2>(nbrCtx, nbrLsaBody);
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     RouterLsaV2 nbr2Lsa;
@@ -5248,8 +5248,8 @@ TEST_F(Internal_OspfTest, Spf_RelaxEdgeRepair_Restricted_To_Confirmed_Vertices)
 // Test: Spf_FinalizeParents_Propagates_FirstHop_Interface_Ids
 TEST_F(Internal_OspfTest, Spf_FinalizeParents_Propagates_FirstHop_Interface_Ids)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{neighborRouterId});
@@ -5557,7 +5557,7 @@ TEST_F(Internal_OspfTest, RouteDerive_InterArea_Type3_Installs_Summary_Route)
     uint32_t selfRid = ospfInstance->getRouterId();
     uint32_t abrRid = neighborRouterId;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<config::OspfInterface::COST>().set(5);
     calculateCost();
     wait();
@@ -5683,10 +5683,10 @@ TEST_F(Internal_OspfTest, RouteDerive_InterArea_Type4_Updates_Asbr_Reachability_
     uint32_t abrRid = neighborRouterId;
     uint32_t asbrRid = 0xC0A80105;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<config::OspfInterface::COST>().set(5);
     calculateCost();
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{abrRid});
@@ -5760,10 +5760,10 @@ TEST_F(Internal_OspfTest, RouteDerive_External_Type5_E1_Adds_Internal_Plus_Exter
     uint32_t selfRid = ospfInstance->getRouterId();
     uint32_t asbrRid = neighborRouterId;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<config::OspfInterface::COST>().set(5);
     calculateCost();
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{asbrRid});
@@ -5840,8 +5840,8 @@ TEST_F(Internal_OspfTest, RouteDerive_External_Type5_E2_Uses_External_Cost_Only)
     uint32_t selfRid = ospfInstance->getRouterId();
     uint32_t asbrRid = neighborRouterId;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{asbrRid});
@@ -5915,7 +5915,7 @@ TEST_F(Internal_OspfTest, RouteDerive_External_ForwardingAddress_Zero_Uses_Adver
     uint32_t selfRid = ospfInstance->getRouterId();
     uint32_t asbrRid = neighborRouterId;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{asbrRid});
@@ -5991,10 +5991,10 @@ TEST_F(Internal_OspfTest, RouteDerive_External_ForwardingAddress_NonZero_Anchors
     uint32_t selfRid = ospfInstance->getRouterId();
     uint32_t asbrRid = neighborRouterId;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<config::OspfInterface::COST>().set(4);
     calculateCost();
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{asbrRid});
@@ -6112,8 +6112,8 @@ TEST_F(Internal_OspfTest, RouteDerive_AdminDistance_Set_Per_Route_Type)
     uint8_t interAd = getConfigs().get<config::Ospf::INTER_AREA_DISTANCE>().load();
     uint8_t extAd = getConfigs().get<config::Ospf::EXTERNAL_DISTANCE>().load();
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{abrRid});
@@ -6216,10 +6216,10 @@ TEST_F(Internal_OspfTest, RouteDerive_DeriveExternalRoutes_Recomputes_All_Type5_
     uint32_t selfRid = ospfInstance->getRouterId();
     uint32_t asbrRid = neighborRouterId;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<config::OspfInterface::COST>().set(5);
     calculateCost();
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{asbrRid});
@@ -6318,10 +6318,10 @@ TEST_F(Internal_OspfTest, Topology_AsbrReachability_Prefers_IntraArea_Over_Inter
     uint32_t asbrRid = neighborRouterId;
     uint32_t abrRid = neighborRouterId2;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<config::OspfInterface::COST>().set(5);
     calculateCost();
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{asbrRid});
@@ -6389,10 +6389,10 @@ TEST_F(Internal_OspfTest, Topology_AsbrReachability_Updated_On_Type4_Lsa)
     uint32_t abrRid = neighborRouterId;
     uint32_t asbrRid = 0xC0A80105;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<config::OspfInterface::COST>().set(5);
     calculateCost();
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{abrRid});
@@ -6462,8 +6462,8 @@ TEST_F(Internal_OspfTest, Topology_AsbrReachability_Removed_When_Type4_Withdrawn
     uint32_t abrRid = neighborRouterId;
     uint32_t asbrRid = 0xC0A80105;
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{abrRid});
@@ -6533,8 +6533,8 @@ TEST_F(Internal_OspfTest, Topology_NextHopCache_Reflects_Spf_Result)
     auto& area = getArea(0);
     uint32_t selfRid = ospfInstance->getRouterId();
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{neighborRouterId});
@@ -6596,7 +6596,7 @@ TEST_F(Internal_OspfTest, Topology_NextHopCache_Reflects_Spf_Result)
 TEST_F(Internal_OspfTest, AreaType_Normal_Accepts_Type5_External_Lsas)
 {
     auto& area = getArea(0);
-    ASSERT_EQ(area.getType(), config::ospf::AreaType::NORMAL);
+    ASSERT_EQ(area.getType(), config::OspfAreaType::NORMAL);
 
     ExternalLsaV2 ext{};
     ext.networkMask = 0xFFFFFF00;
@@ -6623,7 +6623,7 @@ TEST_F(Internal_OspfTest, AreaType_Stub_Rejects_Type5_External_Lsas)
 {
     // Pre-configure area 1 as STUB before construction.
     getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1)
-        ->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+        ->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
     auto& iface1 = createIface(
         *mockInterface, OspfInterfaceId(0xC0A80201, 1));
@@ -6631,7 +6631,7 @@ TEST_F(Internal_OspfTest, AreaType_Stub_Rejects_Type5_External_Lsas)
     auto& stubArea = getArea(1);
     wait();
 
-    ASSERT_EQ(stubArea.getType(), config::ospf::AreaType::STUB);
+    ASSERT_EQ(stubArea.getType(), config::OspfAreaType::STUB);
 
     ExternalLsaV2 ext{};
     ext.networkMask = 0xFFFFFF00;
@@ -6660,7 +6660,7 @@ TEST_F(Internal_OspfTest, AreaType_Stub_Originates_Default_Route_From_Abr)
 {
     // Pre-configure area 1 as STUB before construction.
     getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1)
-        ->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+        ->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
     auto& iface1 = createIface(
         *mockInterface, OspfInterfaceId(0xC0A80201, 1));
@@ -6689,7 +6689,7 @@ TEST_F(Internal_OspfTest, AreaType_TotallyStub_Suppresses_Type3_Summaries_Except
     // Pre-configure area 1 as a totally-stubby area: STUB plus NO_SUMMARY.
     auto* areaCfg = getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
     ASSERT_NE(areaCfg, nullptr);
-    areaCfg->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    areaCfg->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
     areaCfg->get<config::OspfArea::NO_SUMMARY>().set(true);
 
     auto& iface1 = createIface(
@@ -6699,7 +6699,7 @@ TEST_F(Internal_OspfTest, AreaType_TotallyStub_Suppresses_Type3_Summaries_Except
     wait();
 
     ASSERT_TRUE(ospfInstance->isABR());
-    ASSERT_EQ(tStubArea.getType(), config::ospf::AreaType::STUB);
+    ASSERT_EQ(tStubArea.getType(), config::OspfAreaType::STUB);
 
     // A non-default Type-3 summary LSA injected from the backbone must be rejected.
     SummaryNetworkLsa sum{};
@@ -6736,7 +6736,7 @@ TEST_F(Internal_OspfTest, AreaType_Nssa_Accepts_Type7_Rejects_Type5)
 {
     // Pre-configure area 1 as NSSA before construction.
     getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1)
-        ->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::NSSA);
+        ->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::NSSA);
 
     auto& iface1 = createIface(
         *mockInterface, OspfInterfaceId(0xC0A80201, 1));
@@ -6744,7 +6744,7 @@ TEST_F(Internal_OspfTest, AreaType_Nssa_Accepts_Type7_Rejects_Type5)
     auto& nssaArea = getArea(1);
     wait();
 
-    ASSERT_EQ(nssaArea.getType(), config::ospf::AreaType::NSSA);
+    ASSERT_EQ(nssaArea.getType(), config::OspfAreaType::NSSA);
 
     // Type-5 external LSA must be rejected in an NSSA.
     ExternalLsaV2 ext{};
@@ -6787,7 +6787,7 @@ TEST_F(Internal_OspfTest, AreaType_Nssa_Abr_Translates_Type7_To_Type5)
 {
     // Pre-configure area 1 as NSSA before construction.
     getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1)
-        ->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::NSSA);
+        ->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::NSSA);
 
     auto& iface1 = createIface(
         *mockInterface, OspfInterfaceId(0xC0A80201, 1));
@@ -6843,7 +6843,7 @@ TEST_F(Internal_OspfTest, AreaType_Nssa_Originates_Default_When_Configured)
     // Pre-configure area 1 as NSSA with default-originate enabled before construction.
     auto* area1Cfg = getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
     ASSERT_NE(area1Cfg, nullptr);
-    area1Cfg->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::NSSA);
+    area1Cfg->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::NSSA);
     area1Cfg->get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().set(true);
 
     auto& iface1 = createIface(
@@ -6886,7 +6886,7 @@ TEST_F(Internal_OspfTest, AreaType_TotallyNssa_Suppresses_Type3_Except_Default)
     // default-originate enabled before construction.
     auto* area1Cfg = getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
     ASSERT_NE(area1Cfg, nullptr);
-    area1Cfg->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::NSSA);
+    area1Cfg->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::NSSA);
     area1Cfg->get<config::OspfArea::NO_SUMMARY>().set(true);
     area1Cfg->get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().set(true);
 
@@ -6897,7 +6897,7 @@ TEST_F(Internal_OspfTest, AreaType_TotallyNssa_Suppresses_Type3_Except_Default)
     wait();
 
     ASSERT_TRUE(ospfInstance->isABR());
-    ASSERT_EQ(tNssaArea.getType(), config::ospf::AreaType::NSSA);
+    ASSERT_EQ(tNssaArea.getType(), config::OspfAreaType::NSSA);
 
     // A non-default Type-3 summary LSA injected from the backbone must be rejected
     // (STUB and NSSA both reject Type-3 summaries when NO_SUMMARY is set).
@@ -6955,7 +6955,7 @@ TEST_F(Internal_OspfTest, AreaType_Backbone_Area0_Required_For_InterArea_Routes)
     wait();
 
     ASSERT_TRUE(ospfInstance->isABR());
-    ASSERT_EQ(area1.getType(), config::ospf::AreaType::NORMAL);
+    ASSERT_EQ(area1.getType(), config::OspfAreaType::NORMAL);
 
     // A Type-3 inter-area summary received in a NORMAL non-backbone area is
     // accepted by preProcess (no rejection rule for NORMAL areas).
@@ -7419,7 +7419,7 @@ TEST_F(Internal_OspfTest, VirtualLink_Modeled_As_Interface_With_IsVirtual_True)
 
     // Virtual links are always P2P, never passive, never DR/BDR-eligible, and
     // never negotiate MTU or demand circuits (RFC 2328 SS15).
-    EXPECT_EQ(link.getNetworkType(), config::ospf::NetworkType::POINT_TO_POINT);
+    EXPECT_EQ(link.getNetworkType(), config::OspfNetworkType::POINT_TO_POINT);
     EXPECT_FALSE(link.getPassive());
     EXPECT_EQ(link.getPriority(), 0u);
     EXPECT_TRUE(link.getMtuIgnore());
@@ -7696,8 +7696,8 @@ TEST_F(Internal_OspfTest, VirtualLink_Route_Beyond_Remote_Endpoint_Installs_With
 // Test: DemandCircuit_Negotiation_Both_Sides_DC_Capable_Sets_Enabled
 TEST_F(Internal_OspfTest, DemandCircuit_Negotiation_Both_Sides_DC_Capable_Sets_Enabled)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     // Advertise local DC capability.
@@ -7721,8 +7721,8 @@ TEST_F(Internal_OspfTest, DemandCircuit_Negotiation_Both_Sides_DC_Capable_Sets_E
 // Test: DemandCircuit_Negotiation_One_Side_NonCapable_Sets_Disabled
 TEST_F(Internal_OspfTest, DemandCircuit_Negotiation_One_Side_NonCapable_Sets_Disabled)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     // Advertise local DC capability.
@@ -7747,8 +7747,8 @@ TEST_F(Internal_OspfTest, DemandCircuit_Negotiation_One_Side_NonCapable_Sets_Dis
 // Test: DemandCircuit_Enabled_Suppresses_Periodic_Hello_After_Full
 TEST_F(Internal_OspfTest, DemandCircuit_Enabled_Suppresses_Periodic_Hello_After_Full)
 {
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
     getIfaceFlags().setDemandCircuits(true);
 
@@ -7882,7 +7882,7 @@ TEST_F(Internal_OspfTest, Lls_Md5Auth_Validates_Block_Checksum)
     for (size_t i = 0; i < keyBytes.size(); ++i)
         keyBytes[i] = static_cast<uint8_t>(0xB0 + i);
 
-    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::ospf::AuthType::CRYPTO);
+    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::OspfAuthType::CRYPTO);
     getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().add(config::OspfMessageDigestKey{keyId, std::string(keyBytes.begin(), keyBytes.end())});
     wait();
     ASSERT_TRUE(getAuthKey().has_value());
@@ -8454,7 +8454,7 @@ TEST_F(Internal_OspfTest, AuthV2_SimplePassword_Correct_Accepted)
 {
     uint64_t secret = 0x3132333435363738ULL; // "12345678"
 
-    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::ospf::AuthType::SIMPLE);
+    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::OspfAuthType::SIMPLE);
     getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>().set(secret);
 
     uint16_t helloInterval = getIfaceHelloInterval();
@@ -8485,7 +8485,7 @@ TEST_F(Internal_OspfTest, AuthV2_SimplePassword_Incorrect_Rejected)
     uint64_t secret = 0x3132333435363738ULL; // "12345678"
     uint64_t wrongSecret = 0x4142434445464748ULL; // "ABCDEFGH"
 
-    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::ospf::AuthType::SIMPLE);
+    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::OspfAuthType::SIMPLE);
     getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>().set(secret);
 
     uint16_t helloInterval = getIfaceHelloInterval();
@@ -8517,7 +8517,7 @@ TEST_F(Internal_OspfTest, AuthV2_Md5_Correct_Digest_Accepted)
     for (size_t i = 0; i < keyBytes.size(); ++i)
         keyBytes[i] = static_cast<uint8_t>(0xA0 + i);
 
-    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::ospf::AuthType::CRYPTO);
+    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::OspfAuthType::CRYPTO);
     getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().add(config::OspfMessageDigestKey{keyId, std::string(keyBytes.begin(), keyBytes.end())});
     wait();
     ASSERT_TRUE(getAuthKey().has_value());
@@ -8564,7 +8564,7 @@ TEST_F(Internal_OspfTest, AuthV2_Md5_Incorrect_Digest_Rejected)
     for (size_t i = 0; i < keyBytes.size(); ++i)
         keyBytes[i] = static_cast<uint8_t>(0xA0 + i);
 
-    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::ospf::AuthType::CRYPTO);
+    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::OspfAuthType::CRYPTO);
     getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().add(config::OspfMessageDigestKey{keyId, std::string(keyBytes.begin(), keyBytes.end())});
     wait();
     ASSERT_TRUE(getAuthKey().has_value());
@@ -8610,7 +8610,7 @@ TEST_F(Internal_OspfTest, AuthV2_Md5_KeyId_Mismatch_Rejected)
     for (size_t i = 0; i < keyBytes.size(); ++i)
         keyBytes[i] = static_cast<uint8_t>(0xA0 + i);
 
-    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::ospf::AuthType::CRYPTO);
+    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::OspfAuthType::CRYPTO);
     getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().add(config::OspfMessageDigestKey{keyId, std::string(keyBytes.begin(), keyBytes.end())});
     wait();
     ASSERT_TRUE(getAuthKeyId().has_value());
@@ -8657,7 +8657,7 @@ TEST_F(Internal_OspfTest, AuthV2_ReplayDetection_Old_Sequence_Rejected)
     for (size_t i = 0; i < keyBytes.size(); ++i)
         keyBytes[i] = static_cast<uint8_t>(0xA0 + i);
 
-    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::ospf::AuthType::CRYPTO);
+    getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>().set(config::OspfAuthType::CRYPTO);
     getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().add(config::OspfMessageDigestKey{keyId, std::string(keyBytes.begin(), keyBytes.end())});
     wait();
     ASSERT_TRUE(getAuthKey().has_value());
@@ -8995,8 +8995,8 @@ TEST_F(Internal_OspfTest, OriginateV3_LsidQueue_Recycles_Freed_RouterLsid)
     {
         interface::MockInterface& mi = makeIface(1.0f + i);
         OspfInterface& iface = createIface(mi, OspfInterfaceId(100 + i, 0), ospfv3Instance);
-        getIfaceConfigs(&iface).get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-        iface.enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+        getIfaceConfigs(&iface).get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+        iface.enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
         ifaces.push_back(&iface);
 
         types::IPAddress nbrIp(types::IPv6Address{(static_cast<__uint128_t>(0xFE80000000000000) << 64) | (0x1000u + i)});
@@ -9028,8 +9028,8 @@ TEST_F(Internal_OspfTest, OriginateV3_LsidQueue_Recycles_Freed_RouterLsid)
     {
         interface::MockInterface& mi = makeIface(1.0f + kIfaceCount + i);
         OspfInterface& iface = createIface(mi, OspfInterfaceId(200 + i, 0), ospfv3Instance);
-        getIfaceConfigs(&iface).get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-        iface.enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+        getIfaceConfigs(&iface).get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+        iface.enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
 
         types::IPAddress nbrIp(types::IPv6Address{(static_cast<__uint128_t>(0xFE80000000000000) << 64) | (0x2000u + i)});
         addNeighbor(0xC0AA0000u + i, nbrIp, Neighbor::State::FULL, &iface);
@@ -9077,8 +9077,8 @@ TEST_F(Internal_OspfTest, OriginateV3_LsidQueue_Recycles_Freed_PrefixLsid)
     extraIface->enableShutdown();
 
     OspfInterface& iface = createIface(*extraIface, OspfInterfaceId(300, 0), ospfv3Instance);
-    getIfaceConfigs(&iface).get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    iface.enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs(&iface).get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    iface.enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
 
     types::IPAddress nbrIp(types::IPv6Address{(static_cast<__uint128_t>(0xFE80000000000000) << 64) | 0x3000u});
     addNeighbor(0xC0AB0000u, nbrIp, Neighbor::State::FULL, &iface);
@@ -9822,8 +9822,8 @@ TEST_F(Internal_OspfTest, Ipv6_Full_Adjacency_Establishment_Over_Ospfv3)
     types::IPAddress nbrIp(nbrIp6);
 
     // P2P avoids DR/BDR election so TWOWAY -> EXSTART proceeds unconditionally.
-    getIfaceConfigs(ospfv3Interface).get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfv3Interface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs(ospfv3Interface).get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfv3Interface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait(ospfv3Instance);
 
     auto* nbr = addNeighbor(neighborRouterId, nbrIp, Neighbor::State::FULL, ospfv3Interface);
@@ -9919,14 +9919,14 @@ TEST_F(Internal_OspfTest, Ipv6_External_Route_With_Ipv6_ForwardingAddress)
 TEST_F(Internal_OspfTest, Config_AreaType_Change_Triggers_Lsdb_Reevaluation)
 {
     getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1)
-        ->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+        ->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
     createIface(
         *mockInterface, OspfInterfaceId(0xC0A80201, 1));
     wait();
 
     auto& area1 = getArea(1);
-    EXPECT_EQ(area1.getType(), config::ospf::AreaType::STUB);
+    EXPECT_EQ(area1.getType(), config::OspfAreaType::STUB);
 
     removeIface(
         OspfInterfaceId(0xC0A80201, 1));
@@ -9970,8 +9970,8 @@ TEST_F(Internal_OspfTest, Config_NetworkType_Change_Resets_Neighbors)
     auto* nbr = addNeighbor(neighborRouterId, nbrIp, Neighbor::State::FULL);
     ASSERT_EQ(nbr->getState(), Neighbor::State::FULL);
 
-    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfInterface->enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs().get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfInterface->enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     EXPECT_EQ(nbr->getState(), Neighbor::State::FULL);
@@ -10234,8 +10234,8 @@ TEST_F(Internal_OspfTest, Stress_MultiInterface_Adjacency_Formation)
         iface1, OspfInterfaceId(0xC0A80201, 0));
     wait();
 
-    getIfaceConfigs(&ospfIface1).get<config::OspfInterface::NETWORK>().set(config::ospf::NetworkType::POINT_TO_POINT);
-    ospfIface1.enqueueSyncNetworkType(config::ospf::NetworkType::POINT_TO_POINT);
+    getIfaceConfigs(&ospfIface1).get<config::OspfInterface::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
+    ospfIface1.enqueueSyncNetworkType(config::OspfNetworkType::POINT_TO_POINT);
     wait();
 
     types::IPAddress nbrIp(types::IPv4Address{neighborRouterId2});

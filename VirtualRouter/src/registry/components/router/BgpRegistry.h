@@ -20,32 +20,30 @@
 #include "registry/TupleSchema.hpp"
 #include "registry/EnumSchema.hpp"
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 
-namespace config
-{
-namespace bgp
-{
 #define BGP_SLOW_PEER_MODE(X) \
     X(STATIC) \
     X(DYNAMIC) \
     X(DYNAMIC_PERMANENT)
 
-DEFINE_CONFIG_ENUM_NS(bgp, SlowPeerMode, BGP_SLOW_PEER_MODE);
+DEFINE_CONFIG_ENUM(BgpSlowPeerMode, BGP_SLOW_PEER_MODE);
+#undef BGP_SLOW_PEER_MODE
 
 #define BGP_CONNECTION_MODE(X) \
     X(ACTIVE) \
     X(PASSIVE)
 
-DEFINE_CONFIG_ENUM_NS(bgp, BgpConnectionMode, BGP_CONNECTION_MODE);
+DEFINE_CONFIG_ENUM(BgpConnectionMode, BGP_CONNECTION_MODE);
+#undef BGP_CONNECTION_MODE
 
 #define BGP_LOCAL_AS(X) \
     X(NO_PREPEND, 0b001) \
     X(REPLACE_AS, 0b010) \
     X(DUAL_AS, 0b100)
 
-DEFINE_CONFIG_VALUE_ENUM_NS(bgp, BgpLocalAsProps, BGP_LOCAL_AS, uint8_t);
-}
+DEFINE_CONFIG_VALUE_ENUM(BgpLocalAsProps, BGP_LOCAL_AS, uint8_t);
+#undef BGP_LOCAL_AS
 
 /**
  * @brief Shared transport parameters inherited by BGP scope and neighbor sessions.
@@ -57,7 +55,8 @@ DEFINE_CONFIG_VALUE_ENUM_NS(bgp, BgpLocalAsProps, BGP_LOCAL_AS, uint8_t);
     OPTIONAL_ATOMIC_FIELD_CB(X, Y, MINIMUM_HOLDTIME, uint16_t) \
     ATOMIC_FIELD_CB(X, Y, TRANSPORT_PATH_MTU_DISCOVERY, bool, false)
 
-DEFINE_CONFIG_GROUP(BgpTransportBase, BGP_TRANSPORT_BASE_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY(BgpTransportBase, BGP_TRANSPORT_BASE_FIELD_LIST)
+#undef BGP_TRANSPORT_BASE_FIELD_LIST
 
 /**
  * @brief Shared address-family parameters inherited by BGP scope and neighbor AF configs.
@@ -74,26 +73,28 @@ DEFINE_CONFIG_GROUP(BgpTransportBase, BGP_TRANSPORT_BASE_FIELD_LIST)
     ATOMIC_FIELD_CB(X, Y, ADDITIONAL_PATHS_SELECT_GROUP_BEST, bool, false) \
     ATOMIC_FIELD_CB(X, Y, DEFAULT_ORIGINATE, bool, false) \
     VALUE_FIELD(X, Y, DEFAULT_ORIGINATE_ROUTE_MAP, std::string) TODO \
-    VALUE_FIELD(X, Y, DISTRIBUTE_LIST_IN, policy::DistributeList) TODO \
-    VALUE_FIELD(X, Y, DISTRIBUTE_LIST_OUT, policy::DistributeList) TODO \
-    OPTIONAL_ATOMIC_FIELD_CB(X, Y, SLOW_PEER_MODE, config::bgp::SlowPeerMode) \
+    VALUE_FIELD(X, Y, DISTRIBUTE_LIST_IN, config::PolicyDistributeList) TODO \
+    VALUE_FIELD(X, Y, DISTRIBUTE_LIST_OUT, config::PolicyDistributeList) TODO \
+    OPTIONAL_ATOMIC_FIELD_CB(X, Y, SLOW_PEER_MODE, config::BgpSlowPeerMode) \
     ATOMIC_FIELD_CB(X, Y, SLOW_PEER_DETECTION, bool, false) \
     ATOMIC_FIELD_CB(X, Y, SLOW_PEER_DETECTION_THRESHOLD, uint16_t, 300)
 
-DEFINE_CONFIG_GROUP(BgpAfBase, BGP_AF_BASE_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY(BgpAfBase, BGP_AF_BASE_FIELD_LIST)
+#undef BGP_AF_BASE_FIELD_LIST
 
 #define BGP_REMOVE_PRIVATE_AS_FIELDS(X) \
     X(bool, all) \
     X(bool, replaceAs)
 
-DEFINE_TUPLE_SCHEMA(BgpRemovePrivateAs, BGP_REMOVE_PRIVATE_AS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpRemovePrivateAs, BGP_REMOVE_PRIVATE_AS_FIELDS);
+#undef BGP_REMOVE_PRIVATE_AS_FIELDS
 
 /**
  * @brief Per-neighbor, per-address-family BGP configuration fields.
  * @ingroup BGP
  */
 #define BGP_NEIGHBOR_FIELD_LIST(X, Y) \
-    REGISTRY_CONTAINER(X, Y, AF_BASE, BgpAfBaseRegistry) \
+    REGISTRY_CONTAINER(X, Y, AF_BASE, config::BgpAfBaseRegistry) \
     ATOMIC_FIELD_CB(X, Y, ACTIVATE, bool, false) \
     ATOMIC_FIELD_CB(X, Y, ADVERTISE_DIVERSE_PATH_BACKUP, bool, false) \
     ATOMIC_FIELD_CB(X, Y, ADVERTISE_DIVERSE_PATH_MPATH, bool, false) \
@@ -142,26 +143,29 @@ DEFINE_TUPLE_SCHEMA(BgpRemovePrivateAs, BGP_REMOVE_PRIVATE_AS_FIELDS);
     VALUE_FIELD(X, Y, UNSUPPRESS_MAP, std::string) TODO \
     VALUE_FIELD_CB(X, Y, WEIGHT, uint16_t)
 
-DEFINE_CONFIG_GROUP(BgpNeighbor, BGP_NEIGHBOR_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY(BgpNeighbor, BGP_NEIGHBOR_FIELD_LIST)
+#undef BGP_NEIGHBOR_FIELD_LIST
 
 #define BGP_PATH_ATTRIBUTE_FIELDS(X) \
     X(uint8_t, start) \
     X(uint8_t, end)
 
-DEFINE_TUPLE_SCHEMA(BgpPathAttribute, BGP_PATH_ATTRIBUTE_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpPathAttribute, BGP_PATH_ATTRIBUTE_FIELDS);
+#undef BGP_PATH_ATTRIBUTE_FIELDS
 
 #define BGP_LOCAL_AS_FIELDS(X) \
     X(uint32_t, as) \
-    X(types::EnumBitMap<bgp::BgpLocalAsProps>, props)
+    X(types::EnumBitMap<config::BgpLocalAsProps>, props)
 
-DEFINE_TUPLE_SCHEMA(BgpLocalAs, BGP_LOCAL_AS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpLocalAs, BGP_LOCAL_AS_FIELDS);
+#undef BGP_LOCAL_AS_FIELDS
 
 /**
  * @brief Session-level BGP neighbor configuration fields (transport, timers, auth, path attributes).
  * @ingroup BGP
  */
 #define BGP_NEIGHBOR_SESSION_FIELD_LIST(X, Y) \
-    REGISTRY_CONTAINER(X, Y, BGP_BASE, BgpTransportBaseRegistry) \
+    REGISTRY_CONTAINER(X, Y, BGP_BASE, config::BgpTransportBaseRegistry) \
     VALUE_FIELD(X, Y, DESCRIPTION, std::string) TODO \
     ATOMIC_FIELD_CB(X, Y, DISABLE_CONNECTION_CHECK, bool, false) \
     ATOMIC_FIELD(X, Y, EBGP_MULTIHOP, bool, false) TODO \
@@ -180,13 +184,14 @@ DEFINE_TUPLE_SCHEMA(BgpLocalAs, BGP_LOCAL_AS_FIELDS);
     VALUE_FIELD_CB(X, Y, PEER_GROUP, std::string) \
     OPTIONAL_ATOMIC_FIELD_CB(X, Y, REMOTE_AS, uint32_t) \
     ATOMIC_FIELD_CB(X, Y, SHUTDOWN, bool, false) \
-    OPTIONAL_ATOMIC_FIELD_CB(X, Y, TRANSPORT_CONNECTION_MODE, bgp::BgpConnectionMode) \
+    OPTIONAL_ATOMIC_FIELD_CB(X, Y, TRANSPORT_CONNECTION_MODE, BgpConnectionMode) \
     ATOMIC_FIELD_CB(X, Y, TRANSPORT_MULTI_SESSION, bool, false) \
     ATOMIC_FIELD(X, Y, TTL_SEC, bool, false) TODO \
     ATOMIC_FIELD(X, Y, TTL_SEC_HOP, uint8_t, 1) TODO \
     OPTIONAL_ATOMIC_FIELD_CB(X, Y, UPDATE_SOURCE, interface::InterfaceKey)
 
-DEFINE_CONFIG_GROUP(BgpNeighborSession, BGP_NEIGHBOR_SESSION_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY(BgpNeighborSession, BGP_NEIGHBOR_SESSION_FIELD_LIST)
+#undef BGP_NEIGHBOR_SESSION_FIELD_LIST
 
 #define BGP_AGGREGATE_ADDRESS_FIELDS(X) \
     X(types::IPPrefix,    prefix) \
@@ -198,28 +203,31 @@ DEFINE_CONFIG_GROUP(BgpNeighborSession, BGP_NEIGHBOR_SESSION_FIELD_LIST)
     X(IGNOR(bool),        summaryOnly) \
     X(IGNOR(std::string), suppressMap)
 
-DEFINE_TUPLE_SCHEMA(BgpAggregateAddress, BGP_AGGREGATE_ADDRESS_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpAggregateAddress, BGP_AGGREGATE_ADDRESS_FIELDS);
+#undef BGP_AGGREGATE_ADDRESS_FIELDS
 
 #define BGP_DISTANCE_RANGE_FIELDS(X) \
     X(uint8_t,         distance) \
     X(types::IPPrefix, prefix) \
     X(IGNOR(std::string),     list)
 
-DEFINE_TUPLE_SCHEMA(BgpDistanceRange, BGP_DISTANCE_RANGE_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpDistanceRange, BGP_DISTANCE_RANGE_FIELDS);
+#undef BGP_DISTANCE_RANGE_FIELDS
 
 #define BGP_NETWORK_FIELDS(X) \
     X(types::IPPrefix, prefix) \
     X(bool,            backdoor) \
     X(std::string,     routeMap)
 
-DEFINE_TUPLE_SCHEMA(BgpNetwork, BGP_NETWORK_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpNetwork, BGP_NETWORK_FIELDS);
+#undef BGP_NETWORK_FIELDS
 
 /**
  * @brief Process-level BGP address-family configuration fields (network statements, redistribution, best-path).
  * @ingroup BGP
  */
 #define BGP_ADDRESS_FAMILY_FIELD_LIST(X, Y) \
-    REGISTRY_CONTAINER(X, Y, AF_BASE, BgpAfBaseRegistry) \
+    REGISTRY_CONTAINER(X, Y, AF_BASE, config::BgpAfBaseRegistry) \
     LIST_FIELD_CB(X, Y, AGGREGATE_ADDRESS, BgpAggregateAddress) \
     ATOMIC_FIELD_CB(X, Y, BGP_AGGREGATE_TIMER, uint16_t, 30) \
     ATOMIC_FIELD_CB(X, Y, BGP_BEST_PATH_IGP_METRIC_IGNORE, bool, false) \
@@ -246,12 +254,13 @@ DEFINE_TUPLE_SCHEMA(BgpNetwork, BGP_NETWORK_FIELDS);
     ATOMIC_FIELD_CB(X, Y, DISTANCE_MBGP_LOCAL, uint8_t, 200) \
     ATOMIC_FIELD_CB(X, Y, MAXIMUM_PATHS_EBGP, uint8_t, 1) \
     ATOMIC_FIELD_CB(X, Y, MAXIMUM_PATHS_IBGP, uint8_t, 1) \
-    OWNED_LIST_FIELD(X, Y, NEIGHBOR, BgpNeighborRegistry, types::IPAddress) \
+    OWNED_LIST_FIELD(X, Y, NEIGHBOR, config::BgpNeighborRegistry, types::IPAddress) \
     LIST_FIELD_CB(X, Y, NETWORK, BgpNetwork) \
-    OWNED_LIST_FIELD(X, Y, PEER_GROUP, BgpNeighborRegistry, std::string) \
-    VALUE_FIELD(X, Y, TABLE_MAP, policy::TableMap) TODO \
+    OWNED_LIST_FIELD(X, Y, PEER_GROUP, config::BgpNeighborRegistry, std::string) \
+    VALUE_FIELD(X, Y, TABLE_MAP, config::PolicyTableMap) TODO \
 
-DEFINE_CONFIG_GROUP(BgpAddressFamily, BGP_ADDRESS_FAMILY_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY(BgpAddressFamily, BGP_ADDRESS_FAMILY_FIELD_LIST)
+#undef BGP_ADDRESS_FAMILY_FIELD_LIST
 
 /**
  * @brief Per-VRF BGP address-family activation (`address-family ipv4/ipv6 vrf <name>`).
@@ -259,16 +268,18 @@ DEFINE_CONFIG_GROUP(BgpAddressFamily, BGP_ADDRESS_FAMILY_FIELD_LIST)
  */
 #define BGP_AF_VRF_LIST(X, Y) \
     VALUE_FIELD(X, Y, VRF, std::string) \
-    OPTIONAL_REGISTRY_CONTAINER_CB(X, Y, IPV4_UNICAST, BgpAddressFamilyRegistry) \
-    OPTIONAL_REGISTRY_CONTAINER_CB(X, Y, IPV6_UNICAST, BgpAddressFamilyRegistry)
+    OPTIONAL_REGISTRY_CONTAINER_CB(X, Y, IPV4_UNICAST, config::BgpAddressFamilyRegistry) \
+    OPTIONAL_REGISTRY_CONTAINER_CB(X, Y, IPV6_UNICAST, config::BgpAddressFamilyRegistry)
 
-DEFINE_CONFIG_GROUP(BgpAfVrf, BGP_AF_VRF_LIST);
+DEFINE_CONFIG_REGISTRY(BgpAfVrf, BGP_AF_VRF_LIST);
+#undef BGP_AF_VRF_LIST
 
 #define BGP_LISTEN_RANGE_FIELDS(X) \
     X(types::IPPrefix,    prefix) \
     X(IGNOR(std::string), peerGroup)
 
-DEFINE_TUPLE_SCHEMA(BgpListenRange, BGP_LISTEN_RANGE_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpListenRange, BGP_LISTEN_RANGE_FIELDS);
+#undef BGP_LISTEN_RANGE_FIELDS
 
 #define BGP_RPKI_SERVER_FIELDS(X) \
     X(types::IPAddress, address) \
@@ -278,7 +289,8 @@ DEFINE_TUPLE_SCHEMA(BgpListenRange, BGP_LISTEN_RANGE_FIELDS);
     X(std::string,      sshPassword) \
     X(bool,             localPort)
 
-DEFINE_TUPLE_SCHEMA(BgpRpkiServer, BGP_RPKI_SERVER_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(BgpRpkiServer, BGP_RPKI_SERVER_FIELDS);
+#undef BGP_RPKI_SERVER_FIELDS
 
 /**
  * @brief BGP scope configuration fields.
@@ -286,8 +298,8 @@ DEFINE_TUPLE_SCHEMA(BgpRpkiServer, BGP_RPKI_SERVER_FIELDS);
  */
 #define BGP_FIELD_LIST(X, Y) \
     ATOMIC_FIELD(X, Y, AUTONOMOUS_SYSTEM, uint32_t, 0) \
-    REGISTRY_CONTAINER(X, Y, BGP_BASE, BgpTransportBaseRegistry) \
-    OWNED_LIST_FIELD_CB(X, Y, AF_VRF, BgpAfVrfRegistry, std::string) \
+    REGISTRY_CONTAINER(X, Y, BGP_BASE, config::BgpTransportBaseRegistry) \
+    OWNED_LIST_FIELD_CB(X, Y, AF_VRF, config::BgpAfVrfRegistry, std::string) \
     ATOMIC_FIELD_CB(X, Y, BGP_ALWAYS_COMPARE_MED, bool, false) \
     ATOMIC_FIELD(X, Y, BGP_AS_DOT_NOTATION, bool, false) TODO \
     ATOMIC_FIELD_CB(X, Y, BGP_BEST_PATH_COMPARE_ROUTER_ID, bool, false) \
@@ -334,15 +346,14 @@ DEFINE_TUPLE_SCHEMA(BgpRpkiServer, BGP_RPKI_SERVER_FIELDS);
     ATOMIC_FIELD(X, Y, BGP_SCAN_TIME, uint8_t, 60) \
     ATOMIC_FIELD_CB(X, Y, BGP_SUPPRESS_INACTIVE, bool, false) \
     OPTIONAL_ATOMIC_FIELD(X, Y, BGP_UPDATE_DELAY, uint16_t) \
-    OWNED_LIST_FIELD_CB(X, Y, NEIGHBOR, BgpNeighborSessionRegistry, types::IPAddress) \
-    OWNED_LIST_FIELD_CB(X, Y, PEER_GROUP, BgpNeighborSessionRegistry, std::string) \
+    OWNED_LIST_FIELD_CB(X, Y, NEIGHBOR, config::BgpNeighborSessionRegistry, types::IPAddress) \
+    OWNED_LIST_FIELD_CB(X, Y, PEER_GROUP, config::BgpNeighborSessionRegistry, std::string) \
     VALUE_FIELD(X, Y, ROUTE_SERVER_CONTEXT, std::string) TODO \
-    OWNED_LIST_FIELD(X, Y, TEMPLATE_PEER_POLICY, BgpNeighborRegistry, std::string) TODO \
-    OWNED_LIST_FIELD(X, Y, TEMPLATE_PEER_SESSION, BgpNeighborSessionRegistry, std::string) TODO
+    OWNED_LIST_FIELD(X, Y, TEMPLATE_PEER_POLICY, config::BgpNeighborRegistry, std::string) TODO \
+    OWNED_LIST_FIELD(X, Y, TEMPLATE_PEER_SESSION, config::BgpNeighborSessionRegistry, std::string) TODO
 
-DEFINE_CONFIG_GROUP(Bgp, BGP_FIELD_LIST)
-
-}
+DEFINE_CONFIG_REGISTRY(Bgp, BGP_FIELD_LIST)
+#undef BGP_FIELD_LIST
 
 #endif // BGP_REGISTRY_H
 

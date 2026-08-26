@@ -283,12 +283,12 @@ void Eigrp::enableStub(bool isStub, bool advertiseConnected, bool advertiseStati
         configs.get<config::Eigrp::STUB>().unset();
         return;
     }
-    types::EnumBitMap<config::eigrp::Stub> bm;
+    types::EnumBitMap<config::EigrpStub> bm;
     bm.reset();
-    if (advertiseConnected)     bm.set(config::eigrp::Stub::CONNECTED);
-    if (advertiseStatic)        bm.set(config::eigrp::Stub::STATIC);
-    if (advertiseSummary)       bm.set(config::eigrp::Stub::SUMMARY);
-    if (advertiseRedistributed) bm.set(config::eigrp::Stub::REDISTRIBUTED);
+    if (advertiseConnected)     bm.set(config::EigrpStub::CONNECTED);
+    if (advertiseStatic)        bm.set(config::EigrpStub::STATIC);
+    if (advertiseSummary)       bm.set(config::EigrpStub::SUMMARY);
+    if (advertiseRedistributed) bm.set(config::EigrpStub::REDISTRIBUTED);
     configs.get<config::Eigrp::STUB>().set(bm.raw());
 }
 

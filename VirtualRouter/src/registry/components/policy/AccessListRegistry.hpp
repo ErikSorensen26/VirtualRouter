@@ -17,7 +17,7 @@
 #include <EnumBitMap.hpp>
 #include <variant>
 
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 
 namespace config
@@ -76,6 +76,7 @@ using ProtocolMatch = std::variant<
     MatchTcp, MatchUdp
 >;
 }
+}
 
 /**
  * @brief Fields for a single standard ACL entry (permit/deny a source prefix).
@@ -86,31 +87,32 @@ using ProtocolMatch = std::variant<
     VALUE_FIELD(X, Y, PREFIX, types::IPv4Prefix) \
     ATOMIC_FIELD(X, Y, LOG, bool, false)
 
-DEFINE_CONFIG_GROUP(StandardACE, STANDARD_ACE_FIELD_LIST)
-
+DEFINE_CONFIG_REGISTRY(StandardACE, STANDARD_ACE_FIELD_LIST)
+#undef STANDARD_ACE_FIELD_LIST
 
 /**
  * @brief Fields for a named standard access-list (ordered sequence of StandardACEs).
  * @ingroup CONFIG_POLICY
  */
 #define STANDARD_ACL_FIELD_LIST(X, Y) \
-    OWNED_LIST_FIELD(X, Y, SEQUENCE, StandardACERegistry, uint32_t)
+    OWNED_LIST_FIELD(X, Y, SEQUENCE, config::StandardACERegistry, uint32_t)
 
-DEFINE_CONFIG_GROUP(StandardACL, STANDARD_ACL_FIELD_LIST)
-
-
+DEFINE_CONFIG_REGISTRY(StandardACL, STANDARD_ACL_FIELD_LIST)
+#undef STANDARD_ACL_FIELD_LIST
 
 #define ACL_ENDPOINT_MATCH_FIELDS(X) \
-    X(policy::acl::AclMatchType, kind) \
+    X(config::policy::acl::AclMatchType, kind) \
     X((std::variant<types::IPPrefix, std::string>), value)
 
-DEFINE_TUPLE_SCHEMA(AclEndpointMatch, ACL_ENDPOINT_MATCH_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(AclEndpointMatch, ACL_ENDPOINT_MATCH_FIELDS);
+#undef ACL_ENDPOINT_MATCH_FIELDS
 
 #define ACL_TTL_MATCH_FIELDS(X) \
-    X(policy::acl::Operation,   op) \
+    X(config::policy::acl::Operation,   op) \
     X(std::vector<uint8_t>,     values)
 
-DEFINE_TUPLE_SCHEMA(AclTtlMatch, ACL_TTL_MATCH_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(AclTtlMatch, ACL_TTL_MATCH_FIELDS);
+#undef ACL_TTL_MATCH_FIELDS
 
 /**
  * @brief Fields for a single extended ACL entry (full 5-tuple + option matching).
@@ -133,18 +135,17 @@ DEFINE_TUPLE_SCHEMA(AclTtlMatch, ACL_TTL_MATCH_FIELDS);
     VALUE_FIELD(X, Y, TTL, AclTtlMatch) \
     VALUE_FIELD(X, Y, PROTOCOL_MATCH, policy::acl::ProtocolMatch)
 
-DEFINE_CONFIG_GROUP(ExtendedACE, EXTENDED_ACE_FIELD_LIST)
-
+DEFINE_CONFIG_REGISTRY(ExtendedACE, EXTENDED_ACE_FIELD_LIST)
+#undef EXTENDED_ACE_FIELD_LIST
 
 /**
  * @brief Fields for a named extended access-list (ordered sequence of ExtendedACEs).
  * @ingroup CONFIG_POLICY
  */
 #define EXTENDED_ACL_FIELD_LIST(X, Y) \
-    OWNED_LIST_FIELD(X, Y, SEQUENCES, ExtendedACERegistry, uint32_t)
+    OWNED_LIST_FIELD(X, Y, SEQUENCES, config::ExtendedACERegistry, uint32_t)
 
-DEFINE_CONFIG_GROUP(ExtendedACL, EXTENDED_ACL_FIELD_LIST)
-
-}
+DEFINE_CONFIG_REGISTRY(ExtendedACL, EXTENDED_ACL_FIELD_LIST)
+#undef EXTENDED_ACL_FIELD_LIST
 
 #endif // ACCESS_LIST_REGISTRY_HPP

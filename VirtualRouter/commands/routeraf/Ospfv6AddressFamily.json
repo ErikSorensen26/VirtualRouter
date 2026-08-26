@@ -536,7 +536,7 @@
                             "args": {
                                 "CONFIG_IN": "Ospf::DISTRIBUTE_LIST_IN::filterList",
                                 "CONFIG_OUT": "Ospf::DISTRIBUTE_LIST_OUT::filterList",
-                                "ENUM": "DistributeListType::ROUTE_MAP",
+                                "ENUM": "PolicyDistributeListType::ROUTE_MAP",
                                 "IN_INTERFACE": "Ospf::DISTRIBUTE_LIST_IN::interface",
                                 "OUT_INTERFACE": "Ospf::DISTRIBUTE_LIST_OUT::interface",
                                 "IN": "Ospf::DISTRIBUTE_LIST_IN::distribution",

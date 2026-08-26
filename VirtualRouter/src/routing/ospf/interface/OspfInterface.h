@@ -119,7 +119,7 @@ public:
      * @param ntype The new `NETWORK` value, passed straight through so the
      *              scheduler-thread work doesn't need to re-read config.
      */
-    void enqueueSyncNetworkType(config::ospf::NetworkType ntype);
+    void enqueueSyncNetworkType(config::OspfNetworkType ntype);
 
     /**
      * @brief Schedules a reconciliation of statically configured neighbors on the process queue.
@@ -178,7 +178,7 @@ public:
 
     // OspfInterfaceBase overrides
 
-    config::ospf::NetworkType getNetworkType() const override { return configs.get<config::OspfInterface::NETWORK>().load(); }
+    config::OspfNetworkType getNetworkType() const override { return configs.get<config::OspfInterface::NETWORK>().load(); }
     bool getPassive() const override { return configs.get<config::OspfInterface::PASSIVE>().load(); }
     uint8_t getPriority() const override { return configs.get<config::OspfInterface::PRIORITY>().load(); }
     bool getMtuIgnore() const override { return configs.get<config::OspfInterface::MTU_IGNORE>().load(); }
@@ -236,7 +236,7 @@ private:
      *
      * @param ntype The new `NETWORK` value.
      */
-    void syncNetworkType(config::ospf::NetworkType ntype);
+    void syncNetworkType(config::OspfNetworkType ntype);
 
     /**
      * @brief Applies the passive state for the interface.

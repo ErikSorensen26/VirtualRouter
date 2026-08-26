@@ -561,7 +561,7 @@
                                     "description": "Dynamically split the slow peer to slow-update group",
                                     "name": "dynamic",
                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                    "enum": "SlowPeerMode::DYNAMIC",
+                                    "enum": "BgpSlowPeerMode::DYNAMIC",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -570,7 +570,7 @@
                                             "description": "Keep the slow-peer permanently in slow-update group",
                                             "name": "permanent",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -588,7 +588,7 @@
                                     "description": "Static slow-peer",
                                     "name": "static",
                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                    "enum": "SlowPeerMode::STATIC",
+                                    "enum": "BgpSlowPeerMode::STATIC",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -1631,7 +1631,7 @@
                                             "description": "Dynamically split the slow peer to slow-update group",
                                             "name": "dynamic",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -1640,7 +1640,7 @@
                                                     "description": "Keep the slow-peer permanently in slow-update group",
                                                     "name": "permanent",
                                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                                    "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                                    "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1658,7 +1658,7 @@
                                             "description": "Static slow-peer",
                                             "name": "static",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::STATIC",
+                                            "enum": "BgpSlowPeerMode::STATIC",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -2574,7 +2574,7 @@
                                             "description": "Dynamically split the slow peer to slow-update group",
                                             "name": "dynamic",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -2583,7 +2583,7 @@
                                                     "description": "Keep the slow-peer permanently in slow-update group",
                                                     "name": "permanent",
                                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                                    "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                                    "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2601,7 +2601,7 @@
                                             "description": "Static slow-peer",
                                             "name": "static",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::STATIC",
+                                            "enum": "BgpSlowPeerMode::STATIC",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -3632,7 +3632,7 @@
                                             "description": "Dynamically split the slow peer to slow-update group",
                                             "name": "dynamic",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -3641,7 +3641,7 @@
                                                     "description": "Keep the slow-peer permanently in slow-update group",
                                                     "name": "permanent",
                                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                                    "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                                    "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3659,7 +3659,7 @@
                                             "description": "Static slow-peer",
                                             "name": "static",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::STATIC",
+                                            "enum": "BgpSlowPeerMode::STATIC",
                                             "subcommands": [
                                                 {
                                                     "description": "",

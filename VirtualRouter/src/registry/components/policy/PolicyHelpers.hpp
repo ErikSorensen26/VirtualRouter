@@ -15,9 +15,6 @@
 #include "registry/TupleSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
 
-namespace config
-{
-namespace policy {
 #define DISTRIBUTE_LIST_TYPES(X) \
     X(ACL) \
     X(GATEWAY) \
@@ -25,22 +22,23 @@ namespace policy {
     X(PREFIX_GATEWAY) \
     X(ROUTE_MAP)
 
-DEFINE_CONFIG_ENUM_NS(policy, DistributeListType, DISTRIBUTE_LIST_TYPES);
+DEFINE_CONFIG_ENUM(PolicyDistributeListType, DISTRIBUTE_LIST_TYPES);
+#undef DISTRIBUTE_LIST_TYPES
 
 #define DISTRIBUTE_LIST_FIELDS(X) \
-    X(DistributeListType, distribution) \
-    X(interface::InterfaceKey, interface) \
+    X(PolicyDistributeListType, distribution) \
+    X(::interface::InterfaceKey, interface) \
     X(std::string, filterList) \
     X(std::string, prefixList)
 
-DEFINE_TUPLE_SCHEMA(DistributeList, DISTRIBUTE_LIST_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(PolicyDistributeList, DISTRIBUTE_LIST_FIELDS);
+#undef DISTRIBUTE_LIST_FIELDS
 
 #define TABLE_MAP_FIELDS(X) \
     X(std::string, list) \
     X(bool, filter)
 
-DEFINE_TUPLE_SCHEMA(TableMap, TABLE_MAP_FIELDS);
-}
-}
+DEFINE_CONFIG_TUPLE_SCHEMA(PolicyTableMap, TABLE_MAP_FIELDS);
+#undef TABLE_MAP_FIELDS
 
 #endif // POLICY_HELPERS_HPP

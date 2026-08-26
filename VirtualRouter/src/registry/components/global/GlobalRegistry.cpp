@@ -6,8 +6,6 @@
 #include "registry/components/router/OspfRegistry.h"
 #include "GlobalRegistry.h"
 
-namespace config
-{
 DEFINE_CONFIG_APPLIER(Global, INTERFACE, g, reg, key)
 {
     if (core::Global* global = config::Context::cast<core::Global*>(g); global)
@@ -30,7 +28,7 @@ DEFINE_CONFIG_APPLIER(Global, ROUTER_BGP, g, reg, key)
     }
 }
 
-DEFINE_CONFIG_VALIDATOR(Global, ROUTER_BGP, g, key)
+DEFINE_CONFIG_VALIDATOR(Global, ROUTER_BGP, g,)
 {
     if (core::Global* global = Context::cast<core::Global*>(g); global)
     {
@@ -68,4 +66,4 @@ DEFINE_CONFIG_APPLIER(Global, VRF_CONFIGS, g, reg, key)
             global->removeRoutingInstance(key);
     }
 }
-}
+

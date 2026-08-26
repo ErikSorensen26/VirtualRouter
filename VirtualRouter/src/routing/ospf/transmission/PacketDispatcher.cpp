@@ -26,7 +26,7 @@ bool PacketDispatcher::processOptions(uint32_t options, Neighbor& nbr)
     if (iface.demandCircuit == OspfInterfaceBase::DcDecision::UNDECIDED && !ignore)
     {
         if (InterfaceFlagManager::getDemandCircuits(options) && InterfaceFlagManager::getDemandCircuits(flags) &&
-            iface.getNetworkType() == config::ospf::NetworkType::POINT_TO_POINT)
+            iface.getNetworkType() == config::OspfNetworkType::POINT_TO_POINT)
             iface.demandCircuit = OspfInterfaceBase::DcDecision::ENABLED;
         else
             iface.demandCircuit = OspfInterfaceBase::DcDecision::DISABLED;

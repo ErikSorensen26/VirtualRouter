@@ -313,8 +313,8 @@ TEST(Internal_ValueFormatTest, FormatInterfaceKeySubInterface)
 
 TEST(Internal_ValueFormatTest, FormatEnumMember)
 {
-    EXPECT_EQ(formatValue(config::ospf::AreaType::STUB), "stub");
-    EXPECT_EQ(formatValue(config::ospf::AreaType::NORMAL), "normal");
+    EXPECT_EQ(formatValue(config::OspfAreaType::STUB), "stub");
+    EXPECT_EQ(formatValue(config::OspfAreaType::NORMAL), "normal");
 }
 
 // ============================================================================
@@ -513,17 +513,17 @@ TEST(Internal_ConfigSerializerTest, EnumChangeNodePrintsBareKeyword)
             { "name": "<0-4294967295>", "description": "",
               "subcommands": [
                 { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
-                  "enum": "AreaType::STUB",
+                  "enum": "OspfAreaType::STUB",
                   "subcommands": [ { "name": "<cr>", "description": "" } ] },
                 { "name": "normal", "description": "", "config": "OspfArea::AREA_TYPE",
-                  "enum": "AreaType::NORMAL",
+                  "enum": "OspfAreaType::NORMAL",
                   "subcommands": [ { "name": "<cr>", "description": "" } ] }
               ] }
           ] }
     ])");
 
     config::OspfAreaRegistry area;
-    area.get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    area.get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
     ConfigWriter writer;
     ConfigSerializer ser(index, writer);
@@ -545,18 +545,18 @@ TEST(Internal_ConfigSerializerTest, BitMapPrintsEverySetMemberOnOneLine)
           "properties": ["recursive"],
           "subcommands": [
             { "name": "connected", "description": "", "config": "Eigrp::STUB",
-              "enum": "Stub::CONNECTED",
+              "enum": "EigrpStub::CONNECTED",
               "subcommands": [ { "name": "<cr>", "description": "" } ] },
             { "name": "summary", "description": "", "config": "Eigrp::STUB",
-              "enum": "Stub::SUMMARY",
+              "enum": "EigrpStub::SUMMARY",
               "subcommands": [ { "name": "<cr>", "description": "" } ] }
           ] }
     ])");
 
     config::EigrpRegistry reg;
-    types::EnumBitMap<config::eigrp::Stub> bits;
-    bits.set(config::eigrp::Stub::CONNECTED);
-    bits.set(config::eigrp::Stub::SUMMARY);
+    types::EnumBitMap<config::EigrpStub> bits;
+    bits.set(config::EigrpStub::CONNECTED);
+    bits.set(config::EigrpStub::SUMMARY);
     reg.get<config::Eigrp::STUB>().set(bits);
 
     ConfigWriter writer;
@@ -576,14 +576,14 @@ TEST(Internal_ConfigSerializerTest, BitMapSingleMemberPrintsOneLine)
           "properties": ["recursive"],
           "subcommands": [
             { "name": "receive-only", "description": "", "config": "Eigrp::STUB",
-              "enum": "Stub::RECEIVE_ONLY",
+              "enum": "EigrpStub::RECEIVE_ONLY",
               "subcommands": [ { "name": "<cr>", "description": "" } ] }
           ] }
     ])");
 
     config::EigrpRegistry reg;
-    types::EnumBitMap<config::eigrp::Stub> bits;
-    bits.set(config::eigrp::Stub::RECEIVE_ONLY);
+    types::EnumBitMap<config::EigrpStub> bits;
+    bits.set(config::EigrpStub::RECEIVE_ONLY);
     reg.get<config::Eigrp::STUB>().set(bits);
 
     ConfigWriter writer;
@@ -753,7 +753,7 @@ constexpr const char* OSPF_PROCESS_GRAMMAR = R"([
           "subcommands": [
             { "name": "<cr>", "description": "" },
             { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
-              "enum": "AreaType::STUB",
+              "enum": "OspfAreaType::STUB",
               "subcommands": [ { "name": "<cr>", "description": "" } ] }
           ] }
       ] }
@@ -797,7 +797,7 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithNoOwnModePrintsFlatRestatingKey
     config::OspfRegistry reg;
     reg.get<config::Ospf::ROUTER_ID>().set(16843009u); // 1.1.1.1 packed as a plain uint32_t
     auto* area1 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
-    area1->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    area1->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
     ConfigWriter writer;
     ConfigSerializer ser(index, writer);
@@ -815,7 +815,7 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithNoOwnModePrintsEveryChildOnItsO
 
     config::OspfRegistry reg;
     auto* area0 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(0);
-    area0->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    area0->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
     reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1); // left at defaults: contributes no line at all
 
     ConfigWriter writer;
@@ -845,7 +845,7 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithOwnModeStillPrintsNestedScope)
         ] })",
         R"({ "prompt": "(config-router-area)#", "registry": "OspfArea", "commands": [
               { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
-                "enum": "AreaType::STUB",
+                "enum": "OspfAreaType::STUB",
                 "subcommands": [ { "name": "<cr>", "description": "" } ] }
         ] })"
     });
@@ -853,7 +853,7 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithOwnModeStillPrintsNestedScope)
 
     config::OspfRegistry reg;
     auto* area1 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
-    area1->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    area1->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
     ConfigWriter writer;
     ConfigSerializer ser(index, writer);
@@ -932,7 +932,7 @@ TEST(Internal_ConfigSerializerTest, FullOspfProcessRoundTripsToExpectedText)
               "subcommands": [
                 { "name": "<cr>", "description": "" },
                 { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
-                  "enum": "AreaType::STUB",
+                  "enum": "OspfAreaType::STUB",
                   "subcommands": [ { "name": "<cr>", "description": "" } ] },
                 { "name": "range", "description": "",
                   "subcommands": [
@@ -954,7 +954,7 @@ TEST(Internal_ConfigSerializerTest, FullOspfProcessRoundTripsToExpectedText)
     reg.get<config::Ospf::ROUTER_ID>().set(33686018u); // 2.2.2.2 packed as a plain uint32_t
 
     auto* area1 = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
-    area1->get<config::OspfArea::AREA_TYPE>().set(config::ospf::AreaType::STUB);
+    area1->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
     area1->get<config::OspfArea::RANGE>().add(
         config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::optional<uint32_t>{10}});
 

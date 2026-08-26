@@ -9,7 +9,7 @@
  * @brief Type-safe, hierarchical configuration storage for all protocol and system scopes.
  *
  * Provides the field types (`AtomicField`, `ValueField`, `ListField`, etc.), the
- * `SubRegistry` template that owns a fixed set of those fields, and the accessor
+ * `ConfigRegistry` template that owns a fixed set of those fields, and the accessor
  * classes (`AtomicFieldAccessor`, etc.) that expose live-notification semantics
  * to the CLI and protocol engines.
  *
@@ -20,8 +20,8 @@
  * implementation.
  */
 
-#ifndef REGISTRY_TYPES_HPP
-#define REGISTRY_TYPES_HPP
+#ifndef CONFIG_TYPES_HPP
+#define CONFIG_TYPES_HPP
 
 #include <atomic>
 #include <concepts>
@@ -32,16 +32,16 @@
 #include <vector>
 #include <Any.hpp>
 
-#include "registry/TupleSchema.hpp"
+#include "registry/TupleSchema.hpp" // IWYU pragma: keep
 
-#define IGNOR(type) config::IgnoreCompare<type>
+#define IGNOR(type) ::config::IgnoreCompare<type>
 
 /**
  * @namespace config
  * @brief Typed, hierarchical configuration storage for all protocol and system scopes.
  *
  * Holds the field types (`AtomicField`, `ValueField`, `ListField`, etc.), the
- * `SubRegistry` template that owns a fixed set of those fields, and the
+ * `ConfigRegistry` template that owns a fixed set of those fields, and the
  * accessor classes that expose live-notification and validation semantics to
  * the CLI and protocol engines. See @ref CONFIG for the full subsystem
  * description.
@@ -72,7 +72,7 @@ inline constexpr uint32_t NO_COMMAND_INDEX = 0xFFFFFFFFu;
 template <typename ...Fields>
 struct FieldTuple;
 template <typename Base, typename ENUM, typename Fields>
-class SubRegistry;
+class ConfigRegistry;
 
 // FIELD FLAG TAGS
 
@@ -163,7 +163,7 @@ struct ValidatorHolder<Flag, T, V> : Flag
     ValidateFn<T> validator;
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     static constexpr ValidateFn<T> validatorImpl = V;
 };
 
@@ -195,7 +195,7 @@ struct CallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
     ApplyFn<T> applier; ///< Callback invoked whenever the effective value changes.
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     static constexpr ApplyFn<T> applierImpl = H;
 };
 
@@ -222,7 +222,7 @@ struct OptionalCallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
     OptApplyFn<T> applier; ///< Callback invoked whenever the effective value changes.
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     static constexpr OptApplyFn<T> applierImpl = H; ///< Callback invoked whenever the effective value changes.
 };
 
@@ -249,7 +249,7 @@ struct ListCallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
     ListApplyFn<T> applier; ///< Callback invoked whenever the effective value changes.
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     static constexpr ListApplyFn<T> applierImpl = H; ///< Callback invoked whenever the effective value changes.
 };
 
@@ -277,7 +277,7 @@ struct OwnedCallbackHolder<Flag, T, K, H, V> : ValidatorHolder<Flag, K, V>
     OwnedApplyFn<T, K> applier = nullptr; ///< Callback invoked whenever the effective value changes.
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     static constexpr OwnedApplyFn<T, K> applierImpl = H; ///< Callback invoked whenever the effective value changes.
 };
 
@@ -299,7 +299,7 @@ concept IsFieldBase =
 /**
  * @brief Satisfied by any field type that exposes a static `applier` function pointer.
  *
- * When a field satisfies `RequiresContext`, the owning @ref SubRegistry must
+ * When a field satisfies `RequiresContext`, the owning @ref ConfigRegistry must
  * supply a @ref ContextProvider so that the applier can be called when the
  * field value changes.
  *
@@ -312,7 +312,7 @@ concept RequiresContext =
 /**
  * @brief Satisfied by any field type that exposes a static `validator` function pointer.
  *
- * When a field satisfies `RequiresValidation`, the owning @ref SubRegistry must
+ * When a field satisfies `RequiresValidation`, the owning @ref ConfigRegistry must
  * supply a @ref ContextProvider so that the validator can be called before the
  * field value changes.
  *
@@ -379,7 +379,7 @@ concept IsOptionalRefContainer =
  * @brief Satisfied by reference-container fields that carry an embedded index.
  *
  * A subset of @ref IsRefContainer where `T::hasRefIndex` is `true`, used
- * to select index-aware code paths in @ref SubRegistry.
+ * to select index-aware code paths in @ref ConfigRegistry.
  *
  * @tparam T  Type to test.
  */
@@ -473,7 +473,7 @@ enum class FieldState : uint8_t
  *            Use `nullptr` (default) when no live notification is needed.
  *
  * @see OptionalAtomicField
- * @see SubRegistry
+ * @see ConfigRegistry
  */
 template <typename T, auto H = nullptr, auto V = nullptr>
 class AtomicField : public CallbackHolder<AtomicFieldFlag, T, H, V>
@@ -488,7 +488,7 @@ public:
     void clearMask() noexcept { mask = nullptr; }
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     template <IsAtomicField>
     friend class AtomicFieldAccessor;
 
@@ -526,7 +526,7 @@ public:
     void clearMask() noexcept { mask = nullptr; }
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     template <IsOptionalAtomicField>
     friend class OptionalAtomicFieldAccessor;
 
@@ -547,7 +547,7 @@ private:
  * `hasValue()` must be checked before calling `load()`.
  *
  * ## Concurrency Model
- * Same as @ref ListField — the mutex lives in the owning `SubRegistry` and is
+ * Same as @ref ListField — the mutex lives in the owning `ConfigRegistry` and is
  * handed to the accessor; the field stores only the value pointer and its
  * inheritance state. The destructor deletes the value without locking.
  *
@@ -572,7 +572,7 @@ public:
     ~ValueField() { delete value.load(std::memory_order_relaxed); }
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     template <IsValueField>
     friend class ValueFieldAccessor;
 
@@ -598,7 +598,7 @@ private:
  * It does support the optional `ApplyFn` callback.
  *
  * ## Concurrency Model
- * - The mutex lives in the owning `SubRegistry` and is handed to
+ * - The mutex lives in the owning `ConfigRegistry` and is handed to
  *   @ref ListFieldAccessor on construction; the field itself stores only the
  *   value pointer. All `ListField` and `ValueField` members of the same
  *   registry share that one mutex.
@@ -610,7 +610,7 @@ private:
  * @tparam H  Optional applier callback; see @ref AtomicField for details.
  *
  * @see AtomicField
- * @see SubRegistry
+ * @see ConfigRegistry
  */
 template <typename T, auto H = nullptr, auto V = nullptr>
 class ListField : public ListCallbackHolder<ListFieldFlag, T, H, V>
@@ -627,7 +627,7 @@ public:
     ~ListField() { delete value.load(std::memory_order_relaxed); }
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     template <IsListField>
     friend class ListFieldAccessor;
 
@@ -651,7 +651,7 @@ private:
  * When the optional `H` template parameter is set to an `ApplyFn`, the field
  * fires `H(ctx)` after every insert (via `emplaceBack`) and every `erase()` /
  * `clear()`. The context pointer is registered with the owning
- * `SubRegistry::context()` at protocol startup.
+ * `ConfigRegistry::context()` at protocol startup.
  *
  * @tparam T  Registry struct type of the child entries.
  * @tparam K  Key type used to index children (must be hashable).
@@ -681,7 +681,7 @@ public:
     OwnedListField& operator=(const OwnedListField&) = delete;
 private:
     template <typename, typename, typename>
-    friend class SubRegistry;
+    friend class ConfigRegistry;
     template <IsOwnedListField>
     friend class OwnedListFieldAccessor;
 

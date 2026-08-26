@@ -28,7 +28,7 @@ Neighbor* NeighborTable::createNeighbor(config::BgpNeighborSessionRegistry& cfgs
 void NeighborTable::startConfiguredSession(Neighbor& nbr)
 {
     auto connectionMode = nbr.getConfigs().get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
-    if (connectionMode.hasValue() && connectionMode.load() == config::bgp::BgpConnectionMode::PASSIVE)
+    if (connectionMode.hasValue() && connectionMode.load() == config::BgpConnectionMode::PASSIVE)
         scope.startPassiveSession(nbr);
     else
         scope.startActiveSession(nbr);
@@ -157,7 +157,7 @@ std::optional<bool> NeighborTable::isTcpConnectionMode(const Neighbor& nbr) cons
 {
     auto field = nbr.configs.get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
     if (field.hasValue())
-        return field.load() == config::bgp::BgpConnectionMode::ACTIVE;
+        return field.load() == config::BgpConnectionMode::ACTIVE;
     return std::nullopt;
 }
 

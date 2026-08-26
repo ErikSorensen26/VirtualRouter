@@ -36,7 +36,7 @@
 #include <cstddef>
 #include "cli/modes/Context.hpp"
 #include "cli/tree/CommandTree.h"
-#include "registry/RegistryTable.hpp"
+#include "registry/config/ConfigTable.hpp"
 #include "registry/config/ConfigRegistry.hpp"
 
 namespace cli
@@ -59,7 +59,7 @@ struct NavFrame
     void* configPtr = nullptr;     ///< Registry instance this mode's commands write to.
 
     /// Which registry configPtr is, so restoring it restores its tag too.
-    uint16_t configRegistry = ContextBase::NO_REGISTRY;
+    uint16_t configRegistry = Context::NO_REGISTRY;
 
     const tree::ModeEntry modeDir; ///< Command-tree node for this mode.
 };
@@ -67,14 +67,14 @@ struct NavFrame
 class TreeNavigator
 {
 public:
-    TreeNavigator(tree::CommandTree& tr, ContextBase& ctx)
+    TreeNavigator(tree::CommandTree& tr, Context& ctx)
         : tree(tr), context(ctx)
     {}
 
     /**
      * @brief The registry id for a registry type, or NO_REGISTRY if it has none.
      *
-     * A few registry wrappers are not in REGISTRY_ID_LIST -- a templated one has
+     * A few registry wrappers are not in CONFIG_ID_LIST -- a templated one has
      * no single entry to hold -- and those stay untagged rather than failing to
      * compile, which is the same allowance @ref cli::execution::utils::visitOne
      * makes for them on the other side.
@@ -87,7 +87,7 @@ public:
             if constexpr (config::isRegisteredV<typename S::type>)
                 return config::registryIdV<typename S::type>;
         }
-        return ContextBase::NO_REGISTRY;
+        return Context::NO_REGISTRY;
     }
 
     ~TreeNavigator()
@@ -107,7 +107,7 @@ public:
      * @tparam S  Registry type for the new mode.
      */
     bool changeMode(CliMode mode, void* configs,
-                    uint16_t registry = ContextBase::NO_REGISTRY)
+                    uint16_t registry = Context::NO_REGISTRY)
     {
         return changeMode(mode, configs, registry, context.ctx, context.ctxRegistry);
     }
@@ -154,7 +154,7 @@ public:
      * and only to keep an arbitrary pointer from being passed as a config.
      */
     template <typename S>
-    requires config::IsSubRegistryWrapper<S>
+    requires config::IsConfigRegistryWrapper<S>
     bool changeMode(CliMode mode, S& configs)
     {
         return changeMode(mode, static_cast<void*>(&configs), registryIdOf<S>());
@@ -176,7 +176,7 @@ public:
      * @return True if the mode was entered.
      */
     bool saveAndChangeMode(CliMode mode, void* configs,
-                           uint16_t registry = ContextBase::NO_REGISTRY)
+                           uint16_t registry = Context::NO_REGISTRY)
     {
         size_t nav = navTop;
         bool chMode = changeMode(mode, configs, registry);
@@ -187,7 +187,7 @@ public:
 
     /// @brief Typed overload; see @ref changeMode(CliMode, S&).
     template <typename S>
-    requires config::IsSubRegistryWrapper<S>
+    requires config::IsConfigRegistryWrapper<S>
     bool saveAndChangeMode(CliMode mode, S& configs)
     {
         return saveAndChangeMode(mode, static_cast<void*>(&configs), registryIdOf<S>());
@@ -204,7 +204,7 @@ public:
      * @tparam S  Registry type for the new mode.
      */
     bool resetAndChangeMode(CliMode mode, void* configs,
-                            uint16_t registry = ContextBase::NO_REGISTRY)
+                            uint16_t registry = Context::NO_REGISTRY)
     {
         unwindNavTo(0);
         currentMode = tree.getMode(mode);
@@ -214,7 +214,7 @@ public:
 
     /// @brief Typed overload; see @ref changeMode(CliMode, S&).
     template <typename S>
-    requires config::IsSubRegistryWrapper<S>
+    requires config::IsConfigRegistryWrapper<S>
     bool resetAndChangeMode(CliMode mode, S& configs)
     {
         return resetAndChangeMode(mode, static_cast<void*>(&configs), registryIdOf<S>());
@@ -246,7 +246,7 @@ public:
     bool hasMode() const { return activeMode != CliMode::None; }
 
     /// @brief The context field appliers write through.
-    ContextBase& getContext() { return context; }
+    Context& getContext() { return context; }
 
     /// @brief The current mode's name, which is also the prompt text.
     const std::string_view getPrompt()
@@ -339,7 +339,7 @@ private:
     CliMode activeMode = CliMode::None; ///< Mode the session is in; None before the first change.
 
     tree::CommandTree& tree;                 ///< Shared grammar; supplies a ModeEntry per mode.
-    ContextBase& context;                    ///< Carries the config pointer appliers write through.
+    Context& context;                    ///< Carries the config pointer appliers write through.
 };
 }
 

@@ -82,8 +82,8 @@ bool Neighbor::setState(Neighbor::State s)
             state = s;
             
             auto ntype = iface.getNetworkType();
-            if (ntype == config::ospf::NetworkType::BROADCAST ||
-                ntype == config::ospf::NetworkType::NON_BROADCAST)
+            if (ntype == config::OspfNetworkType::BROADCAST ||
+                ntype == config::OspfNetworkType::NON_BROADCAST)
             {
                 if (!isDr() && !isBdr())
                     break;

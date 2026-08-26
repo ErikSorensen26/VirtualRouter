@@ -15,16 +15,10 @@
 
 #include "registry/config/ConfigTypes.hpp"
 #include "IPAddress.h"
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 #include "registry/EnumSchema.hpp"
 
 #include "registry/FieldAccessor.hpp" // IWYU pragma: keep
-
-namespace config
-{
-namespace ospf
-{
-class OspfInterface; ///< Runtime OSPF interface object bound via this registry's ContextProvider.
 
 #define OSPF_NETWORK_TYPE(X) \
     X(BROADCAST) \
@@ -33,21 +27,24 @@ class OspfInterface; ///< Runtime OSPF interface object bound via this registry'
     X(POINT_TO_MULTIPOINT_BROADCAST) \
     X(POINT_TO_POINT)
 
-DEFINE_CONFIG_ENUM_NS(ospf, NetworkType, OSPF_NETWORK_TYPE);
+DEFINE_CONFIG_ENUM(OspfNetworkType, OSPF_NETWORK_TYPE);
+#undef OSPF_NETWORK_TYPE
 
 #define OSPF_AUTH_TYPE(X) \
     X(NULL_AUTH, 0) \
     X(SIMPLE, 1) \
     X(CRYPTO, 2)
 
-DEFINE_CONFIG_VALUE_ENUM_NS(ospf, AuthType, OSPF_AUTH_TYPE, uint8_t);
+DEFINE_CONFIG_VALUE_ENUM(OspfAuthType, OSPF_AUTH_TYPE, uint8_t);
+#undef OSPF_AUTH_TYPE
 
 #define OSPF_IPSEC_AUTH_TYPE(X) \
     X(NULL_AUTH) \
     X(MD5) \
     X(SHA1)
 
-DEFINE_CONFIG_ENUM_NS(ospf, IPsecAuthType, OSPF_IPSEC_AUTH_TYPE);
+DEFINE_REGISTRY_ENUM(config::ospf, IPsecAuthType, OSPF_IPSEC_AUTH_TYPE);
+#undef OSPF_IPSEC_AUTH_TYPE
 
 #define OSPF_IPSEC_ENCRYPT_TYPE(X) \
     X(_3DES) \
@@ -57,13 +54,9 @@ DEFINE_CONFIG_ENUM_NS(ospf, IPsecAuthType, OSPF_IPSEC_AUTH_TYPE);
     X(DES) \
     X(NULL_TYPE)
 
-DEFINE_CONFIG_ENUM_NS(ospf, IPsecEncryptType, OSPF_IPSEC_ENCRYPT_TYPE);
-}
+DEFINE_REGISTRY_ENUM(config::ospf, IPsecEncryptType, OSPF_IPSEC_ENCRYPT_TYPE);
+#undef OSPF_IPSEC_ENCRYPT_TYPE
 
-/**
- * @brief Timer/retransmission fields shared between a physical OSPF interface and its virtual links.
- * @ingroup OSPF
- */
 #define OSPF_INTERFACE_BASE_FIELD_LIST(X, Y) \
     OPTIONAL_ATOMIC_FIELD_CB(X, Y, DEAD_INTERVAL, uint16_t) \
     OPTIONAL_ATOMIC_FIELD_CB(X, Y, HELLO_INTERVAL, uint16_t) \
@@ -73,7 +66,8 @@ DEFINE_CONFIG_ENUM_NS(ospf, IPsecEncryptType, OSPF_IPSEC_ENCRYPT_TYPE);
     OPTIONAL_ATOMIC_FIELD(X, Y, TTL_SEC, bool) TODO \
     ATOMIC_FIELD(X, Y, TTL_SEC_HOPS, uint8_t, 1) TODO
 
-DEFINE_CONFIG_GROUP(OspfInterfaceBase, OSPF_INTERFACE_BASE_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY(OspfInterfaceBase, OSPF_INTERFACE_BASE_FIELD_LIST);
+#undef OSPF_INTERFACE_BASE_FIELD_LIST
 
 #define OSPF_NEIGHBOR_FIELDS(X) \
     X(types::IPAddress,               address) \
@@ -82,7 +76,8 @@ DEFINE_CONFIG_GROUP(OspfInterfaceBase, OSPF_INTERFACE_BASE_FIELD_LIST);
     X(IGNOR(std::optional<uint16_t>), pollInterval) \
     X(IGNOR(std::optional<uint8_t>),  priority)
 
-DEFINE_TUPLE_SCHEMA(OspfNeighbor, OSPF_NEIGHBOR_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA(OspfNeighbor, OSPF_NEIGHBOR_FIELDS);
+#undef OSPF_NEIGHBOR_FIELDS
 
 /**
  * @brief Per-interface OSPF configuration fields (cost, network type, DR priority, neighbors).
@@ -99,11 +94,12 @@ DEFINE_TUPLE_SCHEMA(OspfNeighbor, OSPF_NEIGHBOR_FIELDS);
     ATOMIC_FIELD(X, Y, GRACEFUL_RESTART_HELPER, bool, true) \
     ATOMIC_FIELD(X, Y, MTU_IGNORE, bool, false) \
     LIST_FIELD_CB(X, Y, NEIGHBOR, OspfNeighbor) \
-    ATOMIC_FIELD_CB(X, Y, NETWORK, ospf::NetworkType, ospf::NetworkType::BROADCAST) \
+    ATOMIC_FIELD_CB(X, Y, NETWORK, OspfNetworkType, OspfNetworkType::BROADCAST) \
     ATOMIC_FIELD(X, Y, PRIORITY, uint8_t, 1) \
     ATOMIC_FIELD_CB(X, Y, PASSIVE, bool, false)
 
-DEFINE_CONFIG_GROUP(OspfInterface, OSPF_INTERFACE_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY(OspfInterface, OSPF_INTERFACE_FIELD_LIST);
+#undef OSPF_INTERFACE_FIELD_LIST
 
 /**
  * @brief Groups the address-family-agnostic base interface config with its IPv4 and IPv6 variants.
@@ -114,7 +110,8 @@ DEFINE_CONFIG_GROUP(OspfInterface, OSPF_INTERFACE_FIELD_LIST);
     REGISTRY_CONTAINER(X, Y, IPV4, OspfInterfaceRegistry) \
     REGISTRY_CONTAINER(X, Y, IPV6, OspfInterfaceRegistry)
 
-DEFINE_CONFIG_GROUP(OspfInterfaceAddressFamily, OSPF_INTERFACE_ADDRESS_FAMILY)
+DEFINE_CONFIG_REGISTRY(OspfInterfaceAddressFamily, OSPF_INTERFACE_ADDRESS_FAMILY)
+#undef OSPF_INTERFACE_ADDRESS_FAMILY
 
 /**
  * @brief IPsec (SPI, auth/encryption type and keys) fields for an OSPFv3 interface or virtual link.
@@ -127,13 +124,15 @@ DEFINE_CONFIG_GROUP(OspfInterfaceAddressFamily, OSPF_INTERFACE_ADDRESS_FAMILY)
     OPTIONAL_ATOMIC_FIELD(X, Y, ENCRYPTION_TYPE, ospf::IPsecEncryptType) \
     VALUE_FIELD(X, Y, ENCRYPTION_KEY, std::string)
 
-DEFINE_CONFIG_GROUP(OspfIPsec, OSPF_IPSEC_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY(OspfIPsec, OSPF_IPSEC_FIELD_LIST);
+#undef OSPF_IPSEC_FIELD_LIST
 
 #define OSPF_MESSAGE_DIGEST_KEY(X) \
     X(uint8_t,            keyId) \
     X(IGNOR(std::string), digest)
 
-DEFINE_TUPLE_SCHEMA(OspfMessageDigestKey, OSPF_MESSAGE_DIGEST_KEY);
+DEFINE_CONFIG_TUPLE_SCHEMA(OspfMessageDigestKey, OSPF_MESSAGE_DIGEST_KEY);
+#undef OSPF_MESSAGE_DIGEST_KEY
 
 /**
  * @brief OSPFv2-style authentication fields (key, message-digest keys) for a global interface config.
@@ -141,12 +140,13 @@ DEFINE_TUPLE_SCHEMA(OspfMessageDigestKey, OSPF_MESSAGE_DIGEST_KEY);
  */
 #define OSPF_GLOBAL_INTERFACE_BASE_FIELD_LIST(X, Y) \
     ATOMIC_FIELD(X, Y, INSTANCE_ID, uint8_t, 0) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, AUTHENTICATION_TYPE, ospf::AuthType) \
+    OPTIONAL_ATOMIC_FIELD(X, Y, AUTHENTICATION_TYPE, OspfAuthType) \
     OPTIONAL_ATOMIC_FIELD(X, Y, AUTHENTICATION_KEY, uint64_t) \
     LIST_FIELD_CB(X, Y, MESSAGE_DIGEST_KEYS, OspfMessageDigestKey) \
     ATOMIC_FIELD(X, Y, MESSAGE_DIGEST_ENCRYPT, bool, false)
 
-DEFINE_CONFIG_GROUP(OspfGlobalInterfaceBase, OSPF_GLOBAL_INTERFACE_BASE_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY(OspfGlobalInterfaceBase, OSPF_GLOBAL_INTERFACE_BASE_FIELD_LIST);
+#undef OSPF_GLOBAL_INTERFACE_BASE_FIELD_LIST
 
 /**
  * @brief Per-interface OSPF process binding: area/process assignment, IPsec, and per-process config.
@@ -165,7 +165,8 @@ DEFINE_CONFIG_GROUP(OspfGlobalInterfaceBase, OSPF_GLOBAL_INTERFACE_BASE_FIELD_LI
     ATOMIC_FIELD(X, Y, RESYNC_TIMEOUT, uint16_t, 5) TODO \
     ATOMIC_FIELD(X, Y, SHUTDOWN, bool, false) TODO
 
-DEFINE_CONFIG_GROUP(OspfGlobalInterface, OSPF_GLOBAL_INTERFACE_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY(OspfGlobalInterface, OSPF_GLOBAL_INTERFACE_FIELD_LIST);
+#undef OSPF_GLOBAL_INTERFACE_FIELD_LIST
 
 /**
  * @brief Per-interface IPv4/IPv6/default OSPF process bindings, indexed by address family.
@@ -176,7 +177,8 @@ DEFINE_CONFIG_GROUP(OspfGlobalInterface, OSPF_GLOBAL_INTERFACE_FIELD_LIST);
     REGISTRY_CONTAINER(X, Y, IPV6, OspfGlobalInterfaceRegistry) \
     REGISTRY_CONTAINER(X, Y, DEFAULT, OspfGlobalInterfaceRegistry)
 
-DEFINE_CONFIG_GROUP(OspfInterfaceAf, OSPF_INTERFACE_AF_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY(OspfInterfaceAf, OSPF_INTERFACE_AF_FIELD_LIST);
+#undef OSPF_INTERFACE_AF_FIELD_LIST
 
 /**
  * @brief OSPF virtual-link configuration fields (reuses the interface base and authentication schemas).
@@ -186,7 +188,7 @@ DEFINE_CONFIG_GROUP(OspfInterfaceAf, OSPF_INTERFACE_AF_FIELD_LIST);
     REGISTRY_CONTAINER(X, Y, GLOBAL_BASE, OspfGlobalInterfaceBaseRegistry) \
     REGISTRY_CONTAINER(X, Y, BASE, OspfInterfaceBaseRegistry)
 
-DEFINE_CONFIG_GROUP(OspfVirtualLink, OSPF_VIRTUAL_LINK_FIELD_LIST);
-}
+DEFINE_CONFIG_REGISTRY(OspfVirtualLink, OSPF_VIRTUAL_LINK_FIELD_LIST);
+#undef OSPF_VIRTUAL_LINK_FIELD_LIST
 
 #endif // OSPF_INTERFACE_REGISTRY_H

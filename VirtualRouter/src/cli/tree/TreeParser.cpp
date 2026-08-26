@@ -7,7 +7,7 @@
 #include "nodes/Command.h"
 #include "nodes/GrammarKeys.h"
 #include "nodes/FileHeader.hpp"
-#include "registry/RegistryTable.hpp"
+#include "registry/config/ConfigTable.hpp"
 #include "cli/modes/Mode.hpp"
 #include "security/Digest.hpp"
 #include <deque>
@@ -148,7 +148,7 @@ ConfigKey splitConfigKey(std::string_view key)
 uint16_t resolveRegistry(std::string_view name, const std::string& who)
 {
     uint16_t id = config::findRegistry(config::RegistryEntries{},
-                                       config::tokenHash(name));
+                                       registry::tokenHash(name));
     if (id == config::NOT_FOUND)
         throw std::runtime_error("cli::grammar: '" + who
             + "' names unknown registry '" + std::string(name) + "'");
@@ -159,7 +159,7 @@ uint16_t resolveField(uint16_t registry, std::string_view regName,
                       std::string_view name, const std::string& who)
 {
     uint16_t idx = config::findFieldIn(config::RegistryEntries{}, registry,
-                                       config::tokenHash(name));
+                                       registry::tokenHash(name));
     if (idx == config::NOT_FOUND)
         throw std::runtime_error("cli::grammar: '" + who
             + "' names unknown field '" + std::string(name) + "' in registry '"
@@ -448,7 +448,7 @@ struct TreeEmitter
                          const std::string& cfg, const std::string& emitName)
     {
         config::TupleFieldLookup found = config::findTupleField(
-            config::RegistryEntries{}, config::tokenHash(key.registry));
+            config::RegistryEntries{}, registry::tokenHash(key.registry));
 
         if (found.count == 0) return false;
 
@@ -461,7 +461,7 @@ struct TreeEmitter
 
         uint16_t memberIdx = config::findTupleMemberAt(
             config::RegistryEntries{}, found.registry, found.field,
-            config::tokenHash(key.field));
+            registry::tokenHash(key.field));
 
         if (memberIdx == config::TUPLE_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
@@ -515,7 +515,7 @@ struct TreeEmitter
         {
             uint16_t memberIdx = config::findTupleMemberAt(
                 config::RegistryEntries{}, reg, fieldIdx,
-                config::tokenHash(key.member));
+                registry::tokenHash(key.member));
 
             if (memberIdx == config::TUPLE_NOT_FOUND)
                 throw std::runtime_error("cli::grammar: '" + emitName
@@ -557,7 +557,7 @@ struct TreeEmitter
             config::RegistryEntries{},
             n.fieldRegistryId(), n.enumIndex(),
             onTupleMember ? n.configExt : config::TUPLE_NOT_FOUND,
-            config::tokenHash(ek.registry), config::tokenHash(ek.field));
+            registry::tokenHash(ek.registry), registry::tokenHash(ek.field));
 
         if (!res.fieldIsEnum)
             throw std::runtime_error("cli::grammar: '" + emitName
@@ -570,7 +570,7 @@ struct TreeEmitter
                 + "' names enum type '" + std::string(ek.registry)
                 + "' but its field is '" + std::string(res.fieldTypeName) + "'");
 
-        if (res.index == config::ENUM_NOT_FOUND)
+        if (res.index == registry::ENUM_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names member '" + std::string(ek.field)
                 + "', which '" + std::string(res.fieldTypeName) + "' does not declare");

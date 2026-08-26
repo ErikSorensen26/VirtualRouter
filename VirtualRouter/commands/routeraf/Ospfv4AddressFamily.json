@@ -90,7 +90,7 @@
                             "description": "Specify a NSSA area",
                             "name": "nssa",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::NSSA",
+                            "enum": "OspfAreaType::NSSA",
                             "properties": [
                                 "recursive"
                             ],
@@ -280,7 +280,7 @@
                             "description": "Specify a stub area",
                             "name": "stub",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::STUB",
+                            "enum": "OspfAreaType::STUB",
                             "properties": [
                                 "recursive"
                             ],
@@ -806,7 +806,7 @@
                             "description": "Specify a NSSA area",
                             "name": "nssa",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::NSSA",
+                            "enum": "OspfAreaType::NSSA",
                             "properties": [
                                 "recursive"
                             ],
@@ -996,7 +996,7 @@
                             "description": "Specify a stub area",
                             "name": "stub",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::STUB",
+                            "enum": "OspfAreaType::STUB",
                             "properties": [
                                 "recursive"
                             ],
@@ -1341,7 +1341,7 @@
                             "args": {
                                 "CONFIG_IN": "Ospf::DISTRIBUTE_LIST_IN::filterList",
                                 "CONFIG_OUT": "Ospf::DISTRIBUTE_LIST_OUT::filterList",
-                                "ENUM": "DistributeListType::ROUTE_MAP",
+                                "ENUM": "PolicyDistributeListType::ROUTE_MAP",
                                 "IN_INTERFACE": "Ospf::DISTRIBUTE_LIST_IN::interface",
                                 "OUT_INTERFACE": "Ospf::DISTRIBUTE_LIST_OUT::interface",
                                 "IN": "Ospf::DISTRIBUTE_LIST_IN::distribution",

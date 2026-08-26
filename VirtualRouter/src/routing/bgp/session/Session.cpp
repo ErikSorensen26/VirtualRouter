@@ -288,7 +288,7 @@ void Session::onFsmTransition(FsmState from, FsmState to, FsmEvent /*trigger*/)
             if (negotiated.multiSess)
             {
                 auto connectionMode = neighbor.getConfigs().get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
-                bool passive = connectionMode.hasValue() && connectionMode.load() == config::bgp::BgpConnectionMode::PASSIVE;
+                bool passive = connectionMode.hasValue() && connectionMode.load() == config::BgpConnectionMode::PASSIVE;
                 for (const auto& fam : negotiated.multiSessionFamilies)
                 {
                     if (passive)

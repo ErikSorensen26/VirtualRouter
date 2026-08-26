@@ -20,7 +20,7 @@ void NeighborTable::syncUnicast()
     auto& concreteIface = static_cast<OspfInterface&>(iface);
     auto ntype = iface.getNetworkType();
 
-    if (ntype == config::ospf::NetworkType::POINT_TO_MULTIPOINT || ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::POINT_TO_MULTIPOINT || ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         std::unordered_set<types::IPAddress> unicastNbrs;
 

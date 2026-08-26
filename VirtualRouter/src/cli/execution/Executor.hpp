@@ -80,7 +80,7 @@ public:
     struct Scope
     {
         void* ptr = nullptr;
-        uint16_t registry = ContextBase::NO_REGISTRY;
+        uint16_t registry = Context::NO_REGISTRY;
     };
 
     /**
@@ -118,7 +118,7 @@ public:
      * @param n Mode stack, for commands that enter or leave a mode.
      * @param c Execution context, pointing at the registry being written.
      */
-    Executor(TreeNavigator& n, ContextBase& c)
+    Executor(TreeNavigator& n, Context& c)
         : nav(n), ctx(c)
     {}
 
@@ -566,7 +566,7 @@ private:
      *
      * A rescope is confined to the command that asked for it, so it cannot be
      * left to the next line to undo: an early return out of the run loop is a
-     * normal outcome, and the session would go on writing to a sub-registry it
+     * normal outcome, and the session would go on writing to a config registry it
      * never entered.
      *
      * Armed rather than always-on, because a mode change moves the very same
@@ -576,7 +576,7 @@ private:
     class RegistryScope
     {
     public:
-        explicit RegistryScope(ContextBase& c)
+        explicit RegistryScope(Context& c)
             : ctx(c), entry(c.ctx), entryReg(c.ctxRegistry) {}
 
         ~RegistryScope() { if (armed) ctx.rescope(entry, entryReg); }
@@ -614,7 +614,7 @@ private:
         RegistryScope& operator=(const RegistryScope&) = delete;
 
     private:
-        ContextBase& ctx;
+        Context& ctx;
         void* entry;
         uint16_t entryReg;
         bool armed = false;
@@ -805,7 +805,7 @@ private:
     }
 
     TreeNavigator& nav;
-    ContextBase& ctx;
+    Context& ctx;
 };
 }
 

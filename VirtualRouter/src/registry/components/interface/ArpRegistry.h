@@ -7,10 +7,8 @@
 #ifndef ARP_REGISTRY
 #define ARP_REGISTRY
 
-#include "registry/RegistryBuilder.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 
-namespace config
-{
 #define ARP_FIELD_LIST(X, Y) \
     ATOMIC_FIELD(X, Y, AUTHORIZED, bool, false) \
     ATOMIC_FIELD(X, Y, LOG_THRESHOLD_ENTRIES, uint32_t, 32) \
@@ -23,7 +21,7 @@ namespace config
  * @brief Per-interface ARP configuration fields.
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_GROUP(Arp, ARP_FIELD_LIST)
-}
+DEFINE_CONFIG_REGISTRY(Arp, ARP_FIELD_LIST)
+#undef ARP_FIELD_LIST
 
 #endif // ARP_REGISTRY

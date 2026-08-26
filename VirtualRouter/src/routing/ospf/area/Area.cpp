@@ -33,8 +33,8 @@ Area::Area(OspfProcess& base, uint32_t id)
 {
     priv.type = configs.get<config::OspfArea::AREA_TYPE>().load();
 
-    bool isStub = priv.type == config::ospf::AreaType::STUB;
-    bool isNssa = priv.type == config::ospf::AreaType::NSSA;
+    bool isStub = priv.type == config::OspfAreaType::STUB;
+    bool isNssa = priv.type == config::OspfAreaType::NSSA;
     flags.setExternalRouting(!isStub);
     flags.setNssa(isNssa);
     if (base.isV3 && base.af == types::AddressFamily::IPv4)
@@ -69,7 +69,7 @@ void Area::enqueueReset()
     });
 }
 
-void Area::enqueueReset(config::ospf::AreaType newType)
+void Area::enqueueReset(config::OspfAreaType newType)
 {
     scheduler.post([this, newType] {
         reset(newType);
@@ -88,14 +88,14 @@ void Area::reloadType()
     reloadType(configs.get<config::OspfArea::AREA_TYPE>().load());
 }
 
-void Area::reloadType(config::ospf::AreaType newType)
+void Area::reloadType(config::OspfAreaType newType)
 {
     if (newType == priv.type) return;
 
     priv.type.store(newType, std::memory_order_release);
 
-    bool isStub = priv.type == config::ospf::AreaType::STUB;
-    bool isNssa = priv.type == config::ospf::AreaType::NSSA;
+    bool isStub = priv.type == config::OspfAreaType::STUB;
+    bool isNssa = priv.type == config::OspfAreaType::NSSA;
 
     flags.setExternalRouting(!isStub);
     flags.setNssa(isNssa);
@@ -107,7 +107,7 @@ void Area::reset()
     resetCommon();
 }
 
-void Area::reset(config::ospf::AreaType newType)
+void Area::reset(config::OspfAreaType newType)
 {
     reloadType(newType);
     resetCommon();
@@ -179,7 +179,7 @@ void Area::runDCIntegrityScan()
 
 bool Area::isValidForwardAddress(const types::IPAddress& addr) const
 {
-    if (priv.type == config::ospf::AreaType::NSSA &&
+    if (priv.type == config::OspfAreaType::NSSA &&
         configs.get<config::OspfArea::NSSA_SUPPRESS_FA>().load())
         return false;
 
@@ -489,7 +489,7 @@ void Area::processExternalLsa(IncomingLsaContext& ctx, const LsaBody& body)
     }
 
     // Manage type 4 if needed
-    if (priv.type.load(std::memory_order_relaxed) == config::ospf::AreaType::NORMAL)
+    if (priv.type.load(std::memory_order_relaxed) == config::OspfAreaType::NORMAL)
         getInterOriginator().addExternal<Policy>(originContext, ctx.key.advertisingRouter, ctx.key.linkStateId, expire);
 
     auto result = priv.process(ctx, body);
@@ -554,19 +554,19 @@ void Area::Private::evaluateDecision(Result& result, const IncomingLsaContext& c
 template <typename Policy>
 bool Area::Private::preProcess(IncomingLsaContext& ctx, const LsaBody& body)
 {
-    bool isNssa = type == config::ospf::AreaType::NSSA;
+    bool isNssa = type == config::OspfAreaType::NSSA;
     if (std::holds_alternative<typename Policy::InterNetworkLsa>(body) &&
-        (type == config::ospf::AreaType::STUB || isNssa) &&
+        (type == config::OspfAreaType::STUB || isNssa) &&
         area.configs.get<config::OspfArea::NO_SUMMARY>().load() &&
         ctx.key.linkStateId != 0) // RFC 3101 §2.1: the default-route summary is still admitted
         return false;
-    if (std::holds_alternative<typename Policy::InterRouterLsa>(body) && type != config::ospf::AreaType::NORMAL)
+    if (std::holds_alternative<typename Policy::InterRouterLsa>(body) && type != config::OspfAreaType::NORMAL)
         return true;
     if (std::holds_alternative<typename Policy::ExternalLsa>(body))
     {
         //bool isRouteNssa = base.isNssaExternal<Policy>(ctx.header, std::get<typename Policy::ExternalLsa>(body));
         bool isRouteNssa = ctx.key.lsaType == Policy::NssaType;
-        if (type == config::ospf::AreaType::NORMAL)
+        if (type == config::OspfAreaType::NORMAL)
         {
             if (isRouteNssa) return false;
         }
