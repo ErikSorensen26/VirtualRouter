@@ -1,15 +1,14 @@
 // TreeParser.cpp
 
-// TODO add "recurse_exclude_all", "recurse_show_all" (overrides hide) and "recurse_hide"
-
 #include <utils/Json.hpp>
 #include "CommandTree.h"
 #include "nodes/Command.h"
 #include "nodes/GrammarKeys.h"
 #include "nodes/FileHeader.hpp"
 #include "registry/config/ConfigTable.hpp"
+#include "registry/action/ActionTable.hpp"
 #include "cli/modes/Mode.hpp"
-#include "security/Digest.hpp"
+#include "security/crypto/digest/Xxh3.hpp"
 #include <deque>
 #include <cstdio>
 #include <cstring>
@@ -24,20 +23,18 @@ namespace cli::tree::parser
 {
 namespace
 {
-using utils::json::JsonNode;
-
-const JsonNode* member(const JsonNode& obj, std::string_view key)
+const ::utils::json::JsonNode* member(const ::utils::json::JsonNode& obj, std::string_view key)
 {
-    for (const JsonNode& c : obj.children)
+    for (const ::utils::json::JsonNode& c : obj.children)
         if (c.name == key) return &c;
     return nullptr;
 }
 
-bool subtreeEntersMode(const JsonNode* subs)
+bool subtreeEntersMode(const ::utils::json::JsonNode* subs)
 {
-    if (!subs || subs->type != JsonNode::ARRAY) return false;
+    if (!subs || subs->type != ::utils::json::JsonNode::ARRAY) return false;
 
-    for (const JsonNode& child : subs->children)
+    for (const ::utils::json::JsonNode& child : subs->children)
     {
         if (member(child, KEY_MODE)) return true;
         if (subtreeEntersMode(member(child, KEY_SUBCOMMANDS))) return true;
@@ -46,9 +43,9 @@ bool subtreeEntersMode(const JsonNode* subs)
 }
 
 // A misspelled key is not inert: "subcommads" silently costs the whole subtree.
-void rejectUnknownKeys(const JsonNode& obj)
+void rejectUnknownKeys(const ::utils::json::JsonNode& obj)
 {
-    for (const JsonNode& c : obj.children)
+    for (const ::utils::json::JsonNode& c : obj.children)
     {
         bool known = false;
         for (std::string_view k : COMMAND_KEYS)
@@ -61,19 +58,19 @@ void rejectUnknownKeys(const JsonNode& obj)
     }
 }
 
-bool isCommandArray(const JsonNode& n)
+bool isCommandArray(const ::utils::json::JsonNode& n)
 {
-    return n.type == JsonNode::ARRAY
+    return n.type == ::utils::json::JsonNode::ARRAY
         && !n.children.empty()
-        && n.children.front().type == JsonNode::OBJECT
+        && n.children.front().type == ::utils::json::JsonNode::OBJECT
         && member(n.children.front(), KEY_NAME) != nullptr;
 }
 
 // Unwraps [ { "eigrp-ipv4": [...] } ]; modes sharing a prompt differ by variant.
-const JsonNode& variantModeDict(const JsonNode& n, const std::string& who)
+const ::utils::json::JsonNode& variantModeDict(const ::utils::json::JsonNode& n, const std::string& who)
 {
-    if (n.type != JsonNode::ARRAY || n.children.size() != 1
-        || n.children.front().type != JsonNode::OBJECT)
+    if (n.type != ::utils::json::JsonNode::ARRAY || n.children.size() != 1
+        || n.children.front().type != ::utils::json::JsonNode::OBJECT)
         throw std::runtime_error("cli::grammar: '" + who
             + "' is neither a command array nor a single-object variant list");
     return n.children.front();
@@ -122,14 +119,14 @@ uint32_t propertyFlag(std::string_view p)
 }
 
 // Splits "Registry::field[::member]"; a fourth part stays in member and fails to resolve.
-struct ConfigKey
+struct RegKey
 {
     std::string_view registry;
     std::string_view field;   // Empty for a registry root, which names no field.
     std::string_view member;  // Empty unless the key names a tuple member.
 };
 
-ConfigKey splitConfigKey(std::string_view key)
+RegKey splitRegKey(std::string_view key)
 {
     size_t sep = key.find("::");
     if (sep == std::string_view::npos)
@@ -145,13 +142,23 @@ ConfigKey splitConfigKey(std::string_view key)
 }
 
 // Throws rather than missing silently: an unresolved name is a typo or a stale rename.
-uint16_t resolveRegistry(std::string_view name, const std::string& who)
+uint16_t resolveConfigRegistry(std::string_view name, const std::string& who)
 {
     uint16_t id = config::findRegistry(config::RegistryEntries{},
                                        registry::tokenHash(name));
     if (id == config::NOT_FOUND)
         throw std::runtime_error("cli::grammar: '" + who
             + "' names unknown registry '" + std::string(name) + "'");
+    return id;
+}
+
+uint16_t resolveActionRegistry(std::string_view name, const std::string& who)
+{
+    uint16_t id = action::findRegistry(action::RegistryEntries{},
+                                       registry::tokenHash(name));
+    if (id == action::ACTION_NOT_FOUND)
+        throw std::runtime_error("cli::grammar: '" + who
+            + "' names unknown action registry '" + std::string(name) + "'");
     return id;
 }
 
@@ -168,27 +175,27 @@ uint16_t resolveField(uint16_t registry, std::string_view regName,
 }
 
 // A mode names a bare registry; a "::" here is a command key that landed on it by mistake.
-uint16_t modeRegistryName(const JsonNode& cfg, const std::string& who)
+uint16_t modeRegistryName(const ::utils::json::JsonNode& cfg, const std::string& who)
 {
-    if (cfg.type != JsonNode::STRING)
+    if (cfg.type != ::utils::json::JsonNode::STRING)
         throw std::runtime_error("cli::grammar: mode '" + who
             + "' has a non-string registry");
 
-    ConfigKey key = splitConfigKey(cfg.strValue);
+    RegKey key = splitRegKey(cfg.strValue);
     if (!key.field.empty() || !key.member.empty())
         throw std::runtime_error("cli::grammar: mode '" + who
             + "' names field '" + std::string(key.field)
             + "'; a mode names only a registry");
 
-    return resolveRegistry(key.registry, who);
+    return resolveConfigRegistry(key.registry, who);
 }
 
 // Case-insensitive lookup: "Registry" for "registry" would silently cost a mode its binding.
-const JsonNode* memberLoose(const JsonNode& obj, std::string_view key)
+const ::utils::json::JsonNode* memberLoose(const ::utils::json::JsonNode& obj, std::string_view key)
 {
-    if (const JsonNode* exact = member(obj, key)) return exact;
+    if (const ::utils::json::JsonNode* exact = member(obj, key)) return exact;
 
-    for (const JsonNode& c : obj.children)
+    for (const ::utils::json::JsonNode& c : obj.children)
     {
         if (c.name.size() != key.size()) continue;
         bool same = true;
@@ -208,10 +215,10 @@ struct ModeFile
     std::string prompt;
     std::string origin;    // Source filename, for diagnostics only.
     uint16_t registry = ModeEntryNode::REGISTRY_NONE;
-    const JsonNode* commands = nullptr;
+    const ::utils::json::JsonNode* commands = nullptr;
 };
 
-// Checks every registry fits what configId can index; a field's own command is
+// Checks every registry fits what regId can index; a field's own command is
 // recorded in the registry at write time, so nothing is laid out here.
 struct RegBuilder
 {
@@ -221,14 +228,11 @@ struct RegBuilder
         using Enum = typename Entry::type;
         constexpr std::size_t count = config::registrySlotsV<Enum>;
 
-        static_assert(count <= CommandNode::CONFIG_FIELD_ENUM_MASK,
-            "registry has more fields than configId's enum field can index");
+        static_assert(count <= CommandNode::REGISTRY_FIELD_ENUM_MASK,
+            "registry has more fields than regId's enum field can index");
     }
 };
-}
 
-namespace
-{
 // One call site's arguments, by name; a vector beats a map at this size.
 using Args = std::vector<std::pair<std::string, std::string>>;
 
@@ -250,20 +254,17 @@ struct TreeEmitter
     /// Interned text to its id; see internStr.
     std::unordered_map<std::string, uint16_t, StrHash, std::equal_to<>> strIds;
 
-    std::unordered_map<std::string, const JsonNode*> variables;
+    std::unordered_map<std::string, const ::utils::json::JsonNode*> variables;
     std::deque<Args> argStore;
 
-    // Deferral keys in first-seen order; a key's position is the id configExt
-    // holds. Discovered from the grammar rather than declared, so the table is
-    // exactly the keys that were used, and one name always numbers the same way.
     std::vector<std::string> deferKeys;
 
-    explicit TreeEmitter(const JsonNode* varsRoot)
+    explicit TreeEmitter(const ::utils::json::JsonNode* varsRoot)
     {
         config::forEachRegistryId(config::RegistryEntries{}, RegBuilder{});
 
         if (varsRoot)
-            for (const JsonNode& v : varsRoot->children)
+            for (const ::utils::json::JsonNode& v : varsRoot->children)
                 if (isCommandArray(v)) variables.emplace(v.name, &v);
     }
 
@@ -304,24 +305,24 @@ struct TreeEmitter
     }
 
     // The variable a "<name>" refers to, or null when the name is not one.
-    const JsonNode* variableFor(std::string_view nm) const
+    const ::utils::json::JsonNode* variableFor(std::string_view nm) const
     {
         if (nm.size() <= 2 || nm.front() != '<' || nm.back() != '>') return nullptr;
         auto it = variables.find(std::string(nm.substr(1, nm.size() - 2)));
         return it == variables.end() ? nullptr : it->second;
     }
 
-    const Args& internArgs(const JsonNode& obj, const std::string& site,
+    const Args& internArgs(const ::utils::json::JsonNode& obj, const std::string& site,
                            const Args* outer)
     {
-        if (obj.type != JsonNode::OBJECT)
+        if (obj.type != ::utils::json::JsonNode::OBJECT)
             throw std::runtime_error("cli::grammar: '" + site + "' has a non-object "
                 + std::string(KEY_ARGS));
 
         Args a;
-        for (const JsonNode& p : obj.children)
+        for (const ::utils::json::JsonNode& p : obj.children)
         {
-            if (p.type != JsonNode::STRING)
+            if (p.type != ::utils::json::JsonNode::STRING)
                 throw std::runtime_error("cli::grammar: '" + site + "' argument '"
                     + p.name + "' is not a string");
 
@@ -355,8 +356,8 @@ struct TreeEmitter
     // One child slot after variable expansion, with the args in scope for it.
     struct Slot
     {
-        const JsonNode* src;
-        const JsonNode* cont;
+        const ::utils::json::JsonNode* src;
+        const ::utils::json::JsonNode* cont;
         const Args* args;
     };
 
@@ -364,8 +365,8 @@ struct TreeEmitter
     struct Frame
     {
         uint32_t idx;
-        const JsonNode* src;
-        const JsonNode* cont; // Site subcommands to graft at a dead-end.
+        const ::utils::json::JsonNode* src;
+        const ::utils::json::JsonNode* cont; // Site subcommands to graft at a dead-end.
         const Args* args;     // What the call site passed in, if anything.
         uint16_t expect = REGISTRY_ANY;
         uint32_t parent = CommandNode::NODE_NONE;
@@ -375,14 +376,14 @@ struct TreeEmitter
     static constexpr uint16_t REGISTRY_ANY = UINT16_MAX;
 
     // Expands variable references into slots; active catches one reaching itself.
-    void resolveChildren(const JsonNode& kids, const JsonNode* cont,
-                         const Args* args, std::vector<const JsonNode*>& active,
+    void resolveChildren(const ::utils::json::JsonNode& kids, const ::utils::json::JsonNode* cont,
+                         const Args* args, std::vector<const ::utils::json::JsonNode*>& active,
                          std::vector<Slot>& out)
     {
-        for (const JsonNode& c : kids.children)
+        for (const ::utils::json::JsonNode& c : kids.children)
         {
-            const JsonNode* name = member(c, KEY_NAME);
-            const JsonNode* var = (name && name->type == JsonNode::STRING)
+            const ::utils::json::JsonNode* name = member(c, KEY_NAME);
+            const ::utils::json::JsonNode* var = (name && name->type == ::utils::json::JsonNode::STRING)
                                 ? variableFor(name->strValue) : nullptr;
             if (!var)
             {
@@ -395,11 +396,11 @@ struct TreeEmitter
                 throw std::runtime_error("cli::grammar: variable '"
                     + name->strValue + "' references itself");
 
-            const JsonNode* subs = member(c, KEY_SUBCOMMANDS);
-            const JsonNode* siteCont = (subs && !subs->children.empty()) ? subs : cont;
+            const ::utils::json::JsonNode* subs = member(c, KEY_SUBCOMMANDS);
+            const ::utils::json::JsonNode* siteCont = (subs && !subs->children.empty()) ? subs : cont;
 
             const Args* siteArgs = args;
-            if (const JsonNode* a = member(c, KEY_ARGS))
+            if (const ::utils::json::JsonNode* a = member(c, KEY_ARGS))
                 siteArgs = &internArgs(*a, name->strValue, args);
 
             active.push_back(var);
@@ -410,10 +411,10 @@ struct TreeEmitter
 
     // Reserves a contiguous run for one node's children and queues them.
     void emitChildren(std::deque<Frame>& queue, CommandNode& n, uint32_t nIdx,
-                      const JsonNode& kids, const JsonNode* cont,
+                      const ::utils::json::JsonNode& kids, const ::utils::json::JsonNode* cont,
                       const Args* args, uint16_t expect)
     {
-        std::vector<const JsonNode*> active;
+        std::vector<const ::utils::json::JsonNode*> active;
         std::vector<Slot> slots;
         resolveChildren(kids, cont, args, active, slots);
         if (slots.empty()) return;
@@ -422,9 +423,6 @@ struct TreeEmitter
         if (count > UINT16_MAX)
             throw std::runtime_error("cli::grammar: subcommand count exceeds uint16");
 
-        // Checked on the spliced width; expansion is what pushes a set past the
-        // mask. `recursive` is a parent property, and the parent's flags are
-        // already resolved by the time its children are emitted.
         if (count > MAX_TRACKED_SIBLINGS && n.has(CommandNode::RECURSIVE))
             throw std::runtime_error("cli::grammar: recursive set of "
                 + std::to_string(count) + " exceeds the "
@@ -443,21 +441,27 @@ struct TreeEmitter
      * @brief Binds the two-part "Schema::member" spelling, which names the field only
      * by the tuple schema it stores. Returns false when the first token is not
      * a schema name at all, leaving the key to be read as "Registry::field".
+     *
+     * A schema stored by more than one registry (a field per direction, e.g.
+     * distribute-list's DISTRIBUTE_LIST_IN/_OUT) leaves the field genuinely
+     * unresolved rather than ambiguous: every field storing one schema names
+     * its members alike, so the member index resolves the same regardless of
+     * which one is meant, and only the field itself is left open. That is
+     * bound here with regId holding the schema's own type hash in place of a
+     * packed registry/field -- see CommandNode::hasAmbiguousTuple() -- and
+     * resolved for real at execution time, against whichever concrete write
+     * of the same schema shares the line (TupleStaging.hpp's
+     * resolveAmbiguousTuples). A line naming only ambiguous writes of a
+     * schema, with nothing concrete to resolve them against, fails there.
      */
-    bool bindTupleSchema(CommandNode& n, const ConfigKey& key,
-                         const std::string& cfg, const std::string& emitName)
+    bool bindTupleSchema(CommandNode& n, const RegKey& key,
+                         const std::string& emitName)
     {
+        const uint32_t typeHash = registry::tokenHash(key.registry);
         config::TupleFieldLookup found = config::findTupleField(
-            config::RegistryEntries{}, registry::tokenHash(key.registry));
+            config::RegistryEntries{}, typeHash);
 
         if (found.count == 0) return false;
-
-        if (!found.oneRegistry)
-            throw std::runtime_error("cli::grammar: '" + emitName
-                + "' names tuple schema '" + std::string(key.registry)
-                + "', which " + std::to_string(found.count)
-                + " fields across separate registries store; name the field"
-                " instead, as \"Registry::field::" + std::string(key.field) + "\"");
 
         uint16_t memberIdx = config::findTupleMemberAt(
             config::RegistryEntries{}, found.registry, found.field,
@@ -468,14 +472,23 @@ struct TreeEmitter
                 + "' names member '" + std::string(key.field) + "', which '"
                 + std::string(key.registry) + "' does not declare");
 
-        if (memberIdx >= CommandNode::CONFIG_EXT_NONE)
+        if (memberIdx >= CommandNode::REGISTRY_EXT_NONE)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' tuple member index " + std::to_string(memberIdx)
                 + " does not fit configExt");
 
-        n.configId = CommandNode::packConfig(found.registry, found.field);
-        n.configExt = static_cast<uint8_t>(memberIdx);
+        n.regExt = static_cast<uint8_t>(memberIdx);
         n.flags |= CommandNode::TUPLE_CHANGE;
+
+        if (found.oneRegistry)
+        {
+            n.regId = CommandNode::packConfig(found.registry, found.field);
+        }
+        else
+        {
+            n.regId = typeHash;
+            n.flags |= CommandNode::AMBIGUOUS_TUPLE;
+        }
 
         return true;
     }
@@ -486,17 +499,17 @@ struct TreeEmitter
     {
         cfgKeyText = cfg;
 
-        ConfigKey key = splitConfigKey(cfg);
+        RegKey key = splitRegKey(cfg);
 
         // A two-part key naming a known schema is a tuple member; anything else
         // is a registry and field, including a two-part key that is not one.
         if (key.member.empty() && !key.field.empty())
         {
-            if (bindTupleSchema(n, key, cfg, emitName))
+            if (bindTupleSchema(n, key, emitName))
                 return;
         }
 
-        uint16_t reg = resolveRegistry(key.registry, emitName);
+        uint16_t reg = resolveConfigRegistry(key.registry, emitName);
 
         if (key.field.empty())
             throw std::runtime_error("cli::grammar: '" + emitName
@@ -505,11 +518,11 @@ struct TreeEmitter
 
         uint16_t fieldIdx = resolveField(reg, key.registry, key.field, emitName);
 
-        if (reg > CommandNode::CONFIG_FIELD_MAX_REGISTRY)
+        if (reg > CommandNode::REGISTRY_FIELD_MAX_REGISTRY)
             throw std::runtime_error("cli::grammar: registry id " + std::to_string(reg)
-                + " exceeds what configId can encode; raise CONFIG_FIELD_ENUM_BITS");
+                + " exceeds what regId can encode; raise REGISTRY_FIELD_ENUM_BITS");
 
-        n.configId = CommandNode::packConfig(reg, fieldIdx);
+        n.regId = CommandNode::packConfig(reg, fieldIdx);
 
         if (!key.member.empty())
         {
@@ -524,14 +537,45 @@ struct TreeEmitter
                     + std::string(key.field) + "', which has no such member"
                     + " (or names no tuple schema)");
 
-            if (memberIdx >= CommandNode::CONFIG_EXT_NONE)
+            if (memberIdx >= CommandNode::REGISTRY_EXT_NONE)
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' tuple member index " + std::to_string(memberIdx)
                     + " does not fit configExt");
 
-            n.configExt = static_cast<uint8_t>(memberIdx);
+            n.regExt = static_cast<uint8_t>(memberIdx);
             n.flags |= CommandNode::TUPLE_CHANGE;
         }
+    }
+
+    // Binds "Registry::action"; the registry is an action-only enum, not a config field.
+    void bindAction(CommandNode& n, const std::string& act,
+                    const std::string& emitName, std::string& actKeyText)
+    {
+        actKeyText = act;
+
+        RegKey key = splitRegKey(act);
+
+        if (key.field.empty() || !key.member.empty())
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names action '" + act
+                + "', which is not of the form \"Registry::action\"");
+
+        uint16_t reg = resolveActionRegistry(key.registry, emitName);
+
+        uint16_t actionIdx = action::findActionIn(action::RegistryEntries{}, reg,
+                                                   registry::tokenHash(key.field));
+
+        if (actionIdx == action::ACTION_NOT_FOUND)
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names unknown action '" + std::string(key.field)
+                + "' in registry '" + std::string(key.registry) + "'");
+
+        if (reg > CommandNode::REGISTRY_FIELD_MAX_REGISTRY)
+            throw std::runtime_error("cli::grammar: registry id " + std::to_string(reg)
+                + " exceeds what regId can encode; raise REGISTRY_FIELD_ENUM_BITS");
+
+        n.regId = CommandNode::packConfig(reg, actionIdx);
+        n.flags |= CommandNode::ACTION;
     }
 
     // Sets the bound field to one member of its enum type.
@@ -541,9 +585,18 @@ struct TreeEmitter
         if (!n.hasConfig())
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names enum '" + en + "' but no "
-                + std::string(KEY_CONFIG) + "; an enum needs the field it sets");
+                + std::string(KEY_CONFIG) + (n.hasAction()
+                    ? "; an action has no field for an enum to qualify"
+                    : "; an enum needs the field it sets"));
 
-        ConfigKey ek = splitConfigKey(en);
+        if (n.hasAmbiguousTuple())
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names enum '" + en + "' on '" + cfgKeyText
+                + "', whose registry is not yet known; an ambiguous tuple write"
+                " needs a concrete sibling to resolve through, and cannot also"
+                " carry its own enum");
+
+        RegKey ek = splitRegKey(en);
         if (ek.field.empty() || !ek.member.empty())
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' enum '" + en
@@ -555,8 +608,8 @@ struct TreeEmitter
 
         config::EnumResolution res = config::resolveEnumAt(
             config::RegistryEntries{},
-            n.fieldRegistryId(), n.enumIndex(),
-            onTupleMember ? n.configExt : config::TUPLE_NOT_FOUND,
+            n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()),
+            onTupleMember ? n.regExt : config::TUPLE_NOT_FOUND,
             registry::tokenHash(ek.registry), registry::tokenHash(ek.field));
 
         if (!res.fieldIsEnum)
@@ -579,7 +632,7 @@ struct TreeEmitter
         // each, so both are checked against the half rather than the byte.
         if (onTupleMember)
         {
-            const uint8_t member = n.configExt;
+            const uint16_t member = n.regExt;
 
             if (member > CommandNode::TUPLE_ENUM_MAX)
                 throw std::runtime_error("cli::grammar: '" + emitName
@@ -593,17 +646,17 @@ struct TreeEmitter
                     + " does not fit a tuple member, which holds "
                     + std::to_string(CommandNode::TUPLE_ENUM_BITS) + " bits");
 
-            n.configExt = CommandNode::packTupleEnum(member, res.index);
+            n.regExt = CommandNode::packTupleEnum(member, res.index);
             n.flags |= CommandNode::TUPLE_ENUM;
             return;
         }
 
-        if (res.index >= CommandNode::CONFIG_EXT_NONE)
+        if (res.index >= CommandNode::REGISTRY_EXT_NONE)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' enum member index " + std::to_string(res.index)
                 + " does not fit configExt");
 
-        n.configExt = static_cast<uint8_t>(res.index);
+        n.regExt = static_cast<uint8_t>(res.index);
         n.flags |= CommandNode::ENUM_CHANGE;
         if (res.isBitMap)
             n.flags |= CommandNode::ENUM_BITMAP;
@@ -628,12 +681,12 @@ struct TreeEmitter
         for (size_t i = 0; i < deferKeys.size(); ++i)
             if (deferKeys[i] == key) return static_cast<uint16_t>(i);
 
-        if (deferKeys.size() >= CommandNode::CONFIG_EXT_NONE)
+        if (deferKeys.size() >= CommandNode::REGISTRY_EXT_NONE)
             throw std::runtime_error("cli::grammar: '" + emitName + "' names key '"
                 + key + "', which is deferral key "
                 + std::to_string(deferKeys.size())
                 + "; deferKeyId holds "
-                + std::to_string(CommandNode::CONFIG_EXT_NONE));
+                + std::to_string(CommandNode::REGISTRY_EXT_NONE));
 
         deferKeys.push_back(key);
         return static_cast<uint16_t>(deferKeys.size() - 1);
@@ -652,7 +705,7 @@ struct TreeEmitter
      * same node.
      */
     void bindDeferred(CommandNode& n, const std::string& key,
-                      const std::string& emitName, const std::string& cfgKeyText)
+                      const std::string& emitName)
     {
         n.deferKeyId = resolveDeferKeyId(key, emitName, KEY_DEFERRED);
         n.flags |= CommandNode::DEFERRED;
@@ -666,7 +719,7 @@ struct TreeEmitter
      * key, which may sit anywhere in the grammar and in any registry.
      */
     void bindResolver(CommandNode& n, const std::string& key,
-                      const std::string& emitName, const std::string& cfgKeyText)
+                      const std::string& emitName)
     {
         if (n.flags & CommandNode::DEFERRED)
             throw std::runtime_error("cli::grammar: '" + emitName
@@ -704,8 +757,7 @@ struct TreeEmitter
      * and properties. The returned pointer is pushed back onto the breadth-first
      * queue that drives tree construction.
      *
-     * @param n      Node to fill in; must already be allocated at @p idx.
-     * @param idx    This node's index in the flat node array.
+     * @param n      Node to fill in; must already be allocated.
      * @param src    JSON object describing the command.
      * @param args   Variable bindings from the calling definition, or `nullptr`.
      * @param expect In/out. On entry, the registry this node must bind to, or
@@ -715,28 +767,28 @@ struct TreeEmitter
      * @throws std::runtime_error On any malformed or contradictory grammar
      *         object; the message names the offending command.
      */
-    const JsonNode* emitCommand(CommandNode& n, uint32_t idx,
-                                const JsonNode& src, const Args* args,
+    const ::utils::json::JsonNode* emitCommand(CommandNode& n,
+                                const ::utils::json::JsonNode& src, const Args* args,
                                 uint16_t& expect)
     {
         rejectUnknownKeys(src);
 
-        const JsonNode* name = member(src, KEY_NAME);
+        const ::utils::json::JsonNode* name = member(src, KEY_NAME);
         if (!name)
             throw std::runtime_error("cli::grammar: command object missing '"
                 + std::string(KEY_NAME) + "'");
-        if (name->type != JsonNode::STRING)
+        if (name->type != ::utils::json::JsonNode::STRING)
             throw std::runtime_error("cli::grammar: command object has a non-string '"
                 + std::string(KEY_NAME) + "'");
         if (name->strValue.empty())
             throw std::runtime_error("cli::grammar: command object has an empty '"
                 + std::string(KEY_NAME) + "'");
 
-        const JsonNode* desc = member(src, KEY_DESCRIPTION);
+        const ::utils::json::JsonNode* desc = member(src, KEY_DESCRIPTION);
         if (!desc)
             throw std::runtime_error("cli::grammar: '" + name->strValue
                 + "' has no '" + std::string(KEY_DESCRIPTION) + "'");
-        if (desc->type != JsonNode::STRING)
+        if (desc->type != ::utils::json::JsonNode::STRING)
             throw std::runtime_error("cli::grammar: '" + name->strValue
                 + "' has a non-string '" + std::string(KEY_DESCRIPTION) + "'");
 
@@ -746,10 +798,10 @@ struct TreeEmitter
 
         auto keyValue = [&](std::string_view key) -> const std::string*
         {
-            const JsonNode* k = member(src, key);
+            const ::utils::json::JsonNode* k = member(src, key);
             if (!k) return nullptr;
 
-            if (k->type != JsonNode::STRING)
+            if (k->type != ::utils::json::JsonNode::STRING)
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' has a non-string " + std::string(key));
 
@@ -770,17 +822,17 @@ struct TreeEmitter
         n.nameId = internStr(emitName);
         n.descId = internStr(desc->strValue);
 
-        if (const JsonNode* props = member(src, KEY_PROPERTIES))
-            for (const JsonNode& p : props->children)
+        if (const ::utils::json::JsonNode* props = member(src, KEY_PROPERTIES))
+            for (const ::utils::json::JsonNode& p : props->children)
                 n.flags |= propertyFlag(p.strValue);
 
         if (emitName == "exit" || emitName == "end"
             || emitName == "exit-address-family" || emitName == "exit-af-interface")
             n.flags |= CommandNode::MODE_EXIT;
 
-        if (const JsonNode* sup = member(src, KEY_SUPPORT))
+        if (const ::utils::json::JsonNode* sup = member(src, KEY_SUPPORT))
         {
-            if (sup->type != JsonNode::BOOL)
+            if (sup->type != ::utils::json::JsonNode::BOOL)
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' has a non-boolean " + std::string(KEY_SUPPORT));
         }
@@ -792,24 +844,39 @@ struct TreeEmitter
         {
             bindConfig(n, *cfg, emitName, cfgKeyText);
 
-            if (expect != REGISTRY_ANY && n.fieldRegistryId() != expect)
+            // An ambiguous tuple write's registry is not known until execution,
+            // so it cannot be checked against a rescope here; whichever concrete
+            // write resolves it is checked in its place.
+            if (expect != REGISTRY_ANY && !n.hasAmbiguousTuple()
+                && n.fieldRegistryId() != expect)
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' binds '" + cfgKeyText + "', but an outer command rescoped"
                     " to registry " + std::to_string(expect)
                     + "; every config below a rescope names that registry");
         }
 
-        const bool configDropped = argUnbound && !n.hasConfig();
+        // "Registry::action" binds this command to a registry's action entry.
+        if (const std::string* act = keyValue(KEY_ACTION))
+        {
+            if (n.hasConfig())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names both " + std::string(KEY_CONFIG) + " and "
+                    + std::string(KEY_ACTION) + "; regId holds one binding");
+
+            bindAction(n, *act, emitName, cfgKeyText);
+        }
+
+        const bool configDropped = argUnbound && !n.hasConfig() && !n.hasAction();
 
         // "Type::MEMBER" sets the bound field to one enum member.
         if (const std::string* en = keyValue(KEY_ENUM); en && !configDropped)
             bindEnum(n, *en, emitName, cfgKeyText);
 
         if (const std::string* key = keyValue(KEY_DEFERRED); key && !configDropped)
-            bindDeferred(n, *key, emitName, cfgKeyText);
+            bindDeferred(n, *key, emitName);
 
         if (const std::string* key = keyValue(KEY_RESOLVER); key && !configDropped)
-            bindResolver(n, *key, emitName, cfgKeyText);
+            bindResolver(n, *key, emitName);
 
         // "member1,member2,..." names siblings this member drops from the
         // repeat set's re-offer once used.
@@ -837,26 +904,26 @@ struct TreeEmitter
             // Deferring a mode change composes fine: deferKeyId is its own
             // field now, so it costs configExt nothing that MODE_CHANGE needs.
 
-            n.configExt = static_cast<uint8_t>(resolveMode(*md, emitName));
+            n.regExt = static_cast<uint8_t>(resolveMode(*md, emitName));
             n.flags |= CommandNode::MODE_CHANGE;
         }
 
-        if (n.hasConfig() && !(n.flags & CommandNode::MODE_CHANGE))
+        // An ambiguous tuple write's registry is not known until execution, so
+        // it has no scope to resolve here -- and being a tuple member, it can
+        // never be a container regardless.
+        if (n.hasConfig() && !(n.flags & CommandNode::MODE_CHANGE) && !n.hasAmbiguousTuple())
         {
             config::FieldScope scope = config::resolveScopeAt(
-                config::RegistryEntries{}, n.fieldRegistryId(), n.enumIndex());
+                config::RegistryEntries{}, n.fieldRegistryId(),
+                static_cast<uint16_t>(n.enumIndex()));
 
             if (scope.isContainer)
             {
-                // A member named on a container would never be written, since
-                // resolving to a registry is all the node does.
                 if (n.flags & (CommandNode::TUPLE_CHANGE | CommandNode::ENUM_CHANGE))
                     throw std::runtime_error("cli::grammar: '" + emitName
                         + "' binds container '" + cfgKeyText + "' and also sets an"
                         " enum or tuple member; a rescope writes no value");
 
-                // A resolver names no field of its own, so a container binding
-                // on one has nothing to rescope through.
                 if (n.flags & CommandNode::RESOLVER)
                     throw std::runtime_error("cli::grammar: '" + emitName
                         + "' binds container '" + cfgKeyText + "' and also resolves a"
@@ -880,7 +947,7 @@ struct TreeEmitter
     }
 
     // Walks a command list breadth-first, emitting each node as it is dequeued.
-    uint32_t appendCommands(const JsonNode& array)
+    uint32_t appendCommands(const ::utils::json::JsonNode& array)
     {
         uint32_t rootIdx = static_cast<uint32_t>(nodes.size());
         nodes.emplace_back();
@@ -897,9 +964,9 @@ struct TreeEmitter
             n.parentIndex = parent;
 
             // Synthetic array roots carry no grammar of their own.
-            const JsonNode* subs = src->type == JsonNode::ARRAY
+            const ::utils::json::JsonNode* subs = src->type == ::utils::json::JsonNode::ARRAY
                                  ? src
-                                 : emitCommand(n, idx, *src, args, expect);
+                                 : emitCommand(n, *src, args, expect);
 
             if (subs && !subs->children.empty())
                 emitChildren(queue, n, idx, *subs, cont, args, expect);
@@ -914,7 +981,7 @@ struct TreeEmitter
 
     // One entry per command list: the mode name plus the key of the submodes reached through.
     void addEntry(const std::string& modeName, const std::string& subName,
-                  const JsonNode& array, uint16_t registry,
+                  const ::utils::json::JsonNode& array, uint16_t registry,
                   const std::string& prompt)
     {
         ModeEntryNode e{};
@@ -1022,13 +1089,13 @@ struct TreeEmitter
             return false;
         };
 
-        std::unordered_map<uint16_t, std::vector<uint32_t>> writers;
+        std::unordered_map<uint32_t, std::vector<uint32_t>> writers;
 
         for (size_t i = 0; i < nodes.size(); ++i)
         {
             const CommandNode& n = nodes[i];
             if (!n.hasConfig() || (n.flags & shared)) continue;
-            writers[n.configId].push_back(static_cast<uint32_t>(i));
+            writers[n.regId].push_back(static_cast<uint32_t>(i));
         }
 
         for (const auto& [id, found] : writers)
@@ -1044,7 +1111,7 @@ struct TreeEmitter
 
             if (clash.empty()) continue;
 
-            const CommandNode probe{ .configId = id };
+            const CommandNode probe{ .subcmdOff = 0, .regId = id };
 
             std::string msg = "cli::grammar: warning: registry "
                 + std::to_string(probe.fieldRegistryId()) + " field "
@@ -1057,14 +1124,104 @@ struct TreeEmitter
             std::fprintf(stderr, "%s\n", msg.c_str());
         }
     }
-};
-}
 
-namespace
-{
+    /**
+     * @brief True when `n` itself carries the config write a <cr> right
+     * after it would need.
+     *
+     * Usually just hasConfig(). Two things bind no field of their own and
+     * still count:
+     *
+     * - A resolver (hasResolver()): it supplies a deferred value by key
+     *   rather than writing a field directly, so hasConfig() alone would
+     *   miss it -- see hasResolver()'s own doc for why the two are
+     *   independent.
+     * - The second token of a two-token value (IPv4Prefix, InterfaceKey):
+     *   the grammar binds config only to the first token ("Ethernet"),
+     *   leaving the second ("<Ethernet>") structurally config-less even
+     *   though the two are one logical value together. Detected the only
+     *   way available at this layer -- no field-type info reaches the
+     *   flattener -- by shape: `n` is its parent's one and only child, and
+     *   that parent hasConfig(). Nothing in the grammar puts a real,
+     *   independent subcommand in that exact position (a solitary,
+     *   config-less child of a config-bearing node), so the shape is safe
+     *   to trust.
+     */
+    bool endsOnConfig(const CommandNode& n) const
+    {
+        if (n.hasConfig() || n.hasResolver()) return true;
+        if (!n.hasParent()) return false;
+
+        const CommandNode& parent = nodes[n.parentIndex];
+        return parent.subcmdSiz == 1 && parent.hasConfig();
+    }
+
+    /**
+     * @brief Marks every node SUPPORTED or PARTIALLY_SUPPORTED, bottom-up.
+     *
+     * The token immediately before a <cr> is what has to carry the config
+     * write -- reaching one anywhere earlier on the line does not make a
+     * later, config-less continuation valid. So each ending is judged where
+     * it actually ends: a <cr> child's own parent (this node) must
+     * endsOnConfig() for that particular ending to count, and a non-<cr>
+     * child is judged by whatever it already resolved to, recursively. A
+     * leaf (no children at all) is its own implicit <cr>, so it follows the
+     * same rule against itself. A node takes the vote of every ending
+     * reachable through it: all valid makes it supported, none valid (and
+     * none partial) makes it unsupported, anything mixed makes it partially
+     * supported.
+     *
+     * Runs after every node is emitted, walking the flat array back to
+     * front. emitChildren only ever appends -- a node's children always land
+     * after it -- so by the time a node is visited here, every child's flag
+     * is already final.
+     */
+    void computeSupport()
+    {
+        for (size_t ri = nodes.size(); ri-- > 0; )
+        {
+            CommandNode& n = nodes[ri];
+
+            if (n.subcmdSiz == 0)
+            {
+                if (endsOnConfig(n)) n.flags |= CommandNode::SUPPORTED;
+                continue;
+            }
+
+            bool allSupported = true;
+            bool anySupported = false;
+
+            for (uint32_t c = 0; c < n.subcmdSiz; ++c)
+            {
+                const CommandNode& child = nodes[n.subcmdOff + c];
+
+                bool full, partial;
+                if (strAt(child.nameId) == "<cr>")
+                {
+                    full = endsOnConfig(n);
+                    partial = false;
+                }
+                else
+                {
+                    full = child.has(CommandNode::SUPPORTED);
+                    partial = child.has(CommandNode::PARTIALLY_SUPPORTED);
+                }
+
+                allSupported &= full;
+                anySupported |= (full || partial);
+            }
+
+            if (allSupported)
+                n.flags |= CommandNode::SUPPORTED;
+            else if (anySupported)
+                n.flags |= CommandNode::PARTIALLY_SUPPORTED;
+        }
+    }
+};
+
 // Flattens modes into the serialized tree; shared by both entry points.
 std::vector<std::byte> emitTree(const std::vector<ModeFile>& modeFiles,
-                                const JsonNode* varsRoot,
+                                const ::utils::json::JsonNode* varsRoot,
                                 uint32_t grammarHash = 0)
 {
     TreeEmitter em(varsRoot);
@@ -1074,6 +1231,7 @@ std::vector<std::byte> emitTree(const std::vector<ModeFile>& modeFiles,
 
     em.checkDeferKeys();
     em.reportSharedFields();
+    em.computeSupport();
 
     auto& modes = em.modes;
     auto& nodes = em.nodes;
@@ -1109,10 +1267,7 @@ std::vector<std::byte> emitTree(const std::vector<ModeFile>& modeFiles,
     write(blob.data(), blob.size());
     return out;
 }
-}
 
-namespace
-{
 std::vector<std::filesystem::path> grammarFiles(const std::string& dir)
 {
     namespace fs = std::filesystem;
@@ -1180,18 +1335,18 @@ std::vector<std::byte> flattenDir(const std::string& dir)
     const std::vector<fs::path> paths = grammarFiles(dir);
 
     // Deque so growing it never moves an element a command pointer refers to.
-    std::deque<JsonNode> docs;
+    std::deque<::utils::json::JsonNode> docs;
     std::vector<ModeFile> files;
     files.reserve(paths.size());
 
-    const JsonNode* varsRoot = nullptr;
+    const ::utils::json::JsonNode* varsRoot = nullptr;
 
     for (const fs::path& p : paths)
     {
         const std::string stem = p.stem().string();
         const std::string who = p.filename().string();
 
-        JsonNode& dom = docs.emplace_back(utils::json::load(p.string()));
+        ::utils::json::JsonNode& dom = docs.emplace_back(::utils::json::load(p.string()));
 
         // The variable file is a shared substitution table, not a mode.
         if (stem == VARIABLES_STEM)
@@ -1200,24 +1355,24 @@ std::vector<std::byte> flattenDir(const std::string& dir)
             continue;
         }
 
-        if (dom.type != JsonNode::OBJECT)
+        if (dom.type != ::utils::json::JsonNode::OBJECT)
             throw std::runtime_error("cli::grammar::flattenDir: '" + who
                 + "' must hold an object");
 
         // Neither key means it is not a mode file; one without the other is half-written.
-        const JsonNode* pr = member(dom, KEY_PROMPT);
-        const JsonNode* rg = memberLoose(dom, KEY_REGISTRY);
-        const JsonNode* cmds = member(dom, KEY_COMMANDS);
+        const ::utils::json::JsonNode* pr = member(dom, KEY_PROMPT);
+        const ::utils::json::JsonNode* rg = memberLoose(dom, KEY_REGISTRY);
+        const ::utils::json::JsonNode* cmds = member(dom, KEY_COMMANDS);
         if (!pr && !cmds) continue;
         if (!pr || !cmds)
             throw std::runtime_error("cli::grammar::flattenDir: '" + who
                 + "' has " + std::string(pr ? KEY_PROMPT : KEY_COMMANDS)
                 + " but no " + std::string(pr ? KEY_COMMANDS : KEY_PROMPT));
 
-        if (cmds->type != JsonNode::ARRAY)
+        if (cmds->type != ::utils::json::JsonNode::ARRAY)
             throw std::runtime_error("cli::grammar::flattenDir: '" + who
                 + "' has a non-array " + std::string(KEY_COMMANDS));
-        if (pr->type != JsonNode::STRING)
+        if (pr->type != ::utils::json::JsonNode::STRING)
             throw std::runtime_error("cli::grammar::flattenDir: '" + who
                 + "' has a non-string " + std::string(KEY_PROMPT));
 
@@ -1232,9 +1387,9 @@ std::vector<std::byte> flattenDir(const std::string& dir)
         if (rg) m.registry = modeRegistryName(*rg, who);
 
         // Separates modes sharing a prompt; absent when a prompt has only one.
-        if (const JsonNode* v = member(dom, KEY_VARIANT))
+        if (const ::utils::json::JsonNode* v = member(dom, KEY_VARIANT))
         {
-            if (v->type != JsonNode::STRING)
+            if (v->type != ::utils::json::JsonNode::STRING)
                 throw std::runtime_error("cli::grammar::flattenDir: '" + who
                     + "' has a non-string " + std::string(KEY_VARIANT));
             m.variant = v->strValue;
@@ -1252,8 +1407,8 @@ std::vector<std::byte> flattenDir(const std::string& dir)
                 + "' names a " + std::string(KEY_VARIANT)
                 + " and also wraps its commands in a variant list; use one or the other");
 
-        const JsonNode& dict = variantModeDict(*cmds, who);
-        for (const JsonNode& branch : dict.children)
+        const ::utils::json::JsonNode& dict = variantModeDict(*cmds, who);
+        for (const ::utils::json::JsonNode& branch : dict.children)
         {
             if (!isCommandArray(branch))
                 throw std::runtime_error("cli::grammar::flattenDir: variant '"

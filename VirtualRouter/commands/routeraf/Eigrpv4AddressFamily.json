@@ -390,7 +390,7 @@
             "subcommands": [
                 {
                     "description": "",
-                    "name": "<distribution_list>"
+                    "name": "<distribute_list>"
                 },
                 {
                     "description": "Filter prefixes based on the route-map",
@@ -5356,61 +5356,54 @@
                 {
                     "support": true,
                     "description": "Summary to configure static metric",
-                    "name": "A.B.C.D",
+                    "name": "A.B.C.D/nn",
                     "subcommands": [
                         {
                             "support": true,
-                            "description": "Network mask",
-                            "name": "A.B.C.D",
+                            "description": "Bandwidth metric in Kbits per second",
+                            "name": "<1-4294967295>",
                             "subcommands": [
                                 {
                                     "support": true,
-                                    "description": "Bandwidth metric in Kbits per second",
+                                    "description": "delay metric in 10 microsecond units",
                                     "name": "<1-4294967295>",
                                     "subcommands": [
                                         {
                                             "support": true,
-                                            "description": "delay metric in 10 microsecond units",
-                                            "name": "<1-4294967295>",
+                                            "description": "reliability metric where 255 is 100% reliable",
+                                            "name": "<0-255>",
                                             "subcommands": [
                                                 {
                                                     "support": true,
-                                                    "description": "reliability metric where 255 is 100% reliable",
+                                                    "description": "Effective bandwidth metric (Loading) where 255 is 100% loaded",
                                                     "name": "<0-255>",
                                                     "subcommands": [
                                                         {
                                                             "support": true,
-                                                            "description": "Effective bandwidth metric (Loading) where 255 is 100% loaded",
-                                                            "name": "<0-255>",
+                                                            "description": "MTU of the path",
+                                                            "name": "<1-65535>",
                                                             "subcommands": [
                                                                 {
                                                                     "support": true,
-                                                                    "description": "MTU of the path",
-                                                                    "name": "<1-65535>",
+                                                                    "description": "Set administrative distance for summary route",
+                                                                    "name": "distance",
                                                                     "subcommands": [
                                                                         {
                                                                             "support": true,
-                                                                            "description": "Set administrative distance for summary route",
-                                                                            "name": "distance",
+                                                                            "description": "Administrative distance",
+                                                                            "name": "<1-255>",
                                                                             "subcommands": [
                                                                                 {
-                                                                                    "support": true,
-                                                                                    "description": "Administrative distance",
-                                                                                    "name": "<1-255>",
-                                                                                    "subcommands": [
-                                                                                        {
-                                                                                            "description": "",
-                                                                                            "name": "<cr>"
-                                                                                        }
-                                                                                    ]
+                                                                                    "description": "",
+                                                                                    "name": "<cr>"
                                                                                 }
                                                                             ]
-                                                                        },
-                                                                        {
-                                                                            "description": "",
-                                                                            "name": "<cr>"
                                                                         }
                                                                     ]
+                                                                },
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
                                                                 }
                                                             ]
                                                         }
@@ -5419,22 +5412,22 @@
                                             ]
                                         }
                                     ]
-                                },
+                                }
+                            ]
+                        },
+                        {
+                            "support": true,
+                            "description": "Set administrative distance for summary route",
+                            "name": "distance",
+                            "subcommands": [
                                 {
                                     "support": true,
-                                    "description": "Set administrative distance for summary route",
-                                    "name": "distance",
+                                    "description": "Administrative distance",
+                                    "name": "<1-255>",
                                     "subcommands": [
                                         {
-                                            "support": true,
-                                            "description": "Administrative distance",
-                                            "name": "<1-255>",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
+                                            "description": "",
+                                            "name": "<cr>"
                                         }
                                     ]
                                 }

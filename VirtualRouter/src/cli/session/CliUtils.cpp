@@ -1,6 +1,7 @@
 // CliUtils.cpp
 
 #include <algorithm>
+#include <cctype>
 #include <optional>
 #include <sstream>
 #include <utility>
@@ -355,6 +356,13 @@ bool isNumericRange(std::string_view p)
 {
     static const std::regex pattern(R"(<-?\d+-\-?\d+>)");
     return std::regex_match(p.begin(), p.end(), pattern);
+}
+
+bool isHexString(std::string_view s)
+{
+    if (s.size() < 3 || s[0] != '0' || (s[1] != 'x' && s[1] != 'X')) return false;
+    std::string_view digits = s.substr(2);
+    return std::all_of(digits.begin(), digits.end(), [](unsigned char c) { return std::isxdigit(c); });
 }
 
 bool isIPv4Address(std::string_view address)

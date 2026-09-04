@@ -257,6 +257,10 @@ bool matchNumericRange(std::string_view input, std::string_view pattern);
 /// @brief Returns true if `p` matches the `<lo-hi>` numeric range pattern syntax.
 bool isNumericRange(std::string_view p);
 
+/// @brief Returns true if `s` is a non-empty, even-length string of hex digits
+/// (e.g. an IPsec key: "1234ABCD..."), no "0x" prefix.
+bool isHexString(std::string_view s);
+
 /// @brief Returns true if `address` is a valid dot-decimal IPv4 address.
 bool isIPv4Address(std::string_view address);
 

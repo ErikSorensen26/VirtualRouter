@@ -21,6 +21,56 @@
                     "name": "secure",
                     "subcommands": [
                         {
+                            "description": "Secure Forwarding Plane",
+                            "name": "forwarding",
+                            "subcommands": [
+                                {
+                                    "description": "Non-interactive session of AutoSecure",
+                                    "name": "no-interact",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Secure Management Plane",
+                            "name": "management",
+                            "subcommands": [
+                                {
+                                    "description": "Non-interactive session of AutoSecure",
+                                    "name": "no-interact",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Non-interactive session of AutoSecure",
+                            "name": "no-interact",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
                             "description": "",
                             "name": "<cr>"
                         }
@@ -37,6 +87,26 @@
                     "name": "aaa",
                     "subcommands": [
                         {
+                            "description": "Clear contents of AAA caches",
+                            "name": "cache",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "FINISH"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "AAA counters",
+                            "name": "counters",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "FINISH"
+                                }
+                            ]
+                        },
+                        {
                             "description": "Clear AAA local method options",
                             "name": "local",
                             "subcommands": [
@@ -44,6 +114,38 @@
                                     "description": "Clear local AAA users",
                                     "name": "user",
                                     "subcommands": [
+                                        {
+                                            "description": "Clear local AAA user fail attempts",
+                                            "name": "fail-attempts",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Clear failed attempts of all users",
+                                                    "name": "all",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Username of the local user",
+                                                    "name": "username",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Specify the username",
+                                                            "name": "WORD",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
                                         {
                                             "description": "Clear locked out local AAA users",
                                             "name": "lockout",
@@ -133,34 +235,8 @@
                     "name": "arp-cache",
                     "subcommands": [
                         {
-                            "description": "",
-                            "name": "<cr>"
-                        }
-                    ]
-                },
-                {
-                    "description": "Reset cdp information",
-                    "name": "cdp",
-                    "subcommands": [
-                        {
-                            "description": "Clear cdp table",
-                            "name": "table",
-                            "subcommands": [
-                                {
-                                    "description": "",
-                                    "name": "<cr>"
-                                }
-                            ]
-                        }
-                    ]
-                },
-                {
-                    "description": "Clear Frame Relay information",
-                    "name": "frame-relay",
-                    "subcommands": [
-                        {
-                            "description": "Clear Frame Relay counters",
-                            "name": "counter",
+                            "description": "IP address",
+                            "name": "A.B.C.D",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -169,14 +245,46 @@
                             ]
                         },
                         {
-                            "description": "Clear inverse ARP entries from the map table",
-                            "name": "inarp",
+                            "description": "Clear the entire ARP cache on the interface",
+                            "name": "interface",
                             "subcommands": [
                                 {
                                     "description": "",
-                                    "name": "<cr>"
+                                    "name": "<interface>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
                                 }
                             ]
+                        },
+                        {
+                            "description": "Clear entries for a VPN Routing/Forwarding instance",
+                            "name": "vrf",
+                            "subcommands": [
+                                {
+                                    "description": "VPN routing/Forwarding instance name",
+                                    "name": "WORD",
+                                    "subcommands": [
+                                        {
+                                            "description": "IP address",
+                                            "name": "A.B.C.D",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
                         }
                     ]
                 },
@@ -184,6 +292,22 @@
                     "description": "IP",
                     "name": "ip",
                     "subcommands": [
+                        {
+                            "description": "IP ARP table",
+                            "name": "arp",
+                            "subcommands": [
+                                {
+                                    "description": "IP address of dynamic ARP entry",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
                         {
                             "description": "Clear BGP connections",
                             "name": "bgp",
@@ -197,6 +321,89 @@
                                             "name": "<cr>"
                                         }
                                     ]
+                                },
+                                {
+                                    "description": "Clear peers with the AS number",
+                                    "name": "<1-4294967295>",
+                                    "subcommands": [
+                                    ]
+                                },
+                                {
+                                    "description": "Clear peers with the as number",
+                                    "name": "<1.0-XX.XX>",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "BGP neighbor address to clear",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "BGP neighbor address to clear",
+                                    "name": "X:X:X:X::X",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "All address families",
+                                    "name": "all",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "Clear all external peers",
+                                    "name": "external",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "Clear route flap statistics",
+                                    "name": "flap-statistics",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "Clear BGP internal statistic counters",
+                                    "name": "internal",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "Address family",
+                                    "name": "ipv4",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "Address family",
+                                    "name": "ipv6",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "Address family",
+                                    "name": "l2vpn",
+                                    "subcommands": [
+
+                                    ]
+                                },
+                                {
+                                    "description": "Address family",
+                                    "name": "nsap",
+                                    "subcommands": [
+
+                                    ]
                                 }
                             ]
                         },
@@ -204,6 +411,64 @@
                             "description": "Delete items from the DHCP database",
                             "name": "dhcp",
                             "subcommands": [
+                                {
+                                    "description": "DHCP address bindings",
+                                    "name": "binding",
+                                    "subcommands": [
+                                        {
+                                            "description": "Clear all automatic bindings",
+                                            "name": "*",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Clear a specific binding",
+                                            "name": "A.B.C.D",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "DHCP vrf bindings",
+                                            "name": "vrf",
+                                            "subcommands": [
+                                                {
+                                                    "description": "VRF name",
+                                                    "name": "WORD",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Clear all automatic bindings",
+                                                            "name": "*",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Clear a specific binding",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
                                 {
                                     "description": "DHCP address conflicts",
                                     "name": "conflict",
@@ -217,15 +482,398 @@
                                                     "name": "<cr>"
                                                 }
                                             ]
+                                        },
+                                        {
+                                            "description": "Clear a specific conflict",
+                                            "name": "A.B.C.D",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "DHCP vrf conflicts",
+                                            "name": "vrf",
+                                            "subcommands": [
+                                                {
+                                                    "description": "VRF name",
+                                                    "name": "WORD",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Clear all address conflicts",
+                                                            "name": "*",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Clear a specific conflict",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "DHCP limit",
+                                    "name": "limit",
+                                    "subcommands": [
+                                        {
+                                            "description": "DHCP limit lease",
+                                            "name": "lease",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<interface>",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Clear objects from a specific pool",
+                                    "name": "pool",
+                                    "subcommands": [
+                                        {
+                                            "description": "Specify the pool name",
+                                            "name": "WORD",
+                                            "subcommands": [
+                                                {
+                                                    "description": "DHCP address bindings",
+                                                    "name": "binding",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Clear all automatic bindings",
+                                                            "name": "*",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Clear a specific binding",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "DHCP vrf bindings",
+                                                            "name": "vrf",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "VRF name",
+                                                                    "name": "WORD",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "Clear all automatic bindings",
+                                                                            "name": "*",
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "",
+                                                                                    "name": "<cr>"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "description": "Clear a specific binding",
+                                                                            "name": "A.B.C.D",
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "",
+                                                                                    "name": "<cr>"
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "DHCP address conflicts",
+                                                    "name": "conflict",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Clear all address conflicts",
+                                                            "name": "*",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Clear a specific conflict",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "DHCP vrf conflicts",
+                                                            "name": "vrf",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "VRF name",
+                                                                    "name": "WORD",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "Clear all address conflicts",
+                                                                            "name": "*",
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "",
+                                                                                    "name": "<cr>"
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "description": "Clear a specific conflict",
+                                                                            "name": "A.B.C.D",
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "",
+                                                                                    "name": "<cr>"
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "DHCP limit",
+                                                    "name": "limit",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "DHCP limit lease",
+                                                            "name": "lease",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<interface>",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "",
+                                                                            "name": "<cr>"
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Leased subnets",
+                                                    "name": "subnet",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Clear all leased subnets",
+                                                            "name": "*",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Specify an address in the subnet to clear",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Miscellaneous DHCP server information",
+                                    "name": "server",
+                                    "subcommands": [
+                                        {
+                                            "description": "DHCP ODAP statistics",
+                                            "name": "odap-statistics",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "DHCP server statistics",
+                                            "name": "statistics",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<interface>",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Leased subnets",
+                                    "name": "subnet",
+                                    "subcommands": [
+                                        {
+                                            "description": "Clear all leased subnets",
+                                            "name": "*",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Specify an address in the subnet to clear",
+                                            "name": "A.B.C.D",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ]
                                 }
                             ]
                         },
                         {
+                            "description": "Clear IPv4 EIGRP",
+                            "name": "eigrp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Clear flow information",
+                            "name": "flow",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "ICMP information",
+                            "name": "icmp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "IGMP clear commands",
+                            "name": "igmp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "clear IP interface statistics",
+                            "name": "interface",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "IP Multicast warding information base",
+                            "name": "mfib",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Delete multicast route table entries",
+                            "name": "mroute",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Mutlicast Source Discovery Protocol (MSDP)",
+                            "name": "mdsp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Multicast",
+                            "name": "multicast",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
                             "description": "Clear NAT",
                             "name": "nat",
                             "subcommands": [
+                                {
+                                    "description": "Clear translation statistics",
+                                    "name": "statistics",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
                                 {
                                     "description": "Clear dynamic translation",
                                     "name": "translation",
@@ -239,15 +887,512 @@
                                                     "name": "<cr>"
                                                 }
                                             ]
+                                        },
+                                        {
+                                            "description": "Encapsulating Security Payload",
+                                            "name": "esp",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Delete all dynamic translations (forcefully)",
+                                            "name": "forced",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Inside addresses (and ports)",
+                                            "name": "inside",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Global IP address",
+                                                    "name": "A.B.C.D",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Local IP address",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "Delete all dynamic translations (forcefully)",
+                                                                    "name": "forced",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "",
+                                                                            "name": "<cr>"
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "description": "Outside addresses (and ports)",
+                                                                    "name": "outside",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "Local IP address",
+                                                                            "name": "A.B.C.D",
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "Global IP address",
+                                                                                    "name": "A.B.C.D",
+                                                                                    "subcommands": [
+                                                                                        {
+                                                                                            "description": "",
+                                                                                            "name": "<cr>"
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Outside addresses (and ports)",
+                                            "name": "outside",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Local IP address",
+                                                    "name": "A.B.C.D",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Global IP address",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "Delete all dynamic translations (forcefully)",
+                                                                    "name": "forced",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "",
+                                                                            "name": "<cr>"
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Transmission Control Protocol",
+                                            "name": "tcp",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Inside addresses (and ports)",
+                                                    "name": "inside",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Global IP address",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "Global UDP/TCP port",
+                                                                    "name": "<1-65535>",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "Local IP address",
+                                                                            "name": "A.B.C.D",
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "Local UDP/TCP port",
+                                                                                    "name": "<1-65535>",
+                                                                                    "subcommands": [
+                                                                                        {
+                                                                                            "description": "Outide addresses (and ports)",
+                                                                                            "name": "outside",
+                                                                                            "subcommands": [
+                                                                                                {
+                                                                                                    "description": "Local IP address",
+                                                                                                    "name": "A.B.C.D",
+                                                                                                    "subcommands": [
+                                                                                                        {
+                                                                                                            "description": "Local UDP/TCP port",
+                                                                                                            "name": "<1-65535>",
+                                                                                                            "subcommands": [
+                                                                                                                {
+                                                                                                                    "description": "Global IP address",
+                                                                                                                    "name": "A.B.C.D",
+                                                                                                                    "subcommands": [
+                                                                                                                        {
+                                                                                                                            "description": "Global UDP/TCP port",
+                                                                                                                            "name": "<1-65535>",
+                                                                                                                            "subcommands": [
+                                                                                                                                {
+                                                                                                                                    "description": "",
+                                                                                                                                    "name": "<cr>"
+                                                                                                                                }
+                                                                                                                            ]
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                                }
+                                                                                                            ]
+                                                                                                        }
+                                                                                                    ]
+                                                                                                }
+                                                                                            ]
+                                                                                        },
+                                                                                        {
+                                                                                            "description": "",
+                                                                                            "name": "<cr>"
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "User Datagram Protocol",
+                                            "name": "udp",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Inside addresses (and ports)",
+                                                    "name": "inside",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Global IP address",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "Global UDP/TCP port",
+                                                                    "name": "<1-65535>",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "Local IP address",
+                                                                            "name": "A.B.C.D",
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "Local UDP/TCP port",
+                                                                                    "name": "<1-65535>",
+                                                                                    "subcommands": [
+                                                                                        {
+                                                                                            "description": "Outide addresses (and ports)",
+                                                                                            "name": "outside",
+                                                                                            "subcommands": [
+                                                                                                {
+                                                                                                    "description": "Local IP address",
+                                                                                                    "name": "A.B.C.D",
+                                                                                                    "subcommands": [
+                                                                                                        {
+                                                                                                            "description": "Local UDP/TCP port",
+                                                                                                            "name": "<1-65535>",
+                                                                                                            "subcommands": [
+                                                                                                                {
+                                                                                                                    "description": "Global IP address",
+                                                                                                                    "name": "A.B.C.D",
+                                                                                                                    "subcommands": [
+                                                                                                                        {
+                                                                                                                            "description": "Global UDP/TCP port",
+                                                                                                                            "name": "<1-65535>",
+                                                                                                                            "subcommands": [
+                                                                                                                                {
+                                                                                                                                    "description": "",
+                                                                                                                                    "name": "<cr>"
+                                                                                                                                }
+                                                                                                                            ]
+                                                                                                                        }
+                                                                                                                    ]
+                                                                                                                }
+                                                                                                            ]
+                                                                                                        }
+                                                                                                    ]
+                                                                                                }
+                                                                                            ]
+                                                                                        },
+                                                                                        {
+                                                                                            "description": "",
+                                                                                            "name": "<cr>"
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
                                         }
                                     ]
                                 }
                             ]
                         },
                         {
+                            "description": "NHRP cache",
+                            "name": "nhrp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
                             "description": "OSPF clear commands",
                             "name": "ospf",
                             "subcommands": [
+                                {
+                                    "description": "Process ID number",
+                                    "name": "<1-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "Clear neighbor counters",
+                                            "name": "counters",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Neighbor statistics per interface or neighbor id",
+                                                    "name": "neighbor",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Hostname",
+                                                            "name": "WORD",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Router ID",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "",
+                                                            "name": "<interface>",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "Hostname",
+                                                                    "name": "WORD",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "",
+                                                                            "name": "<cr>"
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "description": "Router ID",
+                                                                    "name": "A.B.C.D",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "",
+                                                                            "name": "<cr>"
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Clear the event log",
+                                            "name": "events",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Run a full SPF",
+                                            "name": "force-spf",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Reset OSPF process",
+                                            "name": "process",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Clear route redistribution",
+                                            "name": "redistribution",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Clear local and global RIBs",
+                                            "name": "rib",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Clear traffic statistics",
+                                            "name": "traffic",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<interface>",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Clear neighbor counters",
+                                    "name": "counters",
+                                    "subcommands": [
+                                        {
+                                            "description": "Neighbor statistics per interface or neighbor id",
+                                            "name": "neighbor",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Hostname",
+                                                    "name": "WORD",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Router ID",
+                                                    "name": "A.B.C.D",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<interface>",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Hostname",
+                                                            "name": "WORD",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Router ID",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Clear the event log",
+                                    "name": "events",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Run a full SPF",
+                                    "name": "force-spf",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
                                 {
                                     "description": "Reset OSPF process",
                                     "name": "process",
@@ -257,7 +1402,68 @@
                                             "name": "<cr>"
                                         }
                                     ]
+                                },
+                                {
+                                    "description": "Clear route redistribution",
+                                    "name": "redistribution",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Clear local and global RIBs",
+                                    "name": "rib",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Clear traffic statistics",
+                                    "name": "traffic",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<interface>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
                                 }
+                            ]
+                        },
+                        {
+                            "description": "PIM",
+                            "name": "pim",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Prefix-list",
+                            "name": "prefix-list",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Redirect cache",
+                            "name": "redirect",
+                            "subcommands": [
+
                             ]
                         },
                         {
@@ -276,14 +1482,196 @@
                                 },
                                 {
                                     "description": "Destination network route to delete",
-                                    "name": "A.B.C.D",
+                                    "name": "A.B.C.D/nn",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<cr>"
                                         }
                                     ]
+                                },
+                                {
+                                    "description": "Delete route added by DHCP Server or Relay",
+                                    "name": "dhcp",
+                                    "subcommands": [
+                                        {
+                                            "description": "Destination host route to delete",
+                                            "name": "A.B.C.D",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Multicast global information",
+                                    "name": "multicast",
+                                    "subcommands": [
+                                        {
+                                            "description": "Delete all routes",
+                                            "name": "*",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Destination network route to delete",
+                                            "name": "A.B.C.D/nn",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Delete route added by DHCP Server or Relay",
+                                            "name": "dhcp",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Destination host route to delete",
+                                                    "name": "A.B.C.D",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Clear routes for a VPN Routing/Forwarding instance",
+                                            "name": "vrf",
+                                            "subcommands": [
+                                                {
+                                                    "description": "VPN Routing/Forwarding instance name",
+                                                    "name": "WORD",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Delete all routes",
+                                                            "name": "*",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Destination network route to delete",
+                                                            "name": "A.B.C.D/nn",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        },
+                                                        {
+                                                            "description": "Delete route added by DHCP Server or Relay",
+                                                            "name": "dhcp",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "Destination host route to delete",
+                                                                    "name": "A.B.C.D",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "",
+                                                                            "name": "<cr>"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Clear routes for a VPN Routing/Forwarding instance",
+                                    "name": "vrf",
+                                    "subcommands": [
+                                        {
+                                            "description": "VPN Routing/Forwarding instance name",
+                                            "name": "WORD",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Delete all routes",
+                                                    "name": "*",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Destination network route to delete",
+                                                    "name": "A.B.C.D/nn",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Delete route added by DHCP Server or Relay",
+                                                    "name": "dhcp",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Destination host route to delete",
+                                                            "name": "A.B.C.D",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
                                 }
+                            ]
+                        },
+                        {
+                            "description": "RSVP",
+                            "name": "rsvp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "RTP/UDP/IP header-compression statistics",
+                            "name": "rtp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "TCP/UDP/IP header-compression statistics",
+                            "name": "tcp",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Clear IP statistics",
+                            "name": "traffic",
+                            "subcommands": [
+
                             ]
                         }
                     ]
@@ -292,6 +1680,13 @@
                     "description": "Ipv6",
                     "name": "ipv6",
                     "subcommands": [
+                        {
+                            "description": "Clear ipv6 access list statistics",
+                            "name": "access-list",
+                            "subcommands": [
+
+                            ]
+                        },
                         {
                             "description": "Clear IPv6 DHCP information",
                             "name": "dhcp",
@@ -309,35 +1704,45 @@
                             ]
                         },
                         {
-                            "description": "Clear NAT-PT",
-                            "name": "nat",
+                            "description": "Clear IPv6 EIGRP",
+                            "name": "eigrp",
                             "subcommands": [
-                                {
-                                    "description": "Clear dynamic translation",
-                                    "name": "translation",
-                                    "subcommands": [
-                                        {
-                                            "description": "Delete all dynamic translations",
-                                            "name": "*",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                }
+
+                            ]
+                        },
+                        {
+                            "description": "IP Multicast forwarding information base",
+                            "name": "mfib",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Clear IPv6 mtu cache",
+                            "name": "mtu",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Clear multicast related information",
+                            "name": "multicast",
+                            "subcommands": [
+
+                            ]
+                        },
+                        {
+                            "description": "Clear IPv6 ND related information",
+                            "name": "nd",
+                            "subcommands": [
+
                             ]
                         },
                         {
                             "description": "Clear IPv6 ND Entry Cache",
                             "name": "neighbors",
                             "subcommands": [
-                                {
-                                    "description": "",
-                                    "name": "<cr>"
-                                }
+
                             ]
                         },
                         {
@@ -354,6 +1759,13 @@
                                         }
                                     ]
                                 }
+                            ]
+                        },
+                        {
+                            "description": "Clear IPv6 RIP database",
+                            "name": "rip",
+                            "subcommands": [
+
                             ]
                         },
                         {
@@ -390,6 +1802,13 @@
                                         }
                                     ]
                                 }
+                            ]
+                        },
+                        {
+                            "description": "Clear IPv6 traffic statistics",
+                            "name": "traffic",
+                            "subcommands": [
+
                             ]
                         }
                     ]
@@ -7401,6 +8820,7 @@
                 {
                     "description": "Current operating configuration",
                     "name": "running-config",
+                    "action": "PrivExec::SHOW_RUNNING_CONFIG",
                     "subcommands": [
                         {
                             "description": "Output Modifiers",
@@ -8554,6 +9974,7 @@
                 {
                     "description": "Erase NV memory",
                     "name": "erase",
+                    "action": "PrivExec::WRITE_ERASE",
                     "subcommands": [
                         {
                             "description": "",
@@ -8564,6 +9985,7 @@
                 {
                     "description": "Write to NV memory",
                     "name": "memory",
+                    "action": "PrivExec::WRITE_MEMORY",
                     "subcommands": [
                         {
                             "description": "",
@@ -8574,6 +9996,7 @@
                 {
                     "description": "Write to terminal",
                     "name": "terminal",
+                    "action": "PrivExec::WRITE_TERMINAL",
                     "subcommands": [
                         {
                             "description": "",

@@ -88,7 +88,6 @@
                                 {
                                     "description": "Use IPsec authentication",
                                     "name": "ipsec",
-                                    "config": "OspfArea::IPSEC",
                                     "subcommands": [
                                         {
                                             "description": "Set the SPI (Security Parameters Index)",
@@ -97,7 +96,7 @@
                                                 {
                                                     "description": "SPI",
                                                     "name": "<256-4294967295>",
-                                                    "config": "OspfIPsec::SPI",
+                                                    "config": "OspfArea::IPSEC::spi",
                                                     "properties": [
                                                         "negate_all"
                                                     ],
@@ -105,13 +104,13 @@
                                                         {
                                                             "description": "Use MD5 authentication",
                                                             "name": "md5",
-                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                             "enum": "IPsecAuthType::MD5",
                                                             "subcommands": [
                                                                 {
                                                                     "description": "MD5 key (32 chars)",
                                                                     "name": "Hex-string",
-                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -124,13 +123,13 @@
                                                         {
                                                             "description": "Use SHA-1 authentication",
                                                             "name": "sha1",
-                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                             "enum": "IPsecAuthType::SHA1",
                                                             "subcommands": [
                                                                 {
                                                                     "description": "SHA-1 key (40 chars)",
                                                                     "name": "Hex-string",
-                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -172,7 +171,6 @@
                                 {
                                     "description": "Use IPsec encryption",
                                     "name": "ipsec",
-                                    "config": "OspfArea::IPSEC",
                                     "subcommands": [
                                         {
                                             "description": "Set the SPI (Security Parameters Index)",
@@ -181,7 +179,7 @@
                                                 {
                                                     "description": "SPI",
                                                     "name": "<256-4294967295>",
-                                                    "config": "OspfIPsec::SPI",
+                                                    "config": "OspfArea::IPSEC::spi",
                                                     "properties": [
                                                         "negate_all"
                                                     ],
@@ -193,24 +191,24 @@
                                                                 {
                                                                     "description": "Use 3DES encryption",
                                                                     "name": "3des",
-                                                                    "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                    "config": "OspfArea::IPSEC::encryptionType",
                                                                     "enum": "IPsecEncryptType::_3DES",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "192bit key (48 chars)",
                                                                             "name": "Hex-string",
-                                                                            "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                            "config": "OspfArea::IPSEC::encryptionKey",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "Use MD5 authentication",
                                                                                     "name": "md5",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::MD5",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "MD5 key (32 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -223,13 +221,13 @@
                                                                                 {
                                                                                     "description": "Use SHA-1 authentication",
                                                                                     "name": "sha1",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::SHA1",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "SHA-1 key (40 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -250,24 +248,24 @@
                                                                         {
                                                                             "description": "Use 128 bit key",
                                                                             "name": "128",
-                                                                            "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::encryptionType",
                                                                             "enum": "IPsecEncryptType::AES_CBC_128",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "128bit key (32 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::encryptionKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "Use MD5 authentication",
                                                                                             "name": "md5",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::MD5",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "MD5 key (32 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -280,13 +278,13 @@
                                                                                         {
                                                                                             "description": "Use SHA-1 authentication",
                                                                                             "name": "sha1",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::SHA1",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -303,24 +301,24 @@
                                                                         {
                                                                             "description": "Use 192 bit key",
                                                                             "name": "192",
-                                                                            "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::encryptionType",
                                                                             "enum": "IPsecEncryptType::AES_CBC_192",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "192bit key (48 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::encryptionKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "Use MD5 authentication",
                                                                                             "name": "md5",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::MD5",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "MD5 key (32 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -333,13 +331,13 @@
                                                                                         {
                                                                                             "description": "Use SHA-1 authentication",
                                                                                             "name": "sha1",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::SHA1",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -356,24 +354,24 @@
                                                                         {
                                                                             "description": "Use 256 bit key",
                                                                             "name": "256",
-                                                                            "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::encryptionType",
                                                                             "enum": "IPsecEncryptType::AES_CBC_256",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "256bit key (64 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::encryptionKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "Use MD5 authentication",
                                                                                             "name": "md5",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::MD5",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "MD5 key (32 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -386,13 +384,13 @@
                                                                                         {
                                                                                             "description": "Use SHA-1 authentication",
                                                                                             "name": "sha1",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::SHA1",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -411,24 +409,24 @@
                                                                 {
                                                                     "description": "Use DES encryption",
                                                                     "name": "des",
-                                                                    "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                    "config": "OspfArea::IPSEC::encryptionType",
                                                                     "enum": "IPsecEncryptType::DES",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "64bit key (16 chars)",
                                                                             "name": "Hex-string",
-                                                                            "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                            "config": "OspfArea::IPSEC::encryptionKey",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "Use MD5 authentication",
                                                                                     "name": "md5",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::MD5",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "MD5 key (32 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -441,13 +439,13 @@
                                                                                 {
                                                                                     "description": "Use SHA-1 authentication",
                                                                                     "name": "sha1",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::SHA1",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "SHA-1 key (40 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -464,19 +462,19 @@
                                                                 {
                                                                     "description": "ESP with no encryption",
                                                                     "name": "null",
-                                                                    "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                    "config": "OspfArea::IPSEC::encryptionType",
                                                                     "enum": "IPsecEncryptType::NULL_TYPE",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "Use MD5 authentication",
                                                                             "name": "md5",
-                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                             "enum": "IPsecAuthType::MD5",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "MD5 key (32 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "",
@@ -489,13 +487,13 @@
                                                                         {
                                                                             "description": "Use SHA-1 authentication",
                                                                             "name": "sha1",
-                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                             "enum": "IPsecAuthType::SHA1",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "",
@@ -700,7 +698,6 @@
                                 {
                                     "description": "Use IPsec authentication",
                                     "name": "ipsec",
-                                    "config": "OspfArea::IPSEC",
                                     "subcommands": [
                                         {
                                             "description": "Set the SPI (Security Parameters Index)",
@@ -709,7 +706,7 @@
                                                 {
                                                     "description": "SPI",
                                                     "name": "<256-4294967295>",
-                                                    "config": "OspfIPsec::SPI",
+                                                    "config": "OspfArea::IPSEC::spi",
                                                     "properties": [
                                                         "negate_all"
                                                     ],
@@ -717,13 +714,13 @@
                                                         {
                                                             "description": "Use MD5 authentication",
                                                             "name": "md5",
-                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                             "enum": "IPsecAuthType::MD5",
                                                             "subcommands": [
                                                                 {
                                                                     "description": "MD5 key (32 chars)",
                                                                     "name": "Hex-string",
-                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -736,13 +733,13 @@
                                                         {
                                                             "description": "Use SHA-1 authentication",
                                                             "name": "sha1",
-                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                             "enum": "IPsecAuthType::SHA1",
                                                             "subcommands": [
                                                                 {
                                                                     "description": "SHA-1 key (40 chars)",
                                                                     "name": "Hex-string",
-                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -784,7 +781,6 @@
                                 {
                                     "description": "Use IPsec encryption",
                                     "name": "ipsec",
-                                    "config": "OspfArea::IPSEC",
                                     "subcommands": [
                                         {
                                             "description": "Set the SPI (Security Parameters Index)",
@@ -793,7 +789,7 @@
                                                 {
                                                     "description": "SPI",
                                                     "name": "<256-4294967295>",
-                                                    "config": "OspfIPsec::SPI",
+                                                    "config": "OspfArea::IPSEC::spi",
                                                     "properties": [
                                                         "negate_all"
                                                     ],
@@ -805,24 +801,24 @@
                                                                 {
                                                                     "description": "Use 3DES encryption",
                                                                     "name": "3des",
-                                                                    "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                    "config": "OspfArea::IPSEC::encryptionType",
                                                                     "enum": "IPsecEncryptType::_3DES",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "192bit key (48 chars)",
                                                                             "name": "Hex-string",
-                                                                            "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                            "config": "OspfArea::IPSEC::encryptionKey",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "Use MD5 authentication",
                                                                                     "name": "md5",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::MD5",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "MD5 key (32 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -835,13 +831,13 @@
                                                                                 {
                                                                                     "description": "Use SHA-1 authentication",
                                                                                     "name": "sha1",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::SHA1",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "SHA-1 key (40 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -862,24 +858,24 @@
                                                                         {
                                                                             "description": "Use 128 bit key",
                                                                             "name": "128",
-                                                                            "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::encryptionType",
                                                                             "enum": "IPsecEncryptType::AES_CBC_128",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "128bit key (32 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::encryptionKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "Use MD5 authentication",
                                                                                             "name": "md5",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::MD5",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "MD5 key (32 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -892,13 +888,13 @@
                                                                                         {
                                                                                             "description": "Use SHA-1 authentication",
                                                                                             "name": "sha1",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::SHA1",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -915,24 +911,24 @@
                                                                         {
                                                                             "description": "Use 192 bit key",
                                                                             "name": "192",
-                                                                            "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::encryptionType",
                                                                             "enum": "IPsecEncryptType::AES_CBC_192",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "192bit key (48 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::encryptionKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "Use MD5 authentication",
                                                                                             "name": "md5",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::MD5",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "MD5 key (32 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -945,13 +941,13 @@
                                                                                         {
                                                                                             "description": "Use SHA-1 authentication",
                                                                                             "name": "sha1",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::SHA1",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -968,24 +964,24 @@
                                                                         {
                                                                             "description": "Use 256 bit key",
                                                                             "name": "256",
-                                                                            "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::encryptionType",
                                                                             "enum": "IPsecEncryptType::AES_CBC_256",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "256bit key (64 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::encryptionKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "Use MD5 authentication",
                                                                                             "name": "md5",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::MD5",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "MD5 key (32 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -998,13 +994,13 @@
                                                                                         {
                                                                                             "description": "Use SHA-1 authentication",
                                                                                             "name": "sha1",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                                             "enum": "IPsecAuthType::SHA1",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                                     "name": "Hex-string",
-                                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                                     "subcommands": [
                                                                                                         {
                                                                                                             "description": "",
@@ -1023,24 +1019,24 @@
                                                                 {
                                                                     "description": "Use DES encryption",
                                                                     "name": "des",
-                                                                    "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                    "config": "OspfArea::IPSEC::encryptionType",
                                                                     "enum": "IPsecEncryptType::DES",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "64bit key (16 chars)",
                                                                             "name": "Hex-string",
-                                                                            "config": "OspfIPsec::ENCRYPTION_KEY",
+                                                                            "config": "OspfArea::IPSEC::encryptionKey",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "Use MD5 authentication",
                                                                                     "name": "md5",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::MD5",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "MD5 key (32 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -1053,13 +1049,13 @@
                                                                                 {
                                                                                     "description": "Use SHA-1 authentication",
                                                                                     "name": "sha1",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                                    "config": "OspfArea::IPSEC::authenticationType",
                                                                                     "enum": "IPsecAuthType::SHA1",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "SHA-1 key (40 chars)",
                                                                                             "name": "Hex-string",
-                                                                                            "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                            "config": "OspfArea::IPSEC::authenticationKey",
                                                                                             "subcommands": [
                                                                                                 {
                                                                                                     "description": "",
@@ -1076,19 +1072,19 @@
                                                                 {
                                                                     "description": "ESP with no encryption",
                                                                     "name": "null",
-                                                                    "config": "OspfIPsec::ENCRYPTION_TYPE",
+                                                                    "config": "OspfArea::IPSEC::encryptionType",
                                                                     "enum": "IPsecEncryptType::NULL_TYPE",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "Use MD5 authentication",
                                                                             "name": "md5",
-                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                             "enum": "IPsecAuthType::MD5",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "MD5 key (32 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "",
@@ -1101,13 +1097,13 @@
                                                                         {
                                                                             "description": "Use SHA-1 authentication",
                                                                             "name": "sha1",
-                                                                            "config": "OspfIPsec::AUTHENTICATION_TYPE",
+                                                                            "config": "OspfArea::IPSEC::authenticationType",
                                                                             "enum": "IPsecAuthType::SHA1",
                                                                             "subcommands": [
                                                                                 {
                                                                                     "description": "SHA-1 key (40 chars)",
                                                                                     "name": "Hex-string",
-                                                                                    "config": "OspfIPsec::AUTHENTICATION_KEY",
+                                                                                    "config": "OspfArea::IPSEC::authenticationKey",
                                                                                     "subcommands": [
                                                                                         {
                                                                                             "description": "",
