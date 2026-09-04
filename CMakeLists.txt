@@ -15,6 +15,20 @@ add_link_options(-fuse-ld=mold -Wl,--thread-count=8)
 option(BUILD_STATIC_ROUTER "Build only a full static VirtualRouterExec" OFF)
 option(ENABLE_DEBUG_SYMBOLS "Include -g and -rdynamic for crash backtrace" ON)
 
+# SCRIPTS
+
+include(cmake/ConfigIncludes.cmake)
+include(cmake/ActionIncludes.cmake)
+
+generate_config_includes(
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/config"
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/config/ConfigIncludes.hpp"
+)
+generate_action_includes(
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/action"
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/action/ActionIncludes.hpp"
+)
+
 add_custom_target(copy_resources ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_SOURCE_DIR}/VirtualRouter/configs
@@ -28,12 +42,14 @@ add_custom_target(copy_resources ALL
     COMMENT "Copying configs/, commands/ and dir/ to build folder"
 )
 
+# CCACHE
 find_program(CCACHE_PROGRAM ccache)
 if (CCACHE_PROGRAM)
     set(CMAKE_C_COMPILER_LAUNCHER   ${CCACHE_PROGRAM})
     set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
 endif()
 
+# BUILD
 if (BUILD_STATIC_ROUTER)
     message(STATUS "Building in FULLY STATIC mode")
 

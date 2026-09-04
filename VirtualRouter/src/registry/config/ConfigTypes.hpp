@@ -33,6 +33,7 @@
 #include <Any.hpp>
 
 #include "registry/TupleSchema.hpp" // IWYU pragma: keep
+#include "registry/config/ConfigDefaultTable.hpp"
 
 #define IGNOR(type) ::config::IgnoreCompare<type>
 
@@ -438,6 +439,16 @@ concept IsIgnoreCompare =
     std::derived_from<T, IgnoreCompareFlag>;
 
 /**
+ * @brief True for a bare bool tuple member, or the same seen through IGNOR(bool).
+ *
+ * A bool tuple member is set by being named rather than by reading a token,
+ * and prints as its own bare keyword rather than a separate value.
+ */
+template <typename T>
+concept IgnoredBool =
+    IsIgnoreCompare<T> && std::is_same_v<typename T::type, bool>;
+
+/**
  * @brief Indicates whether a field uses its own value or inherits from its parent.
  * @ingroup CONFIG
  */
@@ -481,7 +492,7 @@ class AtomicField : public CallbackHolder<AtomicFieldFlag, T, H, V>
 public:
     template <typename S, auto EF>
     AtomicField(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
-        : CallbackHolder<AtomicFieldFlag, T, H, V>(t, i)
+        : CallbackHolder<AtomicFieldFlag, T, H, V>(t, i), value(getV<T, static_cast<typename S::type>(EF)>())
     {}
     using type = T;
     void setMask(const AtomicField* p) noexcept { mask = p; }
@@ -492,7 +503,7 @@ private:
     template <IsAtomicField>
     friend class AtomicFieldAccessor;
 
-    std::atomic<T> value{T{}};                          ///< Stored value; authoritative when state == CANNED.
+    std::atomic<T> value{};                             ///< Stored value; authoritative when state == CANNED.
     std::atomic<FieldState> state{FieldState::INHERIT}; ///< Whether a local override is active.
     uint32_t commandIndex = NO_COMMAND_INDEX;           ///< Node that last wrote the field.
     const AtomicField* mask = nullptr;

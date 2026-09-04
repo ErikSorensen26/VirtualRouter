@@ -16,7 +16,6 @@
 #include <Any.hpp>
 
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/config/ConfigDefaultTable.hpp"
 
 namespace config
 {
@@ -123,9 +122,7 @@ public:
         : ctxProvider(),
           fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
           parent(this)
-    {
-        installDefaults(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
-    }
+    {}
 
     ~ConfigRegistry()
     {
@@ -448,9 +445,7 @@ private:
         : ctxProvider(),
           fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
           parent(p)
-    {
-        installDefaults(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
-    }
+    {}
 
     /**
      * @brief Constructs a child registry that inherits from a parent.
@@ -475,7 +470,6 @@ private:
           parent(p),
           inherited(&mask)
     {
-        installDefaults(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
         applyMask(inherited, std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
     }
 
@@ -524,22 +518,6 @@ private:
         FieldTuple* tup = std::launder(reinterpret_cast<FieldTuple*>(fieldStorage));
         (constructField<I>(tup), ...);
         return *tup;
-    }
-
-    /// Installs default values from RegistryDefaultTable for all AtomicFields.
-    template <size_t... I>
-    void installDefaults(std::index_sequence<I...>) noexcept
-    {
-        ([&]<size_t Index>() {
-            using Field = std::tuple_element_t<Index, FieldTuple>;
-            if constexpr (config::IsAtomicField<Field>)
-            {
-                constexpr ENUM E = static_cast<ENUM>(Index);
-                auto f = get<E>();
-                if constexpr (hasV<ENUM, E>)
-                    f.setDefault();
-            }
-        }.template operator()<I>(), ...);
     }
 
     /**
@@ -636,6 +614,20 @@ private:
     /// Pointer to parent registry for field inheritance (nullptr if root).
     ConfigRegistry* inherited{nullptr};
     std::vector<ConfigRegistry*> derived;
+
+public:
+    /**
+     * @brief The node whose value named this registry's own owning key, when
+     * it is an owned-list field's child (an OSPF area, a BGP neighbor, ...).
+     *
+     * An owned-list key can be spelled more than one way -- an OSPF area id
+     * as a plain number or dotted-decimal, both writing the same uint32_t --
+     * and the raw key alone carries no memory of which. Set once at
+     * @ref OwnedListFieldAccessor::emplaceBack, from the same node index a
+     * plain field's own commandIndex already records; NO_COMMAND_INDEX for
+     * every registry that is not such a child (the overwhelming majority).
+     */
+    uint32_t keyCommandIndex = NO_COMMAND_INDEX;
 };
 }
 

@@ -8,7 +8,6 @@
 
 #include <queue>
 #include <atomic>
-#include <deque>
 #include <unordered_map>
 #include <unordered_set>
 #include <chrono>
@@ -17,8 +16,7 @@
 #include <ControlScheduler.h>
 #include <AtomicHashMap.hpp>
 
-#include "registry/config/ConfigReference.hpp"
-#include "registry/components/interface/NdpRegistry.h"
+#include "registry/config/interface/NdpRegistry.h"
 #include "interface/configs/InterfaceConfigs.h"
 #include "packet/PacketStructure.h"
 

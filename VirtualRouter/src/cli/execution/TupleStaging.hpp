@@ -29,6 +29,8 @@
 #include <utility>
 #include <vector>
 
+#include <EnumBitMap.hpp>
+
 #include "cli/execution/ExecutorUtils.hpp"
 #include "cli/session/Token.hpp"
 #include "cli/modes/Context.hpp"
@@ -47,40 +49,59 @@ namespace cli::execution
 template <typename Node>
 bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* extra)
 {
-    const tree::CommandNode& bound = value->node.node();
+    const uint16_t member = value->effectiveTupleMember();
+    const bool isTupleEnum = value->node.node().hasTupleEnum();
+    const uint16_t enumIdx = value->node.node().tupleEnumIndex();
 
     return [&]<std::size_t... Is>(std::index_sequence<Is...>)
     {
         bool done = false;
         ([&]{
-            if (bound.tupleMember() != Is) return;
+            if (member != Is) return;
 
             auto& elem = std::get<Is>(staging);
             using Elem = std::remove_cvref_t<decltype(elem)>;
 
-            // An enum member is set by being named: the value rides the node
-            // rather than the word, so no token is read for it.
-            if (bound.hasTupleEnum())
+            if (isTupleEnum)
             {
+                // A plain enum member is replaced outright -- one keyword
+                // names the whole value. A bitmap member (BgpLocalAs::props
+                // and its "no-prepend"/"replace-as"/"dual-as" flags) is
+                // several independent keywords accumulating into one field,
+                // the same "named means true" convention a bare bool member
+                // already has, so the bit this node names is set (or cleared,
+                // negated) rather than replacing every other bit already on.
                 if constexpr (std::is_enum_v<Elem>)
                 {
-                    elem = static_cast<Elem>(bound.tupleEnumIndex());
+                    elem = static_cast<Elem>(enumIdx);
+                    done = true;
+                }
+                else if constexpr (types::isEnumBitMapV<Elem>)
+                {
+                    const auto member_ = static_cast<typename Elem::Enum>(enumIdx);
+                    if (ctx.negate) elem.clear(member_); else elem.set(member_);
                     done = true;
                 }
                 return;
             }
 
-            // A bool member is set by being named, so it takes no token and
-            // must not be failed for arriving without one.
-            if constexpr (std::is_same_v<Elem, bool>)
+            if constexpr (std::is_same_v<Elem, bool> || config::IgnoredBool<Elem>)
             {
                 elem = !ctx.negate;
                 done = true;
             }
-            else if constexpr (utils::isOptional<Elem>::value)
+            // IGNOR(optional) (OspfNeighbor::cost and friends) is an
+            // optional wrapped for compareTuple's sake, not a different
+            // shape to write -- unwrapped the same way IgnoredBool already
+            // is above, or translateValue would be asked to fill a whole
+            // IgnoreCompare<std::optional<T>> from one token, which no
+            // branch of it (nor plain std::optional<T>, for that matter)
+            // has ever had a case for.
+            else if constexpr (utils::IgnoredOptional<Elem>)
             {
-                typename Elem::value_type v{};
-                if constexpr (utils::DoubleValued<typename Elem::value_type>)
+                using Opt = utils::OptionalInsideT<Elem>;
+                typename Opt::value_type v{};
+                if constexpr (utils::DoubleValued<typename Opt::value_type>)
                 {
                     if (utils::setDoubleTupleElement(v, value, extra))
                     {
@@ -113,7 +134,10 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
  * Members the line did not name keep the tuple's default. A member that was
  * named but could not be translated fails the whole tuple, because a partly
  * filled entry is worse than none: it would differ from the intended one in a
- * way nothing downstream can detect.
+ * way nothing downstream can detect. Two members naming the same slot fails
+ * it the same way, unless they are the adjacent two-word pair below --
+ * ambiguous and concrete writes can land on one tuple from several places in
+ * the grammar, and nothing upstream of here has checked they do not collide.
  */
 template <typename Node>
 bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
@@ -123,12 +147,31 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
     for (size_t i = 0; i < members.size(); )
     {
         // A member spelled with two words binds twice on the same slot, and the
-        // second token is the rest of the value rather than another member.
+        // second token is the rest of the value rather than another member --
+        // but only for a plain (non-enum) member. A bitmap member's own
+        // consecutive tokens sharing a slot ("no-prepend replace-as") are the
+        // opposite: two independent flags, each with its own tupleEnumIndex(),
+        // never a value continuation -- pairing them the same way would drop
+        // the second flag's bit entirely (writeTupleMember never reads
+        // `extra` for an enum member) and skip past its token unprocessed.
         Token* extra = nullptr;
         if (i + 1 < members.size() &&
-            members[i + 1]->node.node().tupleMember() == members[i]->node.node().tupleMember())
+            members[i + 1]->effectiveTupleMember() == members[i]->effectiveTupleMember() &&
+            !members[i]->node.node().hasTupleEnum())
         {
             extra = members[i + 1];
+        }
+        else if (!members[i]->node.node().hasTupleEnum())
+        {
+            // Two plain (non-enum) tokens naming the same member with no
+            // two-word pairing between them is a genuine collision -- there
+            // is only one value to hold and both typed one. A bitmap
+            // member's own repeats are not: each later flag sharing this
+            // member is independently valid and gets its own writeTupleMember
+            // call in its own iteration of this loop, never reaching here.
+            for (size_t j = i + 1; j < members.size(); ++j)
+                if (members[j]->effectiveTupleMember() == members[i]->effectiveTupleMember())
+                    filled = false;
         }
 
         if (!writeTupleMember(ctx, staging, members[i], extra))
@@ -138,6 +181,38 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
     }
 
     return filled;
+}
+
+/**
+ * @brief The deepest member's own node, for recording which one to serialize from.
+ *
+ * A live field remembers one node as its commandIndex -- the provenance
+ * CommandPathIndex::lookupByNode prefers over its first-seen tie-break (see
+ * CommandPath.hpp) -- and serialization backtracks from it purely upward,
+ * never descending into a branch the line never took. So it has to be
+ * whichever staged member sits deepest: `distribute-list 1 in` records
+ * `in`'s own node rather than `<1-199>`'s, so serializing backtracks
+ * in -> distribute-list and never passes through -- let alone back down
+ * into -- the `<interface>` branch `in` could have led to but did not; typing
+ * `distribute-list 1 in ethernet 0` instead makes the two-word interface
+ * value itself the deepest member, and backtracking from there naturally
+ * passes through `in` and everything above it on the way up.
+ */
+inline Token* deepestMember(std::span<Token*> members)
+{
+    Token* deepest = members[0];
+    size_t deepestDepth = 0;
+    for (cli::tree::Command c = deepest->node; c; c = c.parent()) ++deepestDepth;
+
+    for (size_t i = 1; i < members.size(); ++i)
+    {
+        size_t depth = 0;
+        for (cli::tree::Command c = members[i]->node; c; c = c.parent()) ++depth;
+
+        if (depth > deepestDepth) { deepest = members[i]; deepestDepth = depth; }
+    }
+
+    return deepest;
 }
 
 /**
@@ -151,7 +226,8 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
 inline bool commitOneTuple(cli::Context& ctx, std::span<Token*> members)
 {
     // Every member in the span shares a field, so any of them identifies it.
-    const tree::CommandNode probe{ .configId = members[0]->node.node().configId };
+    const tree::CommandNode probe{ .regId = members[0]->effectiveRegId() };
+    const uint32_t provenance = deepestMember(members)->node.nodeIndex();
 
     bool ok = false;
     utils::visitBound(ctx, probe, [&](auto&& accessor)
@@ -170,8 +246,7 @@ inline bool commitOneTuple(cli::Context& ctx, std::span<Token*> members)
                 {
                     Node staging{};
                     if (fillTuple(ctx, staging, members))
-                        ok = utils::setListEntry(accessor, ctx, staging,
-                                                 members[0]->node.nodeIndex());
+                        ok = utils::setListEntry(accessor, ctx, staging, provenance);
                 }
             }
             else if constexpr (config::IsValueField<Field>)
@@ -182,14 +257,58 @@ inline bool commitOneTuple(cli::Context& ctx, std::span<Token*> members)
                 {
                     Node staging = accessor.hasValue() ? accessor.load() : Node{};
                     if (fillTuple(ctx, staging, members))
-                        ok = utils::setValueEntry(accessor, ctx, staging,
-                                                  members[0]->node.nodeIndex());
+                        ok = utils::setValueEntry(accessor, ctx, staging, provenance);
                 }
             }
         }
     });
 
     return ok;
+}
+
+/**
+ * @brief Resolves every ambiguous tuple write in @p staged against a concrete
+ * sibling of the same schema, so grouping by field can proceed uniformly.
+ *
+ * A "Schema::member" write names no field of its own -- it is grammar-valid
+ * as long as some other write on the same line names a concrete field
+ * storing that same schema, which is what actually decides the field. There
+ * may be any number of each kind, in any mix, as long as at least one is
+ * concrete: several ambiguous writes may share one concrete anchor (`range
+ * A.B.C.D cost 100` naming both members through one anchor would be typical
+ * shape), and several concrete writes of different fields cannot appear
+ * alongside one ambiguous write with nothing to tell them apart -- that is
+ * left to fillTuple's own duplicate-member check once grouped, along with
+ * a line naming only ambiguous writes and no anchor at all.
+ */
+inline bool resolveAmbiguousTuples(std::vector<Token*>& staged)
+{
+    for (Token* tok : staged)
+    {
+        if (!tok->ambiguousTuple()) continue;
+
+        const uint32_t schema = tok->node.node().ambiguousSchemaHash();
+        uint32_t match = tree::CommandNode::REGISTRY_NONE;
+
+        for (const Token* other : staged)
+        {
+            if (other->ambiguousTuple() || !other->tupChange()) continue;
+
+            const uint32_t regId = other->effectiveRegId();
+            if (config::tupleSchemaHashAt(config::RegistryEntries{},
+                    static_cast<uint16_t>(regId >> tree::CommandNode::REGISTRY_FIELD_ENUM_BITS),
+                    static_cast<uint16_t>(regId & tree::CommandNode::REGISTRY_FIELD_ENUM_MASK)) != schema)
+                continue;
+
+            match = regId;
+            break;
+        }
+
+        if (match == tree::CommandNode::REGISTRY_NONE) return false;
+        tok->resolvedRegId = match;
+    }
+
+    return true;
 }
 
 /**
@@ -204,20 +323,22 @@ inline bool commitTuples(cli::Context& ctx, std::vector<Token*>& staged)
 {
     if (staged.empty()) return true;
 
+    if (!resolveAmbiguousTuples(staged)) return false;
+
     // Grouped by field so each one commits once, and stable so a member spelled
     // with two words keeps the order its tokens arrived in.
     std::stable_sort(staged.begin(), staged.end(),
         [](const Token* a, const Token* b)
-        { return a->node.node().configId < b->node.node().configId; });
+        { return a->effectiveRegId() < b->effectiveRegId(); });
 
     bool ok = true;
 
     for (size_t i = 0; i < staged.size(); )
     {
-        const uint32_t field = staged[i]->node.node().configId;
+        const uint32_t field = staged[i]->effectiveRegId();
 
         size_t end = i;
-        while (end < staged.size() && staged[end]->node.node().configId == field) ++end;
+        while (end < staged.size() && staged[end]->effectiveRegId() == field) ++end;
 
         if (!commitOneTuple(ctx, std::span<Token*>(staged).subspan(i, end - i)))
             ok = false;

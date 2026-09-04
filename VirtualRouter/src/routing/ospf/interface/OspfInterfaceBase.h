@@ -18,7 +18,7 @@
 #include "ospf/neighbor/NeighborTable.h"
 #include "ospf/ospfv2/database/GraceLsa.hpp"
 #include "ospf/area/Area.h"
-#include "registry/components/router/OspfInterfaceRegistry.h"
+#include "registry/config/router/OspfInterfaceRegistry.h"
 #include "InterfaceId.hpp"
 #include "ControlScheduler.h"
 

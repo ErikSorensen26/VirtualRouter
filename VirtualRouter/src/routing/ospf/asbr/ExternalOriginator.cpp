@@ -195,7 +195,7 @@ void ExternalOriginator::addDefaultRoute(bool add)
         .metric = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC>().load(),
         .tag = 0,
         .nextHop = std::nullopt,
-        .metricIsE2 = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC_TYPE>().load()
+        .metricIsE2 = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC_TYPE>().load() == 2
     };
 
     process.isV3 ? process.externalOriginator.originateExternal<PolicyV3>(ctx, !add)

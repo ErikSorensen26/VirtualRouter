@@ -8,7 +8,7 @@
 
 #include <cstdint>
 #include <string>
-#include "registry/components/router/EigrpInterfaceRegistry.h"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 
 namespace core { class Global; }
 namespace processing { class PacketBuilder; }

@@ -15,16 +15,13 @@
 #include <atomic>
 #include <vector>
 #include <unordered_set>
-#include <unordered_map>
 #include <cstring>
 #include <unordered_set>
 #include <IPAddress.h>
 #include <Mac.hpp>
 #include <optional>
 
-#include "registry/components/router/OspfInterfaceRegistry.h"
-#include "registry/components/router/EigrpInterfaceRegistry.h"
-#include "registry/components/interface/InterfaceRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include "InterfaceType.hpp"
 
 namespace core { class Global; class TimeManager; }

@@ -5,7 +5,7 @@
 #include <unordered_set>
 #include <VirtualRouter.h>
 #include <RCU.hpp>
-#include "registry/components/global/VrfRegistry.h"
+#include "registry/config/global/VrfRegistry.h"
 
 #include "BgpProcess.h"
 #include "BgpScope.h"

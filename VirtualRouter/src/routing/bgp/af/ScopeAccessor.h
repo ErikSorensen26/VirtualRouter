@@ -11,7 +11,7 @@
 
 #include <cstdint>
 
-#include "registry/components/router/BgpRegistry.h"
+#include "registry/config/router/BgpRegistry.h"
 
 namespace core { class VirtualRouter; class ProcessQueue; }
 

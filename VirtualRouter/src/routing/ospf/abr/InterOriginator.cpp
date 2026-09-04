@@ -383,7 +383,7 @@ void InterOriginator::setNssaDefaultOriginate(OriginatorContext& ctx, bool add)
         .metric = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC>().load(),
         .tag = 0,
         .nextHop = std::nullopt,
-        .metricIsE2 = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC_TYPE>().load()
+        .metricIsE2 = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC_TYPE>().load() == 2
     };
 
     if (process.isV3)

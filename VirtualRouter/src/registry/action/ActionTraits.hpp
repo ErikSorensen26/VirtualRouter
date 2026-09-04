@@ -13,6 +13,7 @@
 #define ACTION_TRAITS_HPP
 
 #include <type_traits>
+#include <cstddef>
 
 namespace action
 {
@@ -34,6 +35,18 @@ template <typename ENUM, typename = void>
 inline constexpr bool hasActionRegistryV = false;
 template <typename ENUM>
 inline constexpr bool hasActionRegistryV<ENUM, std::void_t<typename ActionRegistryOf<ENUM>::type>> = true;
+
+template <size_t I, auto... Fs> struct ActionEntryAt; ///< Recursive step backing actionEntryAt below.
+
+template <auto F, auto... Fs>
+struct ActionEntryAt<0, F, Fs...> { static constexpr auto value = F; }; ///< Base case: I reached 0.
+
+template <size_t I, auto F, auto... Fs>
+struct ActionEntryAt<I, F, Fs...> { static constexpr auto value = ActionEntryAt<I - 1, Fs...>::value; }; ///< Recurse, dropping one entry and decrementing I.
+
+/// @brief The I'th handler in a pack of entry function pointers.
+template <size_t I, auto... Fs>
+inline constexpr auto actionEntryAt = ActionEntryAt<I, Fs...>::value;
 }
 
 #endif // ACTION_TRAITS_HPP

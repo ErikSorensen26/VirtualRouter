@@ -2,7 +2,7 @@
 
 #include <Global.h>
 #include <VirtualRouter.h>
-#include "registry/components/global/GlobalRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
 #include <ControlScheduler.h>
 #include <RCU.hpp>
 

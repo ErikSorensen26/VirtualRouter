@@ -21,7 +21,7 @@
 #include "bgp/rib/RibTypes.hpp"
 #include "bgp/session/Fsm.h"
 #include "bgp/session/SessionTimers.h"
-#include "registry/components/router/BgpRegistry.h"
+#include "registry/config/router/BgpRegistry.h"
 #include "Capabilities.hpp"
 #include "MultiSession.h"
 

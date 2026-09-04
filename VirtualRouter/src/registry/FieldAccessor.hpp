@@ -100,7 +100,6 @@ public:
     void setDefault() noexcept
     {
         set(getDefault());
-        field.state.store(FieldState::CANNED, std::memory_order_release);
     }
 
     typename F::type getDefault() const noexcept
@@ -111,6 +110,12 @@ public:
     inline bool overridden() const noexcept
     {
         return field.state.load(std::memory_order_relaxed) != FieldState::INHERIT;
+    }
+
+    /// @brief The grammar node whose `set()` last wrote this field, or NO_COMMAND_INDEX.
+    inline uint32_t commandIndex() const noexcept
+    {
+        return field.commandIndex;
     }
 
 private:
@@ -214,6 +219,12 @@ public:
     requires (IsAtomicField<F> || IsOptionalAtomicField<F> || IsValueField<F>)
     {
         return field.state.load(std::memory_order_relaxed) != FieldState::INHERIT;
+    }
+
+    /// @brief The grammar node whose `set()` last wrote this field, or NO_COMMAND_INDEX.
+    inline uint32_t commandIndex() const noexcept
+    {
+        return field.commandIndex;
     }
 
 private:
@@ -331,6 +342,12 @@ public:
         return field.state.load(std::memory_order_relaxed) != FieldState::INHERIT;
     }
 
+    /// @brief The grammar node whose `set()` last wrote this field, or NO_COMMAND_INDEX.
+    inline uint32_t commandIndex() const noexcept
+    {
+        return field.commandIndex;
+    }
+
 private:
     F& field;
     Context provider;
@@ -416,11 +433,17 @@ public:
         return std::any_of(list.begin(), list.end(), [&](typename F::element& v) { return value == v; });
     }
 
-    bool size() const 
+    bool size() const
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
         std::lock_guard<std::mutex> lock(mu);
         return list.size();
+    }
+
+    /// @brief The grammar node whose add()/set() last wrote this field, or NO_COMMAND_INDEX.
+    inline uint32_t commandIndex() const noexcept
+    {
+        return field.commandIndex;
     }
 
     void add(typename F::element value, uint32_t cmdIdx = NO_COMMAND_INDEX)
@@ -568,6 +591,7 @@ public:
                 }
             }
             it->second = new type(parent);
+            it->second->keyCommandIndex = cmdIdx;
             field.commandIndex = cmdIdx;
             notifyChanged(it->second, k);
         }

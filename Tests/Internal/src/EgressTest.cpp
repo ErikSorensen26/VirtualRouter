@@ -23,14 +23,10 @@
 #include "hardware/HardwareManager.h"
 #include "hardware/PacketSlot.hpp"
 #include "qos/egress/TxDistributor.h"
-#include "cli/session/Configs.h"
-#include <registry/components/global/GlobalRegistry.h>
+#include <registry/config/global/GlobalRegistry.h>
 
 namespace {
 
-// Change kTestIface to run on a different interface.
-// "dummy0" measures pure software TX throughput (NIC drops frames instantly).
-// "lo"     measures TX + loopback RX processing (slower).
 static constexpr const char* kTestIface   = "test0";
 static constexpr int         kDurationSec = 10;
 static constexpr uint32_t    kFrameSize   = 512;

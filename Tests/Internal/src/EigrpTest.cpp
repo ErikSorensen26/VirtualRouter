@@ -21,9 +21,7 @@
 #include <security/keys/KeyChain.h>
 #include <security/keys/KeyChainManager.h>
 #include <registry/FieldAccessor.hpp>
-#include <registry/components/global/GlobalRegistry.h>
-
-using namespace routing::eigrp;
+#include <registry/config/global/GlobalRegistry.h>
 
 // Test fixture for global EIGRP tests
 class Internal_EigrpTest : public ::testing::Test 
@@ -31,11 +29,11 @@ class Internal_EigrpTest : public ::testing::Test
 protected:
     uint16_t asNumber = 1;
     types::AddressFamily addressFamily = types::AddressFamily::IPv4;
-    Eigrp* eigrpInstance;
+    routing::eigrp::Eigrp* eigrpInstance;
     cli::MockFileSystem fs;
     interface::MockInterface* mockInterface;
-    // We use the real EigrpInterface (constructed using our MockInterface)
-    EigrpInterface* eigrpInterface;
+    // We use the real routing::eigrp::EigrpInterface (constructed using our MockInterface)
+    routing::eigrp::EigrpInterface* eigrpInterface;
     std::condition_variable cv;
     std::mutex cvMutex;
     bool packetEnqueued = false;
@@ -50,7 +48,7 @@ protected:
     types::IPv4Address ipIntv4Net = 0xC0A80100;
     types::IPv6Address ipIntv6 = (static_cast<__uint128_t>(0xC0A8000000000000) << 64) | 0x0000000000000101;
 
-    // Setup creates an Eigrp instance and one interface for testing.
+    // Setup creates an routing::eigrp::Eigrp instance and one interface for testing.
     void SetUp() override 
     {
         utils::RCU::registerThread();
@@ -79,7 +77,7 @@ protected:
         setIPv6(ipIntv6, 64);
         // Assume interfaceList is a global map keyed by InterfaceType and interface id.
         vrf->getInterfaceManager().add(mockInterface, mKey);
-        // Create the real EigrpInterface using the mock interface.
+        // Create the real routing::eigrp::EigrpInterface using the mock interface.
         EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(::testing::AtLeast(1));
 
         addNetwork(types::IPv4Prefix{ipIntv4Net.addr, 24});
@@ -103,9 +101,9 @@ protected:
     }
 
     // Helper function: returns the topology table.
-    TopologyTable& getTopologyTable(Eigrp* i = nullptr) { return i ? i->getTopology().dual.topologyTable : eigrpInstance->getTopology().dual.topologyTable; }
+    routing::eigrp::TopologyTable& getTopologyTable(routing::eigrp::Eigrp* i = nullptr) { return i ? i->getTopology().dual.topologyTable : eigrpInstance->getTopology().dual.topologyTable; }
     // Helper: returns the current interface list.
-    std::unordered_map<interface::InterfaceKey, EigrpInterface>& getInterfaceList() { return eigrpInstance->getIfaceMgr().eigrpInterfaceList; }
+    std::unordered_map<interface::InterfaceKey, routing::eigrp::EigrpInterface>& getInterfaceList() { return eigrpInstance->getIfaceMgr().eigrpInterfaceList; }
     // Helper: set IPv4 address on an interface.
     void setIPv4(const uint32_t ip, uint8_t mask, interface::MockInterface* iface = nullptr) 
     {
@@ -146,19 +144,19 @@ protected:
     }
     
     // Helper: clear network configuration in the EIGRP instance.
-    void clearNetworks(Eigrp* instance = nullptr)
+    void clearNetworks(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->configs.get<config::Eigrp::AF_INTERFACE>().clear();
     }
     
-    // Helper: add a neighbor via the real EigrpInterface.
-    void addNeighbor(const types::IPAddress& ip, Neighbor::Version v = Neighbor::Version::LEGACY, EigrpInterface* intf = nullptr) 
+    // Helper: add a neighbor via the real routing::eigrp::EigrpInterface.
+    void addNeighbor(const types::IPAddress& ip, routing::eigrp::Neighbor::Version v = routing::eigrp::Neighbor::Version::LEGACY, routing::eigrp::EigrpInterface* intf = nullptr) 
     {
         types::Mac neighborMac = 0x112233445566;
         if (intf)
         {
-            intf->ntable.createNeighbor(ip, v)->setState(Neighbor::State::UP);
+            intf->ntable.createNeighbor(ip, v)->setState(routing::eigrp::Neighbor::State::UP);
             if (intf->process.addressFamily == types::AddressFamily::IPv4)
                 intf->currentInterface->arp.addArpEntry(ip.v4(), neighborMac);
             else
@@ -166,18 +164,18 @@ protected:
         }
         else
         {
-            eigrpInterface->ntable.createNeighbor(ip, v)->setState(Neighbor::State::UP);
+            eigrpInterface->ntable.createNeighbor(ip, v)->setState(routing::eigrp::Neighbor::State::UP);
             eigrpInterface->currentInterface->arp.addArpEntry(ip.v4(), neighborMac);
         }
     }
 
-    // Helper: add a unicast neighbor via the real EigrpInterface.
-    void addUnicastNeighbor(const types::IPAddress& ip, Neighbor::Version v = Neighbor::Version::LEGACY, EigrpInterface* intf = nullptr) 
+    // Helper: add a unicast neighbor via the real routing::eigrp::EigrpInterface.
+    void addUnicastNeighbor(const types::IPAddress& ip, routing::eigrp::Neighbor::Version v = routing::eigrp::Neighbor::Version::LEGACY, routing::eigrp::EigrpInterface* intf = nullptr) 
     {
         types::Mac neighborMac = 0x112233445566;
         if (intf)
         {
-            intf->ntable.createNeighbor(ip, v, true)->setState(Neighbor::State::UP);
+            intf->ntable.createNeighbor(ip, v, true)->setState(routing::eigrp::Neighbor::State::UP);
             if (intf->process.addressFamily == types::AddressFamily::IPv4)
                 intf->currentInterface->arp.addArpEntry(ip.v4(), neighborMac);
             else
@@ -185,24 +183,24 @@ protected:
         }
         else
         {
-            eigrpInterface->ntable.createNeighbor(ip, v, true)->setState(Neighbor::State::UP);
+            eigrpInterface->ntable.createNeighbor(ip, v, true)->setState(routing::eigrp::Neighbor::State::UP);
             eigrpInterface->currentInterface->arp.addArpEntry(ip.v4(), neighborMac);
         }
     }
 
     // Helper: retrieve a neighbor from an interface.
-    Neighbor* getNeighbor(const types::IPAddress& ip, EigrpInterface* intf = nullptr)
+    routing::eigrp::Neighbor* getNeighbor(const types::IPAddress& ip, routing::eigrp::EigrpInterface* intf = nullptr)
     {
         return (intf ? intf->ntable.lookup(ip) : eigrpInterface->ntable.lookup(ip));
     }
 
-    bool processConditionalReceive(uint32_t seq, Neighbor& nbr, EigrpInterface* intf = nullptr)
+    bool processConditionalReceive(uint32_t seq, routing::eigrp::Neighbor& nbr, routing::eigrp::EigrpInterface* intf = nullptr)
     {
         auto* i = intf ? intf : eigrpInterface;
         return i->rtp.processConditionalReceive(seq, nbr);
     }
 
-    bool getPendingPeerTermination(EigrpInterface* intf = nullptr)
+    bool getPendingPeerTermination(routing::eigrp::EigrpInterface* intf = nullptr)
     {
         auto* i = intf ? intf : eigrpInterface;
         return i->rtp.pendingPeerTermination.load(std::memory_order_relaxed);
@@ -223,10 +221,10 @@ protected:
         cv.wait(lock, [this] { return packetEnqueued; });
     }
 
-    ReceivedRoute getRoute(interface::InterfaceKey iface)
+    routing::eigrp::ReceivedRoute getRoute(interface::InterfaceKey iface)
     {
         uint8_t nh[4] = {0};
-        ReceivedRoute r;
+        routing::eigrp::ReceivedRoute r;
         r.feasibleDistance = 1441792;
         r.reportedDistance = 720896;
         r.nextHop = { nh, types::AddressFamily::IPv4 };
@@ -236,7 +234,7 @@ protected:
         r.mtu = 1500;
         r.reliability = 255;
         r.load = 1;
-        r.routeType = RouteType::INTERNAL;
+        r.routeType = routing::eigrp::RouteType::INTERNAL;
         r.originInterface = iface;
         r.tag = 0;
         return r;
@@ -261,9 +259,9 @@ protected:
         return eigrp;
     }
 
-    void createPacket(processing::PacketBuilder& eigrp, EigrpInterface* interface = nullptr)
+    void createPacket(processing::PacketBuilder& eigrp, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         iface->rtp.createPacket(eigrp);
     }
 
@@ -273,149 +271,149 @@ protected:
         hdr.setTrail(eigrp->buffer + packet::EigrpHeader::fixedSize, eigrp->length - packet::EigrpHeader::fixedSize);
     }
 
-    std::optional<packet::EigrpHeader> createHello(processing::PacketBuilder& builder, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createHello(processing::PacketBuilder& builder, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createHello(builder);
     }
 
-    std::optional<packet::EigrpHeader> createUnicastHello(processing::PacketBuilder& builder, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createUnicastHello(processing::PacketBuilder& builder, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createUnicastHello(builder);
     }
-    std::optional<packet::EigrpHeader> createConditionalHello(processing::PacketBuilder& builder, ReliableTransport::PktInfo& info, const std::vector<types::IPAddress>& neighbors, uint32_t seq, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createConditionalHello(processing::PacketBuilder& builder, routing::eigrp::ReliableTransport::PktInfo& info, const std::vector<types::IPAddress>& neighbors, uint32_t seq, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createConditionalHello(builder, info, neighbors, seq);
     }
 
-    std::optional<packet::EigrpHeader> createAck(processing::PacketBuilder& builder, uint32_t seq, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createAck(processing::PacketBuilder& builder, uint32_t seq, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createAck(builder, seq);
     }
 
-    std::optional<packet::EigrpHeader> createNullUpdate(processing::PacketBuilder& builder, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createNullUpdate(processing::PacketBuilder& builder, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createNullUpdate(builder);
     }
 
-    std::optional<packet::EigrpHeader> createUpdate(processing::PacketBuilder& builder, ReliableTransport::PktInfo& info, Neighbor* neighbor, const std::vector<const RouteInfo*>& routes, EigrpInterface* interface =  nullptr)
+    std::optional<packet::EigrpHeader> createUpdate(processing::PacketBuilder& builder, routing::eigrp::ReliableTransport::PktInfo& info, routing::eigrp::Neighbor* neighbor, const std::vector<const routing::eigrp::RouteInfo*>& routes, routing::eigrp::EigrpInterface* interface =  nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createUpdate(builder, info, neighbor, routes);
     }
 
-    std::optional<packet::EigrpHeader> createQuery(processing::PacketBuilder& builder, ReliableTransport::PktInfo& info, const std::vector<ActiveRoute*>& queries, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createQuery(processing::PacketBuilder& builder, routing::eigrp::ReliableTransport::PktInfo& info, const std::vector<routing::eigrp::ActiveRoute*>& queries, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createQuery(builder, info, queries);
     }
 
-    std::optional<packet::EigrpHeader> createUnicastQuery(processing::PacketBuilder& builder, ReliableTransport::PktInfo& info, Neighbor& neighbor, const std::vector<OutgoingQuery*>& queries, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createUnicastQuery(processing::PacketBuilder& builder, routing::eigrp::ReliableTransport::PktInfo& info, routing::eigrp::Neighbor& neighbor, const std::vector<routing::eigrp::OutgoingQuery*>& queries, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createUnicastQuery(builder, info, neighbor, queries);
     }
 
-    std::optional<packet::EigrpHeader> createReply(processing::PacketBuilder& builder, ReliableTransport::PktInfo& info, Neighbor& neighbor, const std::vector<const RouteInfo*>& replies, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createReply(processing::PacketBuilder& builder, routing::eigrp::ReliableTransport::PktInfo& info, routing::eigrp::Neighbor& neighbor, const std::vector<const routing::eigrp::RouteInfo*>& replies, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createReply(builder, info, neighbor, replies);
     }
 
-    std::optional<packet::EigrpHeader> createSIAQuery(processing::PacketBuilder& builder, ReliableTransport::PktInfo& info, const std::vector<OutgoingQuery*>& queries, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createSIAQuery(processing::PacketBuilder& builder, routing::eigrp::ReliableTransport::PktInfo& info, const std::vector<routing::eigrp::OutgoingQuery*>& queries, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createSIAQuery(builder, info, queries);
     }
 
-    std::optional<packet::EigrpHeader> createSIAReply(processing::PacketBuilder& builder, EigrpInterface* interface = nullptr)
+    std::optional<packet::EigrpHeader> createSIAReply(processing::PacketBuilder& builder, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createSIAReply(builder);
     }
 
-    void processHello(packet::EigrpHeader& header, Neighbor& neighbor, EigrpInterface* interface = nullptr)
+    void processHello(packet::EigrpHeader& header, routing::eigrp::Neighbor& neighbor, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         std::vector<packet::TLV16Option> opts;
-        ReliableTransport::RTPInfo r(header, neighbor.ipAddress);
+        routing::eigrp::ReliableTransport::RTPInfo r(header, neighbor.ipAddress);
         // Mirrors handleIncoming: a malformed TLV stream means drop, not process
         ASSERT_TRUE(parseEigrpOptions(header.buffer + packet::EigrpHeader::fixedSize, header.size() - packet::EigrpHeader::fixedSize, r.opts));
         iface->rtp.processHello(r, false);
     }
 
-    void processAck(Neighbor& neighbor, const uint32_t seq, EigrpInterface* interface = nullptr)
+    void processAck(routing::eigrp::Neighbor& neighbor, const uint32_t seq, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.processAck(neighbor, seq);
     }
 
-    void setSeq(uint32_t seq, EigrpInterface* interface = nullptr)
+    void setSeq(uint32_t seq, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         iface->rtp.nextSeq = seq;
     }
 
-    bool recalculateSuccessors(TopologyEntry* entry, Eigrp* i = nullptr)
+    bool recalculateSuccessors(routing::eigrp::TopologyEntry* entry, routing::eigrp::Eigrp* i = nullptr)
     {
         return getDual(i).recalculateSuccessors(entry);
     }
 
-    void checkInit(Neighbor& neighbor, EigrpInterface* intf = nullptr)
+    void checkInit(routing::eigrp::Neighbor& neighbor, routing::eigrp::EigrpInterface* intf = nullptr)
     {
         (intf ? intf : eigrpInterface)->rtp.checkInit(neighbor);
     }
 
-    void setReliablePacketInFlight(uint32_t seq, EigrpInterface* intf = nullptr)
+    void setReliablePacketInFlight(uint32_t seq, routing::eigrp::EigrpInterface* intf = nullptr)
     {
         (intf ? intf : eigrpInterface)->rtp.reliablePackets[seq] = {};
     }
 
-    void clearReliablePacket(uint32_t seq, EigrpInterface* intf = nullptr)
+    void clearReliablePacket(uint32_t seq, routing::eigrp::EigrpInterface* intf = nullptr)
     {
         (intf ? intf : eigrpInterface)->rtp.reliablePackets.erase(seq);
     }
 
-    void transmitReliable(processing::PacketBuilder& pkt, Neighbor* neighbor, packet::EigrpHeader& header, EigrpInterface* interface = nullptr)
+    void transmitReliable(processing::PacketBuilder& pkt, routing::eigrp::Neighbor* neighbor, packet::EigrpHeader& header, routing::eigrp::EigrpInterface* interface = nullptr)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         iface->rtp.transmitReliable(pkt, neighbor, header);
     }
 
-    void decrementNextSeq(EigrpInterface* interface)
+    void decrementNextSeq(routing::eigrp::EigrpInterface* interface)
     {
-        EigrpInterface* iface = interface ? interface : eigrpInterface;
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         iface->rtp.nextSeq.fetch_sub(1, std::memory_order_acq_rel);
     }
 
-    std::unordered_map<types::IPPrefix, ActiveRoute>& getActiveRoutes(Eigrp* i = nullptr) { return getDual(i).activeRoutes; }
+    std::unordered_map<types::IPPrefix, routing::eigrp::ActiveRoute>& getActiveRoutes(routing::eigrp::Eigrp* i = nullptr) { return getDual(i).activeRoutes; }
 
-    DualEngine& getDual(Eigrp* i = nullptr) { return i ? i->getTopology().dual : eigrpInstance->getTopology().dual; }
+    routing::eigrp::DualEngine& getDual(routing::eigrp::Eigrp* i = nullptr) { return i ? i->getTopology().dual : eigrpInstance->getTopology().dual; }
 
-    bool getHelloTimerActive(EigrpInterface* eigrpInt = nullptr) { if (eigrpInt) return eigrpInt->tmgr.helloTimerId.load() != 0; else return eigrpInterface->tmgr.helloTimerId.load() != 0;}
-    uint32_t getRouterID(Eigrp* eigrp = nullptr) { if (eigrp) return eigrp->routerID(); else return eigrpInstance->routerID(); }
+    bool getHelloTimerActive(routing::eigrp::EigrpInterface* eigrpInt = nullptr) { if (eigrpInt) return eigrpInt->tmgr.helloTimerId.load() != 0; else return eigrpInterface->tmgr.helloTimerId.load() != 0;}
+    uint32_t getRouterID(routing::eigrp::Eigrp* eigrp = nullptr) { if (eigrp) return eigrp->routerID(); else return eigrpInstance->routerID(); }
 
     // refreshInterfaceList() no longer exists: interface membership is now
     // maintained incrementally by per-event subscriptions (IF_READY/IF_DOWN/
     // IPv4/IPv6 ready-del) that post synchronously via postAndWait, rather than
     // by a bulk reconciliation sweep. Draining the process queue is the closest
     // equivalent "settle any pending interface churn" operation available.
-    void refreshInterfaceList(Eigrp* instance = nullptr)
+    void refreshInterfaceList(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->waitIdle();
     }
 
-    // Helper: wraps Eigrp::getIfaceMgr().createInterface() for TEST_F bodies.
+    // Helper: wraps routing::eigrp::Eigrp::getIfaceMgr().createInterface() for TEST_F bodies.
     // createInterface() now requires an AF_INTERFACE registry slot to bind to
-    // (see InterfaceManager::createInterface in the product); emplace one first.
-    EigrpInterface* createInterface(interface::Interface* iface, Eigrp* instance = nullptr)
+    // (see routing::eigrp::InterfaceManager::createInterface in the product); emplace one first.
+    routing::eigrp::EigrpInterface* createInterface(interface::Interface* iface, routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->routingInstance->getInterfaceManager().add(iface, iface->configs.key);
         auto* cfg = e->configs.get<config::Eigrp::AF_INTERFACE>().emplaceBack(iface->configs.key);
         if (!cfg) return nullptr;
@@ -423,17 +421,17 @@ protected:
         return e->getIfaceMgr().getInterface(iface->configs.key);
     }
 
-    // Helper: wraps Eigrp::getIfaceMgr().deactivateAll() for TEST_F bodies.
-    void deactivateAllInterfaces(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::getIfaceMgr().deactivateAll() for TEST_F bodies.
+    void deactivateAllInterfaces(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->getIfaceMgr().deactivateAll();
     }
 
     // Helper: adds networks to eigrp
-    void addNetwork(const types::IPv4Prefix& net, Eigrp* instance = nullptr)
+    void addNetwork(const types::IPv4Prefix& net, routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         for (auto& [key, iface] : e->routingInstance->getInterfaceManager().snapshot())
         {
             if (!iface) continue;
@@ -445,152 +443,152 @@ protected:
         e->waitIdle();
     }
 
-    // Helper: wraps Eigrp::enableStub() for TEST_F bodies.
-    void enableStub(bool isStub, bool advertiseConnected = true, bool advertiseStatic = true, bool advertiseSummary = true, bool advertiseRedistributed = true, Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::enableStub() for TEST_F bodies.
+    void enableStub(bool isStub, bool advertiseConnected = true, bool advertiseStatic = true, bool advertiseSummary = true, bool advertiseRedistributed = true, routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->enableStub(isStub, advertiseConnected, advertiseStatic, advertiseSummary, advertiseRedistributed);
     }
 
-    // Helper: wraps Eigrp::broadcastRouteChanges() for TEST_F bodies.
-    void broadcastRouteChanges(const std::vector<const RouteInfo*>& changedRoutes, Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::broadcastRouteChanges() for TEST_F bodies.
+    void broadcastRouteChanges(const std::vector<const routing::eigrp::RouteInfo*>& changedRoutes, routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->broadcastRouteChanges(changedRoutes);
     }
 
-    // Helper: wraps Eigrp::start() for TEST_F bodies.
-    void start(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::start() for TEST_F bodies.
+    void start(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->start();
     }
 
-    // Helper: wraps Eigrp::shutdown() for TEST_F bodies.
-    void shutdownInstance(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::shutdown() for TEST_F bodies.
+    void shutdownInstance(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->shutdown();
     }
 
-    // Helper: wraps Eigrp::calculateRID() for TEST_F bodies.
-    bool calculateRID(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::calculateRID() for TEST_F bodies.
+    bool calculateRID(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         std::lock_guard lock(e->scheduler.getLock());
         return e->calculateRID();
     }
 
-    // Helper: wraps Eigrp::routeManager.synchronizeRoutes() for TEST_F bodies.
-    void synchronizeRoutes(const std::vector<TopologyEntry*>& entries, Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::routeManager.synchronizeRoutes() for TEST_F bodies.
+    void synchronizeRoutes(const std::vector<routing::eigrp::TopologyEntry*>& entries, routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->routeManager.synchronizeRoutes(entries);
     }
 
-    // Helper: wraps Eigrp::getAggregator() for TEST_F bodies.
-    GlobalAggregator& getGlobalAggregator(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::getAggregator() for TEST_F bodies.
+    routing::eigrp::GlobalAggregator& getGlobalAggregator(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         return e->getAggregator();
     }
 
-    // Helper: wraps Eigrp::allNeighbors for TEST_F bodies.
-    std::unordered_map<types::IPAddress, Neighbor*>& getAllNeighbors(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::allNeighbors for TEST_F bodies.
+    std::unordered_map<types::IPAddress, routing::eigrp::Neighbor*>& getAllNeighbors(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         return e->allNeighbors;
     }
 
-    // Helper: wraps Eigrp::getConfigs() for TEST_F bodies.
-    const config::EigrpRegistry& getConfigs(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::getConfigs() for TEST_F bodies.
+    const config::EigrpRegistry& getConfigs(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         return e->getConfigs();
     }
 
-    // Helper: wraps Eigrp::getScheduler() for TEST_F bodies.
-    core::ProcessQueue& getScheduler(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::getScheduler() for TEST_F bodies.
+    core::ProcessQueue& getScheduler(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         return e->getScheduler();
     }
 
-    // Helper: wraps Eigrp::waitIdle() for TEST_F bodies.
-    void waitIdle(Eigrp* instance = nullptr)
+    // Helper: wraps routing::eigrp::Eigrp::waitIdle() for TEST_F bodies.
+    void waitIdle(routing::eigrp::Eigrp* instance = nullptr)
     {
-        Eigrp* e = instance ? instance : eigrpInstance;
+        routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->waitIdle();
     }
 
-    // Helper: wraps EigrpInterface::rtp for TEST_F bodies.
-    ReliableTransport& getRtp(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::rtp for TEST_F bodies.
+    routing::eigrp::ReliableTransport& getRtp(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->rtp;
     }
 
-    // Helper: wraps EigrpInterface::tmgr for TEST_F bodies.
-    InterfaceTimers& getTimers(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::tmgr for TEST_F bodies.
+    routing::eigrp::InterfaceTimers& getTimers(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->tmgr;
     }
 
-    // Helper: wraps EigrpInterface::metrics for TEST_F bodies.
-    InterfaceMetrics& getMetrics(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::metrics for TEST_F bodies.
+    routing::eigrp::InterfaceMetrics& getMetrics(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->metrics;
     }
 
-    // Helper: wraps EigrpInterface::topology for TEST_F bodies.
-    TopologyController& getTopController(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::topology for TEST_F bodies.
+    routing::eigrp::TopologyController& getTopController(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->topology;
     }
 
-    // Helper: wraps EigrpInterface::ntable for TEST_F bodies.
-    NeighborTable& getNTable(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::ntable for TEST_F bodies.
+    routing::eigrp::NeighborTable& getNTable(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->ntable;
     }
 
-    // Helper: wraps EigrpInterface::aggregator for TEST_F bodies.
-    RouteAggregator& getIfaceAggregator(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::aggregator for TEST_F bodies.
+    routing::eigrp::RouteAggregator& getIfaceAggregator(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->aggregator;
     }
 
-    // Helper: wraps EigrpInterface::currentInterface for TEST_F bodies.
-    interface::Interface* getIfaceObj(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::currentInterface for TEST_F bodies.
+    interface::Interface* getIfaceObj(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->currentInterface;
     }
 
-    // Helper: wraps EigrpInterface::setPassive() for TEST_F bodies.
-    void syncPassive(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::setPassive() for TEST_F bodies.
+    void syncPassive(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         i->enqueueSetPassive(i->configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load());
         i->process.waitIdle();
     }
 
-    // Helper: wraps EigrpInterface::configs for TEST_F bodies.
-    config::EigrpInterfaceRegistry& getIfaceConfigs(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::configs for TEST_F bodies.
+    config::EigrpInterfaceRegistry& getIfaceConfigs(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->configs;
     }
 
-    // Helper: wraps EigrpInterface::interfaceKey for TEST_F bodies.
-    interface::InterfaceKey getIfaceKey(EigrpInterface* intf = nullptr)
+    // Helper: wraps routing::eigrp::EigrpInterface::interfaceKey for TEST_F bodies.
+    interface::InterfaceKey getIfaceKey(routing::eigrp::EigrpInterface* intf = nullptr)
     {
-        EigrpInterface* i = intf ? intf : eigrpInterface;
+        routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
         return i->interfaceKey;
     }
 };
@@ -601,7 +599,7 @@ protected:
 TEST_F(Internal_EigrpTest, AuthTLV_MD5_Correct) 
 {
     // Verify that MD5 authentication TLV is built correctly.
-    // (Neighbor IP: 192.168.1.2, key "secretkey")
+    // (routing::eigrp::Neighbor IP: 192.168.1.2, key "secretkey")
     types::IPAddress neighborIp = uint32_t{0xC0A80102};
     addNeighbor(neighborIp);
     auto optNeighbor = getNeighbor(neighborIp);
@@ -699,7 +697,7 @@ TEST_F(Internal_EigrpTest, Neighbor_Down_To_PENDING)
 
     auto nbr = getNeighbor(n);
     ASSERT_TRUE(nbr);
-    EXPECT_EQ(nbr->getState(), Neighbor::State::PENDING);
+    EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::PENDING);
 }
 
 // Test: Neighbor_TWOWAY_To_LOADING
@@ -718,10 +716,10 @@ TEST_F(Internal_EigrpTest, Neighbor_TWOWAY_To_LOADING)
     createInterface(extraIface);
 
     types::IPAddress n = uint32_t{0x0A000003};
-    addNeighbor(n, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(n, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
 
     auto nbr = getNeighbor(n);
-    nbr->setState(Neighbor::State::PENDING);
+    nbr->setState(routing::eigrp::Neighbor::State::PENDING);
 
     // seq 5 represents our outgoing null (INIT) update, awaiting the peer's ACK.
     packet::EigrpHeader testHdr;
@@ -753,7 +751,7 @@ TEST_F(Internal_EigrpTest, Neighbor_TWOWAY_To_LOADING)
     auto hdr = createAck(ack, 5);
     getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
 
-    EXPECT_EQ(nbr->getState(), Neighbor::State::UP);
+    EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
     EXPECT_TRUE(fullUpdateFound);
     shutdownInstance();
 
@@ -765,30 +763,30 @@ TEST_F(Internal_EigrpTest, Neighbor_TWOWAY_To_LOADING)
 TEST_F(Internal_EigrpTest, Neighbor_LOADING_To_ESTABLISHED)
 {
     types::IPAddress n = uint32_t{0x0A000004};
-    addNeighbor(n, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(n, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
 
     auto nbr = getNeighbor(n);
 
     processing::PacketBuilder update(mockInterface);
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.bandwidthMetric = 1000000;
     info.delay = 100000;
     info.mtu = 1500;
-    info.version = TLVType::LEGACY_V4;
+    info.version = routing::eigrp::TLVType::LEGACY_V4;
     auto hdr = createUpdate(update, info, nbr, {});
 
     getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
-    EXPECT_EQ(nbr->getState(), Neighbor::State::UP);
+    EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
 }
 
 // Test: Duplicate_Hello_Ignored
 TEST_F(Internal_EigrpTest, Duplicate_Hello_Ignored)
 {
     types::IPAddress n = uint32_t{0x0A000005};
-    addNeighbor(n, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(n, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
 
     auto nbr = getNeighbor(n);
-    nbr->setState(Neighbor::State::PENDING);
+    nbr->setState(routing::eigrp::Neighbor::State::PENDING);
 
     processing::PacketBuilder hello(mockInterface);
     auto hdr = createUnicastHello(hello);
@@ -797,7 +795,7 @@ TEST_F(Internal_EigrpTest, Duplicate_Hello_Ignored)
     getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
     getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
 
-    EXPECT_EQ(nbr->getState(), Neighbor::State::PENDING);
+    EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::PENDING);
 }
 
 // Test: HoldTimerExpires_RemovesNeighbor
@@ -824,11 +822,11 @@ TEST_F(Internal_EigrpTest, OutOfOrderUpdateIgnored)
     nbr->lastSeqRecv = 10;
 
     processing::PacketBuilder upd(mockInterface);
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.bandwidthMetric = 1000000;
     info.delay = 100000;
     info.mtu = 1500;
-    info.version = TLVType::LEGACY_V4;
+    info.version = routing::eigrp::TLVType::LEGACY_V4;
     auto hdr = createUpdate(upd, info, nbr, {});
     ASSERT_TRUE(hdr.has_value());
     hdr->setSequence(9);
@@ -848,11 +846,11 @@ TEST_F(Internal_EigrpTest, DuplicateUpdateIgnored)
     nbr->lastSeqRecv = 10;
 
     processing::PacketBuilder upd(mockInterface);
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.bandwidthMetric = 1000000;
     info.delay = 100000;
     info.mtu = 1500;
-    info.version = TLVType::LEGACY_V4;
+    info.version = routing::eigrp::TLVType::LEGACY_V4;
     auto hdr = createUpdate(upd, info, nbr, {});
     ASSERT_TRUE(hdr.has_value());
     hdr->setSequence(11);
@@ -864,7 +862,7 @@ TEST_F(Internal_EigrpTest, DuplicateUpdateIgnored)
 }
 
 #pragma endregion
-#pragma region ReliablePacket
+#pragma region routing::eigrp::ReliablePacket
 
 // Test: Retransmission_Timer_Expires_Resend
 TEST_F(Internal_EigrpTest, Retransmission_Timer_Expires_Resend) 
@@ -875,7 +873,7 @@ TEST_F(Internal_EigrpTest, Retransmission_Timer_Expires_Resend)
     chain->addKey(k);
 
     types::IPAddress neighborIp = uint32_t{0xC0A80114};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     uint32_t seqNum = 500;
     packet::EigrpHeader hdr;
@@ -897,7 +895,7 @@ TEST_F(Internal_EigrpTest, ACK_Processing_Cancels_Packet)
 {
     // Verify that a valid ACK cancels the retransmission timer.
     types::IPAddress neighborIp = uint32_t{0xC0A80116};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     uint32_t seqNum = 502;
     packet::EigrpHeader hdr;
@@ -912,7 +910,7 @@ TEST_F(Internal_EigrpTest, Duplicate_ACK_Does_Not_Alter_RTT)
 {
     // Process the same ACK twice and verify that RTT does not change.
     types::IPAddress neighborIp = uint32_t{0xC0A80117};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     uint32_t seqNum = 503;
     packet::EigrpHeader hdr;
@@ -929,7 +927,7 @@ TEST_F(Internal_EigrpTest, Max_Retransmissions_Triggers_Neighbor_Down)
 {
     // Set the retransmission count to the maximum and simulate a timeout.
     types::IPAddress neighborIp = uint32_t{0xC0A80118};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     uint32_t seqNum = 504;
     packet::EigrpHeader hdr;
@@ -946,7 +944,7 @@ TEST_F(Internal_EigrpTest, Exponential_Backoff_Applied)
 {
     // Verify that the RTO doubles after a retransmission.
     types::IPAddress neighborIp = uint32_t{0xC0A80119};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     uint32_t seqNum = 505;
     packet::EigrpHeader hdr;
@@ -967,15 +965,15 @@ TEST_F(Internal_EigrpTest, Missing_Update_Packet_Buffering)
 {
     // Simulate receiving an update packet with a sequence gap and verify buffering.
     types::IPAddress neighborIp = uint32_t{0xC0A8011A};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     neighbor->lastSeqRecv.store(10);
     
     processing::PacketBuilder update(mockInterface);
     createPacket(update);
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.mtu = 1500;
-    info.version = TLVType::LEGACY_V4;
+    info.version = routing::eigrp::TLVType::LEGACY_V4;
     auto eigrp = createUpdate(update, info, neighbor, {});
     ASSERT_TRUE(eigrp.has_value());
     eigrp->setSequence(12);
@@ -987,7 +985,7 @@ TEST_F(Internal_EigrpTest, Missing_Update_Packet_Buffering)
 TEST_F(Internal_EigrpTest, ACK_Before_Retransmission_CancelsTimer)
 {
     types::IPAddress neighborIp = uint32_t{0xC0A8011B};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
 
     uint32_t seqNum = 506;
@@ -1012,7 +1010,7 @@ TEST_F(Internal_EigrpTest, ACK_Before_Retransmission_CancelsTimer)
 TEST_F(Internal_EigrpTest, Retransmission_Before_ACK_StillRetiredByAck)
 {
     types::IPAddress neighborIp = uint32_t{0xC0A8011C};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
 
     uint32_t seqNum = 507;
@@ -1051,10 +1049,10 @@ TEST_F(Internal_EigrpTest, ActiveRoute_SIA_When_Stub_Enabled)
     
     types::IPPrefix p = { uint32_t{0x0AF00000}, 16 };
 
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = p;
 
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual().processReceivedRoutes(rs, *nbr);
     processAck(*nbr, 1); // Reverse poisen acked
 
@@ -1084,10 +1082,10 @@ TEST_F(Internal_EigrpTest, ActiveRoute_Will_Send_Reply_If_No_Available_Neighbors
     
     types::IPPrefix p = { uint32_t{0x0AF00000}, 16 };
 
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = p;
 
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual().processReceivedRoutes(rs, *nbr);
     processAck(*nbr, 1); // Reverse poisen acked
 
@@ -1396,7 +1394,7 @@ TEST_F(Internal_EigrpTest, Authentication_TLV_Insertion_Correct)
 {
     // Verify that when authentication is enabled, the authentication TLV is inserted with a computed HMAC.
     types::IPAddress neighborIp = uint32_t{0xC0A8011E};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
 
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
     getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set("1");
@@ -1417,12 +1415,12 @@ TEST_F(Internal_EigrpTest, Authentication_TLV_Insertion_Correct)
 TEST_F(Internal_EigrpTest, External_Route_TLV_Format) 
 {
     // Verify that an external route TLV is constructed correctly.
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = {uint32_t{0xC0A80200}, 24};
-    route.routeType = RouteType::EXTERNAL;
-    RouteInfo routeInfo = {route};
+    route.routeType = routing::eigrp::RouteType::EXTERNAL;
+    routing::eigrp::RouteInfo routeInfo = {route};
     packet::TLV16BufferManager opts(testPacket, sizeof(testPacket));
-    size_t tlvValueSize = TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<config::Interface::DELAY>().load(), TLVBuilder::RouteType::LEGACY_EXTERNAL);
+    size_t tlvValueSize = routing::eigrp::TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<config::Interface::DELAY>().load(), routing::eigrp::TLVBuilder::RouteType::LEGACY_EXTERNAL);
     ASSERT_GT(tlvValueSize, 0);
 }
 
@@ -1430,13 +1428,13 @@ TEST_F(Internal_EigrpTest, External_Route_TLV_Format)
 TEST_F(Internal_EigrpTest, Internal_Route_TLV_Format) 
 {
     // Verify that an internal route TLV is constructed correctly.
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = {uint32_t{0xC0A80300}, 24};
-    route.routeType = RouteType::INTERNAL;
-    route.routeType = RouteType::EXTERNAL;
-    RouteInfo routeInfo = {route};
+    route.routeType = routing::eigrp::RouteType::INTERNAL;
+    route.routeType = routing::eigrp::RouteType::EXTERNAL;
+    routing::eigrp::RouteInfo routeInfo = {route};
     packet::TLV16BufferManager opts(testPacket, sizeof(testPacket));
-    size_t tlvValueSize = TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<config::Interface::DELAY>().load(), TLVBuilder::RouteType::LEGACY_INTERNAL);
+    size_t tlvValueSize = routing::eigrp::TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<config::Interface::DELAY>().load(), routing::eigrp::TLVBuilder::RouteType::LEGACY_INTERNAL);
     ASSERT_GT(tlvValueSize, 0);
 }
 
@@ -1564,9 +1562,9 @@ TEST_F(Internal_EigrpTest, TopologyTable_Add_Or_Update_Route)
 {
     // Verify that adding or updating a route creates the appropriate topology entry.
     types::IPAddress neighborIp = uint32_t{0xC0A80121};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = { uint32_t{0xA0000000}, 16};
     r.bandwidth = 1000000;
     r.delay = 100000000;
@@ -1575,7 +1573,7 @@ TEST_F(Internal_EigrpTest, TopologyTable_Add_Or_Update_Route)
     types::IPAddress nextHop = uint32_t{0xC0A80101};
     r.nextHop = nextHop;
     r.hopCount = 1;
-    std::vector<ReceivedRoute> rs = {r};
+    std::vector<routing::eigrp::ReceivedRoute> rs = {r};
     getDual().processReceivedRoutes(rs, *neighbor);
     auto entries = getDual().topologyTable.entries();
     ASSERT_TRUE(entries.size() > 0);
@@ -1586,7 +1584,7 @@ TEST_F(Internal_EigrpTest, TopologyTable_Prune_Stale_Routes)
 {
     // Verify that stale routes are pruned.
     types::IPAddress neighborIp = uint32_t{0xC0A80121};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     auto r1 = getRoute(getIfaceKey());
     auto r2 = getRoute(getIfaceKey());
@@ -1594,7 +1592,7 @@ TEST_F(Internal_EigrpTest, TopologyTable_Prune_Stale_Routes)
     types::IPPrefix prefix2 = {uint32_t{0xA1000000}, 16};
     r1.prefix = prefix1;
     r2.prefix = prefix2;
-    std::vector<ReceivedRoute> rs = {r1, r2};
+    std::vector<routing::eigrp::ReceivedRoute> rs = {r1, r2};
     getDual().processReceivedRoutes(rs, *neighbor);
     vrf->getRib().wait<uint32_t>();
     getScheduler().waitIdle();
@@ -1610,13 +1608,13 @@ TEST_F(Internal_EigrpTest, TopologyTable_Prune_Stale_Routes)
 TEST_F(Internal_EigrpTest, TopologyTable_Update_Successors) 
 {
     // Verify that successors are recalculated correctly.
-    ReceivedRoute route1, route2;
+    routing::eigrp::ReceivedRoute route1, route2;
     types::IPAddress r1 = uint32_t{0xC0A80102};
     types::IPAddress r2 = uint32_t{0xC0A80103};
     route1.feasibleDistance = 100; route1.reportedDistance = 80; route1.nextHop = r1;
     route2.feasibleDistance = 150; route2.reportedDistance = 70; route2.nextHop = r2;
-    RouteInfo rInfo1(route1), rInfo2(route2);
-    TopologyEntry top;
+    routing::eigrp::RouteInfo rInfo1(route1), rInfo2(route2);
+    routing::eigrp::TopologyEntry top;
     top.routesBySource.try_emplace(r1, route1);
     top.routesBySource.try_emplace(r2, route2);
     recalculateSuccessors(&top);
@@ -1643,10 +1641,10 @@ TEST_F(Internal_EigrpTest, RoutingTable_Metric_Update_On_Best_Route_Change)
     route1.prefix = { network, 24 };
     route1.feasibleDistance = 100;
     route1.nextHop = uint32_t{0xC0A80102};
-    TopologyEntry top1;
+    routing::eigrp::TopologyEntry top1;
     top1.bestNeighbor = types::IPAddress{};
-    top1.routesBySource.emplace(types::IPAddress{}, RouteInfo{route1});
-    std::vector<TopologyEntry*> ts = { &top1 };
+    top1.routesBySource.emplace(types::IPAddress{}, routing::eigrp::RouteInfo{route1});
+    std::vector<routing::eigrp::TopologyEntry*> ts = { &top1 };
     getDual().updateSuccessors(ts);
     synchronizeRoutes({&top1});
     
@@ -1654,7 +1652,7 @@ TEST_F(Internal_EigrpTest, RoutingTable_Metric_Update_On_Best_Route_Change)
     route2.prefix = { network, 24 };
     route2.feasibleDistance = 50;
     route2.nextHop = uint32_t{0xC0A80103};
-    top1.routesBySource.emplace(uint32_t{0x0A000001}, RouteInfo{route2});
+    top1.routesBySource.emplace(uint32_t{0x0A000001}, routing::eigrp::RouteInfo{route2});
     getDual().updateSuccessors(ts);
     synchronizeRoutes(ts);
     vrf->getRib().wait<uint32_t>();
@@ -1669,12 +1667,12 @@ TEST_F(Internal_EigrpTest, RoutingTable_Metric_Update_On_Best_Route_Change)
 TEST_F(Internal_EigrpTest, WideMetrics_InternalRoute_ParsedCorrectly)
 {
     types::IPAddress neighborIp = uint32_t{0xC0A80250};
-    addNeighbor(neighborIp, Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
     auto nbr = getNeighbor(neighborIp);
 
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = { uint32_t{0x0A500000}, 16 };
-    r.routeType = RouteType::INTERNAL;
+    r.routeType = routing::eigrp::RouteType::INTERNAL;
     r.feasibleDistance = 0;
     r.reportedDistance = 0;
     r.bandwidth = 100000000;
@@ -1682,7 +1680,7 @@ TEST_F(Internal_EigrpTest, WideMetrics_InternalRoute_ParsedCorrectly)
     r.load = 5;
     r.reliability = 254;
 
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getMetrics().addRouteMetrics(rs);
 
     getDual().processReceivedRoutes(rs, *nbr);
@@ -1705,13 +1703,13 @@ TEST_F(Internal_EigrpTest, WideMetrics_InternalRoute_ParsedCorrectly)
 TEST_F(Internal_EigrpTest, WideMetrics_ExternalRoute_ParsedCorrectly)
 {
     types::IPAddress neighborIp = uint32_t{0xC0A80251};
-    addNeighbor(neighborIp, Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
     auto nbr = getNeighbor(neighborIp);
     ASSERT_TRUE(nbr);
 
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = { uint32_t{0x0A510000}, 16 };
-    r.routeType = RouteType::EXTERNAL;
+    r.routeType = routing::eigrp::RouteType::EXTERNAL;
     r.bandwidth = 50000000;
     r.delay = 3000000;
     r.load = 10;
@@ -1719,9 +1717,9 @@ TEST_F(Internal_EigrpTest, WideMetrics_ExternalRoute_ParsedCorrectly)
     r.tag = 12345;
     r.adminDistance = 170;
 
-    RouteInfo ri(r);
+    routing::eigrp::RouteInfo ri(r);
 
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getMetrics().addRouteMetrics(rs);
     getDual().processReceivedRoutes(rs, *nbr);
     vrf->getRib().wait<uint32_t>();
@@ -1745,25 +1743,25 @@ TEST_F(Internal_EigrpTest, WideMetrics_Successor_Selection)
     types::IPAddress n1 = uint32_t{0xC0A80270};
     types::IPAddress n2 = uint32_t{0xC0A80271};
 
-    addNeighbor(n1, Neighbor::Version::WIDE, eigrpInterface);
-    addNeighbor(n2, Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(n1, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(n2, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
 
     auto nbr1 = getNeighbor(n1);
     auto nbr2 = getNeighbor(n2);
 
-    ReceivedRoute r1 = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r1 = getRoute(getIfaceKey());
     r1.prefix = { uint32_t{0x0A70000}, 16 };
-    r1.routeType = RouteType::INTERNAL;
+    r1.routeType = routing::eigrp::RouteType::INTERNAL;
     r1.bandwidth = 100000000;
     r1.delay = 1000000;
     r1.nextHop = n1;
 
-    ReceivedRoute r2 = r1;
+    routing::eigrp::ReceivedRoute r2 = r1;
     r2.bandwidth = 20000000;
     r2.delay = 3000000;
     r2.nextHop = n2;
 
-    std::vector<ReceivedRoute> rs = { r1 };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r1 };
     getMetrics().addRouteMetrics(rs);
     getDual().processReceivedRoutes(rs, *nbr1);
     rs = { r2 };
@@ -1797,26 +1795,26 @@ TEST_F(Internal_EigrpTest, WideMetrics_FeasibleSuccessor_WithVariance)
     types::IPAddress n1 = uint32_t{0xC0A80280};
     types::IPAddress n2 = uint32_t{0xC0A80281};
 
-    addNeighbor(n1, Neighbor::Version::WIDE, eigrpInterface);
-    addNeighbor(n2, Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(n1, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(n2, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
 
     auto nbr1 = getNeighbor(n1);
     auto nbr2 = getNeighbor(n2);
 
-    ReceivedRoute p = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute p = getRoute(getIfaceKey());
     p.prefix = { uint32_t{0x0A800000}, 16 };
-    p.routeType = RouteType::INTERNAL;
+    p.routeType = routing::eigrp::RouteType::INTERNAL;
     p.bandwidth = 100000000;
     p.delay = 1000000;
     p.nextHop = n1;
 
     // Backup path with higher metric but within variance;
-    ReceivedRoute b = p;
+    routing::eigrp::ReceivedRoute b = p;
     b.bandwidth = 20000000;
     b.delay = 4000000;
     b.nextHop = n2;
 
-    std::vector<ReceivedRoute> rs = { p };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { p };
     getDual().processReceivedRoutes(rs, *nbr1);
     rs = { b };
     getDual().processReceivedRoutes(rs, *nbr2);
@@ -1834,15 +1832,15 @@ TEST_F(Internal_EigrpTest, TopologyTable_Handles_Neighbor_Down)
 {
     // Verify that when a neighbor goes down, its routes are removed from the topology.
     types::IPAddress neighborIp = uint32_t{0xC0A80121};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
-    addNeighbor(uint32_t{0xC0A80221}, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(uint32_t{0xC0A80221}, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     auto r = getRoute(getIfaceKey());
     r.prefix = { uint32_t{0x0A000000}, 16 };
     r.feasibleDistance = 100;
     r.reportedDistance = 80;
     r.nextHop = neighborIp;
-    std::vector<ReceivedRoute> rs = {r};
+    std::vector<routing::eigrp::ReceivedRoute> rs = {r};
     getDual().processReceivedRoutes(rs, *neighbor);
     vrf->getRib().wait<uint32_t>();
     getTopController().onNeighborDown(*neighbor);
@@ -1871,10 +1869,10 @@ TEST_F(Internal_EigrpTest, StubMode_Enabled_Allows_Only_Permitted_Routes)
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, true, false, false, false);
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = {uint32_t{0xC0A80200}, 24};
-    r.routeType = RouteType::EXTERNAL;
-    RouteInfo rInfo(r);
+    r.routeType = routing::eigrp::RouteType::EXTERNAL;
+    routing::eigrp::RouteInfo rInfo(r);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(0);
     broadcastRouteChanges({&rInfo});
@@ -1888,10 +1886,10 @@ TEST_F(Internal_EigrpTest, StubMode_Disabled_Advertises_All_Routes)
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(false, false, false, false, false);
-    ReceivedRoute internalRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute internalRoute = getRoute(getIfaceKey());
     internalRoute.prefix = { uint32_t{0xC0A80300}, 24 };
-    internalRoute.routeType = RouteType::INTERNAL;
-    RouteInfo rInfo(internalRoute);
+    internalRoute.routeType = routing::eigrp::RouteType::INTERNAL;
+    routing::eigrp::RouteInfo rInfo(internalRoute);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1);
     broadcastRouteChanges({&rInfo});
@@ -1905,10 +1903,10 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Connected_Only)
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, true, false, false, false);
-    ReceivedRoute internalRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute internalRoute = getRoute(getIfaceKey());
     internalRoute.prefix = { uint32_t{0xC0A80400}, 24 };
-    internalRoute.routeType = RouteType::STATIC;
-    RouteInfo rInfo(internalRoute);
+    internalRoute.routeType = routing::eigrp::RouteType::STATIC;
+    routing::eigrp::RouteInfo rInfo(internalRoute);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(0);
     broadcastRouteChanges({&rInfo});
@@ -1922,10 +1920,10 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Static_Only)
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, false, true, false, false);
-    ReceivedRoute staticRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute staticRoute = getRoute(getIfaceKey());
     staticRoute.prefix = { uint32_t{0xC0A80400}, 24 };
-    staticRoute.routeType = RouteType::STATIC;
-    RouteInfo rInfo(staticRoute);
+    staticRoute.routeType = routing::eigrp::RouteType::STATIC;
+    routing::eigrp::RouteInfo rInfo(staticRoute);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1);
     broadcastRouteChanges({&rInfo});
@@ -1939,10 +1937,10 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Summary_Only)
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, false, false, true, false);
-    ReceivedRoute summaryRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute summaryRoute = getRoute(getIfaceKey());
     summaryRoute.prefix = { uint32_t{0xC0A80500}, 24 };
-    summaryRoute.routeType = RouteType::SUMMARY;
-    RouteInfo rInfo(summaryRoute);
+    summaryRoute.routeType = routing::eigrp::RouteType::SUMMARY;
+    routing::eigrp::RouteInfo rInfo(summaryRoute);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1);
     broadcastRouteChanges({&rInfo});
@@ -1956,10 +1954,10 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Redistributed_Only)
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, false, false, false, true);
-    ReceivedRoute externalRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute externalRoute = getRoute(getIfaceKey());
     externalRoute.prefix = { uint32_t{0xC0A80600}, 24 };
-    externalRoute.routeType = RouteType::EXTERNAL;
-    RouteInfo rInfo(externalRoute);
+    externalRoute.routeType = routing::eigrp::RouteType::EXTERNAL;
+    routing::eigrp::RouteInfo rInfo(externalRoute);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1);
     broadcastRouteChanges({&rInfo});
@@ -1971,10 +1969,10 @@ TEST_F(Internal_EigrpTest, StubMode_Route_Filtering_Drops_NonPermitted_Routes)
     // Verify that routes not allowed in stub mode are not advertised.
     getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
     enableStub(true, true, false, false, false);
-    ReceivedRoute externalRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute externalRoute = getRoute(getIfaceKey());
     externalRoute.prefix = { uint32_t{0xC0A80600}, 24 };
-    externalRoute.routeType = RouteType::EXTERNAL;
-    RouteInfo rInfo(externalRoute);
+    externalRoute.routeType = routing::eigrp::RouteType::EXTERNAL;
+    routing::eigrp::RouteInfo rInfo(externalRoute);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(0);
     broadcastRouteChanges({&rInfo});
@@ -1987,10 +1985,10 @@ TEST_F(Internal_EigrpTest, StubMode_Route_Filtering_Drops_NonPermitted_Routes)
 TEST_F(Internal_EigrpTest, ActiveQuery_Clear_After_Neighbor_Response) 
 {
     // Verify that when a neighbor replies, the active query is cleared.
-    ReceivedRoute testRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute testRoute = getRoute(getIfaceKey());
     types::IPPrefix prefix = { uint32_t{0xC0A80500}, 24 };
     testRoute.prefix = prefix;
-    RouteInfo rInfo(testRoute);
+    routing::eigrp::RouteInfo rInfo(testRoute);
 
     types::IPAddress queryNeighborIp = uint32_t{0x0A010002};
     types::IPAddress neighborIp = uint32_t{0x0A010001};
@@ -2000,11 +1998,11 @@ TEST_F(Internal_EigrpTest, ActiveQuery_Clear_After_Neighbor_Response)
 
     testRoute.nextHop = queryNeighborIp;
 
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.bandwidthMetric = 1000000;
     info.delay = 100000;
     info.mtu = 1500;
-    info.version = TLVType::LEGACY_V4;
+    info.version = routing::eigrp::TLVType::LEGACY_V4;
 
     auto& top = getTopologyTable().ensure(prefix);
     getTopologyTable().addRouteUpdate(rInfo.routeInfo, neighbor, top);
@@ -2029,7 +2027,7 @@ TEST_F(Internal_EigrpTest, ActiveQuery_Clear_After_Neighbor_Response)
     testRoute.delay = std::numeric_limits<uint64_t>::max();
     testRoute.feasibleDistance = std::numeric_limits<uint64_t>::max();
     testRoute.reportedDistance = std::numeric_limits<uint64_t>::max();
-    std::vector<ReceivedRoute> rs = {testRoute};
+    std::vector<routing::eigrp::ReceivedRoute> rs = {testRoute};
     getDual().processReceivedRoutes(rs, *getNeighbor(queryNeighborIp));
     ASSERT_TRUE(hdr.has_value());
     getRtp().handleIncoming(nullptr, hdr.value(), neighborIp.raw, false);
@@ -2054,29 +2052,29 @@ TEST_F(Internal_EigrpTest, Reply_Returned_After_Full_Query_Sequence)
     refreshInterfaceList();
 
     ASSERT_TRUE(getInterfaceList().contains(key));
-    EigrpInterface* extraEigrpIface = &getInterfaceList().at(key);
+    routing::eigrp::EigrpInterface* extraEigrpIface = &getInterfaceList().at(key);
 
-    ReceivedRoute testRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute testRoute = getRoute(getIfaceKey());
     types::IPPrefix prefix = { uint32_t{0xC0A80500}, 24 };
     testRoute.prefix = prefix;
-    RouteInfo rInfo(testRoute);
+    routing::eigrp::RouteInfo rInfo(testRoute);
 
     types::IPAddress queryNeighborIp = uint32_t{0x0A010002};
     types::IPAddress neighborIp = uint32_t{0x0A010001};
     addNeighbor(queryNeighborIp);
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, extraEigrpIface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, extraEigrpIface);
     auto queryNeighbor = getNeighbor(queryNeighborIp);
     auto neighbor = getNeighbor(neighborIp, extraEigrpIface);
 
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.bandwidthMetric = 1000000;
     info.delay = 100000;
     info.mtu = 1500;
-    info.version = TLVType::LEGACY_V4;
+    info.version = routing::eigrp::TLVType::LEGACY_V4;
 
     auto& top = getTopologyTable().ensure(prefix);
     getTopologyTable().addRouteUpdate(rInfo.routeInfo, queryNeighbor, top);
-    std::vector<TopologyEntry*> ts = { &top };
+    std::vector<routing::eigrp::TopologyEntry*> ts = { &top };
     getDual().updateSuccessors(ts);
     std::optional<packet::EigrpHeader> hdr;
 
@@ -2108,7 +2106,7 @@ TEST_F(Internal_EigrpTest, Reply_Returned_After_Full_Query_Sequence)
                 auto opts = extractEigrpOptions(pkt);
                 for (auto& opt : opts)
                     if (opt.type == EIGRP_OPTION_LEGACY_INTERNAL_ROUTE)
-                        if (auto route = TLVBuilder::decodeRoute(opt, 0, types::AddressFamily::IPv4); route && route->prefix == prefix)
+                        if (auto route = routing::eigrp::TLVBuilder::decodeRoute(opt, 0, types::AddressFamily::IPv4); route && route->prefix == prefix)
                             replyFound = true;
             }
             else if (header.getOpcode() == EIGRP_TYPE_UPDATE)
@@ -2117,7 +2115,7 @@ TEST_F(Internal_EigrpTest, Reply_Returned_After_Full_Query_Sequence)
 
     testRoute.delay = std::numeric_limits<uint64_t>::max();
     testRoute.feasibleDistance = std::numeric_limits<uint64_t>::max();
-    std::vector<ReceivedRoute> rs = {testRoute};
+    std::vector<routing::eigrp::ReceivedRoute> rs = {testRoute};
     getDual().processReceivedQueryRoutes(rs, *queryNeighbor, querySeq);
     ASSERT_TRUE(hdr.has_value());
     getRtp(extraEigrpIface).handleIncoming(nullptr, hdr.value(), neighborIp.raw, false);
@@ -2134,16 +2132,16 @@ TEST_F(Internal_EigrpTest, ActiveQuery_Timeout_Leads_To_Neighbor_Down)
     // Verify that if a neighbor fails to respond to repeated queries, it is declared down.
     getConfigs().get<config::Eigrp::ACTIVE_TIME>().set(1);
     types::IPAddress queryNeighborIp = uint32_t{0xC0A8011F};
-    addNeighbor(queryNeighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(queryNeighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     types::IPAddress neighborIp = uint32_t{0xC0A8021F};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
-    ReceivedRoute testRoute = getRoute(getIfaceKey());
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
+    routing::eigrp::ReceivedRoute testRoute = getRoute(getIfaceKey());
     types::IPPrefix prefix = { uint32_t{0xC0A80600}, 24 };
     testRoute.prefix = prefix;
 
     auto& top = getTopologyTable().ensure(prefix);
     getTopologyTable().addRouteUpdate(testRoute, getNeighbor(queryNeighborIp), top);
-    std::vector<ReceivedRoute> rs = {testRoute};
+    std::vector<routing::eigrp::ReceivedRoute> rs = {testRoute};
     getDual().processReceivedRoutes(rs, *getNeighbor(queryNeighborIp));
     rs[0].feasibleDistance = std::numeric_limits<uint64_t>::max();
     rs[0].delay = std::numeric_limits<uint64_t>::max();
@@ -2169,15 +2167,15 @@ TEST_F(Internal_EigrpTest, ActiveRoute_Cancels_On_Better_AlternativePath)
     types::IPPrefix p = { uint32_t{0x0A930000}, 16 };
 
     // Good initial path from nbr1
-    ReceivedRoute r1 = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r1 = getRoute(getIfaceKey());
     r1.prefix = p;
     r1.feasibleDistance = 100;
     r1.reportedDistance = 90;
-    std::vector<ReceivedRoute> rs = { r1 };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r1 };
     getDual().processReceivedRoutes(rs, *nbr1);
 
     // Bad update forces ACTIVE
-    ReceivedRoute bad = r1;
+    routing::eigrp::ReceivedRoute bad = r1;
     bad.feasibleDistance = std::numeric_limits<uint64_t>::max();
     bad.reportedDistance = std::numeric_limits<uint64_t>::max();
     rs = { bad };
@@ -2186,7 +2184,7 @@ TEST_F(Internal_EigrpTest, ActiveRoute_Cancels_On_Better_AlternativePath)
     ASSERT_FALSE(getActiveRoutes().empty());
 
     // Another neighbor advertises a valid alternative successor
-    ReceivedRoute alt = r1;
+    routing::eigrp::ReceivedRoute alt = r1;
     alt.feasibleDistance = 150;
     alt.reportedDistance = 120;
     rs = { alt };
@@ -2211,11 +2209,11 @@ TEST_F(Internal_EigrpTest, Query_Multicast_Sent_To_All_Eligible_Neighbors)
     types::IPPrefix p = { uint32_t{0x0AAA0000}, 16 };
 
     // Trigger ACTIVE state by withdrawing successor
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = p;
     r.feasibleDistance = 100;
     r.reportedDistance = 50;
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual().processReceivedRoutes(rs, *nbr1);
 
     r.feasibleDistance = std::numeric_limits<uint64_t>::max();
@@ -2254,11 +2252,11 @@ TEST_F(Internal_EigrpTest, Query_Unicast_Sent_To_All_Eligible_Neighbors)
     types::IPPrefix p = { uint32_t{0x0AAA0000}, 16 };
 
     // Trigger ACTIVE state by withdrawing successor
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = p;
     r.feasibleDistance = 100;
     r.reportedDistance = 50;
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual().processReceivedRoutes(rs, *nbr1);
 
     r.feasibleDistance = std::numeric_limits<uint64_t>::max();
@@ -2316,7 +2314,7 @@ TEST_F(Internal_EigrpTest, IPv6_HelloPacket_Construction)
 {
     // Verify that an IPv6 hello packet is constructed correctly.
     config::EigrpRegistry ipv6EigrpReg;
-    auto ipv6Eigrp = Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
+    auto ipv6Eigrp = routing::eigrp::Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
     start(&ipv6Eigrp);
     interface::MockInterface ipv6Interface = interface::MockInterface(*global, interface::InterfaceType::GIGABIT_ETHERNET);
     ipv6Interface.blockEnqueues();
@@ -2324,13 +2322,13 @@ TEST_F(Internal_EigrpTest, IPv6_HelloPacket_Construction)
     ipv6Interface.enableShutdown();
     uint8_t ipv6Buff[16] = { 0x20, 0x01, 0x0D, 0xB8, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01 };
     setIPv6(ipv6Buff, 64, &ipv6Interface);
-    EigrpInterface* ipv6Int = createInterface(&ipv6Interface, &ipv6Eigrp);
+    routing::eigrp::EigrpInterface* ipv6Int = createInterface(&ipv6Interface, &ipv6Eigrp);
     
     processing::PacketBuilder helloPacket(&ipv6Interface);
     createPacket(helloPacket, ipv6Int);
     uint8_t neighborIpBuf[16] = { 0x20, 0x01, 0x0D, 0xB8, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01 };
     types::IPAddress neighborIp = { neighborIpBuf, types::AddressFamily::IPv6 };
-    addNeighbor(neighborIp, Neighbor::Version::WIDE, ipv6Int);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::WIDE, ipv6Int);
     ASSERT_TRUE(createHello(helloPacket, ipv6Int));
     deactivateAllInterfaces(&ipv6Eigrp);
 }
@@ -2344,7 +2342,7 @@ TEST_F(Internal_EigrpTest, IPv6_Full_Adjacency_Establishment)
 {
     // Create and start an IPv6 EIGRP process for the given AS number and VRF
     config::EigrpRegistry ipv6EigrpReg;
-    auto ipv6Eigrp = Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
+    auto ipv6Eigrp = routing::eigrp::Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
     start(&ipv6Eigrp);
 
     // Create a mock interface and enable basic functionality
@@ -2367,7 +2365,7 @@ TEST_F(Internal_EigrpTest, IPv6_Full_Adjacency_Establishment)
     vrf->getInterfaceManager().add(&iface, key);
 
     // Create EIGRP interface context for this interface
-    EigrpInterface* intf = createInterface(&iface, &ipv6Eigrp);
+    routing::eigrp::EigrpInterface* intf = createInterface(&iface, &ipv6Eigrp);
 
     // Simulate neighbor MAC + NDP entry so IPv6 adjacency can form
     types::Mac nbrMac = 0x122345789000;
@@ -2401,7 +2399,7 @@ TEST_F(Internal_EigrpTest, IPv6_Full_Adjacency_Establishment)
     // Verify neighbor is created and in PENDING state
     auto nbr = getNTable(intf).lookup(nbrIp);
     ASSERT_TRUE(nbr);
-    EXPECT_EQ(nbr->getState(), Neighbor::State::PENDING);
+    EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::PENDING);
 
     // Send null update packet back acknowledging INIT packet
     processing::PacketBuilder init(mockInterface);
@@ -2418,8 +2416,8 @@ TEST_F(Internal_EigrpTest, IPv6_Full_Adjacency_Establishment)
     // Process ACK from neighbor side
     getRtp(intf).handleIncoming(nullptr, hdr2.value(), nbr6, false);
 
-    // Neighbor should now transition to UP state
-    EXPECT_EQ(nbr->getState(), Neighbor::State::UP);
+    // routing::eigrp::Neighbor should now transition to UP state
+    EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
 
     // Cleanup: deactivate EIGRP interfaces and remove from VRF
     deactivateAllInterfaces(&ipv6Eigrp);
@@ -2430,7 +2428,7 @@ TEST_F(Internal_EigrpTest, IPv6_Full_Adjacency_Establishment)
 TEST_F(Internal_EigrpTest, IPv6_Update_Processing) //TODO
 {
     config::EigrpRegistry ipv6EigrpReg;
-    auto ipv6Eigrp = Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
+    auto ipv6Eigrp = routing::eigrp::Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
     start(&ipv6Eigrp);
 
     interface::MockInterface iface(*global, interface::InterfaceType::GIGABIT_ETHERNET);
@@ -2449,25 +2447,25 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing) //TODO
     vrf->getInterfaceManager().add(&iface, key);
 
     auto* intf = createInterface(&iface, &ipv6Eigrp);
-    addNeighbor(nbr6, Neighbor::Version::WIDE, intf);
+    addNeighbor(nbr6, routing::eigrp::Neighbor::Version::WIDE, intf);
     auto nbr = getNTable(intf).lookup(nbr6);
     ASSERT_TRUE(nbr);
 
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.bandwidthMetric = 1000000;
     info.delay = 50000;
     info.mtu = 1500;
-    info.version = TLVType::WIDE;
+    info.version = routing::eigrp::TLVType::WIDE;
 
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = { route.addr, 64 };
-    r.routeType = RouteType::INTERNAL;
+    r.routeType = routing::eigrp::RouteType::INTERNAL;
     r.nextHop = nbr6;
     r.feasibleDistance = 100;
     r.reportedDistance = 50;
     r.wide.afi = 2;
 
-    RouteInfo ri(r);
+    routing::eigrp::RouteInfo ri(r);
 
     processing::PacketBuilder pb(&iface);
     createPacket(pb, intf);
@@ -2489,7 +2487,7 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing) //TODO
 TEST_F(Internal_EigrpTest, IPv6_Query_Reply_SIA) //TODO
 {
     config::EigrpRegistry ipv6EigrpReg;
-    auto ipv6Eigrp = Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
+    auto ipv6Eigrp = routing::eigrp::Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
     start(&ipv6Eigrp);
         
     interface::MockInterface iface(*global, interface::InterfaceType::GIGABIT_ETHERNET);
@@ -2509,8 +2507,8 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_SIA) //TODO
     vrf->getInterfaceManager().add(&iface, key);
 
     auto* intf = createInterface(&iface, &ipv6Eigrp);
-    addNeighbor(nbrIp1, Neighbor::Version::WIDE, intf);
-    addNeighbor(nbrIp2, Neighbor::Version::WIDE, intf);
+    addNeighbor(nbrIp1, routing::eigrp::Neighbor::Version::WIDE, intf);
+    addNeighbor(nbrIp2, routing::eigrp::Neighbor::Version::WIDE, intf);
     auto nbr1 = getNTable(intf).lookup(nbrIp1);
     auto nbr2 = getNTable(intf).lookup(nbrIp2);
     ASSERT_TRUE(nbr1);
@@ -2518,15 +2516,15 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_SIA) //TODO
 
     // Establish a reachable route through nbr1 first, so the entry has a
     // successor to lose -- a prefix with no prior successor never goes active.
-    ReceivedRoute r = getRoute(getIfaceKey(intf));
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey(intf));
     r.prefix = { route.addr, 64 };
-    r.routeType = RouteType::INTERNAL;
+    r.routeType = routing::eigrp::RouteType::INTERNAL;
     r.nextHop = nbrIp1;
     r.feasibleDistance = 100;
     r.reportedDistance = 50;
     r.wide.afi = 2;
 
-    RouteInfo rInfo(r);
+    routing::eigrp::RouteInfo rInfo(r);
     auto& top = getTopologyTable(&ipv6Eigrp).ensure(r.prefix);
     getTopologyTable(&ipv6Eigrp).addRouteUpdate(rInfo.routeInfo, nbr1, top);
     recalculateSuccessors(&top, &ipv6Eigrp);
@@ -2535,7 +2533,7 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_SIA) //TODO
     r.feasibleDistance = std::numeric_limits<uint64_t>::max();
     r.reportedDistance = std::numeric_limits<uint64_t>::max();
 
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual(&ipv6Eigrp).processReceivedQueryRoutes(rs, *nbr1, 10);
 
     // Active route must now have pending queries
@@ -2545,8 +2543,8 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_SIA) //TODO
     EXPECT_CALL(iface, enqueuePacket(::testing::_))
         .Times(::testing::AtLeast(1));
 
-    ReliableTransport::PktInfo info;
-    info.version = TLVType::WIDE;
+    routing::eigrp::ReliableTransport::PktInfo info;
+    info.version = routing::eigrp::TLVType::WIDE;
 
     for (auto& _ : active)
     {
@@ -2570,7 +2568,7 @@ TEST_F(Internal_EigrpTest, Timers_Cancelled_On_Interface_Shutdown)
     // Verify that all timers are cancelled upon interface shutdown.
     getTimers().startHello();
     types::IPAddress neighborIp = uint32_t{0xC0A80120};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     getTimers().startHoldTimer(*neighbor);
     
@@ -2602,7 +2600,7 @@ TEST_F(Internal_EigrpTest, Retransmission_Timers_Cancelled_On_ACK)
 {
     // Verify that an ACK cancels the retransmission timer.
     types::IPAddress neighborIp = uint32_t{0xC0A80121};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     processing::PacketBuilder pkt(mockInterface);
     packet::EigrpHeader eigrp;
@@ -2619,9 +2617,9 @@ TEST_F(Internal_EigrpTest, Multithreaded_NeighborStateUpdates_No_Deadlock)
 {
     // Simulate concurrent neighbor state updates and check for deadlock.
     types::IPAddress neighborIp = uint32_t{0xC0A80122};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
-    neighbor->setState(Neighbor::State::PENDING);
+    neighbor->setState(routing::eigrp::Neighbor::State::PENDING);
     
     auto threadFunc = [this, neighbor]() {
         for (int i = 0; i < 1000; i++) {
@@ -2679,16 +2677,16 @@ TEST_F(Internal_EigrpTest, MultiInterface_Massive_Concurrent_Updates)
 
     types::IPAddress neighbor1 = uint32_t{0x0A000001};
     types::IPAddress neighbor2 = uint32_t{0x0A000002};
-    addNeighbor(neighbor1, Neighbor::Version::LEGACY, int1);
-    addNeighbor(neighbor2, Neighbor::Version::LEGACY, int2);
+    addNeighbor(neighbor1, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    addNeighbor(neighbor2, routing::eigrp::Neighbor::Version::LEGACY, int2);
     
     for (int i = 0; i < 300; i++) 
     {
         auto route =  getRoute(0);
         route.prefix = { uint32_t{0xC0A80500}, 24 };
         route.nextHop = uint32_t{0x0A000001};
-        route.routeType = RouteType::INTERNAL;
-        std::vector<ReceivedRoute> rs = {route};
+        route.routeType = routing::eigrp::RouteType::INTERNAL;
+        std::vector<routing::eigrp::ReceivedRoute> rs = {route};
         getTopController(int1).processReceivedRoutes(rs, *getNeighbor(neighbor1, int1));
     }
     ASSERT_GE(vrf->getRib().size<uint32_t>(), 1);
@@ -2720,7 +2718,7 @@ TEST_F(Internal_EigrpTest, Rapid_Neighbor_AddRemove_Convergence)
     // Simulate rapid add/remove events for neighbors.
     for (int i = 0; i < 50; i++) {
         types::IPAddress ip = uint32_t{0xC0A80100};
-        addNeighbor(ip, Neighbor::Version::LEGACY, eigrpInterface);
+        addNeighbor(ip, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
         auto neighbor = getNeighbor(ip);
         if(neighbor)
             getTimers().handleHoldTimeExpire(*neighbor);
@@ -2760,18 +2758,18 @@ TEST_F(Internal_EigrpTest, MultipleInterfaces_Route_Propagation)
     iface2.configs.key = interface::encodeInterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, 2);
     auto int1 = createInterface(&iface1);
     auto int2 = createInterface(&iface2);
-    addNeighbor(uint32_t{0x0A000001}, Neighbor::Version::LEGACY, int1);
-    addNeighbor(uint32_t{0x0A000002}, Neighbor::Version::LEGACY, int2);
+    addNeighbor(uint32_t{0x0A000001}, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    addNeighbor(uint32_t{0x0A000002}, routing::eigrp::Neighbor::Version::LEGACY, int2);
     
     EXPECT_CALL(iface1, enqueuePacket(::testing::_))
         .Times(::testing::AtLeast(1));
     EXPECT_CALL(iface2, enqueuePacket(::testing::_))
         .Times(::testing::AtLeast(1));
     
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = { uint32_t{0xC0A80700}, 24 };
     route.nextHop = uint32_t{0xC0A80102};
-    RouteInfo rInfo(route);
+    routing::eigrp::RouteInfo rInfo(route);
     broadcastRouteChanges({&rInfo});
     
     deactivateAllInterfaces();
@@ -2791,8 +2789,8 @@ TEST_F(Internal_EigrpTest, MultiInterface_Adjacency_Formation)
     iface2.enableShutdown();
     auto int1 = createInterface(&iface1);
     auto int2 = createInterface(&iface2);
-    addNeighbor(uint32_t{0x0A000003}, Neighbor::Version::LEGACY, int1);
-    addNeighbor(uint32_t{0x0A000004}, Neighbor::Version::LEGACY, int2);
+    addNeighbor(uint32_t{0x0A000003}, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    addNeighbor(uint32_t{0x0A000004}, routing::eigrp::Neighbor::Version::LEGACY, int2);
     ASSERT_EQ(getInterfaceList().size(), 3);
     deactivateAllInterfaces();
 }
@@ -2813,8 +2811,8 @@ TEST_F(Internal_EigrpTest, MultiInterface_Failure_Isolation)
     addNetwork(network);
     auto int1 = createInterface(&iface1);
     auto int2 = createInterface(&iface2);
-    addNeighbor(uint32_t{0x0A000005}, Neighbor::Version::LEGACY, int1);
-    addNeighbor(uint32_t{0x0A000006}, Neighbor::Version::LEGACY, int2);
+    addNeighbor(uint32_t{0x0A000005}, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    addNeighbor(uint32_t{0x0A000006}, routing::eigrp::Neighbor::Version::LEGACY, int2);
     getIfaceObj(int1)->shutdown(true);
     waitIdle();
     ASSERT_EQ(getInterfaceList().size(), 2);
@@ -2837,8 +2835,8 @@ TEST_F(Internal_EigrpTest, Duplicate_RouterID_Detection)
 TEST_F(Internal_EigrpTest, Neighbor_Overlap_IP_Ranges) 
 {
     // Verify that overlapping neighbor IP ranges are handled correctly.
-    addNeighbor(uint32_t{0xC0A80122}, Neighbor::Version::LEGACY, eigrpInterface);
-    addNeighbor(uint32_t{0xC0A80123}, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(uint32_t{0xC0A80122}, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(uint32_t{0xC0A80123}, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     SUCCEED();
 }
 
@@ -2857,7 +2855,7 @@ TEST_F(Internal_EigrpTest, Neighbor_Retransmission_Race_Condition)
 {
     // Simulate a race between an ACK and retransmission timeout.
     types::IPAddress neighborIp = uint32_t{0xC0A80124};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto neighbor = getNeighbor(neighborIp);
     uint32_t seqNum = 610;
     packet::EigrpHeader hdr;
@@ -2877,19 +2875,19 @@ TEST_F(Internal_EigrpTest, HighVolume_RouteUpdates_Performance_Extended)
 {
     // Stress-test with 1500 route updates.
     types::IPAddress neighborIp = uint32_t{0x0A000001};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY);
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY);
     auto neighbor = getNeighbor(neighborIp);
     types::IPAddress nextHop = uint32_t{0x0AA80105};
 
     uint8_t base[4] = { 0xC0, 0x00, 0x00, 0x00 };
     for (int i = 0; i < 1500; i++)
     {
-        ReceivedRoute route = getRoute(getIfaceKey());
+        routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
         utils::write<uint16_t>(base + 1, static_cast<uint16_t>(i));
 
         route.prefix = { utils::read<uint32_t>(base), 24 };
         route.nextHop = nextHop;
-        std::vector<ReceivedRoute> rs = {route};
+        std::vector<routing::eigrp::ReceivedRoute> rs = {route};
         getDual().processReceivedRoutes(rs, *neighbor);
     }
     vrf->getRib().wait<uint32_t>();
@@ -2912,17 +2910,17 @@ TEST_F(Internal_EigrpTest, MultiInterface_Massive_Concurrent_Updates_Extended)
     auto int2 = createInterface(&iface2);
     types::IPAddress neighborIp1 = uint32_t{0x0A000001};
     types::IPAddress neighborIp2 = uint32_t{0x0A000002};
-    addNeighbor(neighborIp1, Neighbor::Version::LEGACY, int1);
-    addNeighbor(neighborIp2, Neighbor::Version::LEGACY, int2);
+    addNeighbor(neighborIp1, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    addNeighbor(neighborIp2, routing::eigrp::Neighbor::Version::LEGACY, int2);
 
     auto neighbor = getNeighbor(neighborIp1, int1);
     
     for (int i = 0; i < 300; i++) {
-        ReceivedRoute route = getRoute(getIfaceKey());
+        routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
         route.prefix = { uint32_t{0xC0A80500}, 24 };
         route.nextHop = uint32_t{0x00000001};
-        route.routeType = RouteType::INTERNAL;
-        std::vector<ReceivedRoute> receivedRoutes = {route};
+        route.routeType = routing::eigrp::RouteType::INTERNAL;
+        std::vector<routing::eigrp::ReceivedRoute> receivedRoutes = {route};
         getDual().processReceivedRoutes(receivedRoutes, *neighbor);
     }
     ASSERT_GE(vrf->getRib().size<uint32_t>(), 1);
@@ -2952,7 +2950,7 @@ TEST_F(Internal_EigrpTest, Rapid_Neighbor_AddRemove_Convergence_Extended)
     // Rapidly add and remove neighbors and verify convergence.
     for (int i = 0; i < 50; i++) {
         types::IPAddress ip = uint32_t{0xC0A80100 + static_cast<uint32_t>(i)};
-        addNeighbor(ip, Neighbor::Version::LEGACY, eigrpInterface);
+        addNeighbor(ip, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
         auto neighbor = getNeighbor(ip);
         if(neighbor)
             getTimers().handleHoldTimeExpire(*neighbor);
@@ -2988,8 +2986,8 @@ TEST_F(Internal_EigrpTest, MultiInterface_Adjacency_Formation_Extended)
     iface2.enableShutdown();
     auto int1 = createInterface(&iface1);
     auto int2 = createInterface(&iface2);
-    addNeighbor(uint32_t{0x0A000003}, Neighbor::Version::LEGACY, int1);
-    addNeighbor(uint32_t{0x0A000004}, Neighbor::Version::LEGACY, int2);
+    addNeighbor(uint32_t{0x0A000003}, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    addNeighbor(uint32_t{0x0A000004}, routing::eigrp::Neighbor::Version::LEGACY, int2);
     ASSERT_EQ(getInterfaceList().size(), 3);
     deactivateAllInterfaces();
 }
@@ -3014,8 +3012,8 @@ TEST_F(Internal_EigrpTest, MultiInterface_Failure_Isolation_Extended)
     auto int2 = createInterface(&iface2);
     types::IPv4Prefix network{ uint32_t{}, 0 };
     addNetwork(network);
-    addNeighbor(uint32_t{0x0A000005}, Neighbor::Version::LEGACY, int1);
-    addNeighbor(uint32_t{0x0A000006}, Neighbor::Version::LEGACY, int2);
+    addNeighbor(uint32_t{0x0A000005}, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    addNeighbor(uint32_t{0x0A000006}, routing::eigrp::Neighbor::Version::LEGACY, int2);
     iface1.shutdown(true);
     refreshInterfaceList();
     ASSERT_EQ(getInterfaceList().size(), 2);
@@ -3032,16 +3030,16 @@ TEST_F(Internal_EigrpTest, MultiInterface_Coordinated_RoutingUpdates_Extended)
     iface.enableShutdown();
     auto int1 = createInterface(&iface);
     types::IPAddress neighborIp = uint32_t{0x0A000007};
-    addNeighbor(neighborIp, Neighbor::Version::LEGACY, int1);
-    ReceivedRoute route1 = getRoute(getIfaceKey());
+    addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, int1);
+    routing::eigrp::ReceivedRoute route1 = getRoute(getIfaceKey());
     route1.prefix = { uint32_t{0xC0A80000}, 24 };
     route1.nextHop = uint32_t{0x00000001};
-    route1.routeType = RouteType::INTERNAL;
-    ReceivedRoute route2 = getRoute(getIfaceKey());
+    route1.routeType = routing::eigrp::RouteType::INTERNAL;
+    routing::eigrp::ReceivedRoute route2 = getRoute(getIfaceKey());
     route2.prefix = { uint32_t{0xC0A80900}, 24 };
     route2.nextHop = uint32_t{0x00000002};
-    route2.routeType = RouteType::INTERNAL;
-    std::vector<ReceivedRoute> routes = { route1, route2 };
+    route2.routeType = routing::eigrp::RouteType::INTERNAL;
+    std::vector<routing::eigrp::ReceivedRoute> routes = { route1, route2 };
     getDual().processReceivedRoutes(routes, *getNeighbor(neighborIp, int1));
     vrf->getRib().wait<uint32_t>();
     ASSERT_GE(vrf->getRib().size<uint32_t>(), 2);
@@ -3060,7 +3058,7 @@ TEST_F(Internal_EigrpTest, Unequal_Cost_Path_Added_As_Feasible_Successor)
 
     getConfigs().get<config::Eigrp::VARIANCE>().set(4);
 
-    ReceivedRoute primary = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute primary = getRoute(getIfaceKey());
     primary.prefix = { uint32_t{0x0A080000}, 16 };
     primary.feasibleDistance = 100;
     primary.reportedDistance = 80;
@@ -3073,13 +3071,13 @@ TEST_F(Internal_EigrpTest, Unequal_Cost_Path_Added_As_Feasible_Successor)
     primary.load = 1;
     primary.nextHop = neighborIp1;
 
-    ReceivedRoute secondary = primary;
+    routing::eigrp::ReceivedRoute secondary = primary;
     secondary.feasibleDistance = 150;
     secondary.reportedDistance = 90;
     secondary.nextHop = neighborIp2;
 
-    std::vector<ReceivedRoute> routes1 = { primary };
-    std::vector<ReceivedRoute> routes2 = { secondary };
+    std::vector<routing::eigrp::ReceivedRoute> routes1 = { primary };
+    std::vector<routing::eigrp::ReceivedRoute> routes2 = { secondary };
     getDual().processReceivedRoutes(routes1, *neighbor1);
     getDual().processReceivedRoutes(routes2, *neighbor2);
     vrf->getRib().wait<uint32_t>();
@@ -3101,15 +3099,15 @@ TEST_F(Internal_EigrpTest, Metric_Tuning_Affects_Route_Selection)
     addNeighbor(neighbor1);
     addNeighbor(neighbor2);
 
-    ReceivedRoute r1 = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r1 = getRoute(getIfaceKey());
     r1.prefix = { uint32_t{0x0A110000}, 16 };
 
-    ReceivedRoute r2 = r1;
+    routing::eigrp::ReceivedRoute r2 = r1;
     r2.feasibleDistance = 90; // Lower metric
     r2.reportedDistance = 80;
 
-    std::vector<ReceivedRoute> routes1 = { r1 };
-    std::vector<ReceivedRoute> routes2 = { r2 };
+    std::vector<routing::eigrp::ReceivedRoute> routes1 = { r1 };
+    std::vector<routing::eigrp::ReceivedRoute> routes2 = { r2 };
     getDual().processReceivedRoutes(routes1, *getNeighbor(neighbor1));
     getDual().processReceivedRoutes(routes2, *getNeighbor(neighbor2));
     vrf->getRib().wait<uint32_t>();
@@ -3127,12 +3125,12 @@ TEST_F(Internal_EigrpTest, Route_Loop_Prevention_Using_FD)
     addNeighbor(neighborIp);
     auto neighbor = getNeighbor(neighborIp);
 
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = { uint32_t{0x0A120000}, 16 };
     route.feasibleDistance = 100;
     route.reportedDistance = 150; // Violation
 
-    std::vector<ReceivedRoute> routes = { route };
+    std::vector<routing::eigrp::ReceivedRoute> routes = { route };
     getDual().processReceivedRoutes(routes, *neighbor);
     utils::RCU::Guard guard;
     auto* chosen = vrf->getRib().lookup<uint32_t>(route.prefix, guard);
@@ -3162,14 +3160,14 @@ TEST_F(Internal_EigrpTest, Summarization_Advertises_Summary_Only)
     types::IPAddress neighborIp1 = uint32_t{0xC0A80110};
     types::IPAddress neighborIp2 = uint32_t{0xC0A80120};
     addNeighbor(neighborIp1);
-    addNeighbor(neighborIp2, Neighbor::Version::LEGACY, &(getInterfaceList().at(key)));
+    addNeighbor(neighborIp2, routing::eigrp::Neighbor::Version::LEGACY, &(getInterfaceList().at(key)));
     auto neighbor2 = getNeighbor(neighborIp2, &(getInterfaceList().at(key)));
 
-    ReceivedRoute route1 = getRoute(extraIface->configs.key);
+    routing::eigrp::ReceivedRoute route1 = getRoute(extraIface->configs.key);
     route1.prefix = { uint32_t{0x0A130100}, 24 };
     route1.nextHop = neighborIp2;
 
-    ReceivedRoute route2 = route1;
+    routing::eigrp::ReceivedRoute route2 = route1;
     route2.prefix = { uint32_t{0x0A130200}, 24 };
 
     //EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
@@ -3182,7 +3180,7 @@ TEST_F(Internal_EigrpTest, Summarization_Advertises_Summary_Only)
             {
                 if (opt.type == EIGRP_OPTION_LEGACY_INTERNAL_ROUTE)
                 {
-                    auto tlv = TLVBuilder::decodeRoute(opt, 0, types::AddressFamily::IPv4);
+                    auto tlv = routing::eigrp::TLVBuilder::decodeRoute(opt, 0, types::AddressFamily::IPv4);
                     isValid = (tlv.has_value() && tlv->prefix == summaryPrefix);
                     break;
                 }
@@ -3190,7 +3188,7 @@ TEST_F(Internal_EigrpTest, Summarization_Advertises_Summary_Only)
             EXPECT_TRUE(isValid);
         }));
 
-    std::vector<ReceivedRoute> routes = { route1, route2 };
+    std::vector<routing::eigrp::ReceivedRoute> routes = { route1, route2 };
     getDual().processReceivedRoutes(routes, *neighbor2);
     vrf->getRib().wait<uint32_t>();
 
@@ -3207,11 +3205,11 @@ TEST_F(Internal_EigrpTest, Summarization_Disables_Individual_Routes)
     getIfaceAggregator().installSummary({ uint32_t{0xC0A80100}, 24 });
 
     // Add a matching specific route
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = { uint32_t{0xC0A80100}, 24 };
-    route.routeType = RouteType::INTERNAL;
+    route.routeType = routing::eigrp::RouteType::INTERNAL;
     route.nextHop = uint32_t{0x00000000};
-    RouteInfo rInfo(route);
+    routing::eigrp::RouteInfo rInfo(route);
 
     // Should not advertise individual route when summary exists
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
@@ -3221,9 +3219,9 @@ TEST_F(Internal_EigrpTest, Summarization_Disables_Individual_Routes)
 // Test: Query_Triggers_SIA_Timer
 TEST_F(Internal_EigrpTest, Query_Triggers_SIA_Timer)
 {
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = { uint32_t{0xC0A80A00}, 24 };
-    route.routeType = RouteType::INTERNAL;
+    route.routeType = routing::eigrp::RouteType::INTERNAL;
 
     types::IPAddress neighborIp = uint32_t{0xC0A80105};
     addNeighbor(neighborIp);  // Add the neighbor to the network
@@ -3231,12 +3229,12 @@ TEST_F(Internal_EigrpTest, Query_Triggers_SIA_Timer)
     // Expect one packet to be enqueued (since we're sending a query)
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(1);
 
-    RouteInfo rInfo(route);
+    routing::eigrp::RouteInfo rInfo(route);
 
-    ActiveRoute rt;
+    routing::eigrp::ActiveRoute rt;
     rt.activePrefix = route.prefix;
     rt.originRoute = &rInfo;
-    OutgoingQuery qy;
+    routing::eigrp::OutgoingQuery qy;
     qy.route = &rt;
     rt.pendingQueries[neighborIp] = qy;
     getRtp().sendQuery({&rt});
@@ -3246,7 +3244,7 @@ TEST_F(Internal_EigrpTest, Query_Triggers_SIA_Timer)
 TEST_F(Internal_EigrpTest, Unicast_Neighbor_Forms_Correctly)
 {
     types::IPAddress neighborIp = uint32_t{0xC0A80132};
-    getNTable().createNeighbor(neighborIp, Neighbor::Version::LEGACY, true);
+    getNTable().createNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, true);
     auto neighbor = getNeighbor(neighborIp);
     ASSERT_TRUE(neighbor);
     EXPECT_EQ(neighbor->unicast, true);
@@ -3257,13 +3255,13 @@ TEST_F(Internal_EigrpTest, Unicast_Neighbor_Forms_Correctly)
 TEST_F(Internal_EigrpTest, Dampening_Suppresses_Updates)
 {
     getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_DAMPENING>().set(true);
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = { uint32_t{0xC0A80135}, 24 };
-    route.routeType = RouteType::INTERNAL;
+    route.routeType = routing::eigrp::RouteType::INTERNAL;
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(0);
-    RouteInfo rInfo(route);
+    routing::eigrp::RouteInfo rInfo(route);
     broadcastRouteChanges({&rInfo});
 }
 
@@ -3273,7 +3271,7 @@ TEST_F(Internal_EigrpTest, Split_Horizon_Prevents_Route_Propagation_Back)
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     auto* neighbor = getNeighbor(neighborIp);
-    ReceivedRoute route = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = { uint32_t{0x0A020000}, 16 };
 
     // Enforce split horizon
@@ -3285,11 +3283,11 @@ TEST_F(Internal_EigrpTest, Split_Horizon_Prevents_Route_Propagation_Back)
             for (auto& opt : opts)
             {
                 bool valid = opt.type != EIGRP_OPTION_LEGACY_INTERNAL_ROUTE ||
-                    TLVBuilder::decodeRoute(opt, 0, types::AddressFamily::IPv4).value().delay == std::numeric_limits<uint64_t>::max();
+                    routing::eigrp::TLVBuilder::decodeRoute(opt, 0, types::AddressFamily::IPv4).value().delay == std::numeric_limits<uint64_t>::max();
                 ASSERT_TRUE(valid);
             }
         }));
-    std::vector<ReceivedRoute> routes = { route };
+    std::vector<routing::eigrp::ReceivedRoute> routes = { route };
     getDual().processReceivedRoutes(routes, *neighbor);
 }
 
@@ -3304,13 +3302,13 @@ TEST_F(Internal_EigrpTest, Split_Horizon_Disabled_Allows_Advertisement)
 
     types::IPPrefix p = { uint32_t{0x0AD10000}, 16 };
 
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = p;
     r.nextHop = n1;
     r.feasibleDistance = 100;
     r.reportedDistance = 90;
 
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(::testing::AtLeast(1));
@@ -3327,7 +3325,7 @@ TEST_F(Internal_EigrpTest, Infeasible_Route_Rejected_Due_To_Feasibility_Conditio
     auto neighbor = getNeighbor(neighborIp);
 
     // Add better existing route to topology
-    ReceivedRoute existing;
+    routing::eigrp::ReceivedRoute existing;
 
     types::IPPrefix prefix = { uint32_t{0x0A000000}, 24 };
     existing.prefix = prefix;
@@ -3341,12 +3339,12 @@ TEST_F(Internal_EigrpTest, Infeasible_Route_Rejected_Due_To_Feasibility_Conditio
     tt.addRouteUpdate(existing, neighbor, top);
 
     // Simulate route from neighbor with RD > existing FD
-    ReceivedRoute newRoute = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute newRoute = getRoute(getIfaceKey());
     newRoute.prefix = prefix;
     newRoute.reportedDistance = 200;
     newRoute.feasibleDistance = 300;
 
-    std::vector<ReceivedRoute> rs = { newRoute };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { newRoute };
     getDual().processReceivedRoutes(rs, *neighbor);
     vrf->getRib().wait<uint32_t>();
 
@@ -3407,7 +3405,7 @@ TEST_F(Internal_EigrpTest, NeighborTable_OnDown_RemovesFromGlobalNeighborList)
     EXPECT_FALSE(allNeighbors.contains(keepIp));
 
     // Every surviving global entry must still be resolvable through its table.
-    // A stale Neighbor* would fail this rather than merely lingering as a key.
+    // A stale routing::eigrp::Neighbor* would fail this rather than merely lingering as a key.
     for (auto& [ip, neighbor] : allNeighbors)
     {
         ASSERT_NE(neighbor, nullptr);
@@ -3425,20 +3423,20 @@ TEST_F(Internal_EigrpTest, DualEngine_SetActive_DoesNotActivateWithRemainingFeas
     types::IPPrefix prefix = { uint32_t{0x0AB00000}, 16 };
 
     // Successor via n1 (FD 100), feasible successor via n2 (RD 50 < FD 100)
-    ReceivedRoute best = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute best = getRoute(getIfaceKey());
     best.prefix = prefix;
-    best.routeType = RouteType::INTERNAL;
+    best.routeType = routing::eigrp::RouteType::INTERNAL;
     best.nextHop = n1;
     best.feasibleDistance = 100;
     best.reportedDistance = 40;
 
-    ReceivedRoute backup = best;
+    routing::eigrp::ReceivedRoute backup = best;
     backup.nextHop = n2;
     backup.feasibleDistance = 200;
     backup.reportedDistance = 50;
 
-    RouteInfo bestInfo(best);
-    RouteInfo backupInfo(backup);
+    routing::eigrp::RouteInfo bestInfo(best);
+    routing::eigrp::RouteInfo backupInfo(backup);
 
     auto& top = getTopologyTable().ensure(prefix);
     getTopologyTable().addRouteUpdate(bestInfo.routeInfo, getNeighbor(n1), top);
@@ -3449,33 +3447,33 @@ TEST_F(Internal_EigrpTest, DualEngine_SetActive_DoesNotActivateWithRemainingFeas
     ASSERT_FALSE(top.feasibleSuccessors.empty());
 
     // Lose the successor via n1, but n2's path stays reachable
-    ReceivedRoute lost = best;
+    routing::eigrp::ReceivedRoute lost = best;
     lost.feasibleDistance = std::numeric_limits<uint64_t>::max();
     lost.reportedDistance = std::numeric_limits<uint64_t>::max();
-    RouteInfo lostInfo(lost);
+    routing::eigrp::RouteInfo lostInfo(lost);
     getTopologyTable().addRouteUpdate(lostInfo.routeInfo, getNeighbor(n1), top);
 
-    std::vector<TopologyEntry*> entries = { &top };
+    std::vector<routing::eigrp::TopologyEntry*> entries = { &top };
     getDual().updateSuccessors(entries);
     vrf->getRib().wait<uint32_t>();
 
     // n2 still provides a path, so no diffusing computation should start
     EXPECT_TRUE(getActiveRoutes().empty());
-    EXPECT_NE(top.state, TopologyEntry::State::ACTIVE);
+    EXPECT_NE(top.state, routing::eigrp::TopologyEntry::State::ACTIVE);
     EXPECT_EQ(top.bestNeighbor, n2);
 
     // Now lose n2 as well: with no path left the route must go active
-    ReceivedRoute lastGone = backup;
+    routing::eigrp::ReceivedRoute lastGone = backup;
     lastGone.feasibleDistance = std::numeric_limits<uint64_t>::max();
     lastGone.reportedDistance = std::numeric_limits<uint64_t>::max();
-    RouteInfo lastInfo(lastGone);
+    routing::eigrp::RouteInfo lastInfo(lastGone);
     getTopologyTable().addRouteUpdate(lastInfo.routeInfo, getNeighbor(n2), top);
 
     getDual().updateSuccessors(entries);
     vrf->getRib().wait<uint32_t>();
 
     EXPECT_FALSE(getActiveRoutes().empty());
-    EXPECT_EQ(top.state, TopologyEntry::State::ACTIVE);
+    EXPECT_EQ(top.state, routing::eigrp::TopologyEntry::State::ACTIVE);
 }
 
 
@@ -3487,7 +3485,7 @@ TEST_F(Internal_EigrpTest, ReliableRX_CheckInit_SetsInitCompleteAndSendsFullTopo
     ASSERT_TRUE(nbr);
 
     // Pre-init: neighbor not yet UP, nothing exchanged
-    nbr->setState(Neighbor::State::PENDING);
+    nbr->setState(routing::eigrp::Neighbor::State::PENDING);
     nbr->initComplete.store(false, std::memory_order_relaxed);
     nbr->fullSent.store(false, std::memory_order_relaxed);
     nbr->recvInitSeq.store(0, std::memory_order_relaxed);
@@ -3512,7 +3510,7 @@ TEST_F(Internal_EigrpTest, ReliableRX_CheckInit_SetsInitCompleteAndSendsFullTopo
     nbr->recvInitSeq.store(7, std::memory_order_relaxed);
     checkInit(*nbr);
     EXPECT_TRUE(nbr->initComplete.load(std::memory_order_relaxed));
-    EXPECT_EQ(nbr->getState(), Neighbor::State::UP);
+    EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
 }
 
 TEST_F(Internal_EigrpTest, AuthTLV_SHA256_HmacUsesConfiguredKeyNotZeroed)
@@ -3677,21 +3675,21 @@ TEST_F(Internal_EigrpTest, RouteAggregator_AutoSummary_AtClassfulBoundary)
     ASSERT_EQ(eigrpInstance->addressFamily, types::AddressFamily::IPv4);
 
     types::IPAddress nbrIp = uint32_t{0x0A000001};
-    addNeighbor(nbrIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(nbrIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto* nbr = getNeighbor(nbrIp);
     ASSERT_TRUE(nbr);
 
     // Two /24s inside 10.0.0.0/8, each with a successor -- entries without a
     // successor are skipped when the classful groups are gathered.
     auto installRoute = [&](uint32_t addr) {
-        ReceivedRoute r = getRoute(getIfaceKey());
+        routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
         r.prefix = { types::IPAddress{addr}, 24 };
-        r.routeType = RouteType::INTERNAL;
+        r.routeType = routing::eigrp::RouteType::INTERNAL;
         r.nextHop = nbrIp;
         r.feasibleDistance = 100;
         r.reportedDistance = 50;
 
-        RouteInfo rInfo(r);
+        routing::eigrp::RouteInfo rInfo(r);
         auto& top = getTopologyTable().ensure(r.prefix);
         getTopologyTable().addRouteUpdate(rInfo.routeInfo, nbr, top);
         recalculateSuccessors(&top);
@@ -3871,7 +3869,7 @@ TEST_F(Internal_EigrpTest, WideMetrics_OverflowValues_ClampedOrRejected)
     EXPECT_LE(less, more);
 
     // Adding the local interface cost must saturate too, not wrap past the top
-    std::vector<ReceivedRoute> routes(1);
+    std::vector<routing::eigrp::ReceivedRoute> routes(1);
     routes[0].delay = hugeDelay;
     routes[0].bandwidth = 10;
     routes[0].load = 1;
@@ -3881,7 +3879,7 @@ TEST_F(Internal_EigrpTest, WideMetrics_OverflowValues_ClampedOrRejected)
     EXPECT_GE(routes[0].feasibleDistance, routes[0].reportedDistance);
 
     // The infinity sentinel itself still propagates as unreachable
-    std::vector<ReceivedRoute> poisoned(1);
+    std::vector<routing::eigrp::ReceivedRoute> poisoned(1);
     poisoned[0].delay = infinity;
     metrics.addRouteMetrics(poisoned);
     EXPECT_EQ(poisoned[0].feasibleDistance, infinity);
@@ -3893,29 +3891,29 @@ TEST_F(Internal_EigrpTest, RouteAggregator_SummaryMetric_RecalculatedOnComponent
     ASSERT_EQ(eigrpInstance->addressFamily, types::AddressFamily::IPv4);
 
     types::IPAddress nbrIp = uint32_t{0x0A000041};
-    addNeighbor(nbrIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(nbrIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     ASSERT_TRUE(getNeighbor(nbrIp));
 
     auto installRoute = [&](uint32_t addr, uint64_t fd) {
         auto* nbr = getNeighbor(nbrIp);
         if (!nbr)
         {
-            addNeighbor(nbrIp, Neighbor::Version::LEGACY, eigrpInterface);
+            addNeighbor(nbrIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
             nbr = getNeighbor(nbrIp);
         }
         if (!nbr)
         {
             ADD_FAILURE() << "neighbor not present after re-add";
-            return static_cast<TopologyEntry*>(nullptr);
+            return static_cast<routing::eigrp::TopologyEntry*>(nullptr);
         }
 
-        ReceivedRoute r = getRoute(getIfaceKey());
+        routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
         r.prefix = { types::IPAddress{addr}, 24 };
         r.nextHop = nbrIp;
         r.feasibleDistance = fd;
         r.reportedDistance = fd / 2;
 
-        RouteInfo rInfo(r);
+        routing::eigrp::RouteInfo rInfo(r);
         auto& top = getTopologyTable().ensure(r.prefix);
         getTopologyTable().addRouteUpdate(rInfo.routeInfo, nbr, top);
         recalculateSuccessors(&top);
@@ -3953,19 +3951,19 @@ TEST_F(Internal_EigrpTest, RouteAggregator_Summary_WithdrawnWhenAllComponentRout
     constexpr uint64_t infinity = std::numeric_limits<uint64_t>::max();
 
     types::IPAddress nbrIp = uint32_t{0x0A000051};
-    addNeighbor(nbrIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(nbrIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto* nbr = getNeighbor(nbrIp);
     ASSERT_TRUE(nbr);
 
     const types::IPPrefix component{ types::IPAddress{uint32_t{0x0A010100}}, 24 };
 
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = component;
     r.nextHop = nbrIp;
     r.feasibleDistance = 300;
     r.reportedDistance = 150;
 
-    RouteInfo rInfo(r);
+    routing::eigrp::RouteInfo rInfo(r);
     auto& top = getTopologyTable().ensure(component);
     getTopologyTable().addRouteUpdate(rInfo.routeInfo, nbr, top);
     recalculateSuccessors(&top);
@@ -3998,8 +3996,8 @@ TEST_F(Internal_EigrpTest, WideMetrics_LegacyCoexistence_OnSameInterface)
     types::IPAddress legacyIp = uint32_t{0x0A000061};
     types::IPAddress wideIp   = uint32_t{0x0A000062};
 
-    addNeighbor(legacyIp, Neighbor::Version::LEGACY, eigrpInterface);
-    addNeighbor(wideIp, Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(legacyIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(wideIp, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
 
     auto* legacyNbr = getNeighbor(legacyIp);
     auto* wideNbr = getNeighbor(wideIp);
@@ -4007,29 +4005,29 @@ TEST_F(Internal_EigrpTest, WideMetrics_LegacyCoexistence_OnSameInterface)
     ASSERT_TRUE(wideNbr);
 
     // Both adjacencies stay up and keep their own advertised version
-    EXPECT_EQ(legacyNbr->version, Neighbor::Version::LEGACY);
-    EXPECT_EQ(wideNbr->version, Neighbor::Version::WIDE);
-    EXPECT_EQ(legacyNbr->getState(), Neighbor::State::UP);
-    EXPECT_EQ(wideNbr->getState(), Neighbor::State::UP);
+    EXPECT_EQ(legacyNbr->version, routing::eigrp::Neighbor::Version::LEGACY);
+    EXPECT_EQ(wideNbr->version, routing::eigrp::Neighbor::Version::WIDE);
+    EXPECT_EQ(legacyNbr->getState(), routing::eigrp::Neighbor::State::UP);
+    EXPECT_EQ(wideNbr->getState(), routing::eigrp::Neighbor::State::UP);
 
     // A legacy peer must always be encoded with the classic IPv4 TLV
-    EXPECT_EQ(legacyNbr->tlvType, TLVType::LEGACY_V4);
+    EXPECT_EQ(legacyNbr->tlvType, routing::eigrp::TLVType::LEGACY_V4);
 
     ASSERT_FALSE(eigrpInstance->namedMode);
-    EXPECT_EQ(wideNbr->tlvType, TLVType::LEGACY_V4);
+    EXPECT_EQ(wideNbr->tlvType, routing::eigrp::TLVType::LEGACY_V4);
 
     // Routes from each peer land in the same topology entry without one
     // neighbor's encoding disturbing the other's
     const types::IPPrefix prefix{ types::IPAddress{uint32_t{0x0A0B0000}}, 16 };
     auto advertise = [&](types::IPAddress from, uint64_t fd, bool wide) {
-        ReceivedRoute r = getRoute(getIfaceKey());
+        routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
         r.prefix = prefix;
         r.nextHop = from;
         r.feasibleDistance = fd;
         r.reportedDistance = fd / 2;
         r.wide.isWide = wide;
 
-        RouteInfo rInfo(r);
+        routing::eigrp::RouteInfo rInfo(r);
         auto& top = getTopologyTable().ensure(prefix);
         getTopologyTable().addRouteUpdate(rInfo.routeInfo, getNeighbor(from), top);
         return &top;
@@ -4051,7 +4049,7 @@ TEST_F(Internal_EigrpTest, MultiAsInstance_TopologyIsolation_BetweenDifferentAsN
 {
     // A second process in a different AS, on its own interface
     config::EigrpRegistry otherReg;
-    auto other = Eigrp(otherReg, asNumber + 100, types::AddressFamily::IPv4, vrf);
+    auto other = routing::eigrp::Eigrp(otherReg, asNumber + 100, types::AddressFamily::IPv4, vrf);
     start(&other);
     ASSERT_NE(other.asNumber, eigrpInstance->asNumber);
 
@@ -4066,14 +4064,14 @@ TEST_F(Internal_EigrpTest, MultiAsInstance_TopologyIsolation_BetweenDifferentAsN
     iface.configs.id = 31;
     vrf->getInterfaceManager().add(&iface, key);
 
-    EigrpInterface* otherIntf = createInterface(&iface, &other);
+    routing::eigrp::EigrpInterface* otherIntf = createInterface(&iface, &other);
     ASSERT_TRUE(otherIntf);
 
     types::IPAddress nbrA = uint32_t{0x0A000081};
     types::IPAddress nbrB = uint32_t{0x0A000082};
 
-    addNeighbor(nbrA, Neighbor::Version::LEGACY, eigrpInterface);
-    addNeighbor(nbrB, Neighbor::Version::LEGACY, otherIntf);
+    addNeighbor(nbrA, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(nbrB, routing::eigrp::Neighbor::Version::LEGACY, otherIntf);
 
     // Each process only knows its own neighbor
     EXPECT_TRUE(getNeighbor(nbrA, eigrpInterface));
@@ -4083,13 +4081,13 @@ TEST_F(Internal_EigrpTest, MultiAsInstance_TopologyIsolation_BetweenDifferentAsN
 
     // The same prefix learned in AS 1 must not appear in the other AS's topology
     const types::IPPrefix prefix{ types::IPAddress{uint32_t{0x0A0C0000}}, 16 };
-    ReceivedRoute r = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
     r.prefix = prefix;
     r.nextHop = nbrA;
     r.feasibleDistance = 400;
     r.reportedDistance = 200;
 
-    RouteInfo rInfo(r);
+    routing::eigrp::RouteInfo rInfo(r);
     auto& topA = getTopologyTable().ensure(prefix);
     getTopologyTable().addRouteUpdate(rInfo.routeInfo, getNeighbor(nbrA, eigrpInterface), topA);
     recalculateSuccessors(&topA);
@@ -4106,7 +4104,7 @@ TEST_F(Internal_EigrpTest, MultiAsInstance_TopologyIsolation_BetweenDifferentAsN
 TEST_F(Internal_EigrpTest, IPv6_Update_Processing_InstallsRouteWithCorrectNextHop)
 {
     config::EigrpRegistry ipv6EigrpReg;
-    auto ipv6Eigrp = Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
+    auto ipv6Eigrp = routing::eigrp::Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
     start(&ipv6Eigrp);
 
     interface::MockInterface iface(*global, interface::InterfaceType::GIGABIT_ETHERNET);
@@ -4126,26 +4124,26 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing_InstallsRouteWithCorrectNextHo
 
     auto* intf = createInterface(&iface, &ipv6Eigrp);
     ASSERT_TRUE(intf);
-    addNeighbor(nbr6, Neighbor::Version::WIDE, intf);
+    addNeighbor(nbr6, routing::eigrp::Neighbor::Version::WIDE, intf);
     auto* nbr = getNTable(intf).lookup(nbr6);
     ASSERT_TRUE(nbr);
 
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.bandwidthMetric = 1000000;
     info.delay = 50000;
     info.mtu = 1500;
-    info.version = TLVType::WIDE;
+    info.version = routing::eigrp::TLVType::WIDE;
 
-    ReceivedRoute r = getRoute(getIfaceKey(intf));
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey(intf));
     r.prefix = { route.addr, 64 };
-    r.routeType = RouteType::INTERNAL;
+    r.routeType = routing::eigrp::RouteType::INTERNAL;
     r.nextHop = nbr6;
     r.feasibleDistance = 100;
     r.reportedDistance = 50;
     r.wide.isWide = true;
     r.wide.afi = 2;
 
-    RouteInfo ri(r);
+    routing::eigrp::RouteInfo ri(r);
 
     processing::PacketBuilder pb(&iface);
     createPacket(pb, intf);
@@ -4167,7 +4165,7 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing_InstallsRouteWithCorrectNextHo
     EXPECT_EQ(installed.nextHop, types::IPAddress(nbr6));
     EXPECT_EQ(installed.prefix, r.prefix);
     EXPECT_EQ(installed.originInterface, getIfaceKey(intf));
-    EXPECT_EQ(installed.routeType, RouteType::INTERNAL);
+    EXPECT_EQ(installed.routeType, routing::eigrp::RouteType::INTERNAL);
 
     deactivateAllInterfaces(&ipv6Eigrp);
     getInterfaceList().erase(key);
@@ -4177,7 +4175,7 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing_InstallsRouteWithCorrectNextHo
 TEST_F(Internal_EigrpTest, IPv6_Query_Reply_Sia_TimeoutBehavesLikeIPv4)
 {
     config::EigrpRegistry ipv6EigrpReg;
-    auto ipv6Eigrp = Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
+    auto ipv6Eigrp = routing::eigrp::Eigrp(ipv6EigrpReg, asNumber, types::AddressFamily::IPv6, vrf);
     start(&ipv6Eigrp);
 
     interface::MockInterface iface(*global, interface::InterfaceType::GIGABIT_ETHERNET);
@@ -4200,8 +4198,8 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_Sia_TimeoutBehavesLikeIPv4)
     ASSERT_TRUE(intf);
     // Two neighbors: processReceivedQueryRoutes skips the query's origin, so a
     // lone neighbor leaves pendingQueries empty and the route never stays active
-    addNeighbor(nbrIp1, Neighbor::Version::WIDE, intf);
-    addNeighbor(nbrIp2, Neighbor::Version::WIDE, intf);
+    addNeighbor(nbrIp1, routing::eigrp::Neighbor::Version::WIDE, intf);
+    addNeighbor(nbrIp2, routing::eigrp::Neighbor::Version::WIDE, intf);
     auto* nbr1 = getNTable(intf).lookup(nbrIp1);
     auto* nbr2 = getNTable(intf).lookup(nbrIp2);
     ASSERT_TRUE(nbr1);
@@ -4209,15 +4207,15 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_Sia_TimeoutBehavesLikeIPv4)
 
     // A prefix only goes active when an existing successor is lost, so install
     // a reachable route before poisoning it
-    ReceivedRoute r = getRoute(getIfaceKey(intf));
+    routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey(intf));
     r.prefix = { route.addr, 64 };
-    r.routeType = RouteType::INTERNAL;
+    r.routeType = routing::eigrp::RouteType::INTERNAL;
     r.nextHop = nbrIp1;
     r.feasibleDistance = 100;
     r.reportedDistance = 50;
     r.wide.afi = 2;
 
-    RouteInfo rInfo(r);
+    routing::eigrp::RouteInfo rInfo(r);
     auto& top = getTopologyTable(&ipv6Eigrp).ensure(r.prefix);
     getTopologyTable(&ipv6Eigrp).addRouteUpdate(rInfo.routeInfo, nbr1, top);
     recalculateSuccessors(&top, &ipv6Eigrp);
@@ -4225,7 +4223,7 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_Sia_TimeoutBehavesLikeIPv4)
     r.feasibleDistance = std::numeric_limits<uint64_t>::max();
     r.reportedDistance = std::numeric_limits<uint64_t>::max();
 
-    std::vector<ReceivedRoute> rs = { r };
+    std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual(&ipv6Eigrp).processReceivedQueryRoutes(rs, *nbr1, 10);
 
     auto& active = getActiveRoutes(&ipv6Eigrp);
@@ -4261,7 +4259,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_ListedRouterIsExempt_UnlistedProce
     mockInterface->blockEnqueues();
 
     types::IPAddress nbrIp = uint32_t{0x0A000091};
-    addNeighbor(nbrIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(nbrIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto* nbr = getNeighbor(nbrIp);
     ASSERT_TRUE(nbr);
 
@@ -4269,7 +4267,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_ListedRouterIsExempt_UnlistedProce
     types::IPAddress ourAddr = ipIntv4;
 
     // A CR hello naming us: we are exempt from the next multicast
-    ReliableTransport::PktInfo info;
+    routing::eigrp::ReliableTransport::PktInfo info;
     info.mtu = 1500;
     processing::PacketBuilder pb(mockInterface);
     createPacket(pb, eigrpInterface);
@@ -4292,7 +4290,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_ListedRouterIsExempt_UnlistedProce
     const uint32_t otherSeq = 0x5678;
     types::IPAddress someoneElse = uint32_t{0x0A0000FF};
 
-    ReliableTransport::PktInfo info2;
+    routing::eigrp::ReliableTransport::PktInfo info2;
     info2.mtu = 1500;
     processing::PacketBuilder pb2(mockInterface);
     createPacket(pb2, eigrpInterface);
@@ -4315,7 +4313,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_UnknownSequence_RejectedAndArmsPee
     mockInterface->blockEnqueues();
 
     types::IPAddress nbrIp = uint32_t{0x0A000092};
-    addNeighbor(nbrIp, Neighbor::Version::LEGACY, eigrpInterface);
+    addNeighbor(nbrIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     auto* nbr = getNeighbor(nbrIp);
     ASSERT_TRUE(nbr);
 
@@ -4329,7 +4327,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_UnknownSequence_RejectedAndArmsPee
 TEST_F(Internal_EigrpTest, WideMetrics_ResyncAfterLegacyTeardown)
 {
     config::EigrpRegistry ipv6EigrpReg;
-    auto ipv6Eigrp = Eigrp(ipv6EigrpReg, asNumber + 50, types::AddressFamily::IPv6, vrf);
+    auto ipv6Eigrp = routing::eigrp::Eigrp(ipv6EigrpReg, asNumber + 50, types::AddressFamily::IPv6, vrf);
     start(&ipv6Eigrp);
 
     interface::MockInterface iface(*global, interface::InterfaceType::GIGABIT_ETHERNET);
@@ -4345,19 +4343,19 @@ TEST_F(Internal_EigrpTest, WideMetrics_ResyncAfterLegacyTeardown)
     iface.configs.id = 21;
     vrf->getInterfaceManager().add(&iface, key);
 
-    EigrpInterface* intf = createInterface(&iface, &ipv6Eigrp);
+    routing::eigrp::EigrpInterface* intf = createInterface(&iface, &ipv6Eigrp);
     ASSERT_TRUE(intf);
 
     types::IPAddress legacyIp = (static_cast<__uint128_t>(0x20010DB800000002) << 64) | 0x0000000000000071;
     types::IPAddress wideIp   = (static_cast<__uint128_t>(0x20010DB800000002) << 64) | 0x0000000000000072;
 
-    addNeighbor(legacyIp, Neighbor::Version::LEGACY, intf);
-    addNeighbor(wideIp, Neighbor::Version::WIDE, intf);
+    addNeighbor(legacyIp, routing::eigrp::Neighbor::Version::LEGACY, intf);
+    addNeighbor(wideIp, routing::eigrp::Neighbor::Version::WIDE, intf);
 
     ASSERT_TRUE(getNeighbor(legacyIp, intf));
     ASSERT_TRUE(getNeighbor(wideIp, intf));
-    ASSERT_EQ(getNeighbor(legacyIp, intf)->tlvType, TLVType::LEGACY_V6);
-    ASSERT_EQ(getNeighbor(wideIp, intf)->tlvType, TLVType::WIDE);
+    ASSERT_EQ(getNeighbor(legacyIp, intf)->tlvType, routing::eigrp::TLVType::LEGACY_V6);
+    ASSERT_EQ(getNeighbor(wideIp, intf)->tlvType, routing::eigrp::TLVType::WIDE);
 
     getNTable(intf).resync();
 
@@ -4406,21 +4404,21 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
     constexpr uint64_t infinity = std::numeric_limits<uint64_t>::max();
 
     types::IPAddress nbrIp = uint32_t{0x0A000021};
-    addNeighbor(nbrIp, Neighbor::Version::WIDE, eigrpInterface);
+    addNeighbor(nbrIp, routing::eigrp::Neighbor::Version::WIDE, eigrpInterface);
     auto* nbr = getNeighbor(nbrIp);
     ASSERT_TRUE(nbr);
 
     const types::IPPrefix prefix{ types::IPAddress{uint32_t{0x0A0A0A00}}, 24 };
 
     // A poisoned advertisement carries delay == infinity
-    ReceivedRoute poison = getRoute(getIfaceKey());
+    routing::eigrp::ReceivedRoute poison = getRoute(getIfaceKey());
     poison.prefix = prefix;
     poison.nextHop = nbrIp;
     poison.delay = infinity;
     poison.feasibleDistance = infinity;
     poison.wide.isWide = true;
 
-    RouteInfo pInfo(poison);
+    routing::eigrp::RouteInfo pInfo(poison);
     auto& top = getTopologyTable().ensure(prefix);
     auto& installed = getTopologyTable().addRouteUpdate(pInfo.routeInfo, nbr, top);
 
@@ -4429,7 +4427,7 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
     EXPECT_TRUE(installed.notFeasible);
     EXPECT_FALSE(installed.isSuccessor);
     EXPECT_FALSE(installed.isFeasibleSuccessor);
-    EXPECT_TRUE(installed.routeInfo.hasFlag(ReceivedRoute::RouteFlags::WITHDRAWL));
+    EXPECT_TRUE(installed.routeInfo.hasFlag(routing::eigrp::ReceivedRoute::RouteFlags::WITHDRAWL));
 
     // recalculateSuccessors must not elect it, leaving the prefix with no path
     recalculateSuccessors(&top);
@@ -4437,7 +4435,7 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
     EXPECT_TRUE(top.feasibleSuccessors.empty());
 
     // ...and nothing reaches the RIB, which is the actual loop-prevention goal
-    std::vector<TopologyEntry*> sync{ &top };
+    std::vector<routing::eigrp::TopologyEntry*> sync{ &top };
     synchronizeRoutes(sync);
     vrf->getRib().wait<uint32_t>();
 

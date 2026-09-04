@@ -10,6 +10,7 @@
 
 #ifndef EIGRP_REGISTRY_H
 #define EIGRP_REGISTRY_H
+
 #include <string>
 #include <IPAddress.h>
 #include <EnumBitMap.hpp>
@@ -17,7 +18,7 @@
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigBuilder.hpp"
 #include "registry/TupleSchema.hpp"
-#include "registry/components/policy/PolicyHelpers.hpp"
+#include "registry/config/policy/PolicyHelpers.hpp"
 #include "interface/configs/InterfaceType.hpp"
 #include "EigrpInterfaceRegistry.h"
 

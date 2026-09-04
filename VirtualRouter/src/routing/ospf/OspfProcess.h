@@ -26,7 +26,7 @@
 #include "ospf/asbr/ExternalOriginator.h"
 #include "ospf/abr/InterRouteManager.h"
 #include "ospf/asbr/ExternalRouteManager.h"
-#include "registry/components/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace core { class VirtualRouter; }
 
@@ -62,16 +62,8 @@ struct Ospfv3Instance
 {
     OspfProcess* ipv4 = nullptr; ///< OSPFv3 process handling the IPv4 address family.
     OspfProcess* ipv6 = nullptr; ///< OSPFv3 process handling the IPv6 address family.
-};
 
-/**
- * @brief Pairs IPv4 and IPv6 @ref OspfInterfaceBase pointers for a dual-stack interface binding.
- * @ingroup OSPF
- */
-struct Ospfv3InterfaceInstance
-{
-    OspfInterfaceBase* IPv4; ///< Pointer to the IPv4 OSPF interface instance.
-    OspfInterfaceBase* IPv6; ///< Pointer to the IPv6 OSPF interface instance.
+    ~Ospfv3Instance();
 };
 
 /**
@@ -426,6 +418,12 @@ void OspfProcess::forEachOriginCtx(Fn&& fn) const
 {
     for (const auto& [id, area] : priv.areas)
         fn(id, area.originContext);
+}
+
+inline Ospfv3Instance::~Ospfv3Instance()
+{
+    if (ipv4) delete ipv4;
+    if (ipv6) delete ipv6;
 }
 } // namespace routing
 

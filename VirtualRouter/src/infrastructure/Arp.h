@@ -14,10 +14,7 @@
 #include <IPAddress.h>
 #include <Mac.hpp>
 #include <ControlScheduler.h>
-#include "registry/config/ConfigReference.hpp"
-#include "registry/components/interface/ArpRegistry.h"
-#include "interface/configs/InterfaceType.hpp"
-#include "routing/rib/Rib.hpp"
+#include "registry/config/interface/ArpRegistry.h"
 
 namespace core { class Global; }
 namespace interface { class Interface; }

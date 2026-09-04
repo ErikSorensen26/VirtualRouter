@@ -3,16 +3,6 @@
  * @brief The macros a registry is written in, and everything generated from one.
  * @ingroup CONFIG
  *
- * A registry is declared as a single field list -- one line per field, naming
- * its kind, type and default -- and DEFINE_CONFIG_REGISTRY expands that one list
- * into all the parallel things that have to agree about it: the field enum, the
- * name-hash table the grammar resolves against, the per-field default
- * specializations, the storage tuple, and the ConfigRegistry that owns them.
- *
- * Deriving them from one list is the point. The enum's order is the tuple's
- * order is the hash table's order, and a field added in the middle moves all
- * three together, so there is no way for them to drift apart.
- *
  * @see ConfigTable.hpp, which gathers the registries into the id list.
  */
 
@@ -143,6 +133,8 @@
 
 // FUNCTION CREATION
 
+namespace config
+{
 template <typename T>
 struct FnTraits;
 
@@ -161,6 +153,7 @@ struct FnTraits<void(*)(config::Context&, T*, const K&)>
 template <typename T>
 struct FnTraits<bool(*)(config::Context&, T&)>
     { using Ret = bool; using T1 = T&; using T2 = void; };
+}
 
 #define CONFIG_FN_GLUE(A, B) A B
 #define CONFIG_VA_INVOKE(MACRO, ARGS) CONFIG_FN_GLUE(MACRO, ARGS)
@@ -169,16 +162,16 @@ struct FnTraits<bool(*)(config::Context&, T&)>
 
 #define CONFIG_EXPAND(X) X
 #define CONFIG_DISPATCH_2(FUNC_NAME, TYPE, V1, V2) \
-    static_assert(std::is_void_v<FnTraits<TYPE>::T2>, "Put that other param back bud"); \
-    typename FnTraits<TYPE>::Ret FUNC_NAME( \
+    static_assert(std::is_void_v<config::FnTraits<TYPE>::T2>, "Put that other param back bud"); \
+    typename config::FnTraits<TYPE>::Ret FUNC_NAME( \
         config::Context& V1, \
-        typename FnTraits<TYPE>::T1 V2)
+        typename config::FnTraits<TYPE>::T1 V2)
 
 #define CONFIG_DISPATCH_3(FUNC_NAME, TYPE, V1, V2, V3) \
-    typename FnTraits<TYPE>::Ret FUNC_NAME( \
+    typename config::FnTraits<TYPE>::Ret FUNC_NAME( \
         config::Context& V1, \
-        typename FnTraits<TYPE>::T1 V2, \
-        typename FnTraits<TYPE>::T2 V3)
+        typename config::FnTraits<TYPE>::T1 V2, \
+        typename config::FnTraits<TYPE>::T2 V3)
 
 #define DEFINE_CONFIG_APPLIER(REG, FIELD, ...) \
     CONFIG_EXPAND(CONFIG_VA_INVOKE( \
