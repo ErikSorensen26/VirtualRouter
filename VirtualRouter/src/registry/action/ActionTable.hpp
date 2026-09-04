@@ -1,6 +1,6 @@
 /**
  * @file ActionTable.hpp
- * @brief The canonical set of action groups, and what is derived from it.
+ * @brief The canonical set of action registries, and what is derived from it.
  * @ingroup ACTION
  *
  * Mirrors ConfigTable.hpp's CONFIG_ID_LIST, minus the flat cross-registry
@@ -16,32 +16,42 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
-#include "registry/action/ActionTraits.hpp"
+#include "ActionTraits.hpp"
+#include "ActionBuilder.hpp"
+
+#include "ActionIncludes.hpp" // IWYU pragma: keep
+
+#define ACTION_REGISTRY_LIST(X) \
+    X(PrivExec)
 
 namespace action
 {
 template <typename T, uint32_t H>
-struct ActionGroupIdEntry
+struct RegistryIdEntry
 {
     using type = T;
     static constexpr uint32_t hash = H;
 };
 
 template <typename... Ts>
-struct ActionGroupIdList {};
+struct RegistryIdList {};
 
 // Leading comma, stripped by ACTION_STRIP_LEADING_COMMA.
-#define ACTION_GROUP_ID_ENTRY(ENUM) \
-    , ActionGroupIdEntry<ENUM, registry::tokenHash(#ENUM)>
+#define ACTION_ID_ENTRY(ENUM) \
+    , RegistryIdEntry<ENUM, registry::tokenHash(#ENUM)>
+
+using RegistryEntries = RegistryIdList<
+    ACTION_STRIP_LEADING_COMMA(ACTION_REGISTRY_LIST(ACTION_ID_ENTRY))
+>;
 
 inline constexpr uint16_t ACTION_NOT_FOUND = 0xFFFFu;
 
 template <typename... Ts>
-constexpr std::size_t actionGroupListSize(ActionGroupIdList<Ts...>) { return sizeof...(Ts); }
+constexpr std::size_t listSize(RegistryIdList<Ts...>) { return sizeof...(Ts); }
 
-/// @brief A group's id is its position in the list; a type not in the list is a compile error.
+/// @brief A registry's id is its position in the list; a type not in the list is a compile error.
 template <typename ENUM, typename... Ts>
-constexpr uint16_t actionGroupIndexOf(ActionGroupIdList<Ts...>)
+constexpr uint16_t indexOf(RegistryIdList<Ts...>)
 {
     uint16_t i = 0;
     uint16_t found = static_cast<uint16_t>(sizeof...(Ts));
@@ -50,11 +60,11 @@ constexpr uint16_t actionGroupIndexOf(ActionGroupIdList<Ts...>)
 }
 
 template <typename ENUM>
-inline constexpr std::size_t actionEntryCountV = static_cast<std::size_t>(ENUM::COUNT);
+inline constexpr std::size_t registrySlotsV = static_cast<std::size_t>(ENUM::COUNT);
 
-/// @brief Action-group id for a hashed group name, or ACTION_NOT_FOUND.
+/// @brief Action-registry id for a hashed registry name, or ACTION_NOT_FOUND.
 template <typename... Ts>
-constexpr uint16_t findActionGroup(ActionGroupIdList<Ts...>, uint32_t nameHash)
+constexpr uint16_t findRegistry(RegistryIdList<Ts...>, uint32_t nameHash)
 {
     uint16_t i = 0;
     uint16_t found = ACTION_NOT_FOUND;
@@ -62,18 +72,34 @@ constexpr uint16_t findActionGroup(ActionGroupIdList<Ts...>, uint32_t nameHash)
     return found;
 }
 
-/// @brief Entry index for a hashed name within one group, or ACTION_NOT_FOUND.
+/// @brief Entry index for a hashed name within one registry, or ACTION_NOT_FOUND.
 template <typename ENUM>
 constexpr uint16_t findAction(uint32_t nameHash)
 {
     if constexpr (hasActionHashesV<ENUM>)
     {
-        auto& hashes = ActionHashRegistry<ENUM>::hashes;
-        for (std::size_t i = 0; i < actionEntryCountV<ENUM>; ++i)
+        auto& hashes = HashActionRegistry<ENUM>::hashes;
+        for (std::size_t i = 0; i < registrySlotsV<ENUM>; ++i)
             if (hashes[i] == nameHash)
                 return static_cast<uint16_t>(i);
     }
     return ACTION_NOT_FOUND;
+}
+
+/**
+ * @brief Resolves an action hash against a registry known only at runtime.
+ *
+ * The generator has an id parsed from the grammar, not a type, so this walks
+ * the list to recover the type and then searches that registry's hashes; see
+ * @ref config::findFieldIn, which this mirrors.
+ */
+template <typename... Ts>
+constexpr uint16_t findActionIn(RegistryIdList<Ts...>, uint16_t registry, uint32_t nameHash)
+{
+    uint16_t i = 0;
+    uint16_t found = ACTION_NOT_FOUND;
+    ([&]{ if (i++ == registry) found = findAction<typename Ts::type>(nameHash); }(), ...);
+    return found;
 }
 }
 

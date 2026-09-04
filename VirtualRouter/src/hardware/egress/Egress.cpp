@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include "Egress.h"
 #include "EgressPacket.h"
-#include "EgressSend.h"
+#include "NullEgress.h"
 
 namespace hardware::egress
 {
@@ -17,7 +17,7 @@ EgressBase* create(interface::Interface* iface, const qos::egress::TxQueueOpts& 
     }
     catch (const std::exception&)
     {
-        return new EgressSend(*iface, opts);
+        return new NullEgress(*iface, opts);
     }
 }
 

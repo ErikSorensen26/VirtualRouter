@@ -46,7 +46,7 @@ namespace cli
  *
  * A mode is which grammar the session reads plus which registry its commands
  * write to, so a frame is the tree cursor and the config pointer. Field
- * appliers recover the concrete registry type from the command's configId,
+ * appliers recover the concrete registry type from the command's regId,
  * which is why nothing here has to remember that type.
  */
 struct NavFrame
@@ -279,8 +279,7 @@ public:
      */
     void restore()
     {
-        if (savedNavTop != 0)
-            while (navTop > savedNavTop && popMode()) {}
+        while (navTop > savedNavTop && popMode()) {}
         savedNavTop = 0;
     }
 

@@ -11,12 +11,7 @@ using processing::BuildEntry;
 using processing::encapsulate;
 using hardware::PacketSlot;
 using hardware::FrameHandle;
-using namespace packet;
-using namespace utils;
 
-//--------------------------------------------------------------------------------
-// Test Fixture
-//--------------------------------------------------------------------------------
 class Internal_EncapsulationTest : public ::testing::Test 
 {
 private:
@@ -54,10 +49,6 @@ protected:
 };
 
 //--------------------------------------------------------------------------------
-// Test Cases
-//--------------------------------------------------------------------------------
-
-//--------------------------------------------------------------------------------
 // Ethernet Only
 //--------------------------------------------------------------------------------
 
@@ -74,13 +65,13 @@ TEST_F(Internal_EncapsulationTest, EthernetOnly)
         0x08, 0x00
     };
     
-    h = pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    EthernetHeader eth;
+    h = pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
 
     // No layer 2.5 or higher headers
-    eth.setDestinationMac(read<uint64_t, 6>(ethernetHeader));
-    eth.setSourceMac(read<uint64_t, 6>(ethernetHeader + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(ethernetHeader));
+    eth.setSourceMac(utils::read<uint64_t, 6>(ethernetHeader + 6));
     eth.setType(ETHERNET_IPV4);
 
     EXPECT_TRUE(encapsulateThis());
@@ -115,28 +106,28 @@ TEST_F(Internal_EncapsulationTest, EthernetArp)
     };
 
     // Reserve space for all headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::ARP, ArpHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ARP, packet::ArpHeader::fixedSize);
 
     // Build headers
     h = pkt->nextBuildHeader();
-    ArpHeader arp;
+    packet::ArpHeader arp;
     arp.setBuffer(h->buffer);
     arp.setHardwareType(ARP_HARDWARE_ETHERNET);
     arp.setHardwareSize(6);
     arp.setProtocolType(ETHERNET_IPV4);
     arp.setProtocolSize(4);
     arp.setOpcode(ARP_OPCODE_REQUEST);
-    arp.setSenderHwAddr(read<uint64_t, 6>(expectedArp + 8));
-    arp.setSenderIpAddr(read<uint32_t>(expectedArp + 14));
-    arp.setTargetHwAddr(read<uint64_t, 6>(expectedArp + 18));
-    arp.setTargetIpAddr(read<uint32_t>(expectedArp + 24));
+    arp.setSenderHwAddr(utils::read<uint64_t, 6>(expectedArp + 8));
+    arp.setSenderIpAddr(utils::read<uint32_t>(expectedArp + 14));
+    arp.setTargetHwAddr(utils::read<uint64_t, 6>(expectedArp + 18));
+    arp.setTargetIpAddr(utils::read<uint32_t>(expectedArp + 24));
 
     h = pkt->nextBuildHeader();
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_ARP);
 
     EXPECT_TRUE(encapsulateThis());
@@ -175,13 +166,13 @@ TEST_F(Internal_EncapsulationTest, EthernetMplsIPv4)
     };
 
     // Reserve all headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::MPLS, MplsHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::IPV4, IPv4Header::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::MPLS, packet::MplsHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::IPV4, packet::IPv4Header::fixedSize);
 
     // Build headers
     h = pkt->nextBuildHeader(); // IPv4
-    IPv4Header ipv4;
+    packet::IPv4Header ipv4;
     ipv4.setBuffer(h->buffer);
     ipv4.setVersion(4);
     ipv4.setHeaderLength(5);
@@ -195,7 +186,7 @@ TEST_F(Internal_EncapsulationTest, EthernetMplsIPv4)
     ipv4.setDestinationAddress(expectedIPv4 + 16);
 
     h = pkt->nextBuildHeader(); // MPLS
-    MplsHeader mpls;
+    packet::MplsHeader mpls;
     mpls.setBuffer(h->buffer);
     mpls.setLabel(17);
     mpls.setExp(0);
@@ -203,10 +194,10 @@ TEST_F(Internal_EncapsulationTest, EthernetMplsIPv4)
     mpls.setTtl(255);
 
     h = pkt->nextBuildHeader(); // Ethernet
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_MPLS);
 
     EXPECT_TRUE(encapsulateThis());
@@ -249,13 +240,13 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Icmp)
     };
 
     // Reserve Headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::IPV4, IPv4Header::fixedSize);
-    pkt->reserveHeader(HeaderType::ICMP, IcmpHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::IPV4, packet::IPv4Header::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ICMP, packet::IcmpHeader::fixedSize);
 
     // Build headers
     h = pkt->nextBuildHeader();
-    IcmpHeader icmp;
+    packet::IcmpHeader icmp;
     icmp.setBuffer(h->buffer);
     icmp.setType(0x08);
     icmp.setCode(0);
@@ -263,7 +254,7 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Icmp)
     icmp.setSequenceNumber(2);
 
     h = pkt->nextBuildHeader();
-    IPv4Header ipv4;
+    packet::IPv4Header ipv4;
     ipv4.setBuffer(h->buffer);
     ipv4.setVersion(4);
     ipv4.setHeaderLength(5);
@@ -277,10 +268,10 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Icmp)
     ipv4.setDestinationAddress(expectedIPv4 + 16);
 
     h = pkt->nextBuildHeader();
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_IPV4);
 
     EXPECT_TRUE(encapsulateThis());
@@ -325,13 +316,13 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv6Icmpv6)
     };
 
     // Reserve headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::IPV6, IPv6Header::fixedSize);
-    pkt->reserveHeader(HeaderType::ICMPV6, Icmpv6Header::fixedSize + 20);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::IPV6, packet::IPv6Header::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ICMPV6, packet::Icmpv6Header::fixedSize + 20);
 
     // Build headers
     h = pkt->nextBuildHeader();
-    Icmpv6Header icmpv6;
+    packet::Icmpv6Header icmpv6;
     icmpv6.setBuffer(h->buffer);
     icmpv6.setType(0x8F);
     icmpv6.setCode(0);
@@ -339,7 +330,7 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv6Icmpv6)
     icmpv6.setTrail(expectedIcmpv6 + 8, 20);
 
     h = pkt->nextBuildHeader();
-    IPv6Header ipv6;
+    packet::IPv6Header ipv6;
     ipv6.setBuffer(h->buffer);
     ipv6.setVersionTrafficClassFlow(6, 0, 0);
     ipv6.setPayloadLength(28);
@@ -349,10 +340,10 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv6Icmpv6)
     ipv6.setDestinationAddress(expectedIPv6 + 24);
 
     h = pkt->nextBuildHeader();
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_IPV6);
 
     EXPECT_TRUE(encapsulateThis());
@@ -399,13 +390,13 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Tcp)
     };
 
     // Reserve headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::IPV4, IPv4Header::fixedSize);
-    pkt->reserveHeader(HeaderType::TCP, TcpHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::IPV4, packet::IPv4Header::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::TCP, packet::TcpHeader::fixedSize);
 
     // Build Headers
     h = pkt->nextBuildHeader();
-    TcpHeader tcp;
+    packet::TcpHeader tcp;
     tcp.setBuffer(h->buffer);
     tcp.setSourcePort(80);
     tcp.setDestinationPort(443);
@@ -417,7 +408,7 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Tcp)
     tcp.setUrgentPointer(0);
 
     h = pkt->nextBuildHeader();
-    IPv4Header ipv4;
+    packet::IPv4Header ipv4;
     ipv4.setBuffer(h->buffer);
     ipv4.setVersion(4);
     ipv4.setHeaderLength(5);
@@ -431,10 +422,10 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Tcp)
     ipv4.setDestinationAddress(expectedIPv4 + 16);
 
     h = pkt->nextBuildHeader();
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_IPV4);
 
     EXPECT_TRUE(encapsulateThis());
@@ -477,19 +468,19 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Udp)
     };
 
     // Reserve headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::IPV4, IPv4Header::fixedSize);
-    pkt->reserveHeader(HeaderType::UDP, UdpHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::IPV4, packet::IPv4Header::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::UDP, packet::UdpHeader::fixedSize);
 
     // Build headers
     h = pkt->nextBuildHeader();
-    UdpHeader udp;
+    packet::UdpHeader udp;
     udp.setBuffer(h->buffer);
     udp.setSourcePort(53);
     udp.setDestinationPort(67);
 
     h = pkt->nextBuildHeader();
-    IPv4Header ipv4;
+    packet::IPv4Header ipv4;
     ipv4.setBuffer(h->buffer);
     ipv4.setVersion(4);
     ipv4.setHeaderLength(5);
@@ -502,10 +493,10 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Udp)
     ipv4.setDestinationAddress(expectedIPv4 + 16);
 
     h = pkt->nextBuildHeader();
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_IPV4);
 
     EXPECT_TRUE(encapsulateThis());
@@ -579,14 +570,14 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4UdpDhcp)
     };
 
     // Reserve headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::IPV4, IPv4Header::fixedSize);
-    pkt->reserveHeader(HeaderType::UDP, UdpHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::DHCP, 248);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::IPV4, packet::IPv4Header::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::UDP, packet::UdpHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::DHCP, 248);
 
     // Build headers
     h = pkt->nextBuildHeader();
-    DhcpHeader dhcp;
+    packet::DhcpHeader dhcp;
     dhcp.setBuffer(h->buffer);
     dhcp.setOpcode(DHCP_TYPE_OFFER);
     dhcp.setHType(0x01);
@@ -603,19 +594,19 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4UdpDhcp)
     dhcp.setMagicCookie(DHCP_MAGIC_COOKIE);
 
     auto trail = dhcp.getTrail();
-    TLV8BufferManager opts(trail.data(), 4);
+    packet::TLV8BufferManager opts(trail.data(), 4);
     uint8_t type = DHCP_TYPE_OFFER;
     opts.append(DHCP_OPTION_TYPE, 1, &type, 1);
     opts.addTermination(DHCP_OPTION_END);
 
     h = pkt->nextBuildHeader();
-    UdpHeader udp;
+    packet::UdpHeader udp;
     udp.setBuffer(h->buffer);
     udp.setSourcePort(67);
     udp.setDestinationPort(68);
 
     h = pkt->nextBuildHeader();
-    IPv4Header ipv4;
+    packet::IPv4Header ipv4;
     ipv4.setBuffer(h->buffer);
     ipv4.setVersion(4);
     ipv4.setHeaderLength(5);
@@ -628,10 +619,10 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4UdpDhcp)
     ipv4.setDestinationAddress(expectedIPv4 + 16);
 
     h = pkt->nextBuildHeader();
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_IPV4);
 
     EXPECT_TRUE(encapsulateThis());
@@ -677,12 +668,12 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Eigrp)
     };
 
     // Reserve headers
-    pkt->reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-    pkt->reserveHeader(HeaderType::IPV4, IPv4Header::fixedSize);
-    pkt->reserveHeader(HeaderType::EIGRP, sizeof expectedEigrp);
+    pkt->reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::IPV4, packet::IPv4Header::fixedSize);
+    pkt->reserveHeader(packet::HeaderType::EIGRP, sizeof expectedEigrp);
 
     h = pkt->nextBuildHeader();
-    EigrpHeader eigrp;
+    packet::EigrpHeader eigrp;
     eigrp.setBuffer(h->buffer);
     eigrp.setVersion(1);
     eigrp.setOpcode(EIGRP_TYPE_HELLO);
@@ -691,12 +682,12 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Eigrp)
     eigrp.setVirtualRouterId(1);
     eigrp.setAutonomousSystem(100);
     auto trail = eigrp.getTrail();
-    TLV8BufferManager opts(trail.data(), 8);
+    packet::TLV8BufferManager opts(trail.data(), 8);
     opts.append(0x01, 4, expectedEigrp + 22, 2);
     opts.append(0x02, 4, expectedEigrp + 26, 2);
 
     h = pkt->nextBuildHeader();
-    IPv4Header ipv4;
+    packet::IPv4Header ipv4;
     ipv4.setBuffer(h->buffer);
     ipv4.setVersion(4);
     ipv4.setHeaderLength(5);
@@ -710,10 +701,10 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Eigrp)
     ipv4.setDestinationAddress(expectedIPv4 + 16);
 
     h = pkt->nextBuildHeader();
-    EthernetHeader eth;
+    packet::EthernetHeader eth;
     eth.setBuffer(h->buffer);
-    eth.setDestinationMac(read<uint64_t, 6>(expectedEthernet));
-    eth.setSourceMac(read<uint64_t, 6>(expectedEthernet + 6));
+    eth.setDestinationMac(utils::read<uint64_t, 6>(expectedEthernet));
+    eth.setSourceMac(utils::read<uint64_t, 6>(expectedEthernet + 6));
     eth.setType(ETHERNET_IPV4);
 
     EXPECT_TRUE(encapsulateThis());

@@ -43,10 +43,10 @@ namespace cli::execution
  */
 inline size_t bitMapRunEnd(std::span<Token*> toks, size_t i)
 {
-    const uint32_t field = toks[i]->node.node().configId;
+    const uint32_t field = toks[i]->node.node().regId;
 
     for (++i; i < toks.size(); ++i)
-        if (toks[i] && (!toks[i]->bitMapFlag() || toks[i]->node.node().configId != field)) break;
+        if (toks[i] && (!toks[i]->bitMapFlag() || toks[i]->node.node().regId != field)) break;
 
     return i;
 }
@@ -73,7 +73,7 @@ bool applyBitMapFlags(Accessor accessor, cli::Context& ctx, std::span<Token*> to
 
         Value bits;
         for (Token* t : toks)
-            bits.set(static_cast<typename Value::Enum>(t->node.node().configExt));
+            bits.set(static_cast<typename Value::Enum>(t->node.node().regExt));
 
         accessor.set(bits, toks.empty() ? config::NO_COMMAND_INDEX
                                         : toks.front()->node.nodeIndex());

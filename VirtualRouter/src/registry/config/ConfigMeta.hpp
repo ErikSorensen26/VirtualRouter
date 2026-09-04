@@ -12,8 +12,6 @@
 #ifndef CONFIG_META_HPP
 #define CONFIG_META_HPP
 
-#include "registry/RegistryHash.hpp"
-
 namespace config
 {
 /**

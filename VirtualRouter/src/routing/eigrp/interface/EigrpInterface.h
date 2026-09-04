@@ -25,7 +25,7 @@
 #include "TopologyController.h"
 #include "eigrp/rtp/ReliableTransport.h"
 #include "eigrp/rtp/NeighborTable.h"
-#include "registry/components/router/EigrpInterfaceRegistry.h"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/FieldAccessor.hpp"
 

@@ -1,5 +1,6 @@
 # Directories to ignore
 build/
 .cache/
+Tests/Routing2/
 docs/doxy/
 \'

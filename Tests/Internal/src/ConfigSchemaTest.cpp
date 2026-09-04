@@ -5,11 +5,11 @@
 #include "registry/EnumSchema.hpp"
 #include "registry/config/ConfigTable.hpp"
 #include "registry/TupleSchema.hpp"
-#include "registry/components/global/VrfRegistry.h"
-#include "registry/components/policy/RouteMapRegistry.h"
-#include "registry/components/router/BgpRegistry.h"
-#include "registry/components/router/EigrpRegistry.h"
-#include "registry/components/router/OspfRegistry.h"
+#include "registry/config/global/VrfRegistry.h"
+#include "registry/config/policy/RouteMapRegistry.h"
+#include "registry/config/router/BgpRegistry.h"
+#include "registry/config/router/EigrpRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace
 {

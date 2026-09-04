@@ -64,10 +64,10 @@ PortCounts CommandTree::readPortCounts(const std::string& hwConfigPath)
     PortCounts counts;
     try
     {
-        utils::json::JsonNode dom = utils::json::load(hwConfigPath);
+        ::utils::json::JsonNode dom = ::utils::json::load(hwConfigPath);
         if (!dom.isObject() || !dom.contains("Interface")) return counts;
 
-        utils::json::JsonNode interfaces = dom["Interface"];
+        ::utils::json::JsonNode interfaces = dom["Interface"];
         if (!interfaces.isObject()) return counts;
 
         for (const auto& entry : interfaces)

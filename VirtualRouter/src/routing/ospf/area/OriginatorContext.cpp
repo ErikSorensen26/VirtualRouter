@@ -4,7 +4,7 @@
 #include "ospf/OspfTypes.hpp"
 #include "Area.h"
 #include "IntraOriginator.h"
-#include "registry/components/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 #include "ospf/OspfProcess.h"
 #include "ospf/ospfv2/area/OpaqueOriginatorV2.h"
 

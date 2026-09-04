@@ -22,7 +22,7 @@
 #include <IPAddress.h>
 
 #include "ScopeAccessor.h"
-#include "registry/components/router/BgpRegistry.h"
+#include "registry/config/router/BgpRegistry.h"
 #include "bgp/BgpTypes.hpp"
 #include "bgp/rib/RibTypes.hpp"
 #include "bgp/session/Session.h"

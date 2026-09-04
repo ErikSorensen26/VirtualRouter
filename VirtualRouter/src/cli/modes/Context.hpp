@@ -64,7 +64,7 @@ public:
      * @brief Which registry @ref ctx points at, as a `config::registryIdV`.
      *
      * The pointer is erased on the way in and recovered by casting it back to
-     * whatever registry a command's configId names. Nothing in that round trip
+     * whatever registry a command's regId names. Nothing in that round trip
      * checks the two agree, so a node bound to the wrong registry -- a grammar
      * typo, a stale Commands.bin -- reads a field at an offset that means
      * nothing in the object actually there.

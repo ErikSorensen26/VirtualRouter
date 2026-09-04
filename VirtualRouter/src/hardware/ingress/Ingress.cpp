@@ -4,6 +4,7 @@
 #include "Ingress.h"
 #include "IngressXdp.h"
 #include "IngressPacket.h"
+#include "NullIngress.h"
 
 namespace hardware::ingress
 {
@@ -18,7 +19,14 @@ IngressBase* create(interface::Interface* iface, const qos::ingress::RxQueueOpts
     }
     catch (const std::exception&)*/
     {
-        return new IngressPacket(*iface, opts);
+        try
+        {
+            return new IngressPacket(*iface, opts);
+        }
+        catch (const std::exception&)
+        {
+            return new NullIngress(*iface, opts);
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 {
     "prompt": "(config-router)#",
     "variant": "eigrp_named",
-    "registry": "Eigrp",
+    "registry": "EigrpNamed",
     "commands": [
         {
             "description": "Enter Address Family command mode",
@@ -41,7 +41,7 @@
                     "description": "Address family IPv6",
                     "name": "ipv6",
                     "config": "EigrpNamed::V6_INSTANCES",
-                    "mode": "(config-router-af)#/eigrp-ipv4",
+                    "mode": "(config-router-af)#/eigrp-ipv6",
                     "deferred": "VRF",
                     "subcommands": [
                         {

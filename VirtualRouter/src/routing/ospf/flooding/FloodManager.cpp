@@ -4,7 +4,7 @@
 
 #include "FloodManager.h"
 #include "ospf/area/Area.h"
-#include "registry/components/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 #include "ospf/interface/OspfInterfaceBase.h"
 
 namespace routing::ospf
