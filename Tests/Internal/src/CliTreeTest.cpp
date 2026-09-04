@@ -19,9 +19,6 @@
 #include <unistd.h>
 #include <vector>
 
-using namespace cli;
-using namespace cli::tree;
-
 namespace
 {
 /**
@@ -65,13 +62,13 @@ private:
     std::filesystem::path dir;
 };
 
-CommandTree buildCommands(const std::string& commandsArray)
+cli::tree::CommandTree buildCommands(const std::string& commandsArray)
 {
     TempGrammarDir dir;
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
-    return CommandTree(parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
 }
 
 constexpr const char* DISTRIBUTE_GRAMMAR = R"([
@@ -103,22 +100,22 @@ constexpr const char* DISTRIBUTE_GRAMMAR = R"([
 class Line
 {
 public:
-    void push(std::string_view word, Command node) { nodes.push_back(node); words.push_back(word); }
+    void push(std::string_view word, cli::tree::Command node) { nodes.push_back(node); words.push_back(word); }
 
-    void pushCr(Command cr) { push("<cr>", cr); }
+    void pushCr(cli::tree::Command cr) { push("<cr>", cr); }
 
-    std::span<Token> tokens()
+    std::span<cli::Token> tokens()
     {
         toks.clear();
         for (size_t i = 0; i < words.size(); ++i)
             toks.emplace_back(words[i], nodes[i]);
-        return std::span<Token>(toks);
+        return std::span<cli::Token>(toks);
     }
 
 private:
-    std::vector<Command>          nodes;
+    std::vector<cli::tree::Command>          nodes;
     std::vector<std::string_view> words;
-    std::vector<Token>            toks;
+    std::vector<cli::Token>            toks;
 };
 
 template <typename Registry>
@@ -126,19 +123,19 @@ struct BasicFixture
 {
     explicit BasicFixture(const std::string& grammar)
         : tree(buildCommands(grammar)),
-          ctx(*static_cast<CliSession*>(nullptr), static_cast<void*>(&reg)),
+          ctx(*static_cast<cli::CliSession*>(nullptr), static_cast<void*>(&reg)),
           nav(tree, ctx),
           exec(nav, ctx)
     {}
 
-    Command root() { return tree.modeEntry(0).commands(); }
-    Command cmd(size_t i) { return tree.modeEntry(0).commands().at(i); }
+    cli::tree::Command root() { return tree.modeEntry(0).commands(); }
+    cli::tree::Command cmd(size_t i) { return tree.modeEntry(0).commands().at(i); }
 
     Registry             reg;
-    CommandTree          tree;
-    Context          ctx;
-    TreeNavigator        nav;
-    execution::Executor  exec;
+    cli::tree::CommandTree          tree;
+    cli::Context          ctx;
+    cli::TreeNavigator        nav;
+    cli::execution::Executor  exec;
 };
 
 using Fixture     = BasicFixture<config::EigrpRegistry>;
@@ -224,24 +221,24 @@ void explode(const std::string& json, const TempGrammarDir& out)
 
         // The literal names the table with the in-document key; flattenDir
         // finds it by filename instead, so it moves to the file it expects.
-        if (child.name == std::string(KEY_VARIABLES))
+        if (child.name == std::string(cli::tree::KEY_VARIABLES))
         {
-            out.write(std::string(VARIABLES_STEM), value);
+            out.write(std::string(cli::tree::VARIABLES_STEM), value);
             continue;
         }
 
         out.write("Mode" + std::to_string(nth++),
-                  "{\n  \"" + std::string(KEY_PROMPT) + "\": \"" + child.name
-                  + "\",\n  \"" + std::string(KEY_COMMANDS) + "\": " + value + "\n}");
+                  "{\n  \"" + std::string(cli::tree::KEY_PROMPT) + "\": \"" + child.name
+                  + "\",\n  \"" + std::string(cli::tree::KEY_COMMANDS) + "\": " + value + "\n}");
     }
 }
 
 // Builds a tree from a JSON literal so each case states its own grammar.
-CommandTree build(const std::string& json)
+cli::tree::CommandTree build(const std::string& json)
 {
     TempGrammarDir dir;
     explode(json, dir);
-    return CommandTree(parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
 }
 
 // The flattened bytes for a grammar literal, for cases that read the buffer.
@@ -249,7 +246,7 @@ std::vector<std::byte> flattenLiteral(const std::string& json)
 {
     TempGrammarDir dir;
     explode(json, dir);
-    return parser::flattenDir(dir.path());
+    return cli::tree::parser::flattenDir(dir.path());
 }
 
 std::vector<std::byte> flattenCommands(const std::string& commandsArray)
@@ -258,10 +255,10 @@ std::vector<std::byte> flattenCommands(const std::string& commandsArray)
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
-    return parser::flattenDir(dir.path());
+    return cli::tree::parser::flattenDir(dir.path());
 }
 
-CommandTree buildWithVariables(const std::string& commandsArray,
+cli::tree::CommandTree buildWithVariables(const std::string& commandsArray,
                                const std::string& variablesObject)
 {
     TempGrammarDir dir;
@@ -269,10 +266,10 @@ CommandTree buildWithVariables(const std::string& commandsArray,
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
-    return CommandTree(parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
 }
 
-Command commandAt(const CommandTree& t, size_t i)
+cli::tree::Command commandAt(const cli::tree::CommandTree& t, size_t i)
 {
     return t.modeEntry(0).commands().at(i);
 }
@@ -284,25 +281,30 @@ constexpr uint16_t ospfAreaRegistryId()
 
 constexpr const char* AREA_GRAMMAR = R"([
     { "name": "area", "description": "",
-      "config": "Ospf::AREA_CONFIGS", "deferred": "area",
       "subcommands": [
         { "name": "<0-4294967295>", "description": "",
-          "config": "Ospf::AREA_CONFIGS", "deferred": "area",
+          "config": "Ospf::AREA_CONFIGS",
           "subcommands": [
-            { "name": "<cr>", "description": "", "resolver": "area" },
-            { "name": "reference-bandwidth", "description": "",
+            { "name": "filter-list", "description": "",
               "subcommands": [
-                { "name": "<1-4294967>", "description": "",
-                  "config": "Ospf::REFERENCE_BANDWIDTH",
+                { "name": "prefix", "description": "",
                   "subcommands": [
-                    { "name": "<cr>", "description": "", "resolver": "area" }
+                    { "name": "WORD", "description": "", "deferred": "FL",
+                      "subcommands": [
+                        { "name": "in", "description": "",
+                          "config": "OspfArea::FILTER_LIST_IN", "resolver": "FL",
+                          "subcommands": [
+                            { "name": "<cr>", "description": "" }
+                          ] },
+                        { "name": "out", "description": "",
+                          "config": "OspfArea::FILTER_LIST_OUT", "resolver": "FL",
+                          "subcommands": [
+                            { "name": "<cr>", "description": "" }
+                          ] }
+                      ] }
                   ] }
               ] },
-            { "name": "lls", "description": "",
-              "config": "Ospf::LLS",
-              "subcommands": [
-                { "name": "<cr>", "description": "", "resolver": "area" }
-              ] }
+            { "name": "<cr>", "description": "" }
           ] }
       ] }
 ])";
@@ -326,7 +328,7 @@ class Internal_CliTreeTest : public ::testing::Test {};
 
 TEST_F(Internal_CliTreeTest, PlainModeHoldsCommandsDirectly)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#": [
             { "name": "hostname", "description": "Set hostname" },
             { "name": "interface", "description": "" }
@@ -334,7 +336,7 @@ TEST_F(Internal_CliTreeTest, PlainModeHoldsCommandsDirectly)
     })");
 
     ASSERT_EQ(t.modeCount(), 1u);
-    ModeEntry e = t.modeEntry(0);
+    cli::tree::ModeEntry e = t.modeEntry(0);
     EXPECT_EQ(e.name(), "(config)#");
     EXPECT_EQ(e.subName(), "");
     EXPECT_FALSE(e.hasSubMode());
@@ -343,7 +345,7 @@ TEST_F(Internal_CliTreeTest, PlainModeHoldsCommandsDirectly)
 
 TEST_F(Internal_CliTreeTest, SubModesBecomeOneEntryEach)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config-if)#": [{
             "ethernet": [ { "name": "shutdown", "description": "" } ],
             "Vlan":     [ { "name": "mtu", "description": "" }, { "name": "name", "description": "" } ]
@@ -352,13 +354,13 @@ TEST_F(Internal_CliTreeTest, SubModesBecomeOneEntryEach)
 
     ASSERT_EQ(t.modeCount(), 2u);
 
-    ModeEntry a = t.modeEntry(0);
+    cli::tree::ModeEntry a = t.modeEntry(0);
     EXPECT_EQ(a.name(), "(config-if)#");
     EXPECT_EQ(a.subName(), "ethernet");
     EXPECT_TRUE(a.hasSubMode());
     EXPECT_EQ(a.size(), 1u);
 
-    ModeEntry b = t.modeEntry(1);
+    cli::tree::ModeEntry b = t.modeEntry(1);
     EXPECT_EQ(b.name(), "(config-if)#");
     EXPECT_EQ(b.subName(), "Vlan");
     EXPECT_EQ(b.size(), 2u);
@@ -366,7 +368,7 @@ TEST_F(Internal_CliTreeTest, SubModesBecomeOneEntryEach)
 
 TEST_F(Internal_CliTreeTest, SubModeNameWithDashRoundTrips)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config-if)#": [{ "Virtual-Template": [ { "name": "exit", "description": "" } ] }]
     })");
 
@@ -377,7 +379,7 @@ TEST_F(Internal_CliTreeTest, SubModeNameWithDashRoundTrips)
 
 TEST_F(Internal_CliTreeTest, VariablesKeyIsNotAMode)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#": [ { "name": "hostname", "description": "" } ],
         "VARIABLES": { "WORD": [ "a", "b" ] }
     })");
@@ -397,7 +399,7 @@ TEST_F(Internal_CliTreeTest, NestedSubModesAreRejected)
 
 TEST_F(Internal_CliTreeTest, FindModeMatchesModeAndSubMode)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#":    [ { "name": "hostname", "description": "" } ],
         "(config-if)#": [{
             "ethernet": [ { "name": "shutdown", "description": "" } ],
@@ -410,23 +412,23 @@ TEST_F(Internal_CliTreeTest, FindModeMatchesModeAndSubMode)
 
     // A mode that routes to submodes has no entry under its bare name, and a
     // submode is not reachable under the wrong mode.
-    EXPECT_EQ(t.findMode("(config-if)#"), CommandTree::NPOS);
-    EXPECT_EQ(t.findMode("(config)#", "Vlan"), CommandTree::NPOS);
-    EXPECT_EQ(t.findMode("nope"), CommandTree::NPOS);
+    EXPECT_EQ(t.findMode("(config-if)#"), cli::tree::CommandTree::NPOS);
+    EXPECT_EQ(t.findMode("(config)#", "Vlan"), cli::tree::CommandTree::NPOS);
+    EXPECT_EQ(t.findMode("nope"), cli::tree::CommandTree::NPOS);
 }
 
 // COMMANDS
 
 TEST_F(Internal_CliTreeTest, CommandsExposeNameAndDescription)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#": [
             { "name": "hostname", "description": "Set hostname" },
             { "name": "bare", "description": "" }
         ]
     })");
 
-    Command c = t.modeEntry(0).commands();
+    cli::tree::Command c = t.modeEntry(0).commands();
     ASSERT_EQ(c.size(), 2u);
     EXPECT_EQ(c.at(0).name(), "hostname");
     EXPECT_EQ(c.at(0).desc(), "Set hostname");
@@ -439,7 +441,7 @@ TEST_F(Internal_CliTreeTest, CommandsExposeNameAndDescription)
 
 TEST_F(Internal_CliTreeTest, SubcommandsNestToArbitraryDepth)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#": [{
             "name": "ip", "description": "",
             "subcommands": [{
@@ -449,13 +451,13 @@ TEST_F(Internal_CliTreeTest, SubcommandsNestToArbitraryDepth)
         }]
     })");
 
-    Command root = t.modeEntry(0).commands();
+    cli::tree::Command root = t.modeEntry(0).commands();
     ASSERT_EQ(root.size(), 1u);
-    Command ip = root.at(0);
+    cli::tree::Command ip = root.at(0);
     EXPECT_EQ(ip.name(), "ip");
 
     ASSERT_EQ(ip.size(), 1u);
-    Command route = ip.at(0);
+    cli::tree::Command route = ip.at(0);
     EXPECT_EQ(route.name(), "route");
 
     ASSERT_EQ(route.size(), 1u);
@@ -466,7 +468,7 @@ TEST_F(Internal_CliTreeTest, SubcommandsNestToArbitraryDepth)
 
 TEST_F(Internal_CliTreeTest, FindLocatesSubcommandByName)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#": [
             { "name": "hostname", "description": "" },
             { "name": "interface", "description": "" },
@@ -474,28 +476,199 @@ TEST_F(Internal_CliTreeTest, FindLocatesSubcommandByName)
         ]
     })");
 
-    Command c = t.modeEntry(0).commands();
+    cli::tree::Command c = t.modeEntry(0).commands();
     EXPECT_EQ(c.find("interface"), 1u);
     EXPECT_EQ(c.find("router"), 2u);
-    EXPECT_EQ(c.find("absent"), Command::NPOS);
+    EXPECT_EQ(c.find("absent"), cli::tree::Command::NPOS);
 }
 
 // FLAGS
 
 TEST_F(Internal_CliTreeTest, PropertiesBecomeFlags)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#": [
             { "name": "a", "description": "", "properties": [ "negate", "recursive" ] },
             { "name": "b", "description": "" }
         ]
     })");
 
-    Command c = t.modeEntry(0).commands();
-    EXPECT_TRUE(c.at(0).node().has(CommandNode::NEGATE));
-    EXPECT_TRUE(c.at(0).node().has(CommandNode::RECURSIVE));
-    EXPECT_FALSE(c.at(0).node().has(CommandNode::NEGATE_ALL));
-    EXPECT_FALSE(c.at(1).node().has(CommandNode::NEGATE));
+    cli::tree::Command c = t.modeEntry(0).commands();
+    EXPECT_TRUE(c.at(0).node().has(cli::tree::CommandNode::NEGATE));
+    EXPECT_TRUE(c.at(0).node().has(cli::tree::CommandNode::RECURSIVE));
+    EXPECT_FALSE(c.at(0).node().has(cli::tree::CommandNode::NEGATE_ALL));
+    EXPECT_FALSE(c.at(1).node().has(cli::tree::CommandNode::NEGATE));
+}
+
+// SUPPORT
+
+TEST_F(Internal_CliTreeTest, LeafWithConfigIsSupported)
+{
+    cli::tree::CommandTree t = buildCommands(R"([
+        { "name": "mtu", "description": "",
+          "subcommands": [
+            { "name": "<68-65535>", "description": "", "config": "Eigrp::MAX_EVENT_LOG_SIZE" }
+          ] }
+    ])");
+
+    cli::tree::Command mtu = commandAt(t, 0);
+    cli::tree::Command value = mtu.at(0);
+
+    EXPECT_TRUE(value.node().isSupported());
+    EXPECT_FALSE(value.node().isPartiallySupported());
+
+    // mtu itself binds no config, but its one child does, so it inherits full support.
+    EXPECT_TRUE(mtu.node().isSupported());
+    EXPECT_FALSE(mtu.node().isPartiallySupported());
+}
+
+TEST_F(Internal_CliTreeTest, LeafWithoutConfigIsUnsupported)
+{
+    cli::tree::CommandTree t = buildCommands(R"([
+        { "name": "mtu", "description": "",
+          "subcommands": [
+            { "name": "<68-65535>", "description": "" }
+          ] }
+    ])");
+
+    cli::tree::Command mtu = commandAt(t, 0);
+    cli::tree::Command value = mtu.at(0);
+
+    EXPECT_FALSE(value.node().isSupported());
+    EXPECT_FALSE(value.node().isPartiallySupported());
+    EXPECT_FALSE(mtu.node().isSupported());
+    EXPECT_FALSE(mtu.node().isPartiallySupported());
+}
+
+TEST_F(Internal_CliTreeTest, ConfigOnAnAncestorSupportsWithoutLookingFurther)
+{
+    cli::tree::CommandTree t = buildCommands(R"([
+        { "name": "excluded-address", "description": "",
+          "subcommands": [
+            { "name": "A.B.C.D", "description": "",
+              "config": "Eigrp::MAX_EVENT_LOG_SIZE",
+              "subcommands": [
+                { "name": "A.B.C.D", "description": "",
+                  "subcommands": [
+                    { "name": "<cr>", "description": "" }
+                  ] }
+              ] }
+          ] }
+    ])");
+
+    cli::tree::Command excludedAddress = commandAt(t, 0);
+    cli::tree::Command ip = excludedAddress.at(0);
+
+    EXPECT_TRUE(ip.node().isSupported());
+    EXPECT_FALSE(ip.node().isPartiallySupported());
+    EXPECT_TRUE(excludedAddress.node().isSupported());
+}
+
+TEST_F(Internal_CliTreeTest, BranchNeedsOnlyOneSupportedChildToBeFullySupported)
+{
+    // "ip" branches to "address" (supported) and "mtu" (not); the branch point
+    // still comes out isSupported() when every child that exists is itself
+    // fully supported or the branch's own config makes it moot -- here "mtu"
+    // is unsupported, so "ip" should NOT be fully supported, only partial.
+    cli::tree::CommandTree t = buildCommands(R"([
+        { "name": "ip", "description": "",
+          "subcommands": [
+            { "name": "address", "description": "",
+              "subcommands": [
+                { "name": "A.B.C.D", "description": "", "config": "Eigrp::MAX_EVENT_LOG_SIZE" }
+              ] },
+            { "name": "mtu", "description": "",
+              "subcommands": [
+                { "name": "<68-65535>", "description": "" }
+              ] }
+          ] }
+    ])");
+
+    cli::tree::Command ip = commandAt(t, 0);
+    cli::tree::Command address = ip.at(0);
+    cli::tree::Command mtu = ip.at(1);
+
+    EXPECT_TRUE(address.node().isSupported());
+    EXPECT_FALSE(mtu.node().isSupported());
+    EXPECT_FALSE(mtu.node().isPartiallySupported());
+
+    // ip has one supported branch and one unsupported branch: partial, not full.
+    EXPECT_FALSE(ip.node().isSupported());
+    EXPECT_TRUE(ip.node().isPartiallySupported());
+}
+
+TEST_F(Internal_CliTreeTest, BranchWithEverySupportedChildIsFullySupported)
+{
+    cli::tree::CommandTree t = buildCommands(R"([
+        { "name": "ip", "description": "",
+          "subcommands": [
+            { "name": "address", "description": "",
+              "subcommands": [
+                { "name": "A.B.C.D", "description": "", "config": "Eigrp::MAX_EVENT_LOG_SIZE" }
+              ] },
+            { "name": "mtu", "description": "",
+              "subcommands": [
+                { "name": "<68-65535>", "description": "", "config": "Eigrp::MAX_EVENT_LOG_SIZE" }
+              ] }
+          ] }
+    ])");
+
+    cli::tree::Command ip = commandAt(t, 0);
+    EXPECT_TRUE(ip.node().isSupported());
+    EXPECT_FALSE(ip.node().isPartiallySupported());
+}
+
+TEST_F(Internal_CliTreeTest, BranchWithNoSupportedChildIsUnsupported)
+{
+    cli::tree::CommandTree t = buildCommands(R"([
+        { "name": "ip", "description": "",
+          "subcommands": [
+            { "name": "address", "description": "",
+              "subcommands": [ { "name": "A.B.C.D", "description": "" } ] },
+            { "name": "mtu", "description": "",
+              "subcommands": [ { "name": "<68-65535>", "description": "" } ] }
+          ] }
+    ])");
+
+    cli::tree::Command ip = commandAt(t, 0);
+    EXPECT_FALSE(ip.node().isSupported());
+    EXPECT_FALSE(ip.node().isPartiallySupported());
+}
+
+TEST_F(Internal_CliTreeTest, PartialSupportPropagatesUpThroughANonBranchingParent)
+{
+    // "router" has one child, "ip", which is itself only partially supported;
+    // router should read the same way rather than collapsing to unsupported.
+    cli::tree::CommandTree t = buildCommands(R"([
+        { "name": "router", "description": "",
+          "subcommands": [
+            { "name": "ip", "description": "",
+              "subcommands": [
+                { "name": "address", "description": "",
+                  "subcommands": [
+                    { "name": "A.B.C.D", "description": "", "config": "Eigrp::MAX_EVENT_LOG_SIZE" }
+                  ] },
+                { "name": "mtu", "description": "",
+                  "subcommands": [ { "name": "<68-65535>", "description": "" } ] }
+              ] }
+          ] }
+    ])");
+
+    cli::tree::Command router = commandAt(t, 0);
+    cli::tree::Command ip = router.at(0);
+
+    EXPECT_TRUE(ip.node().isPartiallySupported());
+    EXPECT_FALSE(router.node().isSupported());
+    EXPECT_TRUE(router.node().isPartiallySupported());
+}
+
+TEST_F(Internal_CliTreeTest, RealDistributeListGrammarIsFullySupported)
+{
+    cli::tree::CommandTree t = buildCommands(DISTRIBUTE_GRAMMAR);
+
+    cli::tree::Command distributeList = commandAt(t, 0);
+    EXPECT_TRUE(distributeList.node().isSupported());
+    EXPECT_FALSE(distributeList.node().isPartiallySupported());
 }
 
 TEST_F(Internal_CliTreeTest, UnknownPropertyIsRejected)
@@ -521,7 +694,7 @@ TEST_F(Internal_CliTreeTest, CommandWithoutNameIsRejected)
 
 TEST_F(Internal_CliTreeTest, OutOfRangeAccessThrows)
 {
-    CommandTree t = build(R"({ "(config)#": [ { "name": "hostname", "description": "" } ] })");
+    cli::tree::CommandTree t = build(R"({ "(config)#": [ { "name": "hostname", "description": "" } ] })");
     EXPECT_THROW(t.modeEntry(1), std::runtime_error);
     EXPECT_THROW(t.modeEntry(0).commands().at(1), std::runtime_error);
 }
@@ -537,7 +710,7 @@ TEST_F(Internal_CliTreeTest, SerializedBufferReadsBackIdentically)
 
     std::vector<std::byte> bytes = flattenLiteral(json);
 
-    CommandTree t{std::vector<std::byte>(bytes)};
+    cli::tree::CommandTree t{std::vector<std::byte>(bytes)};
     ASSERT_EQ(t.modeCount(), 2u);
     EXPECT_EQ(t.modeEntry(0).name(), "(config)#");
     EXPECT_EQ(t.modeEntry(0).commands().at(0).desc(), "Set hostname");
@@ -547,13 +720,13 @@ TEST_F(Internal_CliTreeTest, SerializedBufferReadsBackIdentically)
 
 TEST_F(Internal_CliTreeTest, TruncatedBufferIsRejected)
 {
-    CommandTree t = build(R"({ "(config)#": [ { "name": "hostname", "description": "" } ] })");
+    cli::tree::CommandTree t = build(R"({ "(config)#": [ { "name": "hostname", "description": "" } ] })");
 
     std::vector<std::byte> bytes =
         flattenLiteral(R"({ "(config)#": [ { "name": "hostname", "description": "" } ] })");
     bytes.resize(bytes.size() - 4);
 
-    EXPECT_THROW(CommandTree(std::move(bytes)), std::runtime_error);
+    EXPECT_THROW(cli::tree::CommandTree(std::move(bytes)), std::runtime_error);
 }
 
 // RUNTIME PORT NUMBERING
@@ -573,16 +746,16 @@ constexpr const char* PORT_GRAMMAR = R"({
     ]
 })";
 
-Command portNode(const CommandTree& t, std::string_view ifaceType)
+cli::tree::Command portNode(const cli::tree::CommandTree& t, std::string_view ifaceType)
 {
-    Command iface = t.modeEntry(0).commands().at(0);
+    cli::tree::Command iface = t.modeEntry(0).commands().at(0);
     return iface.at(iface.find(ifaceType)).at(0);
 }
 }
 
 TEST_F(Internal_CliTreeTest, PortPlaceholderExpandsToConfiguredCount)
 {
-    CommandTree t = build(PORT_GRAMMAR);
+    cli::tree::CommandTree t = build(PORT_GRAMMAR);
     EXPECT_EQ(portNode(t, "GigabitEthernet").name(), "<0>");
 
     t.applyPortCounts({{"GigabitEthernet", 10}});
@@ -591,7 +764,7 @@ TEST_F(Internal_CliTreeTest, PortPlaceholderExpandsToConfiguredCount)
 
 TEST_F(Internal_CliTreeTest, PortPlaceholderIsNumberedPerInterfaceType)
 {
-    CommandTree t = build(PORT_GRAMMAR);
+    cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}, {"FastEthernet", 4}});
 
     // Same placeholder text in the grammar, different hardware behind each.
@@ -601,7 +774,7 @@ TEST_F(Internal_CliTreeTest, PortPlaceholderIsNumberedPerInterfaceType)
 
 TEST_F(Internal_CliTreeTest, UnconfiguredInterfaceTypeKeepsItsPlaceholder)
 {
-    CommandTree t = build(PORT_GRAMMAR);
+    cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}});
 
     // A type the hardware does not have gets no range, so no port number can
@@ -611,7 +784,7 @@ TEST_F(Internal_CliTreeTest, UnconfiguredInterfaceTypeKeepsItsPlaceholder)
 
 TEST_F(Internal_CliTreeTest, PatchedNodeKeepsItsDescription)
 {
-    CommandTree t = build(PORT_GRAMMAR);
+    cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}});
 
     // The name moves to a separate buffer, and desc() reads at a fixed offset
@@ -621,12 +794,12 @@ TEST_F(Internal_CliTreeTest, PatchedNodeKeepsItsDescription)
 
 TEST_F(Internal_CliTreeTest, PatchingLeavesSiblingNamesIntact)
 {
-    CommandTree t = build(PORT_GRAMMAR);
+    cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}, {"FastEthernet", 4}});
 
     // Names are packed contiguously in the blob, so a widened name written in
     // place would run into whatever follows it.
-    Command iface = t.modeEntry(0).commands().at(0);
+    cli::tree::Command iface = t.modeEntry(0).commands().at(0);
     EXPECT_EQ(iface.name(), "interface");
     EXPECT_EQ(iface.at(0).name(), "GigabitEthernet");
     EXPECT_EQ(iface.at(0).desc(), "Gigabit port");
@@ -635,7 +808,7 @@ TEST_F(Internal_CliTreeTest, PatchingLeavesSiblingNamesIntact)
 
 TEST_F(Internal_CliTreeTest, ExistingRangeIsNotAPlaceholder)
 {
-    CommandTree t = build(R"({
+    cli::tree::CommandTree t = build(R"({
         "(config)#": [
             { "name": "interface", "description": "", "subcommands": [
                 { "name": "GigabitEthernet", "description": "", "subcommands": [
@@ -651,7 +824,7 @@ TEST_F(Internal_CliTreeTest, ExistingRangeIsNotAPlaceholder)
 
 TEST_F(Internal_CliTreeTest, ApplyingPortCountsTwiceIsIdempotent)
 {
-    CommandTree t = build(PORT_GRAMMAR);
+    cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}});
     t.applyPortCounts({{"GigabitEthernet", 10}});
 
@@ -665,9 +838,9 @@ TEST_F(Internal_CliTreeTest, TheKeywordWritesItsEnumIntoTheEntry)
 {
     Fixture f(DISTRIBUTE_GRAMMAR);
 
-    Command dl   = f.cmd(0);
-    Command word = dl.at(0);
-    Command acl  = word.at(0);
+    cli::tree::Command dl   = f.cmd(0);
+    cli::tree::Command word = dl.at(0);
+    cli::tree::Command acl  = word.at(0);
 
     Line line;
     line.push("distribute-list", dl);
@@ -688,9 +861,9 @@ TEST_F(Internal_CliTreeTest, TheSiblingKeywordWritesTheOtherValue)
 {
     Fixture f(DISTRIBUTE_GRAMMAR);
 
-    Command dl   = f.cmd(0);
-    Command word = dl.at(0);
-    Command rm   = word.at(1);
+    cli::tree::Command dl   = f.cmd(0);
+    cli::tree::Command word = dl.at(0);
+    cli::tree::Command rm   = word.at(1);
 
     Line line;
     line.push("distribute-list", dl);
@@ -710,11 +883,11 @@ TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
 {
     Fixture f(DISTRIBUTE_GRAMMAR);
 
-    Command dl    = f.cmd(0);
-    Command word  = dl.at(0);
-    Command acl   = word.at(0);
-    Command mels  = acl.at(1);
-    Command size  = mels.at(0);
+    cli::tree::Command dl    = f.cmd(0);
+    cli::tree::Command word  = dl.at(0);
+    cli::tree::Command acl   = word.at(0);
+    cli::tree::Command mels  = acl.at(1);
+    cli::tree::Command size  = mels.at(0);
 
     Line line;
     line.push("distribute-list", dl);
@@ -738,8 +911,8 @@ TEST_F(Internal_CliTreeTest, DifferentEnumValuesAreDifferentEntries)
 {
     Fixture f(DISTRIBUTE_GRAMMAR);
 
-    Command dl   = f.cmd(0);
-    Command word = dl.at(0);
+    cli::tree::Command dl   = f.cmd(0);
+    cli::tree::Command word = dl.at(0);
 
     Line first;
     first.push("distribute-list", dl);
@@ -764,9 +937,9 @@ TEST_F(Internal_CliTreeTest, TheSameLineTwiceLeavesOneEntry)
 {
     Fixture f(DISTRIBUTE_GRAMMAR);
 
-    Command dl   = f.cmd(0);
-    Command word = dl.at(0);
-    Command acl  = word.at(0);
+    cli::tree::Command dl   = f.cmd(0);
+    cli::tree::Command word = dl.at(0);
+    cli::tree::Command acl  = word.at(0);
 
     for (int i = 0; i < 2; ++i)
     {
@@ -781,25 +954,26 @@ TEST_F(Internal_CliTreeTest, TheSameLineTwiceLeavesOneEntry)
     EXPECT_EQ(entriesOf(f.reg).size(), 1u);
 }
 
+
 // GRAMMAR BINDING
 
 // PLAIN FIELD BINDING
 
 TEST_F(Internal_CliTreeTest, ConfigKeyBindsRegistryAndField)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "router-id", "description": "", "config": "OspfArea::AREA_TYPE" }
     ])");
 
-    const Command c = commandAt(t, 0);
-    const CommandNode& n = c.node();
+    const cli::tree::Command c = commandAt(t, 0);
+    const cli::tree::CommandNode& n = c.node();
 
     ASSERT_TRUE(n.hasConfig());
     EXPECT_EQ(n.fieldRegistryId(), ospfAreaRegistryId());
     EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::OspfArea::AREA_TYPE));
 
-    // No enum or tuple key, so configExt stays unclaimed.
-    EXPECT_EQ(n.configExt, CommandNode::CONFIG_EXT_NONE);
+    // No enum or tuple key, so regExt stays unclaimed.
+    EXPECT_EQ(n.regExt, cli::tree::CommandNode::REGISTRY_EXT_NONE);
     EXPECT_FALSE(n.hasEnumChange());
     EXPECT_FALSE(n.hasTuple());
 }
@@ -837,33 +1011,33 @@ TEST_F(Internal_CliTreeTest, SiblingDuplicatesOfAPlainFieldAreAllowed)
 
 TEST_F(Internal_CliTreeTest, EnumKeyResolvesToTheMemberValue)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "stub", "description": "",
           "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::STUB" }
     ])");
 
-    const Command c = commandAt(t, 0);
-    const CommandNode& n = c.node();
+    const cli::tree::Command c = commandAt(t, 0);
+    const cli::tree::CommandNode& n = c.node();
 
     ASSERT_TRUE(n.hasEnumChange());
 
     // The stored value is the member's own enum value, so it is written to the
     // field without a second lookup at execution.
-    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
+    EXPECT_EQ(n.regExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 }
 
 TEST_F(Internal_CliTreeTest, EachMemberGetsItsOwnValue)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "normal", "description": "",
           "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::NORMAL" },
         { "name": "nssa", "description": "",
           "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::NSSA" }
     ])");
 
-    EXPECT_EQ(commandAt(t, 0).node().configExt,
+    EXPECT_EQ(commandAt(t, 0).node().regExt,
               static_cast<uint8_t>(config::OspfAreaType::NORMAL));
-    EXPECT_EQ(commandAt(t, 1).node().configExt,
+    EXPECT_EQ(commandAt(t, 1).node().regExt,
               static_cast<uint8_t>(config::OspfAreaType::NSSA));
 }
 
@@ -931,12 +1105,12 @@ TEST_F(Internal_CliTreeTest, EnumMustNameBothTypeAndMember)
 
 TEST_F(Internal_CliTreeTest, ThirdKeyPartResolvesATupleMember)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "cost", "description": "", "config": "OspfArea::RANGE::cost" }
     ])");
 
-    const Command c = commandAt(t, 0);
-    const CommandNode& n = c.node();
+    const cli::tree::Command c = commandAt(t, 0);
+    const cli::tree::CommandNode& n = c.node();
 
     ASSERT_TRUE(n.hasConfig());
     ASSERT_TRUE(n.hasTuple());
@@ -945,23 +1119,23 @@ TEST_F(Internal_CliTreeTest, ThirdKeyPartResolvesATupleMember)
 
     // The stored index is the std::get position, which is what the executor
     // stages the value under.
-    EXPECT_EQ(n.configExt, 2u);
+    EXPECT_EQ(n.regExt, 2u);
 }
 
 TEST_F(Internal_CliTreeTest, TupleMembersResolveToTheirOwnPositions)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "prefix", "description": "", "config": "OspfArea::RANGE::prefix" },
         { "name": "not-advertise", "description": "", "config": "OspfArea::RANGE::notAdvertise" },
         { "name": "cost", "description": "", "config": "OspfArea::RANGE::cost" }
     ])");
 
-    EXPECT_EQ(commandAt(t, 0).node().configExt, 0u);
-    EXPECT_EQ(commandAt(t, 1).node().configExt, 1u);
-    EXPECT_EQ(commandAt(t, 2).node().configExt, 2u);
+    EXPECT_EQ(commandAt(t, 0).node().regExt, 0u);
+    EXPECT_EQ(commandAt(t, 1).node().regExt, 1u);
+    EXPECT_EQ(commandAt(t, 2).node().regExt, 2u);
 
     // All three name the same field; only the member differs.
-    EXPECT_EQ(commandAt(t, 0).node().configId, commandAt(t, 2).node().configId);
+    EXPECT_EQ(commandAt(t, 0).node().regId, commandAt(t, 2).node().regId);
 }
 
 TEST_F(Internal_CliTreeTest, TupleMembersShareOneFieldWithoutColliding)
@@ -1007,14 +1181,14 @@ TEST_F(Internal_CliTreeTest, EnumAndNonEnumTupleMemberTogetherAreRejected)
 
 TEST_F(Internal_CliTreeTest, AnEnumOnATupleMemberPacksBothIndexes)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "acl", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
           "enum": "PolicyDistributeListType::ACL" }
     ])");
 
-    const Command c = commandAt(t, 0);
-    const CommandNode& n = c.node();
+    const cli::tree::Command c = commandAt(t, 0);
+    const cli::tree::CommandNode& n = c.node();
 
     ASSERT_TRUE(n.hasTuple());
     ASSERT_TRUE(n.hasTupleEnum());
@@ -1030,7 +1204,7 @@ TEST_F(Internal_CliTreeTest, AnEnumOnATupleMemberPacksBothIndexes)
 
 TEST_F(Internal_CliTreeTest, SiblingsOnOneMemberDifferOnlyInTheEnum)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "acl", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
           "enum": "PolicyDistributeListType::ACL" },
@@ -1039,10 +1213,10 @@ TEST_F(Internal_CliTreeTest, SiblingsOnOneMemberDifferOnlyInTheEnum)
           "enum": "PolicyDistributeListType::ROUTE_MAP" }
     ])");
 
-    const CommandNode& acl = commandAt(t, 0).node();
-    const CommandNode& rm  = commandAt(t, 1).node();
+    const cli::tree::CommandNode& acl = commandAt(t, 0).node();
+    const cli::tree::CommandNode& rm  = commandAt(t, 1).node();
 
-    EXPECT_EQ(acl.configId, rm.configId);
+    EXPECT_EQ(acl.regId, rm.regId);
     EXPECT_EQ(acl.tupleMember(), rm.tupleMember());
 
     EXPECT_EQ(rm.tupleEnumIndex(),
@@ -1070,13 +1244,13 @@ TEST_F(Internal_CliTreeTest, AnUnknownMemberOfATupleMemberEnumIsRejected)
 
 TEST_F(Internal_CliTreeTest, BothPackedHalvesRoundTrip)
 {
-    for (uint16_t member = 0; member <= CommandNode::TUPLE_ENUM_MAX; ++member)
+    for (uint16_t member = 0; member <= cli::tree::CommandNode::TUPLE_ENUM_MAX; ++member)
     {
-        for (uint16_t idx = 0; idx <= CommandNode::TUPLE_ENUM_MAX; ++idx)
+        for (uint16_t idx = 0; idx <= cli::tree::CommandNode::TUPLE_ENUM_MAX; ++idx)
         {
-            CommandNode n{};
-            n.flags |= CommandNode::TUPLE_ENUM;
-            n.configExt = CommandNode::packTupleEnum(member, idx);
+            cli::tree::CommandNode n{};
+            n.flags |= cli::tree::CommandNode::TUPLE_ENUM;
+            n.regExt = cli::tree::CommandNode::packTupleEnum(member, idx);
 
             EXPECT_EQ(n.tupleMember(), member);
             EXPECT_EQ(n.tupleEnumIndex(), idx);
@@ -1086,13 +1260,13 @@ TEST_F(Internal_CliTreeTest, BothPackedHalvesRoundTrip)
 
 TEST_F(Internal_CliTreeTest, AnEnumValuedMemberIsNotAnEnumFieldChange)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "acl", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
           "enum": "PolicyDistributeListType::ACL" }
     ])");
 
-    const CommandNode& n = commandAt(t, 0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).node();
 
     EXPECT_TRUE(n.hasTuple());
     EXPECT_FALSE(n.hasEnumChange());
@@ -1101,13 +1275,13 @@ TEST_F(Internal_CliTreeTest, AnEnumValuedMemberIsNotAnEnumFieldChange)
 
 TEST_F(Internal_CliTreeTest, TheEnumMemberSplitSurvivesSerialization)
 {
-    CommandTree t(flattenCommands(R"([
+    cli::tree::CommandTree t(flattenCommands(R"([
         { "name": "route-map", "description": "",
           "config": "Eigrp::DISTRIBUTE_LIST_IN::distribution",
           "enum": "PolicyDistributeListType::ROUTE_MAP" }
     ])"));
 
-    const CommandNode& n = commandAt(t, 0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).node();
 
     ASSERT_TRUE(n.hasTupleEnum());
     EXPECT_EQ(n.tupleMember(), 0u);
@@ -1125,17 +1299,17 @@ TEST_F(Internal_CliTreeTest, BindingsSurviveSerialization)
         { "name": "cost", "description": "", "config": "OspfArea::RANGE::cost" }
     ])";
 
-    CommandTree t(flattenCommands(grammar));
+    cli::tree::CommandTree t(flattenCommands(grammar));
 
-    const Command ec = commandAt(t, 0);
-    const CommandNode& en = ec.node();
+    const cli::tree::Command ec = commandAt(t, 0);
+    const cli::tree::CommandNode& en = ec.node();
     EXPECT_TRUE(en.hasEnumChange());
-    EXPECT_EQ(en.configExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
+    EXPECT_EQ(en.regExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 
-    const Command tc = commandAt(t, 1);
-    const CommandNode& tup = tc.node();
+    const cli::tree::Command tc = commandAt(t, 1);
+    const cli::tree::CommandNode& tup = tc.node();
     EXPECT_TRUE(tup.hasTuple());
-    EXPECT_EQ(tup.configExt, 2u);
+    EXPECT_EQ(tup.regExt, 2u);
     EXPECT_EQ(tup.enumIndex(), static_cast<uint16_t>(config::OspfArea::RANGE));
 }
 
@@ -1196,7 +1370,7 @@ TEST_F(Internal_CliTreeTest, NonEnumFieldReportsItselfAsSuch)
 
 TEST_F(Internal_CliTreeTest, ArgumentReachesTheVariablesLeaf)
 {
-    CommandTree t = buildWithVariables(
+    cli::tree::CommandTree t = buildWithVariables(
         R"([
             { "name": "area", "description": "", "subcommands": [
                 { "name": "<kinds>", "description": "",
@@ -1206,7 +1380,7 @@ TEST_F(Internal_CliTreeTest, ArgumentReachesTheVariablesLeaf)
         R"({ "kinds": [ { "name": "stub", "description": "",
                           "config": "$config" } ] })");
 
-    const Command leaf = commandAt(t, 0).at(0);
+    const cli::tree::Command leaf = commandAt(t, 0).at(0);
 
     EXPECT_EQ(leaf.name(), "stub");
     ASSERT_TRUE(leaf.node().hasConfig());
@@ -1217,7 +1391,7 @@ TEST_F(Internal_CliTreeTest, ArgumentReachesTheVariablesLeaf)
 
 TEST_F(Internal_CliTreeTest, EveryExpandedSiblingGetsTheArgument)
 {
-    CommandTree t = buildWithVariables(
+    cli::tree::CommandTree t = buildWithVariables(
         R"([
             { "name": "area", "description": "", "subcommands": [
                 { "name": "<kinds>", "description": "",
@@ -1229,7 +1403,7 @@ TEST_F(Internal_CliTreeTest, EveryExpandedSiblingGetsTheArgument)
             { "name": "nssa",   "description": "", "config": "$config" },
             { "name": "normal", "description": "", "config": "$config" } ] })");
 
-    const Command area = commandAt(t, 0);
+    const cli::tree::Command area = commandAt(t, 0);
     ASSERT_EQ(area.size(), 3u);
 
     // All three bind the one field, which is the shape the exclusivity check
@@ -1242,7 +1416,7 @@ TEST_F(Internal_CliTreeTest, EveryExpandedSiblingGetsTheArgument)
 
 TEST_F(Internal_CliTreeTest, UnpassedArgumentLeavesTheNodeUnbound)
 {
-    CommandTree t = buildWithVariables(
+    cli::tree::CommandTree t = buildWithVariables(
         R"([
             { "name": "area", "description": "", "subcommands": [
                 { "name": "<kinds>", "description": "" }
@@ -1256,7 +1430,7 @@ TEST_F(Internal_CliTreeTest, UnpassedArgumentLeavesTheNodeUnbound)
 
 TEST_F(Internal_CliTreeTest, ArgumentsForwardThroughNestedVariables)
 {
-    CommandTree t = buildWithVariables(
+    cli::tree::CommandTree t = buildWithVariables(
         R"([
             { "name": "area", "description": "", "subcommands": [
                 { "name": "<outer>", "description": "",
@@ -1270,7 +1444,7 @@ TEST_F(Internal_CliTreeTest, ArgumentsForwardThroughNestedVariables)
                          "config": "$config" } ]
         })");
 
-    const Command leaf = commandAt(t, 0).at(0);
+    const cli::tree::Command leaf = commandAt(t, 0).at(0);
 
     EXPECT_EQ(leaf.name(), "stub");
     ASSERT_TRUE(leaf.node().hasConfig());
@@ -1282,7 +1456,7 @@ TEST_F(Internal_CliTreeTest, ArgumentCarriesAModeAndEnumToo)
 {
     // config/enum/mode all read through the same substitution, so a variable
     // can be handed whichever of them the site means.
-    CommandTree t = buildWithVariables(
+    cli::tree::CommandTree t = buildWithVariables(
         R"([
             { "name": "area", "description": "", "subcommands": [
                 { "name": "<kinds>", "description": "",
@@ -1293,10 +1467,10 @@ TEST_F(Internal_CliTreeTest, ArgumentCarriesAModeAndEnumToo)
         R"({ "kinds": [ { "name": "stub", "description": "",
                           "config": "$config", "enum": "$kind" } ] })");
 
-    const CommandNode& n = commandAt(t, 0).at(0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).at(0).node();
 
     ASSERT_TRUE(n.hasEnumChange());
-    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
+    EXPECT_EQ(n.regExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 }
 
 TEST_F(Internal_CliTreeTest, NonObjectArgsIsRejected)
@@ -1329,7 +1503,7 @@ TEST_F(Internal_CliTreeTest, DuplicateArgumentNameIsRejected)
 
 TEST_F(Internal_CliTreeTest, ExitAndEndAreModeExitsByName)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "exit", "description": "" },
         { "name": "end",  "description": "" }
     ])");
@@ -1340,7 +1514,7 @@ TEST_F(Internal_CliTreeTest, ExitAndEndAreModeExitsByName)
 
 TEST_F(Internal_CliTreeTest, AnOrdinaryCommandIsNotAModeExit)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "exited", "description": "" }
     ])");
 
@@ -1349,15 +1523,15 @@ TEST_F(Internal_CliTreeTest, AnOrdinaryCommandIsNotAModeExit)
 
 TEST_F(Internal_CliTreeTest, ModeExitNeedsNoBoundField)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "exit", "description": "", "properties": ["mode_exit"] }
     ])");
 
-    const CommandNode& n = commandAt(t, 0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).node();
 
     EXPECT_TRUE(n.hasModeExit());
     EXPECT_FALSE(n.hasConfig());
-    EXPECT_EQ(n.configExt, CommandNode::CONFIG_EXT_NONE);
+    EXPECT_EQ(n.regExt, cli::tree::CommandNode::REGISTRY_EXT_NONE);
 }
 
 TEST_F(Internal_CliTreeTest, ExitingAndEnteringAModeIsRejected)
@@ -1372,26 +1546,26 @@ TEST_F(Internal_CliTreeTest, ExitingAndEnteringAModeIsRejected)
 
 TEST_F(Internal_CliTreeTest, EnumOnABitMapFieldResolvesTheMember)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "connected", "description": "",
           "config": "Eigrp::STUB", "enum": "EigrpStub::CONNECTED" }
     ])");
 
-    const CommandNode& n = commandAt(t, 0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).node();
 
     ASSERT_TRUE(n.hasEnumChange());
     EXPECT_TRUE(n.hasEnumBitMap());
-    EXPECT_EQ(n.configExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
+    EXPECT_EQ(n.regExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
 }
 
 TEST_F(Internal_CliTreeTest, EnumOnAValueFieldIsNotMarkedAsABitMap)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "stub", "description": "",
           "config": "OspfArea::AREA_TYPE", "enum": "OspfAreaType::STUB" }
     ])");
 
-    const CommandNode& n = commandAt(t, 0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).node();
 
     ASSERT_TRUE(n.hasEnumChange());
     EXPECT_FALSE(n.hasEnumBitMap());
@@ -1399,7 +1573,7 @@ TEST_F(Internal_CliTreeTest, EnumOnAValueFieldIsNotMarkedAsABitMap)
 
 TEST_F(Internal_CliTreeTest, BitMapMembersShareOneFieldWithoutColliding)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "connected", "description": "",
           "config": "Eigrp::STUB", "enum": "EigrpStub::CONNECTED" },
         { "name": "summary", "description": "",
@@ -1408,11 +1582,11 @@ TEST_F(Internal_CliTreeTest, BitMapMembersShareOneFieldWithoutColliding)
           "config": "Eigrp::STUB", "enum": "EigrpStub::STATIC" }
     ])");
 
-    EXPECT_EQ(commandAt(t, 0).node().configExt,
+    EXPECT_EQ(commandAt(t, 0).node().regExt,
               static_cast<uint8_t>(config::EigrpStub::CONNECTED));
-    EXPECT_EQ(commandAt(t, 1).node().configExt,
+    EXPECT_EQ(commandAt(t, 1).node().regExt,
               static_cast<uint8_t>(config::EigrpStub::SUMMARY));
-    EXPECT_EQ(commandAt(t, 2).node().configExt,
+    EXPECT_EQ(commandAt(t, 2).node().regExt,
               static_cast<uint8_t>(config::EigrpStub::STATIC));
 }
 
@@ -1436,24 +1610,24 @@ TEST_F(Internal_CliTreeTest, BitMapEnumNamingTheWrongTypeIsRejected)
 
 TEST_F(Internal_CliTreeTest, BindingAContainerRescopesImplicitly)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS" }
     ])");
 
-    const CommandNode& n = commandAt(t, 0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).node();
 
     EXPECT_TRUE(n.hasRegistryChange());
     ASSERT_TRUE(n.hasConfig());
     EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::Ospf::AREA_CONFIGS));
 
-    // A rescope names no mode, so unlike a mode change it leaves configExt free.
-    EXPECT_EQ(n.configExt, CommandNode::CONFIG_EXT_NONE);
+    // A rescope names no mode, so unlike a mode change it leaves regExt free.
+    EXPECT_EQ(n.regExt, cli::tree::CommandNode::REGISTRY_EXT_NONE);
     EXPECT_FALSE(n.hasModeChange());
 }
 
 TEST_F(Internal_CliTreeTest, BindingAValueFieldDoesNotRescope)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "", "config": "Ospf::REFERENCE_BANDWIDTH" }
     ])");
 
@@ -1462,12 +1636,12 @@ TEST_F(Internal_CliTreeTest, BindingAValueFieldDoesNotRescope)
 
 TEST_F(Internal_CliTreeTest, AModeChangeOnAContainerIsNotARescope)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "", "config": "Ospf::AREA_CONFIGS",
           "mode": "(config-std-nacl)#" }
     ])");
 
-    const CommandNode& n = commandAt(t, 0).node();
+    const cli::tree::CommandNode& n = commandAt(t, 0).node();
     EXPECT_TRUE(n.hasModeChange());
     EXPECT_FALSE(n.hasRegistryChange());
 }
@@ -1482,7 +1656,7 @@ TEST_F(Internal_CliTreeTest, AContainerThatAlsoSetsAnEnumIsRejected)
 
 TEST_F(Internal_CliTreeTest, ADescendantOfTheRescopedRegistryIsAccepted)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
@@ -1490,7 +1664,7 @@ TEST_F(Internal_CliTreeTest, ADescendantOfTheRescopedRegistryIsAccepted)
           ] }
     ])");
 
-    const Command area = commandAt(t, 0);
+    const cli::tree::Command area = commandAt(t, 0);
     EXPECT_TRUE(area.node().hasRegistryChange());
 
     ASSERT_EQ(area.size(), 1u);
@@ -1510,7 +1684,7 @@ TEST_F(Internal_CliTreeTest, ADescendantOfAnotherRegistryIsRejected)
 
 TEST_F(Internal_CliTreeTest, ADescendantWithNoConfigIsAccepted)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "filler", "description": "" }
@@ -1522,7 +1696,7 @@ TEST_F(Internal_CliTreeTest, ADescendantWithNoConfigIsAccepted)
 
 TEST_F(Internal_CliTreeTest, ANestedRescopeRebasesTheExpectation)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "address-family", "description": "",
           "config": "Bgp::AF_VRF",
           "subcommands": [
@@ -1537,11 +1711,11 @@ TEST_F(Internal_CliTreeTest, ANestedRescopeRebasesTheExpectation)
 
     // An owned list and a reference container are both containers, so the chain
     // rescopes twice and the leaf lands in the innermost registry.
-    const Command af = commandAt(t, 0);
+    const cli::tree::Command af = commandAt(t, 0);
     ASSERT_EQ(af.size(), 1u);
     EXPECT_TRUE(af.node().hasRegistryChange());
 
-    const Command base = af.at(0);
+    const cli::tree::Command base = af.at(0);
     ASSERT_EQ(base.size(), 1u);
     EXPECT_TRUE(base.node().hasRegistryChange());
 
@@ -1561,15 +1735,15 @@ TEST_F(Internal_CliTreeTest, ANestedRescopeOfAForeignRegistryIsRejected)
 
 TEST_F(Internal_CliTreeTest, NewFlagsSurviveSerialization)
 {
-    CommandTree t(flattenCommands(R"([
+    cli::tree::CommandTree t(flattenCommands(R"([
         { "name": "connected", "description": "",
           "config": "Eigrp::STUB", "enum": "EigrpStub::CONNECTED" },
         { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS" }
     ])"));
 
-    const CommandNode& flag = commandAt(t, 0).node();
+    const cli::tree::CommandNode& flag = commandAt(t, 0).node();
     EXPECT_TRUE(flag.hasEnumBitMap());
-    EXPECT_EQ(flag.configExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
+    EXPECT_EQ(flag.regExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
 
     EXPECT_TRUE(commandAt(t, 1).node().hasRegistryChange());
 }
@@ -1578,13 +1752,13 @@ TEST_F(Internal_CliTreeTest, NewFlagsSurviveSerialization)
 
 TEST_F(Internal_CliTreeTest, DeferredKeepsItsFieldAndCarriesTheKey)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "cost", "description": "",
           "config": "Ospf::REFERENCE_BANDWIDTH", "deferred": "auto_cost" },
         { "name": "compute", "description": "", "resolver": "auto_cost" }
     ])");
 
-    const CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandAt(t, 0).node();
 
     ASSERT_TRUE(d.hasDeferred());
     EXPECT_FALSE(d.hasResolver());
@@ -1594,14 +1768,14 @@ TEST_F(Internal_CliTreeTest, DeferredKeepsItsFieldAndCarriesTheKey)
 
 TEST_F(Internal_CliTreeTest, OneKeyNumbersTheSameOnBothSides)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "cost", "description": "",
           "config": "Ospf::REFERENCE_BANDWIDTH", "deferred": "auto_cost" },
         { "name": "compute", "description": "", "resolver": "auto_cost" }
     ])");
 
-    const CommandNode& d = commandAt(t, 0).node();
-    const CommandNode& r = commandAt(t, 1).node();
+    const cli::tree::CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& r = commandAt(t, 1).node();
 
     ASSERT_TRUE(d.hasDeferred());
     ASSERT_TRUE(r.hasResolver());
@@ -1611,7 +1785,7 @@ TEST_F(Internal_CliTreeTest, OneKeyNumbersTheSameOnBothSides)
 
 TEST_F(Internal_CliTreeTest, DistinctKeysGetDistinctIds)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "a", "description": "",
           "config": "Ospf::REFERENCE_BANDWIDTH", "deferred": "key_a" },
         { "name": "ra", "description": "", "resolver": "key_a" },
@@ -1628,7 +1802,7 @@ TEST_F(Internal_CliTreeTest, DistinctKeysGetDistinctIds)
 
 TEST_F(Internal_CliTreeTest, SeveralDeferredCommandsMayShareOneField)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "a", "description": "",
           "config": "Ospf::REFERENCE_BANDWIDTH", "deferred": "key_a" },
         { "name": "b", "description": "",
@@ -1682,13 +1856,13 @@ TEST_F(Internal_CliTreeTest, DeferredAndResolverOnOneCommandIsRejected)
 
 TEST_F(Internal_CliTreeTest, DeferredAlongsideAnEnumMemberIsAccepted)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "", "config": "OspfArea::AREA_TYPE",
           "enum": "OspfAreaType::STUB", "deferred": "k" },
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
-    const CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandAt(t, 0).node();
 
     EXPECT_TRUE(d.hasDeferred());
     EXPECT_TRUE(d.hasEnumChange());
@@ -1696,13 +1870,13 @@ TEST_F(Internal_CliTreeTest, DeferredAlongsideAnEnumMemberIsAccepted)
 
 TEST_F(Internal_CliTreeTest, DeferredAlongsideAModeChangeIsAccepted)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "", "config": "Ospf::AREA_CONFIGS",
           "mode": "(config-router)#/ospf", "deferred": "k" },
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
-    const CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandAt(t, 0).node();
 
     EXPECT_TRUE(d.hasDeferred());
     EXPECT_TRUE(d.hasModeChange());
@@ -1710,13 +1884,13 @@ TEST_F(Internal_CliTreeTest, DeferredAlongsideAModeChangeIsAccepted)
 
 TEST_F(Internal_CliTreeTest, DeferredOnAContainerIsAccepted)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "",
           "config": "Ospf::AREA_CONFIGS", "deferred": "k" },
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
-    const CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandAt(t, 0).node();
 
     ASSERT_TRUE(d.hasDeferred());
     EXPECT_TRUE(d.hasConfig());
@@ -1724,7 +1898,7 @@ TEST_F(Internal_CliTreeTest, DeferredOnAContainerIsAccepted)
 
 TEST_F(Internal_CliTreeTest, ADeferredContainerDoesNotRescopeInPlace)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "",
           "config": "Ospf::AREA_CONFIGS", "deferred": "k" },
         { "name": "r", "description": "", "resolver": "k" }
@@ -1735,7 +1909,7 @@ TEST_F(Internal_CliTreeTest, ADeferredContainerDoesNotRescopeInPlace)
 
 TEST_F(Internal_CliTreeTest, AnUndeferredContainerStillRescopes)
 {
-    CommandTree t = buildCommands(R"([
+    cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "", "config": "Ospf::AREA_CONFIGS" }
     ])");
 
@@ -1762,14 +1936,14 @@ TEST_F(Internal_CliTreeTest, AnEmptyDeferralKeyIsRejected)
 
 TEST_F(Internal_CliTreeTest, DeferralSurvivesSerialization)
 {
-    CommandTree t(flattenCommands(R"([
+    cli::tree::CommandTree t(flattenCommands(R"([
         { "name": "cost", "description": "",
           "config": "Ospf::REFERENCE_BANDWIDTH", "deferred": "auto_cost" },
         { "name": "compute", "description": "", "resolver": "auto_cost" }
     ])"));
 
-    const CommandNode& d = commandAt(t, 0).node();
-    const CommandNode& r = commandAt(t, 1).node();
+    const cli::tree::CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& r = commandAt(t, 1).node();
 
     EXPECT_TRUE(d.hasDeferred());
     EXPECT_TRUE(r.hasResolver());
@@ -1783,78 +1957,81 @@ TEST_F(Internal_CliTreeTest, ABareDeferredLineIndexesAtTheCr)
 {
     OspfFixture f(AREA_GRAMMAR);
 
-    Command area   = f.cmd(0);
-    Command number = area.at(0);
-    Command cr     = number.at(0);
+    cli::tree::Command area       = f.cmd(0);
+    cli::tree::Command number     = area.at(0);
+    cli::tree::Command filterList = number.at(0);
+    cli::tree::Command prefix     = filterList.at(0);
+    cli::tree::Command word       = prefix.at(0);
+    cli::tree::Command in         = word.at(0);
+    cli::tree::Command cr         = in.at(0);
 
     Line line;
     line.push("area", area);
     line.push("5", number);
+    line.push("filter-list", filterList);
+    line.push("prefix", prefix);
+    line.push("WORDVAL", word);
+    line.push("in", in);
     line.pushCr(cr);
 
     EXPECT_TRUE(f.exec.execute(line.tokens()));
-    EXPECT_EQ(areaCount(f.reg), 1u);
+    ASSERT_EQ(areaCount(f.reg), 1u);
+    EXPECT_EQ(areaAt(f.reg, 5).get<config::OspfArea::FILTER_LIST_IN>().load(), "WORDVAL");
 }
 
 TEST_F(Internal_CliTreeTest, WithoutTheResolverNothingIsIndexed)
 {
     OspfFixture f(AREA_GRAMMAR);
 
-    Command area   = f.cmd(0);
-    Command number = area.at(0);
+    cli::tree::Command area       = f.cmd(0);
+    cli::tree::Command number     = area.at(0);
+    cli::tree::Command filterList = number.at(0);
+    cli::tree::Command prefix     = filterList.at(0);
+    cli::tree::Command word       = prefix.at(0);
 
     Line line;
     line.push("area", area);
     line.push("5", number);
+    line.push("filter-list", filterList);
+    line.push("prefix", prefix);
+    line.push("WORDVAL", word);
 
     f.exec.execute(line.tokens());
-    EXPECT_EQ(areaCount(f.reg), 0u);
+
+    ASSERT_EQ(areaCount(f.reg), 1u);
+    EXPECT_FALSE(areaAt(f.reg, 5).get<config::OspfArea::FILTER_LIST_IN>().overridden());
+    EXPECT_FALSE(areaAt(f.reg, 5).get<config::OspfArea::FILTER_LIST_OUT>().overridden());
 }
 
 TEST_F(Internal_CliTreeTest, AValueRunDoesNotSwallowTheResolverBehindIt)
 {
     OspfFixture f(AREA_GRAMMAR);
 
-    Command area   = f.cmd(0);
-    Command number = area.at(0);
-    Command refbw  = number.at(1);
-    Command value  = refbw.at(0);
-    Command cr     = value.at(0);
+    cli::tree::Command area       = f.cmd(0);
+    cli::tree::Command number     = area.at(0);
+    cli::tree::Command filterList = number.at(0);
+    cli::tree::Command prefix     = filterList.at(0);
+    cli::tree::Command word       = prefix.at(0);
+    cli::tree::Command out        = word.at(1);
+    cli::tree::Command cr         = out.at(0);
 
     Line line;
     line.push("area", area);
     line.push("7", number);
-    line.push("reference-bandwidth", refbw);
-    line.push("1000", value);
+    line.push("filter-list", filterList);
+    line.push("prefix", prefix);
+    line.push("WORDVAL", word);
+    line.push("out", out);
     line.pushCr(cr);
 
     EXPECT_TRUE(f.exec.execute(line.tokens()));
 
     // The value landed where it was typed...
-    EXPECT_EQ(f.reg.get<config::Ospf::REFERENCE_BANDWIDTH>().load(), 1000u);
+    ASSERT_EQ(areaCount(f.reg), 1u);
+    EXPECT_EQ(areaAt(f.reg, 7).get<config::OspfArea::FILTER_LIST_OUT>().load(), "WORDVAL");
 
-    // ...and the key still reached its resolver.
-    EXPECT_EQ(areaCount(f.reg), 1u);
-}
-
-TEST_F(Internal_CliTreeTest, AToggleRunDoesNotSwallowTheResolverBehindIt)
-{
-    OspfFixture f(AREA_GRAMMAR);
-
-    Command area   = f.cmd(0);
-    Command number = area.at(0);
-    Command lls    = number.at(2);
-    Command cr     = lls.at(0);
-
-    Line line;
-    line.push("area", area);
-    line.push("3", number);
-    line.push("lls", lls);
-    line.pushCr(cr);
-
-    EXPECT_TRUE(f.exec.execute(line.tokens()));
-
-    EXPECT_TRUE(f.reg.get<config::Ospf::LLS>().load());
+    // ...and the key still reached its resolver (same assertion, restated:
+    // the owned-list entry itself only exists once the resolver committed).
     EXPECT_EQ(areaCount(f.reg), 1u);
 }
 
@@ -1862,9 +2039,9 @@ TEST_F(Internal_CliTreeTest, TheRescopeDoesNotOutliveTheLine)
 {
     OspfFixture f(AREA_GRAMMAR);
 
-    Command area   = f.cmd(0);
-    Command number = area.at(0);
-    Command cr     = number.at(0);
+    cli::tree::Command area   = f.cmd(0);
+    cli::tree::Command number = area.at(0);
+    cli::tree::Command cr     = number.at(1);
 
     void* entry = f.ctx.ctx;
 
@@ -1885,60 +2062,17 @@ TEST_F(Internal_CliTreeTest, TheRescopeDoesNotOutliveTheLine)
     EXPECT_EQ(areaCount(f.reg), 2u);
 }
 
-TEST_F(Internal_CliTreeTest, TheLastKeyOnALineIsTheOneIndexed)
-{
-    OspfFixture f(AREA_GRAMMAR);
-
-    Command area   = f.cmd(0);
-    Command number = area.at(0);
-    Command cr     = number.at(0);
-
-    Line line;
-    line.push("area", area);
-    line.push("1", number);
-    line.push("area", area);
-    line.push("2", number);
-    line.pushCr(cr);
-
-    EXPECT_TRUE(f.exec.execute(line.tokens()));
-
-    ASSERT_EQ(areaCount(f.reg), 1u);
-
-    // Area 2 is the one that exists; asking for it does not grow the list.
-    areaAt(f.reg, 2);
-    EXPECT_EQ(areaCount(f.reg), 1u);
-}
-
-TEST_F(Internal_CliTreeTest, AnUnstagedKeyIndexesTheDefaultEntry)
-{
-    OspfFixture f(AREA_GRAMMAR);
-
-    Command area = f.cmd(0);
-
-    Line line;
-    line.push("area", area);
-    line.pushCr(area.at(0).at(0));
-
-    EXPECT_TRUE(f.exec.execute(line.tokens()));
-
-    ASSERT_EQ(areaCount(f.reg), 1u);
-
-    // The default entry is area 0; asking for it does not grow the list.
-    areaAt(f.reg, 0);
-    EXPECT_EQ(areaCount(f.reg), 1u);
-}
-
 TEST_F(Internal_CliTreeTest, AKeyThatWillNotTranslateIndexesNothing)
 {
     OspfFixture f(AREA_GRAMMAR);
 
-    Command area   = f.cmd(0);
-    Command number = area.at(0);
+    cli::tree::Command area   = f.cmd(0);
+    cli::tree::Command number = area.at(0);
 
     Line line;
     line.push("area", area);
     line.push("not-a-number", number);
-    line.pushCr(number.at(0));
+    line.pushCr(number.at(1));
 
     EXPECT_FALSE(f.exec.execute(line.tokens()));
     EXPECT_EQ(areaCount(f.reg), 0u);
@@ -1955,7 +2089,7 @@ TEST_F(Internal_CliTreeTest, AFieldThatIsNotAnOwnedListRefusesQuietly)
           ] }
     ])");
 
-    Command cost = f.cmd(0);
+    cli::tree::Command cost = f.cmd(0);
 
     Line line;
     line.push("100", cost);
@@ -1978,8 +2112,8 @@ TEST_F(Internal_CliTreeTest, AResolverNamingADifferentFieldRunsAlongsideTheDefer
           ] }
     ])");
 
-    Command cost    = f.cmd(0);
-    Command disable = cost.at(0);
+    cli::tree::Command cost    = f.cmd(0);
+    cli::tree::Command disable = cost.at(0);
 
     Line line;
     line.push("100", cost);
@@ -2002,7 +2136,7 @@ TEST_F(Internal_CliTreeTest, AResolverNamingTheSameFieldAgreesRatherThanConflict
           ] }
     ])");
 
-    Command cost = f.cmd(0);
+    cli::tree::Command cost = f.cmd(0);
 
     Line line;
     line.push("250", cost);

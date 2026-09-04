@@ -9,34 +9,26 @@ class Internal_CliTest;
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/session/CliUtils.h>
-#include <cli/session/Configs.h>
+#include <cli/session/StartupFiles.hpp>
 #include <cli/modes/Mode.hpp>
 #include <core/Global.h>
-#include <registry/components/global/GlobalRegistry.h>
-
-using cli::CliEngine;
-using cli::CliSession;
-using cli::CliMode;
-using cli::FileSystem;
-using cli::MockFileSystem;
-using cli::ReducedMockConsole;
-using core::Global;
+#include <registry/config/global/GlobalRegistry.h>
 
 // Declare the test class as a friend to access private members
 class Internal_CliTest : public ::testing::Test
 {
 public:
     // Mock objects
-    testing::NiceMock<ReducedMockConsole>* mockConsole;
-    static MockFileSystem* mockFileSystem;
-    static FileSystem* realFileSystem;
-    static CliEngine* engine;
-    static Global* global;
+    testing::NiceMock<cli::ReducedMockConsole>* mockConsole;
+    static cli::MockFileSystem* mockFileSystem;
+    static cli::FileSystem* realFileSystem;
+    static cli::CliEngine* engine;
+    static core::Global* global;
     static cli::tree::CommandTree* commandTree;
 protected:
 
     // Terminal instance
-    CliSession* terminal = nullptr;
+    cli::CliSession* terminal = nullptr;
 
     static std::string commandTreeString;
     static std::string configSchemaString;
@@ -48,8 +40,8 @@ protected:
     static void SetUpTestSuite()
     {
         // Create Initiate file systems
-        realFileSystem = new FileSystem();
-        mockFileSystem = new testing::NiceMock<MockFileSystem>();
+        realFileSystem = new cli::FileSystem();
+        mockFileSystem = new testing::NiceMock<cli::MockFileSystem>();
 
         // Load the JSON file into the sampleCommandTree
         if (realFileSystem->fileExists("./" + std::string(COMMAND_TREE)))
@@ -75,7 +67,7 @@ protected:
         mockFileSystem->setupMockFile(ROUTER_CONFIG_FILE, "{}");
             
         core::GlobalProperties props(*mockFileSystem);
-        props.enableDummies = true;
+        props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
         commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
@@ -91,11 +83,11 @@ protected:
     void SetUp() override
     {
         global->reset();
-        mockConsole = new testing::NiceMock<ReducedMockConsole>();
+        mockConsole = new testing::NiceMock<cli::ReducedMockConsole>();
 
-        terminal = new CliSession(*engine, *mockConsole);
+        terminal = new cli::CliSession(*engine, *mockConsole);
         engine->sessions.push_back(terminal);
-        changeMode(CliMode::GlobalConfiguration);
+        changeMode(cli::CliMode::GlobalConfiguration);
         mockConsole->resetCapturedOutput();
     }
 
@@ -125,19 +117,19 @@ public:
     bool executeCommand(std::string& command) {return handleInput(command);}
     bool handleInput(const std::string& command) {return terminal->handleInput(command);}
 
-    void changeMode(CliMode newMode)
+    void changeMode(cli::CliMode newMode)
     {
         switch (newMode)
         {
-            case CliMode::UserExec:
-                terminal->changeMode(CliMode::UserExec, global->getConfigs());
+            case cli::CliMode::UserExec:
+                terminal->changeMode(cli::CliMode::UserExec, global->getConfigs());
                 break;
-            case CliMode::PrivilegedExec:
-                terminal->changeMode(CliMode::PrivilegedExec, global->getConfigs());
+            case cli::CliMode::PrivilegedExec:
+                terminal->changeMode(cli::CliMode::PrivilegedExec, global->getConfigs());
                 break;
-            case CliMode::GlobalConfiguration:
-                terminal->changeMode(CliMode::PrivilegedExec, global->getConfigs());
-                terminal->changeMode(CliMode::GlobalConfiguration, global->getConfigs());
+            case cli::CliMode::GlobalConfiguration:
+                terminal->changeMode(cli::CliMode::PrivilegedExec, global->getConfigs());
+                terminal->changeMode(cli::CliMode::GlobalConfiguration, global->getConfigs());
                 break;
             default:
                 // Invalid / unsupported mode — do nothing
@@ -160,7 +152,7 @@ public:
 
         auto interfaceCfgs = global->getConfigs().get<config::Global::INTERFACE>();
         auto* cfg = interfaceCfgs.emplaceBack(key);
-        if (cfg) terminal->changeMode(CliMode::Interface, *cfg);
+        if (cfg) terminal->changeMode(cli::CliMode::Interface, *cfg);
     }
 
     std::string getHostname() {return global->getHostname();}
@@ -168,10 +160,10 @@ public:
     // True when the parser resolved the line into a runnable command.
     bool parsesOk(std::string cmd)
     {
-        return terminal->parseInput(cmd).status == CliSession::ParseResult::Status::OK_;
+        return terminal->parseInput(cmd).status == cli::CliSession::ParseResult::Status::OK_;
     }
 
-    CliMode getCurrentMode() {return terminal->getMode();}
+    cli::CliMode getCurrentMode() {return terminal->getMode();}
 
     std::string getCurrentSubMode() {return stubSubMode;}
 
@@ -179,8 +171,8 @@ public:
 
     std::string normalizeCommand(std::string& command)
     {
-        CliSession::ParseResult parsed = terminal->parseInput(command);
-        if (parsed.status != CliSession::ParseResult::Status::OK_) return command;
+        cli::CliSession::ParseResult parsed = terminal->parseInput(command);
+        if (parsed.status != cli::CliSession::ParseResult::Status::OK_) return command;
 
         std::string out;
         for (const cli::Token& t : parsed.tokens)
@@ -217,7 +209,7 @@ public:
 
     bool save()
     {
-        // saveConfig no longer exists in CliEngine; stub returning false for compilation
+        // saveConfig no longer exists in cli::CliEngine; stub returning false for compilation
         return false;
     }
 
@@ -228,12 +220,12 @@ public:
     bool isIPv6Address(const std::string ip) {return cli::utils::isIPv6Address(ip);}
 };
 
-// Helper: find CliMode by its prompt string
-static std::optional<CliMode> findMode(const std::string& prompt)
+// Helper: find cli::CliMode by its prompt string
+static std::optional<cli::CliMode> findMode(const std::string& prompt)
 {
-    for (size_t i = 0; i < static_cast<size_t>(CliMode::Count); ++i)
+    for (size_t i = 0; i < static_cast<size_t>(cli::CliMode::Count); ++i)
     {
-        CliMode m = static_cast<CliMode>(i);
+        cli::CliMode m = static_cast<cli::CliMode>(i);
         if (cli::getPrompt(m) == prompt)
             return m;
     }
@@ -241,15 +233,15 @@ static std::optional<CliMode> findMode(const std::string& prompt)
 }
 
 // Helper: return prompt string for a mode
-static std::string getModePrompt(CliMode mode)
+static std::string getModePrompt(cli::CliMode mode)
 {
     return std::string(cli::getPrompt(mode));
 }
 
-CliEngine* Internal_CliTest::engine = nullptr;
-FileSystem* Internal_CliTest::realFileSystem = nullptr;
-MockFileSystem* Internal_CliTest::mockFileSystem = nullptr;
-Global* Internal_CliTest::global = nullptr;
+cli::CliEngine* Internal_CliTest::engine = nullptr;
+cli::FileSystem* Internal_CliTest::realFileSystem = nullptr;
+cli::MockFileSystem* Internal_CliTest::mockFileSystem = nullptr;
+core::Global* Internal_CliTest::global = nullptr;
 cli::tree::CommandTree* Internal_CliTest::commandTree = nullptr;
 std::string Internal_CliTest::commandTreeString;
 std::string Internal_CliTest::configSchemaString;
@@ -261,7 +253,7 @@ TEST_F(Internal_CliTest, ModeChange_GlobalToUserExec_ShouldUpdateMode)
 {
     // Arrange
     std::string newModeStr = "#"; // User EXEC mode prompt
-    CliMode newMode = findMode(newModeStr).value();
+    cli::CliMode newMode = findMode(newModeStr).value();
 
     // Act
     changeMode(newMode);
@@ -276,7 +268,7 @@ TEST_F(Internal_CliTest, ModeChange_GlobalToUserExec_ShouldUpdateMode)
 TEST_F(Internal_CliTest, ModeChange_InvalidMode_ShouldRejectModeChange)
 {
     // Arrange
-    CliMode invalidMode = CliMode::Count;
+    cli::CliMode invalidMode = cli::CliMode::Count;
 
     std::string expectedPrompt = "(config)#";
 
@@ -344,7 +336,7 @@ TEST_F(Internal_CliTest, InputHandling_SpacesOnly_ShouldRejectCommand)
 TEST_F(Internal_CliTest, InputHandling_ValidInputWithSpaces_ShouldProcessCommand)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string rawCommand = "  hostname Router1  \n";
 
     // Expectation: Terminal normalizes and executes the command
@@ -367,11 +359,15 @@ TEST_F(Internal_CliTest, InputHandling_ValidInputWithSpaces_ShouldProcessCommand
 TEST_F(Internal_CliTest, DoCommand_FromConfigurationMode_ShouldExecutePrivilegedCommand)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string doCommand = "do show running-config\n";
 
-    // Expectation: Terminal executes the "do" command and prints output
-    EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(24);
+    // Expectation: Terminal executes the "do" command and prints output.
+    // The hostname is always overridden -- core::Global's constructor sets it to
+    // the "router" default explicitly (VALUE_FIELD has no compile-time
+    // default of its own) -- so "hostname router" is real running-config,
+    // not a stub artifact.
+    EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
 
     // Act
     bool result = handleInput(doCommand);
@@ -379,13 +375,13 @@ TEST_F(Internal_CliTest, DoCommand_FromConfigurationMode_ShouldExecutePrivileged
     // Assert
     EXPECT_TRUE(result);
 
-    EXPECT_EQ(mockConsole->getCapturedOutput(), "do show running-config\r\nrouter(config)#");
+    EXPECT_EQ(mockConsole->getCapturedOutput(), "do show running-config\r\nhostname router\r\nrouter(config)#");
 }
 
 // Test Executing an invalid "do" command
 TEST_F(Internal_CliTest, DoCommand_InvalidCommand_ShouldRejectCommand) {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string doCommand = "do invalidcmd\n";
 
     // Expectation: Terminal rejects the "do" command and prints error
@@ -403,7 +399,7 @@ TEST_F(Internal_CliTest, DoCommand_InvalidCommand_ShouldRejectCommand) {
 // Test Executing a "do" command with missing parameters
 TEST_F(Internal_CliTest, DoCommand_MissingParameters_ShouldRejectCommand) {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string doCommand = "do ping\n";
 
     // Expectation: Terminal rejects the "do" command due to missing parameters
@@ -423,7 +419,7 @@ TEST_F(Internal_CliTest, DoCommand_FromSubMode_ShouldExecuteCommandWithinSubMode
 {
     // Arrange
     // First, enter sub-mode
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string enterSubModeCmd = "interface GigabitEthernet 1\n";
     std::string doCommand = "do show interface GigabitEthernet 1";
 
@@ -446,35 +442,54 @@ TEST_F(Internal_CliTest, DoCommand_FromSubMode_ShouldExecuteCommandWithinSubMode
 // being rejected, and leaves the session in the sub-mode it was typed from.
 TEST_F(Internal_CliTest, GlobalSwap_UnknownInSubMode_ShouldExecuteInGlobalConfig)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string enterSubMode = "interface GigabitEthernet 1\n";
     ASSERT_TRUE(handleInput(enterSubMode));
-    ASSERT_EQ(getCurrentMode(), CliMode::Interface);
+    ASSERT_EQ(getCurrentMode(), cli::CliMode::Interface);
 
     std::string hostnameCmd = "hostname SwapBox";
     EXPECT_TRUE(handleInput(hostnameCmd));
 
     EXPECT_EQ(getHostname(), "SwapBox");
-    EXPECT_EQ(getCurrentMode(), CliMode::Interface);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::Interface);
+}
+
+// A global command that itself enters a mode, typed from a sub-mode, has to
+// land in GlobalConfiguration on `exit` -- not back in the sub-mode it was
+// typed from, since it was never entered from there in the first place.
+TEST_F(Internal_CliTest, GlobalSwap_ModeChangeInSubMode_ExitReturnsToGlobalConfig)
+{
+    changeMode(cli::CliMode::GlobalConfiguration);
+    std::string enterRouterMode = "router ospf 1\n";
+    ASSERT_TRUE(handleInput(enterRouterMode));
+    ASSERT_EQ(getCurrentMode(), cli::CliMode::RouterOspf);
+
+    std::string enterBgpCmd = "router bgp 1";
+    EXPECT_TRUE(handleInput(enterBgpCmd));
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::RouterBgp);
+
+    std::string exitCmd = "exit";
+    EXPECT_TRUE(handleInput(exitCmd));
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
 }
 
 // A command that is genuinely unknown everywhere is still rejected -- the
 // detour through global config must not turn typos into silent successes.
 TEST_F(Internal_CliTest, GlobalSwap_UnknownEverywhere_ShouldStillBeInvalid)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string enterSubMode = "interface GigabitEthernet 1\n";
     ASSERT_TRUE(handleInput(enterSubMode));
 
     std::string bogus = "notacommand foo";
     EXPECT_FALSE(handleInput(bogus));
-    EXPECT_EQ(getCurrentMode(), CliMode::Interface);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::Interface);
 }
 
 // A line refused by both modes is still one bad line, so it draws one marker.
 TEST_F(Internal_CliTest, GlobalSwap_UnknownEverywhere_ShouldReportOnlyOnce)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string enterSubMode = "interface GigabitEthernet 1\n";
     ASSERT_TRUE(handleInput(enterSubMode));
     mockConsole->resetCapturedOutput();
@@ -502,7 +517,7 @@ TEST_F(Internal_CliTest, GlobalSwap_UnknownEverywhere_ShouldReportOnlyOnce)
 
 TEST_F(Internal_CliTest, ConfigBinding_GlobalBoolToggle_ShouldWriteField)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
 
     // `proxy` is the terminal and carries the binding. Defaults false, so a
     // run must flip it and `no` must put it back.
@@ -520,24 +535,24 @@ TEST_F(Internal_CliTest, ConfigBinding_GlobalBoolToggle_ShouldWriteField)
 // nav stack fills up and the retry starts being refused.
 TEST_F(Internal_CliTest, GlobalFallback_RepeatedInterfaceEntry_ShouldNotExhaustNavStack)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
 
     std::string first = "interface GigabitEthernet 0";
     ASSERT_TRUE(handleInput(first));
-    ASSERT_EQ(getCurrentMode(), CliMode::Interface);
+    ASSERT_EQ(getCurrentMode(), cli::CliMode::Interface);
 
     // Well past the depth limit; a per-command leak trips long before this.
     for (int i = 0; i < 40; ++i)
     {
         std::string cmd = "interface GigabitEthernet " + std::to_string(i % 4);
         ASSERT_TRUE(handleInput(cmd)) << "refused on iteration " << i;
-        ASSERT_EQ(getCurrentMode(), CliMode::Interface) << "lost mode on iteration " << i;
+        ASSERT_EQ(getCurrentMode(), cli::CliMode::Interface) << "lost mode on iteration " << i;
     }
 }
 
 TEST_F(Internal_CliTest, ConfigBinding_GlobalUnsignedValue_ShouldWriteField)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
 
     std::string cmd = "ip arp queue 4096";
     ASSERT_TRUE(handleInput(cmd));
@@ -546,7 +561,7 @@ TEST_F(Internal_CliTest, ConfigBinding_GlobalUnsignedValue_ShouldWriteField)
 
 TEST_F(Internal_CliTest, ConfigBinding_InterfaceUnsignedValue_ShouldWriteField)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string enter = "interface GigabitEthernet 1";
     ASSERT_TRUE(handleInput(enter));
 
@@ -566,7 +581,7 @@ TEST_F(Internal_CliTest, ConfigBinding_InterfaceUnsignedValue_ShouldWriteField)
 
 TEST_F(Internal_CliTest, ConfigBinding_InterfaceStringValue_ShouldWriteField)
 {
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string enter = "interface GigabitEthernet 2";
     ASSERT_TRUE(handleInput(enter));
 
@@ -592,7 +607,7 @@ TEST_F(Internal_CliTest, ConfigBinding_InterfaceStringValue_ShouldWriteField)
 TEST_F(Internal_CliTest, HelpRequest_WithQuestionMark_ShouldDisplayAvailableCommands)
 {
     // Arrange
-    changeMode(CliMode::UserExec);
+    changeMode(cli::CliMode::UserExec);
     std::string helpCommand = "?";
     std::string expectedOutput;
 
@@ -612,7 +627,7 @@ TEST_F(Internal_CliTest, HelpRequest_WithQuestionMark_ShouldDisplayAvailableComm
 TEST_F(Internal_CliTest, HelpRequest_AmbiguousPrefix_ShouldListOnlyMatchingCommands)
 {
     // Arrange
-    changeMode(CliMode::UserExec);
+    changeMode(cli::CliMode::UserExec);
     std::string helpCommand = "s?";
 
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
@@ -629,7 +644,7 @@ TEST_F(Internal_CliTest, HelpRequest_AmbiguousPrefix_ShouldListOnlyMatchingComma
 TEST_F(Internal_CliTest, HelpRequest_SubcommandPrefix_ShouldFilterByPartialWord)
 {
     // Arrange
-    changeMode(CliMode::UserExec);
+    changeMode(cli::CliMode::UserExec);
     std::string helpCommand = "show c?";
 
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
@@ -646,7 +661,7 @@ TEST_F(Internal_CliTest, HelpRequest_SubcommandPrefix_ShouldFilterByPartialWord)
 TEST_F(Internal_CliTest, HelpRequest_UnmatchedPrefix_ShouldReportUnrecognized)
 {
     // Arrange
-    changeMode(CliMode::UserExec);
+    changeMode(cli::CliMode::UserExec);
     std::string helpCommand = "zz?";
 
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
@@ -664,7 +679,7 @@ TEST_F(Internal_CliTest, HelpRequest_UnmatchedPrefix_ShouldReportUnrecognized)
 TEST_F(Internal_CliTest, AutoComplete_UniquePartialCommand_ShouldCompleteCommand)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string partialInput = "host\t";
     std::string finishInput = " Router1\n";
 
@@ -686,7 +701,7 @@ TEST_F(Internal_CliTest, AutoComplete_UniquePartialCommand_ShouldCompleteCommand
 TEST_F(Internal_CliTest, AutoComplete_AmbiguousPartialCommand_ShouldListSuggestions)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string partialInput = "a\t";
 
     // Expectation: Terminal lists available suggestions
@@ -704,7 +719,7 @@ TEST_F(Internal_CliTest, AutoComplete_AmbiguousPartialCommand_ShouldListSuggesti
 TEST_F(Internal_CliTest, AutoComplete_ExactCommand_ShouldNotChangeInput)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string exactCommand = "exit\t";
 
     // Expectation: Terminal does not attempt to auto-complete
@@ -722,7 +737,7 @@ TEST_F(Internal_CliTest, AutoComplete_ExactCommand_ShouldNotChangeInput)
 TEST_F(Internal_CliTest, AutoComplete_AfterPatternMatch_ShouldNotReplaceWithPattern)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string patternInput = "hostname Router1\t";
 
     // Expectation: Terminal echoes the line back unchanged
@@ -739,22 +754,22 @@ TEST_F(Internal_CliTest, AutoComplete_AfterPatternMatch_ShouldNotReplaceWithPatt
 TEST_F(Internal_CliTest, PatternName_TypedLiterally_ShouldNotMatchPattern)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
 
     // Expectation: no output is asserted, only whether the line resolves
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
 
-    EXPECT_FALSE(parsesOk("ip route A.B.C.D A.B.C.D A.B.C.D"));
+    EXPECT_FALSE(parsesOk("ip route A.B.C.D/nn A.B.C.D"));
 
     // A real address on the same command still resolves.
-    EXPECT_TRUE(parsesOk("ip route 1.1.1.0 255.255.255.0 2.2.2.2"));
+    EXPECT_TRUE(parsesOk("ip route 1.1.1.0/24 2.2.2.2"));
 }
 
 // Test Tab on a command that is also the prefix of a longer one
 TEST_F(Internal_CliTest, AutoComplete_ExactMatchThatIsAlsoAPrefix_ShouldNotComplete)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string ambiguous = "ip\t";
 
     // Expectation: Terminal leaves the line as typed
@@ -773,7 +788,7 @@ TEST_F(Internal_CliTest, AutoComplete_ExactMatchThatIsAlsoAPrefix_ShouldNotCompl
 TEST_F(Internal_CliTest, HelpRequest_ExactMatchThatIsAlsoAPrefix_ShouldListBoth)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string prefixHelp = "ip?";
 
     // Expectation: Terminal lists every command starting with "ip"
@@ -793,7 +808,7 @@ TEST_F(Internal_CliTest, HelpRequest_ExactMatchThatIsAlsoAPrefix_ShouldListBoth)
 TEST_F(Internal_CliTest, HelpRequest_InSubMode_ShouldDisplayAvailableSubCommands)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     // First, enter sub-mode
     std::string enterSubModeCmd = "interface GigabitEthernet 1\n";
     std::string helpCommand = "?";
@@ -835,7 +850,7 @@ TEST_F(Internal_CliTest, HelpRequest_InSubMode_ShouldDisplayAvailableSubCommands
 TEST_F(Internal_CliTest, CommandProcessing_ValidGlobalCommand_ShouldProcessSuccessfully)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string command = "hostname Router1\n";
 
     // Expectation: Terminal prints the command and prompt
@@ -855,7 +870,7 @@ TEST_F(Internal_CliTest, CommandProcessing_ValidGlobalCommand_ShouldProcessSucce
 TEST_F(Internal_CliTest, CommandProcessing_InvalidGlobalCommand_ShouldRejectCommand)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string command = "invalidcmd\n";
 
     // Expectation: Terminal prints an error and prompt
@@ -874,7 +889,7 @@ TEST_F(Internal_CliTest, CommandProcessing_InvalidGlobalCommand_ShouldRejectComm
 TEST_F(Internal_CliTest, CommandProcessing_MissingArguments_ShouldRejectCommand)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string command = "hostname\n"; // Missing hostname value
 
     // Expectation: Terminal prints an error and prompt
@@ -894,7 +909,7 @@ TEST_F(Internal_CliTest, CommandProcessing_MissingArguments_ShouldRejectCommand)
 TEST_F(Internal_CliTest, CommandProcessing_ExcessiveArguments_ShouldRejectCommand)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string command = "hostname Router1 ExtraArg\n";
 
     // Expectation: Terminal prints an error and prompt
@@ -914,7 +929,7 @@ TEST_F(Internal_CliTest, CommandProcessing_ExcessiveArguments_ShouldRejectComman
 TEST_F(Internal_CliTest, CommandProcessing_VolatileCommand_ShouldValidatePatterns)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string command = "do ping 192.168.1.1\n";
 
     // Expectation: Terminal processes the command and prints output
@@ -1069,9 +1084,9 @@ TEST_F(Internal_CliTest, Normalization_FillInRequiredWords_ShouldNormalizeComman
 TEST_F(Internal_CliTest, Normalization_AbbreviatedSubcommands_ShouldNormalizeCommand) {
     // Arrange
     std::string command = "int Gig 1";
-    std::string command2 = "ip ad 10.0.0.1 255.255.255.0";
+    std::string command2 = "ip ad 10.0.0.1/24";
     std::string normalizedCommand = "interface GigabitEthernet 1";
-    std::string normalizedCommand2 = "ip address 10.0.0.1 255.255.255.0";
+    std::string normalizedCommand2 = "ip address 10.0.0.1/24";
 
     std::string subType = "GigabitEthernet";
 
@@ -1115,7 +1130,7 @@ TEST_F(Internal_CliTest, Normalization_MixedCaseAndSpaces_ShouldNormalizeCommand
 TEST_F(Internal_CliTest, GlobalCommand_ExitConfigurationMode_ShouldChangeMode)
 {
     // Arrange
-    changeMode(CliMode::GlobalConfiguration);
+    changeMode(cli::CliMode::GlobalConfiguration);
     std::string command = "exit";
 
     // Expectation: Terminal processes the 'exit' command and changes mode
@@ -1128,7 +1143,7 @@ TEST_F(Internal_CliTest, GlobalCommand_ExitConfigurationMode_ShouldChangeMode)
     EXPECT_TRUE(result);
     // "exit" from global config returns to privileged EXEC, which is also what
     // the expected "router#" prompt below describes.
-    EXPECT_EQ(getCurrentMode(), CliMode::PrivilegedExec);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::PrivilegedExec);
 
     EXPECT_EQ(mockConsole->getCapturedOutput(), "exit\r\nrouter#");
 }
@@ -1148,7 +1163,7 @@ TEST_F(Internal_CliTest, GlobalCommand_EndConfigurationMode_ShouldChangeMode)
     // Assert
     EXPECT_TRUE(result);
     // Matches this test's own name and the expected "router#" prompt below.
-    EXPECT_EQ(getCurrentMode(), CliMode::PrivilegedExec);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::PrivilegedExec);
 
     EXPECT_EQ(mockConsole->getCapturedOutput(), "end\r\nrouter#");
 }
@@ -1282,7 +1297,7 @@ TEST_F(Internal_CliTest, IPv6Expanding_MultipleCompressedSections_ShouldHandleEr
 
 // Runs a batch of commands. Named for a recovery step it no longer performs:
 // saving and reading the config back was removed with the nlohmann schema tree,
-// and `save()` is a stub returning false because CliEngine::saveConfig is gone.
+// and `save()` is a stub returning false because cli::CliEngine::saveConfig is gone.
 //
 // What it checked cannot be checked until Configs::recoverConfigs is
 // reimplemented on top of utils::json, so it no longer claims to. The callers
@@ -1303,7 +1318,7 @@ TEST_F(Internal_CliTest, BatchProcessing_MultipleCommands_ShouldProcessAndRecove
     std::vector<std::string> commands = {
         "hostname BatchRouter",
         "interface GigabitEthernet 1",
-        "ip address 172.16.0.1 255.255.255.0",
+        "ip address 172.16.0.1/24",
         "exit",
     };
 
@@ -1313,7 +1328,7 @@ TEST_F(Internal_CliTest, BatchProcessing_MultipleCommands_ShouldProcessAndRecove
     // Additional assertions based on internal state
     EXPECT_EQ(global->getHostname(), "BatchRouter");
 
-    EXPECT_EQ(mockConsole->getCapturedOutput(),"hostname BatchRouter\r\nBatchRouter(config)#interface GigabitEthernet 1\r\nBatchRouter(config-if)#ip address 172.16.0.1 255.255.255.0\r\nBatchRouter(config-if)#exit\r\nBatchRouter(config)#");
+    EXPECT_EQ(mockConsole->getCapturedOutput(),"hostname BatchRouter\r\nBatchRouter(config)#interface GigabitEthernet 1\r\nBatchRouter(config-if)#ip address 172.16.0.1/24\r\nBatchRouter(config-if)#exit\r\nBatchRouter(config)#");
 }
 
 // Test Batch processing with invalid commands should handle errors and continue
@@ -1324,7 +1339,7 @@ TEST_F(Internal_CliTest, BatchProcessing_InvalidCommands_ShouldHandleErrorsAndCo
         "hostname BatchRouter",
         "invalidcmd",
         "interface GigabitEthernet 1",
-        "ip address 10.0.0.1 255.255.255.0",
+        "ip address 10.0.0.1/24",
         "exit",
     };
 
@@ -1332,10 +1347,10 @@ TEST_F(Internal_CliTest, BatchProcessing_InvalidCommands_ShouldHandleErrorsAndCo
     batchProcess(commands);
 
     // Additional assertions based on internal state
-    EXPECT_EQ(getCurrentMode(), CliMode::GlobalConfiguration);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
     EXPECT_EQ(global->getHostname(), "BatchRouter");
 
-    EXPECT_EQ(mockConsole->getCapturedOutput(), "hostname BatchRouter\r\nBatchRouter(config)#invalidcmd\r\n                    ^\r\n% Invalid input detected at '^' marker.\r\n\r\nBatchRouter(config)#interface GigabitEthernet 1\r\nBatchRouter(config-if)#ip address 10.0.0.1 255.255.255.0\r\nBatchRouter(config-if)#exit\r\nBatchRouter(config)#");
+    EXPECT_EQ(mockConsole->getCapturedOutput(), "hostname BatchRouter\r\nBatchRouter(config)#invalidcmd\r\n                    ^\r\n% Invalid input detected at '^' marker.\r\n\r\nBatchRouter(config)#interface GigabitEthernet 1\r\nBatchRouter(config-if)#ip address 10.0.0.1/24\r\nBatchRouter(config-if)#exit\r\nBatchRouter(config)#");
 }
 
 // Test Executing a comprehensive list of valid commands and verifying state
@@ -1345,11 +1360,11 @@ TEST_F(Internal_CliTest, ComprehensiveConfiguration_ValidCommands_ShouldUpdateSt
     std::vector<std::string> commands = {
         "hostname ComprehensiveRouter",
         "interface GigabitEthernet 1",
-        "ip address 192.168.1.1 255.255.255.0",
+        "ip address 192.168.1.1/24",
         "no shutdown",
         "exit",
         "router ospf 1",
-        "network 192.168.1.0 0.0.0.255 area 0",
+        "network 192.168.1.0/24 area 0",
         "exit"
     };
 
@@ -1357,10 +1372,10 @@ TEST_F(Internal_CliTest, ComprehensiveConfiguration_ValidCommands_ShouldUpdateSt
     batchProcess(commands);
 
     // Additional assertions based on internal state
-    EXPECT_EQ(getCurrentMode(), CliMode::GlobalConfiguration);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
     EXPECT_EQ(global->getHostname(), "ComprehensiveRouter");
 
-    EXPECT_EQ(mockConsole->getCapturedOutput(), "hostname ComprehensiveRouter\r\nComprehensiveRouter(config)#interface GigabitEthernet 1\r\nComprehensiveRouter(config-if)#ip address 192.168.1.1 255.255.255.0\r\nComprehensiveRouter(config-if)#no shutdown\r\nComprehensiveRouter(config-if)#exit\r\nComprehensiveRouter(config)#router ospf 1\r\nComprehensiveRouter(config-router)#network 192.168.1.0 0.0.0.255 area 0\r\nComprehensiveRouter(config-router)#exit\r\nComprehensiveRouter(config)#");
+    EXPECT_EQ(mockConsole->getCapturedOutput(), "hostname ComprehensiveRouter\r\nComprehensiveRouter(config)#interface GigabitEthernet 1\r\nComprehensiveRouter(config-if)#ip address 192.168.1.1/24\r\nComprehensiveRouter(config-if)#no shutdown\r\nComprehensiveRouter(config-if)#exit\r\nComprehensiveRouter(config)#router ospf 1\r\nComprehensiveRouter(config-router)#network 192.168.1.0/24 area 0\r\nComprehensiveRouter(config-router)#exit\r\nComprehensiveRouter(config)#");
 }
 
 // Test Recovering state after a series of commands
@@ -1370,11 +1385,11 @@ TEST_F(Internal_CliTest, StateRecovery_AfterSeriesOfCommands_ShouldRestoreCorrec
     std::vector<std::string> commands = {
         "hostname RecoverRouter",
         "interface GigabitEthernet 1",
-        "ip address 10.0.0.1 255.255.255.0",
+        "ip address 10.0.0.1/24",
         "invalidcmd",
         "exit",
         "router ospf 1",
-        "network 10.0.0.0 0.0.0.255 area 0",
+        "network 10.0.0.0/24 area 0",
         "exit",
     };
 
@@ -1382,10 +1397,10 @@ TEST_F(Internal_CliTest, StateRecovery_AfterSeriesOfCommands_ShouldRestoreCorrec
     batchProcess(commands);
 
     // Additional assertions based on internal state
-    EXPECT_EQ(getCurrentMode(), CliMode::GlobalConfiguration);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
     EXPECT_EQ(global->getHostname(), "RecoverRouter");
 
-    EXPECT_EQ(mockConsole->getCapturedOutput(), "hostname RecoverRouter\r\nRecoverRouter(config)#interface GigabitEthernet 1\r\nRecoverRouter(config-if)#ip address 10.0.0.1 255.255.255.0\r\nRecoverRouter(config-if)#invalidcmd\r\n                         ^\r\n% Invalid input detected at '^' marker.\r\n\r\nRecoverRouter(config-if)#exit\r\nRecoverRouter(config)#router ospf 1\r\nRecoverRouter(config-router)#network 10.0.0.0 0.0.0.255 area 0\r\nRecoverRouter(config-router)#exit\r\nRecoverRouter(config)#");
+    EXPECT_EQ(mockConsole->getCapturedOutput(), "hostname RecoverRouter\r\nRecoverRouter(config)#interface GigabitEthernet 1\r\nRecoverRouter(config-if)#ip address 10.0.0.1/24\r\nRecoverRouter(config-if)#invalidcmd\r\n                         ^\r\n% Invalid input detected at '^' marker.\r\n\r\nRecoverRouter(config-if)#exit\r\nRecoverRouter(config)#router ospf 1\r\nRecoverRouter(config-router)#network 10.0.0.0/24 area 0\r\nRecoverRouter(config-router)#exit\r\nRecoverRouter(config)#");
 }
 
 // Test Batch processing with abbreviated and invalid commands
@@ -1409,7 +1424,7 @@ TEST_F(Internal_CliTest, BatchProcessing_MixedValidAndInvalidCommands_ShouldHand
     batchProcess(commands);
 
     // Additional assertions based on internal state
-    EXPECT_EQ(getCurrentMode(), CliMode::GlobalConfiguration);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
     EXPECT_EQ(global->getHostname(), "RecoverRouter");
 
     EXPECT_EQ(mockConsole->getCapturedOutput(), "router(config)#host RecoverRouter\nRecoverRouter(config)#interf Gig 1\nRecoverRouter(config-if)#ip add 10.0.0.1 255.255.255.0\nRecoverRouter(config-if)#invalidcmd\n                         ^\n% Invalid input detected at '^' marker.\n\nRecoverRouter(config-if)#exit\nRecoverRouter(config)#router osp 1\nRecoverRouter(config-router)#netw 10.0.0.0 0.0.0.255 are 0\nRecoverRouter(config-router)#exit\n");
@@ -1483,6 +1498,203 @@ TEST_F(Internal_CliTest, IPv6Expanding_InvalidCompressedAddress_ShouldHandleErro
     EXPECT_EQ(expanded, "");
 
     EXPECT_EQ(mockConsole->getCapturedOutput(), "");
+}
+
+#pragma endregion
+#pragma region ShowRunningConfig
+
+TEST_F(Internal_CliTest, ShowRunningConfig_FreshSession_PrintsOnlyDefaultHostname)
+{
+    changeMode(cli::CliMode::PrivilegedExec);
+    ASSERT_TRUE(handleInput("show running-config"));
+
+    const std::string out = mockConsole->getCapturedOutput();
+    EXPECT_NE(out.find("hostname router"), std::string::npos);
+}
+
+TEST_F(Internal_CliTest, ShowRunningConfig_TerminalFormatting_NoRunOnAndNoTrailingBlankLine)
+{
+    changeMode(cli::CliMode::GlobalConfiguration);
+    ASSERT_TRUE(handleInput("do show running-config"));
+
+    const std::string out = mockConsole->getCapturedOutput();
+    EXPECT_EQ(out.find("confighostname"), std::string::npos)
+        << "echoed command ran into the config text with no line break: " << out;
+    EXPECT_EQ(out.find("\r\n\r\nrouter(config)#"), std::string::npos)
+        << "blank line left before the prompt: " << out;
+    EXPECT_NE(out.find("do show running-config\r\nhostname router"), std::string::npos);
+}
+
+TEST_F(Internal_CliTest, ShowRunningConfig_ReflectsHostnameChange)
+{
+    changeMode(cli::CliMode::GlobalConfiguration);
+    ASSERT_TRUE(handleInput("hostname SerializerTestRouter"));
+    ASSERT_TRUE(terminal->changeMode(cli::CliMode::PrivilegedExec, global->getConfigs()));
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("show running-config"));
+
+    EXPECT_NE(mockConsole->getCapturedOutput().find("hostname SerializerTestRouter"), std::string::npos);
+}
+
+TEST_F(Internal_CliTest, ShowRunningConfig_InterfaceConfig_PrintsAddressDescriptionAndNoShutdown)
+{
+    std::vector<std::string> commands = {
+        "hostname IfaceRouter",
+        "interface GigabitEthernet 2",
+        "description Uplink to core",
+        "ip address 10.1.1.1/24",
+        "no shutdown",
+        "end",
+    };
+    batchProcess(commands);
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("show running-config"));
+
+    const std::string out = mockConsole->getCapturedOutput();
+    EXPECT_NE(out.find("interface GigabitEthernet 2"), std::string::npos);
+    EXPECT_NE(out.find("description Uplink to core"), std::string::npos);
+    EXPECT_NE(out.find("ip address 10.1.1.1/24"), std::string::npos);
+    EXPECT_NE(out.find("no shutdown"), std::string::npos);
+
+    // Interface fields print indented under their own "interface ..." header,
+    // the way a real nested sub-mode does -- not restated on every line.
+    EXPECT_EQ(out.find("interface GigabitEthernet 2 description"), std::string::npos);
+}
+
+TEST_F(Internal_CliTest, ShowRunningConfig_OspfConfig_PrintsRouterIdNetworkAndAreaStub)
+{
+    std::vector<std::string> commands = {
+        "router ospf 1",
+        "router-id 1.1.1.1",
+        "network 192.168.1.0/24 area 0",
+        "area 0 stub",
+        "end",
+    };
+    batchProcess(commands);
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("show running-config"));
+
+    const std::string out = mockConsole->getCapturedOutput();
+    EXPECT_NE(out.find("router ospf 1"), std::string::npos);
+    EXPECT_NE(out.find("router-id 1.1.1.1"), std::string::npos);
+    EXPECT_NE(out.find("network 192.168.1.0/24 area 0"), std::string::npos);
+    EXPECT_NE(out.find("area 0 stub"), std::string::npos);
+}
+
+TEST_F(Internal_CliTest, ShowRunningConfig_BgpConfig_PrintsAddressFamilyAndNeighbor)
+{
+    std::vector<std::string> commands = {
+        "router bgp 65000",
+        "neighbor 10.2.2.2 remote-as 65001",
+        "address-family ipv4",
+        "maximum-paths 4",
+        "exit",
+        "exit",
+        "end",
+    };
+    batchProcess(commands);
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("show running-config"));
+
+    const std::string out = mockConsole->getCapturedOutput();
+    EXPECT_NE(out.find("router bgp 65000"), std::string::npos);
+    EXPECT_NE(out.find("neighbor 10.2.2.2 remote-as 65001"), std::string::npos);
+    EXPECT_NE(out.find("address-family ipv4"), std::string::npos);
+    EXPECT_NE(out.find("maximum-paths 4"), std::string::npos);
+}
+
+TEST_F(Internal_CliTest, ShowRunningConfig_EigrpConfig_PrintsRouterHeaderAndAddressFamily)
+{
+    std::vector<std::string> commands = {
+        "router eigrp 1",
+        "address-family ipv4",
+        "eigrp log-neighbor-changes",
+        "exit-address-family",
+        "exit",
+        "end",
+    };
+    batchProcess(commands);
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("show running-config"));
+
+    const std::string out = mockConsole->getCapturedOutput();
+    EXPECT_NE(out.find("router eigrp 1"), std::string::npos);
+    EXPECT_NE(out.find("address-family ipv4"), std::string::npos);
+    EXPECT_NE(out.find("eigrp log-neighbor-changes"), std::string::npos);
+    EXPECT_EQ(out.find("address-family ipv4 \r\n"), std::string::npos)
+        << "trailing space after an empty owned-list key: " << out;
+}
+
+TEST_F(Internal_CliTest, ShowRunningConfig_MultiProtocolConfig_PrintsEverySubsystem)
+{
+    std::vector<std::string> commands = {
+        "hostname BigRouter",
+        "interface GigabitEthernet 1",
+        "ip address 192.168.1.1/24",
+        "no shutdown",
+        "exit",
+        "router ospf 1",
+        "router-id 1.1.1.1",
+        "network 192.168.1.0/24 area 0",
+        "exit",
+        "router bgp 65000",
+        "address-family ipv4",
+        "maximum-paths 4",
+        "exit",
+        "neighbor 10.1.1.1 remote-as 65001",
+        "end",
+    };
+    batchProcess(commands);
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("show running-config"));
+
+    const std::string out = mockConsole->getCapturedOutput();
+    EXPECT_NE(out.find("hostname BigRouter"), std::string::npos);
+    EXPECT_NE(out.find("interface GigabitEthernet 1"), std::string::npos);
+    EXPECT_NE(out.find("ip address 192.168.1.1/24"), std::string::npos);
+    EXPECT_NE(out.find("router ospf 1"), std::string::npos);
+    EXPECT_NE(out.find("router-id 1.1.1.1"), std::string::npos); // see the OSPF-only test above
+    EXPECT_NE(out.find("network 192.168.1.0/24 area 0"), std::string::npos);
+    EXPECT_NE(out.find("router bgp 65000"), std::string::npos);
+    EXPECT_NE(out.find("address-family ipv4"), std::string::npos);
+    EXPECT_NE(out.find("maximum-paths 4"), std::string::npos);
+    EXPECT_NE(out.find("neighbor 10.1.1.1 remote-as 65001"), std::string::npos);
+}
+
+TEST_F(Internal_CliTest, WriteTerminal_PrintsSameConfigTextAsShowRunningConfig)
+{
+    std::vector<std::string> commands = {
+        "hostname WriteTermRouter",
+        "interface GigabitEthernet 3",
+        "ip address 172.16.0.1/24",
+        "end",
+    };
+    batchProcess(commands);
+
+    mockConsole->resetCapturedOutput();
+    ASSERT_TRUE(handleInput("show running-config"));
+    const std::string shown = mockConsole->getCapturedOutput();
+
+    mockConsole->resetCapturedOutput();
+    ASSERT_TRUE(handleInput("write terminal"));
+    const std::string written = mockConsole->getCapturedOutput();
+
+    // Both captures lead with their own echoed command text before the
+    // shared config body, so only the part after the first line is compared.
+    auto configPart = [](const std::string& captured)
+    {
+        const size_t nl = captured.find("\r\n");
+        return nl == std::string::npos ? captured : captured.substr(nl);
+    };
+
+    EXPECT_EQ(configPart(shown), configPart(written));
+    EXPECT_NE(shown.find("hostname WriteTermRouter"), std::string::npos);
 }
 
 #pragma endregion

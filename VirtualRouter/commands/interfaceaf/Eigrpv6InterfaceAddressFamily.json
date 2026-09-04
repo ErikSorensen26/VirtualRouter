@@ -52,23 +52,6 @@
                             "enum": "EigrpAuthType::SHA256",
                             "subcommands": [
                                 {
-                                    "description": "Encryption type (0 to disable encryption, 7 for proprietary)",
-                                    "name": "<0-7>",
-                                    "subcommands": [
-                                        {
-                                            "description": "password",
-                                            "name": "LINE",
-                                            "config": "EigrpInterface::AUTHENTICATION_KEYCHAIN",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
                                     "description": "password",
                                     "name": "LINE",
                                     "config": "EigrpInterface::AUTHENTICATION_KEYCHAIN",
@@ -132,7 +115,7 @@
                 {
                     "description": "Percentage of change",
                     "name": "<1-100>",
-                    "config": "EigrpInterface::DAMPENING_CHANGE",
+                    "config": "EigrpInterface::DAMPENING_CHANGE_PERCENT",
                     "subcommands": [
                         {
                             "description": "",
@@ -153,7 +136,7 @@
                 {
                     "description": "Time in seconds",
                     "name": "<1-65535>",
-                    "config": "EigrpInterface::DAMPENING_INTERVAL",
+                    "config": "EigrpInterface::DAMPENING_INTERVAL_TIME",
                     "subcommands": [
                         {
                             "description": "",

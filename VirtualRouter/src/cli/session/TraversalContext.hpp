@@ -142,6 +142,7 @@ struct TraversalContext
     bool eoc = false; // End of Command
     bool err = false; // Error
     bool nwh = false; // Next Word Help
+    bool exactWordMatch = false; // The last resolved word
 
     TraversalContext(CliEngine& e, tree::ModeEntry& mode)
         : engine(e), currentMode(mode), currentDirectory(mode.commands())
@@ -216,6 +217,7 @@ struct TraversalContext
 
         eoc = false;
         endCmdNode = {};
+        exactWordMatch = false;
 
         bool addCarriage = false;
         if ((negateMode || defaultMode) && prevCmd)
@@ -261,7 +263,10 @@ struct TraversalContext
                 if (state >= MatchState::PARTIAL && !hasExact)
                     matchNode = cmd, ++matchCount;
                 if (state == MatchState::EXACT)
+                {
                     hasExact = true;
+                    exactWordMatch = true;
+                }
 
                 if (state >= MatchState::PARTIAL && !isMarker) prefixMatches.push_back(cmd);
             }
@@ -351,6 +356,13 @@ struct TraversalContext
 
         // WORD
         if (pattern == "WORD" && matchWord(input, previousMatch))
+        {
+            accept();
+            return true;
+        }
+
+        // HEX
+        if (pattern == "Hex-string" && cli::utils::isHexString(input))
         {
             accept();
             return true;

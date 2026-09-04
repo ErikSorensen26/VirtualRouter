@@ -22,6 +22,7 @@
 #include <string_view>
 #include <type_traits>
 
+#include <Mac.hpp>
 #include "IPAddress.h"
 #include "registry/EnumSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
@@ -70,6 +71,59 @@ inline std::string formatValue(const types::IPv4Address& v)
            std::to_string((a >> 8) & 0xFF) + "." + std::to_string(a & 0xFF);
 }
 
+/**
+ * @brief Colon-hex form, with the longest run of two or more all-zero groups
+ * collapsed to "::" (RFC 5952) -- the spelling a session would actually type,
+ * and the one @c parseIPv6 accepts back unchanged.
+ *
+ * A run of exactly one zero group is left spelled out ("1:0:2::" is not
+ * shorter than "1:0:2:0:0:0:0:0" collapsed elsewhere), and a tie between two
+ * equally-long runs keeps the first (leftmost), matching the RFC's own
+ * tie-break.
+ */
+inline std::string formatValue(const types::IPv6Address& v)
+{
+    const __uint128_t a = v.addr;
+    uint16_t groups[8];
+    for (int i = 0; i < 8; ++i)
+        groups[i] = static_cast<uint16_t>((a >> ((7 - i) * 16)) & 0xFFFF);
+
+    int bestStart = -1, bestLen = 0;
+    int runStart = -1, runLen = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (groups[i] == 0)
+        {
+            if (runStart < 0) runStart = i;
+            ++runLen;
+            if (runLen > bestLen) { bestLen = runLen; bestStart = runStart; }
+        }
+        else
+        {
+            runStart = -1;
+            runLen = 0;
+        }
+    }
+    if (bestLen < 2) bestStart = -1; // A lone zero group is spelled out, not compressed.
+
+    std::string out;
+    for (int i = 0; i < 8; )
+    {
+        if (i == bestStart)
+        {
+            out += "::";
+            i += bestLen;
+            continue;
+        }
+        if (!out.empty() && out.back() != ':') out += ':';
+        char buf[8];
+        std::snprintf(buf, sizeof(buf), "%x", groups[i]);
+        out += buf;
+        ++i;
+    }
+    return out;
+}
+
 /// @brief Dual-stack address: dispatches on isIPv4() the same way formatValue(IPPrefix) does.
 inline std::string formatValue(const types::IPAddress& v)
 {
@@ -82,22 +136,6 @@ inline std::string formatValue(const types::IPv4Prefix& v)
            std::to_string(static_cast<unsigned>(v.prefixLength));
 }
 
-/// @brief Colon-hex form; not the shortened "::" form, which is a later refinement.
-inline std::string formatValue(const types::IPv6Address& v)
-{
-    const __uint128_t a = v.addr;
-    std::string out;
-    for (int i = 7; i >= 0; --i)
-    {
-        uint16_t group = static_cast<uint16_t>((a >> (i * 16)) & 0xFFFF);
-        char buf[8];
-        std::snprintf(buf, sizeof(buf), "%x", group);
-        out += buf;
-        if (i != 0) out += ':';
-    }
-    return out;
-}
-
 inline std::string formatValue(const types::IPv6Prefix& v)
 {
     return formatValue(types::IPv6Address(v.addr)) + "/" + std::to_string(static_cast<unsigned>(v.prefixLength));
@@ -106,6 +144,21 @@ inline std::string formatValue(const types::IPv6Prefix& v)
 inline std::string formatValue(const types::IPPrefix& v)
 {
     return v.isIPv4() ? formatValue(types::IPv4Prefix(v)) : formatValue(types::IPv6Prefix(v));
+}
+
+/**
+ * @brief Formats a MAC address in the grammar's dotted-hex form ("H.H.H"):
+ * three groups of four lowercase hex digits, zero-padded, dot-separated --
+ * the exact spelling extractMacAddress (CliUtils.cpp) reads back unchanged.
+ */
+inline std::string formatValue(const types::Mac& v)
+{
+    char buf[15];
+    std::snprintf(buf, sizeof(buf), "%04x.%04x.%04x",
+                 static_cast<unsigned>((v.mac >> 32) & 0xFFFFu),
+                 static_cast<unsigned>((v.mac >> 16) & 0xFFFFu),
+                 static_cast<unsigned>(v.mac & 0xFFFFu));
+    return buf;
 }
 
 /**
