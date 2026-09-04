@@ -1413,6 +1413,7 @@
                                 {
                                     "description": "Use BFD to detect failure",
                                     "name": "bfd",
+                                    "config": "BgpNeighborSession::FALL_OVER_BFD",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -1679,6 +1680,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1705,6 +1707,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -1732,6 +1735,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1758,6 +1762,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2066,6 +2071,7 @@
                 {
                     "description": "Neighbor IPv6 address",
                     "name": "X:X:X:X::X",
+                    "config": "Bgp::NEIGHBOR",
                     "properties": [
                         "negate"
                     ],
@@ -2125,6 +2131,7 @@
                                 {
                                     "description": "Use BFD to detect failure",
                                     "name": "bfd",
+                                    "config": "BgpNeighborSession::FALL_OVER_BFD",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -2391,6 +2398,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2417,6 +2425,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2444,6 +2453,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2470,6 +2480,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2848,6 +2859,7 @@
                                 {
                                     "description": "Use BFD to detect failure",
                                     "name": "bfd",
+                                    "config": "BgpNeighborSession::FALL_OVER_BFD",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -3091,6 +3103,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3117,6 +3130,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -3144,6 +3158,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3170,6 +3185,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",

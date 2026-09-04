@@ -8,7 +8,7 @@
  * the node the parse landed on plus that command's value tokens, find what is
  * bound to the node and call it.
  *
- * Three things can be bound, and all go through the same configId. Most commands
+ * Three things can be bound, and all go through the same regId. Most commands
  * write a field. A few enter a mode, and those resolve the same binding to a
  * child registry rather than to a value -- `interface Vlan 10` looks 10 up in the
  * owned list the field names, and the instance it finds becomes the context the
@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "cli/execution/ActionExecutor.hpp"
 #include "cli/execution/BitMapFlags.hpp"
 #include "cli/execution/ExecutorUtils.hpp"
 #include "cli/execution/TupleStaging.hpp"
@@ -150,92 +151,7 @@ public:
 
         RegistryScope scope(ctx);
 
-        std::vector<Token*> toks;
-        toks.reserve(tokens.size());
-
-        std::vector<Token*> tail;   // deferred words that index at the end of the line
-
-        for (size_t i = 0; i < tokens.size(); i++)
-        {
-            Token& tok = tokens[i];
-
-            if (tok.deferred()
-                && (tok.registryFlagged() || tok.modeFlagged()
-                    || tok.bitMapFlag() || tok.tupChange()))
-            {
-                toks.push_back(&tok);
-
-                const uint16_t deferKey = tok.node.node().deferKey();
-                for (size_t x = tokens.size(); x-- > 0; )
-                {
-                    Token& r = tokens[x];
-
-                    if (r.resolver() && r.node.node().deferKey() == deferKey)
-                    {
-                        if (!mergeDeferredResolver(tok, r)) toks.push_back(&r);
-                        break;
-                    }
-                }
-                continue;
-            }
-
-            if (tok.resolver()) continue;
-
-            if (!tok.deferred())
-            {
-                toks.push_back(&tok);
-                continue;
-            }
-
-            if (tok.resolver()) continue;
-
-            if (!tok.deferred())
-            {
-                toks.push_back(&tok);
-                continue;
-            }
-
-            const uint16_t deferKey = tok.node.node().deferKey();
-            for (size_t x = i + 1; x < tokens.size(); x++)
-            {
-                Token& r = tokens[x];
-                if (!r.resolver() || r.node.node().deferKey() != deferKey) continue;
-
-                bool claimed = false;
-                for (size_t y = i + 1; y < x; y++)
-                {
-                    if (tokens[y].deferred() && tokens[y].node.node().deferKey() == deferKey)
-                    {
-                        claimed = true;
-                        break;
-                    }
-                }
-                if (claimed) break;
-
-                if (!mergeDeferredResolver(tok, r))
-                {
-                    // Two different fields on one word: each writes its own.
-                    toks.push_back(&tok);
-                    toks.push_back(&r);
-                }
-                else if (!r.node.node().hasConfig())
-                {
-                    // The resolver supplied nothing of its own, so the deferred
-                    // word is the one that indexes.
-                    tok.deferredWrite = true;
-                    tail.push_back(&tok);
-                }
-                else
-                {
-                    // The resolver named the field: the merged word writes
-                    // where it was typed.
-                    toks.push_back(&tok);
-                }
-                break;
-            }
-        }
-
-        toks.insert(toks.end(), tail.begin(), tail.end());
+        std::vector<Token*> toks = utils::pairDeferredTokens(tokens);
 
         orderByScope(toks);
 
@@ -293,6 +209,16 @@ public:
                 i = utils::nextSegment(toks, start, i);
                 if (!handleValueChange(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
+            else if (tok.isAction())
+            {
+                if (!commitStaged(staged)) return false;
+
+                const tree::CommandNode& actionNode = tok.node.node();
+                std::span<Token*> actionRest(toks.data() + start, toks.size() - start);
+
+                const bool acted = execution::runAction(ctx, actionNode, actionRest);
+                return acted;
+            }
             else
             {
                 // A bare keyword: it routed the parse here but writes nothing.
@@ -300,79 +226,10 @@ public:
             }
         }
 
-        // The last block ends with the line rather than at a command, so it has
-        // no boundary of its own to commit at.
         return commitStaged(staged);
     }
 
 private:
-
-    /**
-     * @brief Points a deferred token at whichever of it or its resolver is the
-     * more complete command, so only one of the two runs.
-     *
-     * A deferred word and its resolver are two halves of one command split
-     * across the line -- `area 5` (deferred, holds the key) and the `<cr>` or
-     * literal that eventually names the value (resolver). Config, enum,
-     * pattern and value are each checked independently: whichever side is the
-     * only one to carry a given one of the four contributes it, and where both
-     * sides carry the same one it has to agree or there is nothing to choose
-     * between them.
-     *
-     * @ref Token::node is a cursor into the flattened tree, so it can only
-     * ever point at one of the two existing nodes -- never a synthesis of
-     * both. The four checks below are therefore run to decide whether one
-     * side is a strict superset of the other (has everything the other has,
-     * plus at least one thing it does not), which is the only shape a single
-     * cursor can stand in for both. Any actual disagreement -- two different
-     * config fields, two different enum members, two different pattern
-     * classes, two different literal words -- refuses the merge outright
-     * rather than guessing which one the grammar meant.
-     *
-     * @return True when @p tok now stands for both, so the caller must not
-     *         also walk @p r; false when they stay two separate commands.
-     */
-    bool mergeDeferredResolver(Token& tok, Token& r)
-    {
-        const tree::CommandNode& d = tok.node.node();
-        const tree::CommandNode& rn = r.node.node();
-
-        // config: the bound field itself.
-        const bool dHasConfig = d.hasConfig();
-        const bool rHasConfig = rn.hasConfig();
-        if (dHasConfig && rHasConfig && d.configId != rn.configId) return false;
-
-        // enum: which member the field is set to, meaningless without config.
-        const bool dHasEnum = d.hasEnumChange();
-        const bool rHasEnum = rn.hasEnumChange();
-        if (dHasEnum && rHasEnum && d.configExt != rn.configExt) return false;
-
-        // pattern: the placeholder class a matched word belongs to.
-        const Pattern dPattern = tok.pattern;
-        const Pattern rPattern = r.pattern;
-        const bool dHasPattern = dPattern != P_NONE;
-        const bool rHasPattern = rPattern != P_NONE;
-        if (dHasPattern && rHasPattern && dPattern != rPattern) return false;
-
-        // value: the literal word matched, fixed keywords included -- a bare
-        // `<cr>` carries none.
-        const bool dHasValue = tok.node.name() != "<cr>";
-        const bool rHasValue = r.node.name() != "<cr>";
-        if (dHasValue && rHasValue && tok.value != r.value) return false;
-
-        // Nothing conflicted, so whichever side uniquely supplies something
-        // wins the merge; the resolver naming any of the four is the usual
-        // case and takes the token over outright, matching what used to be
-        // an unconditional replacement here.
-        if ((rHasConfig && !dHasConfig) || (rHasEnum && !dHasEnum)
-            || (rHasPattern && !dHasPattern) || (rHasValue && !dHasValue))
-        {
-            tok.node = r.node;
-            tok.pattern = r.pattern;
-        }
-
-        return true;
-    }
 
     /**
      * @brief Writes the tuples staged so far, and empties the staging list.
@@ -427,8 +284,8 @@ private:
             Token* t = toks[i];
             if (!t) continue;
 
-            if (t->modeFlagged() || t->deferredWrite) current = Block{ true, 0 };
-            else if (t->registryFlagged()) current = Block{ false, next++ };
+            if (t->modeFlagged()) current = Block{ true, 0 };
+            else if (t->registryFlagged() || t->deferredWrite) current = Block{ false, next++ };
 
             block[i] = current;
 
@@ -527,7 +384,7 @@ private:
                         return;
                     }
 
-                    auto& entered = *field.emplaceBack(key, binding->node.nodeIndex());
+                    auto& entered = *field.emplaceBack(key, binding->nodeIdx);
                     ok = nav.changeMode(
                         utils::modeOf(bound), static_cast<void*>(&entered),
                         TreeNavigator::registryIdOf<std::remove_reference_t<decltype(entered)>>(),
@@ -535,7 +392,6 @@ private:
                 }
             }
         });
-
         return ok;
     }
 
@@ -554,7 +410,12 @@ private:
      */
     bool handleModeExit(Token* t)
     {
-        if (t && t->node.name() != "end") return nav.popMode();
+        if (t && t->node.name() != "end")
+        {
+            const bool popped = nav.popMode();
+            if (!popped) Token* one[1] = {t};
+            return popped;
+        }
 
         while (isConfigurationMode(nav.getMode()) && nav.popMode()) {}
 
@@ -689,7 +550,7 @@ private:
                         return;
                     }
 
-                    auto* movedPtr = field.emplaceBack(key, binding->node.nodeIndex());
+                    auto* movedPtr = field.emplaceBack(key, binding->nodeIdx);
                     auto& moved = *movedPtr;
                     ctx.rescope(static_cast<void*>(&moved),
                                  TreeNavigator::registryIdOf<std::remove_reference_t<decltype(moved)>>());
@@ -742,7 +603,15 @@ private:
 
         const tree::CommandNode& bound = value.node.node();
 
-        bool ok = false;
+        // A node can carry "config" purely so `no <keyword>` has a field to
+        // reset (negate_all's own doc pattern -- see e.g. "fall-over",
+        // "local-as"), with no non-negated shape of its own: typed bare or
+        // with further args still staged as tuple members below it, its own
+        // token here writes nothing and is not a failure, the same as the
+        // "bare keyword" fallthrough at the end of execute(). Only a genuine
+        // TokenWritable/ScalarListWritable field failing to translate its
+        // token -- or a negate/default write failing -- is a real failure.
+        bool ok = !ctx.negate && !ctx.defaulted;
         utils::visitBound(ctx, bound, [&](auto&& accessor)
         {
             using Visited = std::remove_cvref_t<decltype(accessor)>;
@@ -756,11 +625,11 @@ private:
 
                     if constexpr (std::is_enum_v<Value>)
                     {
-                        if (bound.hasEnumChange())
+                        if (value.enumChange())
                         {
                             if (!utils::handleValueReset(accessor, ctx))
-                                accessor.set(static_cast<Value>(bound.configExt),
-                                             value.node.nodeIndex());
+                                accessor.set(static_cast<Value>(value.enumIdx),
+                                             value.nodeIdx);
                             ok = true;
                         }
                         else
@@ -770,7 +639,7 @@ private:
                     }
                     else if constexpr (std::is_same_v<bool, Value>)
                     {
-                        utils::setToggleValue(accessor, ctx, value.node.nodeIndex());
+                        utils::setToggleValue(accessor, ctx, value.nodeIdx);
                         ok = true;
                     }
                     else if constexpr (utils::DoubleValued<Value>)
@@ -795,8 +664,22 @@ private:
                         built = utils::setTupleElement(entry, &value);
 
                     if (built)
-                        ok = utils::setListEntry(accessor, ctx, entry,
-                                                 value.node.nodeIndex());
+                        ok = utils::setListEntry(accessor, ctx, entry, utils::deeperNode(&value, extra));
+                }
+                else if constexpr (config::IsValueField<Field> && utils::IsTuple<typename Field::type>::value)
+                {
+                    // A tuple-schema ValueField's own gating keyword ("local-
+                    // as", "remove-private-as") can be a complete command on
+                    // its own, with every member left at its default (see
+                    // TokenWritable's own doc on why this node is not
+                    // TokenWritable) -- distinct from the field never having
+                    // been written at all, so it still has to mark the field
+                    // overridden() the same way a fully-staged tuple would.
+                    // Negate/default still route through setValueEntry's own
+                    // handling, same as the TokenWritable branches above.
+                    using Node = typename Field::type;
+                    Node staging = accessor.hasValue() ? accessor.load() : Node{};
+                    ok = utils::setValueEntry(accessor, ctx, staging, value.nodeIdx);
                 }
             }
         });

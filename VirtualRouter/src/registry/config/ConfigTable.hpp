@@ -23,25 +23,44 @@
 
 #include <EnumBitMap.hpp>
 
-#include "registry/RegistryTable.hpp"
 #include "registry/EnumSchema.hpp"
+#include "registry/config/ConfigBuilder.hpp"
 #include "registry/RegistryHash.hpp"
 #include "registry/config/ConfigTraits.hpp"
 #include "registry/TupleSchema.hpp"
 
-#include "registry/components/global/GlobalRegistry.h" // IWYU pragma: keep
-#include "registry/components/global/VrfRegistry.h" // IWYU pragma: keep
-#include "registry/components/interface/ArpRegistry.h" // IWYU pragma: keep
-#include "registry/components/interface/InterfaceRegistry.h" // IWYU pragma: keep
-#include "registry/components/interface/NdpRegistry.h" // IWYU pragma: keep
-#include "registry/components/policy/AccessListRegistry.hpp" // IWYU pragma: keep
-#include "registry/components/policy/PrefixListRegistry.hpp" // IWYU pragma: keep
-#include "registry/components/policy/RouteMapRegistry.h" // IWYU pragma: keep
-#include "registry/components/router/BgpRegistry.h" // IWYU pragma: keep
-#include "registry/components/router/EigrpInterfaceRegistry.h" // IWYU pragma: keep
-#include "registry/components/router/EigrpRegistry.h" // IWYU pragma: keep
-#include "registry/components/router/OspfInterfaceRegistry.h" // IWYU pragma: keep
-#include "registry/components/router/OspfRegistry.h" // IWYU pragma: keep
+#include "ConfigIncludes.hpp" // IWYU pragma: keep
+
+#define CONFIG_ID_LIST(X) \
+    X(Arp) \
+    X(Vrf) \
+    X(StandardACE) \
+    X(StandardACL) \
+    X(ExtendedACE) \
+    X(ExtendedACL) \
+    X(PrefixList) \
+    X(NdpBase) \
+    X(NdpEntry) \
+    X(Ndp) \
+    X(RouteMapSequenceBase) \
+    X(RouteMapSequence) \
+    X(RouteMap) \
+    X(Global) \
+    X(Eigrp) \
+    X(EigrpNeighbor) \
+    X(EigrpNamed) \
+    X(EigrpInterface) \
+    X(BgpTransportBase) \
+    X(BgpAfBase) \
+    X(BgpNeighbor) \
+    X(BgpNeighborSession) \
+    X(BgpAddressFamily) \
+    X(BgpAfVrf) \
+    X(Bgp) \
+    X(Interface) \
+    X(OspfArea) \
+    X(OspfInterface) \
+    X(Ospf)
 
 namespace config
 {
@@ -55,6 +74,9 @@ struct RegistryIdEntry
 template <typename... Ts>
 struct RegistryIdList {};
 
+#define CONFIG_FORWARD_DECLARE(X) enum class X;
+CONFIG_ID_LIST(CONFIG_FORWARD_DECLARE)
+
 // Leading comma, stripped by CONFIG_STRIP_LEADING_COMMA, so the list can grow
 // without a trailing comma dangling at the end of the pack.
 #define CONFIG_ID_ENTRY(ENUM) \
@@ -63,6 +85,7 @@ struct RegistryIdList {};
 using RegistryEntries = RegistryIdList<
     CONFIG_STRIP_LEADING_COMMA(CONFIG_ID_LIST(CONFIG_ID_ENTRY))
 >;
+
 
 template <typename... Ts, typename F>
 constexpr void forEachRegistryId(RegistryIdList<Ts...>, F&& f)
@@ -101,10 +124,12 @@ inline constexpr bool isRegisteredV = registryIdV<ENUM> < registryCount;
  * with COUNT, so this is uniform across macro generated and hand written enums.
  */
 template <typename ENUM>
+    requires requires { ENUM::COUNT; }
 inline constexpr std::size_t registrySlotsV = static_cast<std::size_t>(ENUM::COUNT);
 
 /// @brief Total slots across every registry, for sizing the flat slot table.
 template <typename... Ts>
+    requires (requires { typename Ts::type; Ts::type::COUNT; } && ...)
 constexpr std::size_t totalSlots(RegistryIdList<Ts...>)
 {
     return (static_cast<std::size_t>(0) + ... + registrySlotsV<typename Ts::type>);
@@ -334,7 +359,8 @@ constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t 
                 if (SchemaOf<FieldT>::typeHash == typeHash)
                 {
                     if (out.count == 0) { out.registry = registry; out.field = static_cast<uint16_t>(Is); }
-                    else if (out.registry != registry) out.oneRegistry = false;
+                    else if (out.registry != registry || out.field != static_cast<uint16_t>(Is))
+                        out.oneRegistry = false;
                     ++out.count;
                 }
         }(), ...);
@@ -352,6 +378,38 @@ constexpr TupleFieldLookup findTupleField(RegistryIdList<Ts...>, uint32_t typeHa
     return out;
 }
 
+/// @brief Calls @p f(registry, field) for every field of one registry storing a named schema.
+template <typename ENUM, typename F, std::size_t... Is>
+constexpr void forEachSchemaFieldIn(uint16_t registry, uint32_t typeHash, F&& f,
+                                    std::index_sequence<Is...>)
+{
+    if constexpr (hasFieldsV<ENUM>)
+        ([&]{
+            using FieldT = typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>;
+            if constexpr (fieldHasSchemaV<FieldT>)
+                if (SchemaOf<FieldT>::typeHash == typeHash)
+                    f(registry, static_cast<uint16_t>(Is));
+        }(), ...);
+}
+
+/**
+ * @brief Calls @p f(registry, field) for every field, across every registry,
+ * storing a named tuple schema.
+ *
+ * The enumerating counterpart of @ref findTupleField: where that answers "is
+ * this schema ambiguous", this visits every field an ambiguous grammar node
+ * could have meant -- needed to index such a node under all of them, since
+ * which one applies is not decided until execution (see
+ * CommandNode::hasAmbiguousTuple()).
+ */
+template <typename... Ts, typename F>
+constexpr void forEachTupleField(RegistryIdList<Ts...>, uint32_t typeHash, F&& f)
+{
+    uint16_t reg = 0;
+    (forEachSchemaFieldIn<typename Ts::type>(reg++, typeHash, f,
+        std::make_index_sequence<registrySlotsV<typename Ts::type>>{}), ...);
+}
+
 /// @brief Member index within the schema a runtime-named field stores.
 template <typename... Ts>
 constexpr uint16_t findTupleMemberAt(RegistryIdList<Ts...> list, uint16_t registry,
@@ -363,6 +421,25 @@ constexpr uint16_t findTupleMemberAt(RegistryIdList<Ts...> list, uint16_t regist
             found = findTupleMember<SchemaOf<FieldT>>(nameHash);
     });
     return found;
+}
+
+/**
+ * @brief The tuple schema hash a field stores, or 0 when it stores none.
+ *
+ * Lets a schema named ambiguously at grammar-compile time (see bindTupleSchema)
+ * be matched, at execution time, against whichever concrete field a sibling
+ * command on the same line actually resolved to: same hash means same schema,
+ * so the ambiguous write's member index applies to that field's tuple.
+ */
+template <typename... Ts>
+constexpr uint32_t tupleSchemaHashAt(RegistryIdList<Ts...> list, uint16_t registry, uint16_t field)
+{
+    uint32_t hash = 0;
+    visitField(list, registry, field, [&]<typename FieldT>{
+        if constexpr (fieldHasSchemaV<FieldT>)
+            hash = SchemaOf<FieldT>::typeHash;
+    });
+    return hash;
 }
 
 /**
