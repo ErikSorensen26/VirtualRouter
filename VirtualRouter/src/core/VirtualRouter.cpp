@@ -2,7 +2,7 @@
 
 #include "VirtualRouter.h"
 #include "Global.h"
-#include "registry/components/global/GlobalRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
 #include "interface/Interface.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "eigrp/core/Eigrp.h"

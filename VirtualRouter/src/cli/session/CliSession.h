@@ -23,6 +23,8 @@
 class Internal_CliTest;
 class Internal_EigrpConfigTest;
 class Internal_GeneratedCommandTest;
+class Internal_ActionTest;
+class Internal_GeneratedActionTest;
 
 namespace core { class VirtualRouter; }
 namespace interface { class Interface; }
@@ -35,7 +37,7 @@ namespace cli
 {
 class CommandProcessor;
 class CliEngine;
-class Configs;
+class ConfigLoader;
 
 
 /**
@@ -70,9 +72,11 @@ public:
     friend class ::Internal_CliTest;
     friend class ::Internal_EigrpConfigTest;
     friend class ::Internal_GeneratedCommandTest;
+    friend class ::Internal_ActionTest;
+    friend class ::Internal_GeneratedActionTest;
     friend class CommandProcessor;
     friend class CliEngine;
-    friend Configs;
+    friend class ConfigLoader;
 
     /**
      * @brief Constructs a session and enters the initial UserExec mode.
@@ -84,8 +88,13 @@ public:
      * @param engine      The shared CLI engine (command tree, global state).
      * @param controller  Terminal controller for I/O.
      * @param enableDebug Enables debug-mode output; only meaningful in DEBUG builds.
+     * @param interactive True for a user-facing terminal session; false for a
+     *                    config-loading session, which skips terminal setup
+     *                    (raw mode, screen clear, banner) but still binds its
+     *                    context to the global registry.
      */
-    CliSession(CliEngine& engine, ConsoleController& controller, bool enableDebug = false);
+    CliSession(CliEngine& engine, ConsoleController& controller, bool enableDebug = false,
+               bool interactive = true);
 
     CliSession(const CliSession&) = delete;
     CliSession& operator=(const CliSession&) = delete;

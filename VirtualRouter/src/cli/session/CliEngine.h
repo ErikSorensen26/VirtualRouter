@@ -18,19 +18,22 @@
 
 #include <string>
 #include <vector>
+#include <memory>
 #include <Json.hpp>
 #include <Time.h>
 #include <condition_variable>
 #include <Mock.hpp>
-#include "Configs.h"
+#include "cli/session/StartupFiles.hpp"
 #include "cli/tree/CommandTree.h"
 #include "cli/terminal/ConsoleController.hpp"
 
 #define COMMAND_TREE_BIN "./configs/Commands.bin"
 #define COMMAND_TREE "../VirtualRouter/commands"
 
+namespace core { class Global; }
 namespace interface { class Interface; enum class InterfaceType : uint8_t; }
 namespace config { class GlobalRegistry; }
+namespace config::serializer { class CommandPathIndex; }
 
 static std::string_view CARRIAGE_RETURN = "<cr>";
 static constexpr std::string_view DO_EXEC_KEYWORD = "do-exec";
@@ -209,6 +212,18 @@ public:
      */
     tree::CommandTree& getCommandTree() const { return commandTree; }
 
+    /**
+     * @brief The field-to-canonical-path index over @ref getCommandTree, for
+     * actions that serialize live config back to CLI text (`show
+     * running-config`, `write`).
+     *
+     * Built once, on first use, and kept for the engine's lifetime -- the
+     * same "immutable after initialization" property that lets
+     * @ref getCommandTree return a bare reference applies here too, so
+     * nothing after the first call re-walks the tree.
+     */
+    config::serializer::CommandPathIndex& getCommandPathIndex();
+
     // UTILITIES
 
     /**
@@ -256,22 +271,27 @@ private:
      */
     void undoCommand(std::string& command, std::string executionMode);
 
+public:
     /**
-     * @brief Restores CLI-based configuration from persistent history.
+     * @brief Restores configuration from the startup config file.
      *
-     * Behavior inferred from implementation:
-     * - Retrieves saved command history from `Configs::recoverConfigs()`
-     * - Creates a temporary CLI session
-     * - Forces the session into global configuration mode
-     * - Executes each saved command sequentially
-     * - Applies throttling delays to avoid race conditions in early boot
+     * Drives the startup file's command lines through @ref ConfigLoader: a
+     * non-interactive session is created whose executor is bound to the global
+     * registry, and each line is executed sequentially through it.
      *
-     * This function is strictly single-threaded and intended only for initialization.
+     * Runs before any interactive session exists, so sessions bind their
+     * context to the already-loaded running-config. Strictly single-threaded
+     * and intended only for initialization.
      */
     void recoverState();
 
+private:
     tree::CommandTree& commandTree; ///< Loaded command tree describing the full CLI grammar.
     std::condition_variable stateCondition; ///< Condition variable reserved for future synchronization.
+
+    /// @brief Lazily built by @ref getCommandPathIndex; heap-allocated so this header
+    /// need not see CommandPathIndex's definition (it is not a small type to inline).
+    std::unique_ptr<config::serializer::CommandPathIndex> pathIndex;
 };
 }
 

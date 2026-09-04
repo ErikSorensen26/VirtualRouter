@@ -23,6 +23,8 @@
 #include "qos/egress/TxQueueManager.h"
 #include "qos/ingress/RxQueueManager.h"
 #include "cli/session/CliEngine.h"
+#include "hardware/HardwareManager.h"
+#include "utils/FileSystem.hpp"
 #include "security/keys/KeyChainManager.h"
 #include "ControlScheduler.h"
 #include "AddressFamily.hpp"
@@ -385,6 +387,10 @@ public:
      */
     services::dhcp::Dhcpv6Server* getDhcpv6Server();
 
+    cli::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties for actions
+                                        ///< that persist config after construction (e.g. `write memory`).
+    cli::StartupFiles stfs;            ///< Startup/config file paths, retained for the same reason.
+
     core::ThreadPool threadPool;       ///< Global thread pool for off-loading.
     core::TimeManager timeManager;     ///< Global time manager for time keeping.
     ControlScheduler scheduler;        ///< Global control plane execution engine.
@@ -446,12 +452,24 @@ public:
 
     config::GlobalRegistry& getConfigs(); ///< Returns the global configuration registry.
 
+    /**
+     * @brief Applies the startup configuration, executing each command within
+     *        the global executor (a config-loading session bound to the global
+     *        registry). No-op when no CLI engine is present.
+     *
+     * Call after construction and before any interactive session is created,
+     * so sessions bind their context to an already-loaded global config.
+     */
+    void loadStartupConfig();
+
+    cli::FileSystem& getFileSystem() { return fileSystem; } ///< Filesystem backend for config persistence.
+    const cli::StartupFiles& getStartupFiles() const { return stfs; } ///< Startup/config file paths.
+
     cli::CliEngine* engine = nullptr;            ///< Global CLI engine for user interface.
 
     hardware::HardwareManager hwManager;       ///< Physical hardware manager.
     qos::egress::TxQueueManager txManager;      ///< Hardware TX queue controller.
     qos::ingress::RxQueueManager rxManager;     ///< Hardware RX queue controller.
-
 };
 
 } // namespace core

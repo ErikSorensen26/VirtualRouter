@@ -5,6 +5,8 @@
 
 #include "CliEngine.h"
 #include "CliSession.h"
+#include "ConfigLoader.h"
+#include "registry/serializer/CommandPath.hpp"
 
 namespace cli
 {
@@ -12,6 +14,13 @@ CliEngine::CliEngine(core::Global& global, const StartupFiles& stfs, tree::Comma
     : global(global), commandTree(tree)
 {
     commandTree.applyPortCounts(tree::CommandTree::readPortCounts(stfs.hwConfigFile));
+}
+
+config::serializer::CommandPathIndex& CliEngine::getCommandPathIndex()
+{
+    if (!pathIndex)
+        pathIndex = std::make_unique<config::serializer::CommandPathIndex>(commandTree);
+    return *pathIndex;
 }
 
 CliEngine::~CliEngine() 
@@ -46,6 +55,8 @@ void CliEngine::clearSessions()
 
 void CliEngine::recoverState()
 {
+    ConfigLoader loader(*this);
+    loader.load();
 }
 
 bool CliEngine::isNumeric(const std::string &input)

@@ -5,9 +5,9 @@
 #include <mutex>
 
 #include "Global.h"
-#include "registry/components/global/GlobalRegistry.h"
-#include "registry/components/global/VrfRegistry.h"
-#include "registry/components/interface/InterfaceRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
+#include "registry/config/global/VrfRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include "VirtualRouter.h"
 #include "interface/Interface.h"
 #include "hardware/HardwareManager.h"
@@ -16,14 +16,21 @@
 
 namespace core
 {
-
 config::GlobalRegistry& Global::getConfigs()
 {
     return *configs;
 }
 
+void Global::loadStartupConfig()
+{
+    if (engine)
+        engine->recoverState();
+}
+
 Global::Global(GlobalProperties& props)
-    : threadPool(props.threadPoolCoreCount, props.threadPoolCapacity),
+    : fileSystem(props.fileSystem),
+      stfs(props.stfs),
+      threadPool(props.threadPoolCoreCount, props.threadPoolCapacity),
       timeManager(threadPool),
       scheduler(threadPool, timeManager),
       configs(props.registry ? props.registry : new config::GlobalRegistry()),

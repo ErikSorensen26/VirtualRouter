@@ -16,7 +16,7 @@
 #include <linux/sockios.h>
 
 #include "HardwareManager.h"
-#include "cli/session/Configs.h"
+#include "utils/FileSystem.hpp"
 #include "interface/Interface.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "hardware/Ifname.h"
@@ -71,14 +71,17 @@ void HardwareManager::addHardware(const std::string& hwConfigFile, cli::FileSyst
                 continue;
             }
 
-            if (allowDummies && createDummy(nic.c_str()))
+            if (allowDummies)
             {
-                if (!addInterface(nic.c_str()))
-                    throw std::runtime_error("Failed to create dummy interface " + nic);
-            }
-            else
-            {
-                throw std::runtime_error("Failed to ensure interface: " + nic);
+                if (createDummy(nic.c_str()))
+                {
+                    if (!addInterface(nic.c_str()))
+                        throw std::runtime_error("Failed to create dummy interface " + nic);
+                }
+                else
+                {
+                    throw std::runtime_error("Failed to ensure interface: " + nic);
+                }
             }
         }
     }

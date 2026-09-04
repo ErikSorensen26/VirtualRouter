@@ -6,7 +6,7 @@
 #ifndef OSPF_INTERFACE_H
 #define OSPF_INTERFACE_H
 
-#include "registry/components/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 #include "ospf/FlagManager.hpp"
 #include "ospf/neighbor/NeighborTable.h"
 #include "ospf/interface/InterfaceTimers.h"
@@ -20,6 +20,7 @@ namespace config { struct OspfRegistry; struct OspfAreaRegistry; }
 
 namespace routing::ospf
 {
+class OspfInterface;
 class PacketDispatcher;
 class OspfProcess;
 class Topology;
@@ -30,6 +31,18 @@ struct LsaRecordRef;
 struct LsaKey;
 struct FloodInfo;
 struct LsaHeader;
+
+/**
+ * @brief Pairs IPv4 and IPv6 @ref OspfInterfaceBase pointers for a dual-stack interface binding.
+ * @ingroup OSPF
+ */
+struct Ospfv3InterfaceInstance
+{
+    OspfInterface* ipv4 = nullptr; ///< Pointer to the IPv4 OSPF interface instance.
+    OspfInterface* ipv6 = nullptr; ///< Pointer to the IPv6 OSPF interface instance.
+
+    ~Ospfv3InterfaceInstance();
+};
 
 /**
  * @brief One router's candidacy in a DR/BDR election (RFC 2328 §9.4).
@@ -106,6 +119,11 @@ public:
      */
     OspfInterface(OspfProcess& proc, interface::Interface& iface,
                   const OspfInterfaceId& id, const config::OspfGlobalInterfaceRegistry& cfgs);
+
+    /**
+     * @brief OspfInterface destructor
+     */
+    virtual ~OspfInterface() {}
 
     /**
      * @brief Schedules `syncNetworkType()` on the process queue.
@@ -294,6 +312,12 @@ private:
         std::atomic<bool> isBdr = false;      ///< True when this router is the BDR on this segment.
     } priv;
 };
+
+inline Ospfv3InterfaceInstance::~Ospfv3InterfaceInstance()
+{
+    if (ipv4) delete ipv4;
+    if (ipv6) delete ipv6;
+}
 } // namespace routing::ospf
 
 #endif // OSPF_INTERFACE_H

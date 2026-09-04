@@ -128,6 +128,11 @@ int main(int argc, char* argv[])
     props.tree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
 
     core::Global* global = new core::Global(props);
+
+    // Apply the startup configuration before any interactive session binds its
+    // context, so sessions see the loaded running-config.
+    global->loadStartupConfig();
+
     cli::CliEngine* engine = global->engine;
 
     if (!opts.unixPath.empty())
