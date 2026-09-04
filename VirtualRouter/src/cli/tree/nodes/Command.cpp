@@ -40,6 +40,14 @@ std::string_view Command::desc() const
     return tree->strText(resolveNode().descId);
 }
 
+uint32_t Command::enumIdx() const
+{
+    if (!tree) return {};
+    const CommandNode& n = resolveNode();
+    return n.hasEnumChange()
+        ? n.regExt : tree::CommandNode::REGISTRY_EXT_NONE;
+}
+
 std::string_view Command::recurseExcludeCsv() const
 {
     if (!tree) return {};
