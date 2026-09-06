@@ -3,7 +3,7 @@
  * @brief The macros a registry is written in, and everything generated from one.
  * @ingroup CONFIG
  *
- * @see ConfigTable.hpp, which gathers the registries into the id list.
+ * @see ConfigFieldResolver.hpp, which gathers the registries into the id list.
  */
 
 #ifndef CONFIG_BUILDER_HPP
@@ -113,6 +113,36 @@
 #define CONFIG_FIELDTUPLE_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
     , CONFIG_CAT(CONFIG_FIELD_SPEC_, SPEC)(KIND, TYPE, E, NAME, KEY)
 
+#define CONFIG_REGISTRY_EXTERN(NAME) \
+    extern template void NAME##Registry::sub::removeMask(); \
+    extern template void NAME##Registry::sub::setMask(NAME##Registry::sub::sub*);
+
+#define CONFIG_FIELD_INSTANTIATE_GET(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
+    template decltype(auto) config::E##Registry::sub::get<config::E::NAME>(); \
+    template decltype(auto) config::E##Registry::sub::get<config::E::NAME>() const; \
+    template decltype(auto) config::E##Registry::sub::getValue<config::E::NAME>(); \
+    template const config::E##Registry::sub::FieldTypeAt<config::E::NAME>& config::E##Registry::sub::getValue<config::E::NAME>() const; \
+    template config::E##Registry::sub::FieldTypeAt<config::E::NAME>* config::E##Registry::sub::getInherited<config::E::NAME>(); \
+    template const config::E##Registry::sub::FieldTypeAt<config::E::NAME>* config::E##Registry::sub::getInherited<config::E::NAME>() const;
+
+#define CONFIG_FIELD_INSTANTIATE_DEFAULT_1(E, NAME) \
+    template config::E##Registry::sub::FieldTypeAt<config::E::NAME>::type config::E##Registry::sub::getDefault<config::E::NAME>() const;
+#define CONFIG_FIELD_INSTANTIATE_DEFAULT_0(E, NAME)
+
+#define CONFIG_FIELD_INSTANTIATE_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
+    CONFIG_FIELD_INSTANTIATE_GET(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
+    CONFIG_CAT(CONFIG_FIELD_INSTANTIATE_DEFAULT_, HASDEF)(E, NAME)
+
+#define DEFINE_CONFIG_REGISTRY_INSTANTIATE(NAME, LIST) \
+    config::NAME##Registry::NAME##Registry() = default; \
+    config::NAME##Registry::~NAME##Registry() = default; \
+    config::NAME##Registry::NAME##Registry(utils::Any& p) noexcept : sub(p) {} \
+    config::NAME##Registry::NAME##Registry(utils::Any& p, sub& mask) : sub(p, mask) {} \
+    template void config::NAME##Registry::sub::removeMask(); \
+    template void config::NAME##Registry::sub::setMask(config::NAME##Registry::sub::sub*); \
+    LIST(CONFIG_FIELD_INSTANTIATE_ENTRY, NAME) \
+    template void config::serializer::ConfigSerializer::serialize<config::NAME, config::NAME##Registry>(config::NAME##Registry&)
+
 #define DEFINE_CONFIG_REGISTRY(NAME, LIST) \
     namespace config { \
     namespace NAME##Handlers { LIST(CONFIG_CBH_VALID_ENTRY, NAME) } \
@@ -127,9 +157,19 @@
         CONFIG_STRIP_LEADING_COMMA(LIST(CONFIG_FIELDTUPLE_ENTRY, NAME)) \
     > {}; \
     struct NAME##Registry : public ConfigRegistry<NAME##Registry, NAME, NAME##Fields> \
-    { using ConfigRegistry<NAME##Registry, NAME, NAME##Fields>::ConfigRegistry; }; \
+    { \
+        using sub = ConfigRegistry<NAME##Registry, NAME, NAME##Fields>; \
+        NAME##Registry(); \
+        ~NAME##Registry(); \
+    private: \
+        template <typename T, typename K, auto A, auto V> friend class OwnedListField; \
+        template <IsOwnedListField> friend class OwnedListFieldAccessor; \
+        explicit NAME##Registry(utils::Any& p) noexcept; \
+        NAME##Registry(utils::Any& p, sub& mask); \
+    }; \
     template <> \
-    struct ConfigRegistryOf<NAME> { using type = NAME##Registry; }; }
+    struct ConfigRegistryOf<NAME> { using type = NAME##Registry; }; \
+    CONFIG_REGISTRY_EXTERN(NAME) }
 
 // FUNCTION CREATION
 

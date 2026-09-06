@@ -1,6 +1,11 @@
 // OspfRegistry.cpp
 
 #include "OspfRegistry.h"
+#include "registry/serializer/ConfigSerializer.hpp"
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfArea, OSPF_AREA_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(Ospf, OSPF_FIELD_LIST);
+
 #include "ospf/OspfProcess.h"
 #include "ospf/area/Area.h"
 #include "Global.h"

@@ -36,7 +36,7 @@
 #include <cstddef>
 #include "cli/modes/Context.hpp"
 #include "cli/tree/CommandTree.h"
-#include "registry/config/RegistryIdList.hpp"
+#include "registry/config/ConfigTable.hpp"
 #include "registry/config/ConfigRegistry.hpp"
 
 namespace cli

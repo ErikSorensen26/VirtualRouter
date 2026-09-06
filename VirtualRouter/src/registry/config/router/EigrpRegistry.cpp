@@ -1,6 +1,13 @@
 // EigrpRegistry.cpp
 
+#include "registry/serializer/ConfigSerializer.hpp"
 #include "EigrpRegistry.h"
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(EigrpNeighbor, EIGRP_NEIGHBOR_FIELDS);
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(Eigrp, EIGRP_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(EigrpNamed, EIGRP_NAMED_FIELD_LIST);
+
+#include "EigrpInterfaceRegistry.h"
 #include "eigrp/core/Eigrp.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "Global.h"
@@ -127,4 +134,3 @@ DEFINE_CONFIG_VALIDATOR(EigrpNamed, V4_INSTANCES, ctx, key)
     }
     return false;
 }
-

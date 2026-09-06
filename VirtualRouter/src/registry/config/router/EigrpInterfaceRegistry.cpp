@@ -1,6 +1,10 @@
 // EigrpInterfaceRegistry.cpp
 
 #include "EigrpInterfaceRegistry.h"
+#include "registry/serializer/ConfigSerializer.hpp"
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(EigrpInterface, EIGRP_INTERFACE_FIELD_LIST);
+
 #include "eigrp/interface/EigrpInterface.h"
 
 DEFINE_CONFIG_APPLIER(EigrpInterface, PASSIVE_INTERFACE, ctx, p)

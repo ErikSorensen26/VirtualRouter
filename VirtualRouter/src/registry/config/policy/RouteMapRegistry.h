@@ -93,7 +93,6 @@ enum class MetricOperation
     VALUE_FIELD(X, Y, IPV6_VRF, std::string)
 
 DEFINE_CONFIG_REGISTRY(RouteMapSequenceBase, ROUTE_MAP_SEQUENCE_BASE_FIELD_LIST)
-#undef ROUTE_MAP_SEQUENCE_BASE_FIELD_LIST
 
 #define ROUTE_MAP_APATHS_ADVERTISE_FIELDS(X) \
     X(bool, all) \
@@ -199,7 +198,6 @@ DEFINE_CONFIG_TUPLE_SCHEMA(PolicyRouteMapSourceProtocol, ROUTE_MAP_SOURCE_PROTOC
     REGISTRY_CONTAINER(X, Y, SET_DEFAULT, config::RouteMapSequenceBaseRegistry)
 
 DEFINE_CONFIG_REGISTRY(RouteMapSequence, ROUTE_MAP_SEQUENCE_FIELD_LIST)
-#undef ROUTE_MAP_SEQUENCE_FIELD_LIST
 
 /**
  * @brief Top-level fields for a named route-map (ordered sequence of RouteMapSequenceRegistry entries).
@@ -209,6 +207,5 @@ DEFINE_CONFIG_REGISTRY(RouteMapSequence, ROUTE_MAP_SEQUENCE_FIELD_LIST)
     OWNED_LIST_FIELD(X, Y, SEQUENCES, config::RouteMapSequenceRegistry, uint16_t)
 
 DEFINE_CONFIG_REGISTRY(RouteMap, ROUTE_MAP_FIELD_LIST)
-#undef ROUTE_MAP_FIELD_LIST
 
 #endif // ROUTE_MAP_REGISTRY_H

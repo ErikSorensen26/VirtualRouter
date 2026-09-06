@@ -88,7 +88,6 @@ using ProtocolMatch = std::variant<
     ATOMIC_FIELD(X, Y, LOG, bool, false)
 
 DEFINE_CONFIG_REGISTRY(StandardACE, STANDARD_ACE_FIELD_LIST)
-#undef STANDARD_ACE_FIELD_LIST
 
 /**
  * @brief Fields for a named standard access-list (ordered sequence of StandardACEs).
@@ -98,7 +97,6 @@ DEFINE_CONFIG_REGISTRY(StandardACE, STANDARD_ACE_FIELD_LIST)
     OWNED_LIST_FIELD(X, Y, SEQUENCE, config::StandardACERegistry, uint32_t)
 
 DEFINE_CONFIG_REGISTRY(StandardACL, STANDARD_ACL_FIELD_LIST)
-#undef STANDARD_ACL_FIELD_LIST
 
 #define ACL_ENDPOINT_MATCH_FIELDS(X) \
     X(config::policy::acl::AclMatchType, kind) \
@@ -136,7 +134,6 @@ DEFINE_CONFIG_TUPLE_SCHEMA(AclTtlMatch, ACL_TTL_MATCH_FIELDS);
     VALUE_FIELD(X, Y, PROTOCOL_MATCH, policy::acl::ProtocolMatch)
 
 DEFINE_CONFIG_REGISTRY(ExtendedACE, EXTENDED_ACE_FIELD_LIST)
-#undef EXTENDED_ACE_FIELD_LIST
 
 /**
  * @brief Fields for a named extended access-list (ordered sequence of ExtendedACEs).
@@ -146,6 +143,5 @@ DEFINE_CONFIG_REGISTRY(ExtendedACE, EXTENDED_ACE_FIELD_LIST)
     OWNED_LIST_FIELD(X, Y, SEQUENCES, config::ExtendedACERegistry, uint32_t)
 
 DEFINE_CONFIG_REGISTRY(ExtendedACL, EXTENDED_ACL_FIELD_LIST)
-#undef EXTENDED_ACL_FIELD_LIST
 
 #endif // ACCESS_LIST_REGISTRY_HPP

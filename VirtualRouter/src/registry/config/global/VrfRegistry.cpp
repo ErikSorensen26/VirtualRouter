@@ -1,8 +1,12 @@
 // VrfRegistry.cpp
 
+#include "VrfRegistry.h"
+#include "registry/serializer/ConfigSerializer.hpp"
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(Vrf, VRF_FIELD_LIST);
+
 #include <VirtualRouter.h>
 #include <Global.h>
-#include "VrfRegistry.h"
 
 DEFINE_CONFIG_APPLIER(Vrf, ROUTER_OSPF, v, o, id)
 {
@@ -14,4 +18,3 @@ DEFINE_CONFIG_APPLIER(Vrf, ROUTER_OSPF, v, o, id)
             vrf->removeOspf(id);
     }
 }
-

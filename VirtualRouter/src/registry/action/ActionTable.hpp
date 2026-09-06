@@ -3,7 +3,7 @@
  * @brief The canonical set of action registries, and what is derived from it.
  * @ingroup ACTION
  *
- * Mirrors ConfigTable.hpp's CONFIG_ID_LIST, minus the flat cross-registry
+ * Mirrors ConfigFieldResolver.hpp's CONFIG_ID_LIST, minus the flat cross-registry
  * slot table: nothing packs an action id the way configId packs a
  * registry+field pair, since an action is resolved and run in one step
  * (@ref action::ActionRegistry::dispatch / rescope), not addressed into a

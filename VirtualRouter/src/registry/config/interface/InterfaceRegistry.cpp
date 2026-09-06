@@ -1,7 +1,18 @@
 // InterfaceRegistry.cpp
 
-#include <VirtualRouter.h>
 #include "InterfaceRegistry.h"
+#include "registry/config/interface/ArpRegistry.h"
+#include "registry/config/interface/NdpRegistry.h"
+#include "registry/config/router/OspfInterfaceRegistry.h"
+#include "registry/serializer/ConfigSerializer.hpp"
+
+#undef IP_MTU
+#undef IPV6_MTU
+#undef IPV6_NEXTHOP
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(Interface, INTERFACE_FIELD_LIST);
+
+#include <VirtualRouter.h>
 #include "interface/Interface.h"
 #include "ospf/OspfProcess.h"
 #include "ospf/interface/InterfaceId.hpp"

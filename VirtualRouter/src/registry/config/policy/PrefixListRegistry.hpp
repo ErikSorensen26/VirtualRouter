@@ -40,6 +40,14 @@ struct PrefixListFields : FieldTuple<
  * Each entry tuple is `(sequence, prefix, ge, le)` where `ge`/`le` constrain
  * the matched prefix length range relative to the base prefix.
  *
+ * Declares its own constructors rather than `using ConfigRegistry<...>::ConfigRegistry;`
+ * so they are ordinary members instead of an inherited-constructor thunk --
+ * see CONFIG_REGISTRY_EXTERN's doc (ConfigBuilder.hpp) for why that
+ * distinction matters for extern template. PrefixListRegistry is itself a
+ * template (on the prefix family), unlike every other registry
+ * DEFINE_CONFIG_REGISTRY defines, so it can't go through that macro and
+ * repeats the same shape by hand here.
+ *
  * @tparam P  Prefix type — either `types::IPv4Prefix` or `types::IPv6Prefix`.
  */
 template <types::IsIPPrefix P>
@@ -61,9 +69,9 @@ private:
  *
  * Declared right after the type itself so this reaches every translation unit
  * that includes this header directly, not just ones walking the whole
- * CONFIG_ID_LIST -- see DEFINE_CONFIG_REGISTRY_EXTERN's doc (ConfigBuilder.hpp).
+ * CONFIG_ID_LIST -- see CONFIG_REGISTRY_EXTERN's doc (ConfigBuilder.hpp).
  *
- * @see ConfigRegistryInstantiations.cpp, which defines these.
+ * @see PrefixListRegistry.cpp, which defines these.
  */
 extern template PrefixListRegistry<types::IPv4Prefix>::PrefixListRegistry();
 extern template PrefixListRegistry<types::IPv4Prefix>::~PrefixListRegistry();
@@ -76,6 +84,32 @@ extern template PrefixListRegistry<types::IPv6Prefix>::~PrefixListRegistry();
 extern template PrefixListRegistry<types::IPv6Prefix>::PrefixListRegistry(utils::Any&);
 extern template void PrefixListRegistry<types::IPv6Prefix>::sub::removeMask();
 extern template void PrefixListRegistry<types::IPv6Prefix>::sub::setMask(PrefixListRegistry<types::IPv6Prefix>::sub::sub*);
+
+/**
+ * @brief extern template declarations for get<F>()/getValue<F>()/getInherited<F>(),
+ * one per field, per prefix family -- see CONFIG_FIELD_INSTANTIATE_ENTRY's doc
+ * (ConfigBuilder.hpp) for why one per field rather than one per registry.
+ * PrefixList has no AtomicField, so no getDefault<F>() to declare.
+ *
+ * @see PrefixListRegistry.cpp, which defines these.
+ */
+#define PREFIX_LIST_FIELD_EXTERN(P, F) \
+    extern template decltype(auto) PrefixListRegistry<P>::sub::get<PrefixList::F>(); \
+    extern template decltype(auto) PrefixListRegistry<P>::sub::get<PrefixList::F>() const; \
+    extern template decltype(auto) PrefixListRegistry<P>::sub::getValue<PrefixList::F>(); \
+    extern template const PrefixListRegistry<P>::sub::FieldTypeAt<PrefixList::F>& PrefixListRegistry<P>::sub::getValue<PrefixList::F>() const; \
+    extern template PrefixListRegistry<P>::sub::FieldTypeAt<PrefixList::F>* PrefixListRegistry<P>::sub::getInherited<PrefixList::F>(); \
+    extern template const PrefixListRegistry<P>::sub::FieldTypeAt<PrefixList::F>* PrefixListRegistry<P>::sub::getInherited<PrefixList::F>() const;
+
+PREFIX_LIST_FIELD_EXTERN(types::IPv4Prefix, DESCRIPTION)
+PREFIX_LIST_FIELD_EXTERN(types::IPv4Prefix, PERMIT)
+PREFIX_LIST_FIELD_EXTERN(types::IPv4Prefix, DENY)
+
+PREFIX_LIST_FIELD_EXTERN(types::IPv6Prefix, DESCRIPTION)
+PREFIX_LIST_FIELD_EXTERN(types::IPv6Prefix, PERMIT)
+PREFIX_LIST_FIELD_EXTERN(types::IPv6Prefix, DENY)
+
+#undef PREFIX_LIST_FIELD_EXTERN
 }
 
 #endif // PREFIX_LIST_REGISTRY_HPP

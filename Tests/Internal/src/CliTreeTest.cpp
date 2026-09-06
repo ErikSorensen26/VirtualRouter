@@ -9,7 +9,7 @@
 #include <cli/tree/nodes/Command.h>
 #include <cli/tree/nodes/ModeEntry.h>
 #include <cli/tree/nodes/GrammarKeys.h>
-#include <registry/config/ConfigTable.hpp>
+#include <registry/config/ConfigFieldResolver.hpp>
 #include <utils/Json.hpp>
 
 #include <atomic>

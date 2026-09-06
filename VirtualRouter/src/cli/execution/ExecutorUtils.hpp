@@ -25,7 +25,7 @@
 #include "cli/session/CliUtils.h"
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigDefaultTable.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/ConfigFieldResolver.hpp"
 #include "cli/modes/Context.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/session/Token.hpp"

@@ -36,7 +36,7 @@
 #include "cli/tree/nodes/Command.h"
 #include "cli/tree/nodes/ModeEntry.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/config/ConfigTypes.hpp"
 
 namespace config::serializer

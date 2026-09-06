@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 
 #include "registry/EnumSchema.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/TupleSchema.hpp"
 #include "registry/config/global/VrfRegistry.h"
 #include "registry/config/policy/RouteMapRegistry.h"

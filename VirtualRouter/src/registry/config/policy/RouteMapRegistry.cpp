@@ -1,0 +1,10 @@
+// RouteMapRegistry.cpp
+
+#include "RouteMapRegistry.h"
+#include "registry/serializer/ConfigSerializer.hpp"
+
+#undef IPV6_NEXTHOP
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(RouteMapSequenceBase, ROUTE_MAP_SEQUENCE_BASE_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(RouteMapSequence, ROUTE_MAP_SEQUENCE_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(RouteMap, ROUTE_MAP_FIELD_LIST);

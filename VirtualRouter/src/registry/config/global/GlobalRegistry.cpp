@@ -1,10 +1,16 @@
 // GlobalRegistry.cpp
 
-#include <Global.h>
-#include <VirtualRouter.h>
+#include "GlobalRegistry.h"
 #include "registry/config/router/EigrpRegistry.h"
 #include "registry/config/router/OspfRegistry.h"
-#include "GlobalRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
+#include "registry/config/interface/NdpRegistry.h"
+#include "registry/serializer/ConfigSerializer.hpp"
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(Global, GLOBAL_FIELD_LIST);
+
+#include <Global.h>
+#include <VirtualRouter.h>
 
 DEFINE_CONFIG_APPLIER(Global, INTERFACE, g, reg, key)
 {

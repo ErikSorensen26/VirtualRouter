@@ -5,7 +5,7 @@
 #include "nodes/Command.h"
 #include "nodes/GrammarKeys.h"
 #include "nodes/FileHeader.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/action/ActionTable.hpp"
 #include "cli/modes/Mode.hpp"
 #include "security/crypto/digest/Xxh3.hpp"

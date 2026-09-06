@@ -22,7 +22,7 @@
 
 #include <EnumBitMap.hpp>
 
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/TupleSchema.hpp"
 #include "registry/serializer/CommandPath.hpp"
 #include "registry/serializer/ConfigWriter.hpp"
@@ -84,7 +84,7 @@ concept SerializableScalar = requires(const T& v) { formatValue(v); };
  * parsed line into a config write, this turns the config back into lines that
  * would produce it. It drives off the same generic field-visitation machinery
  * the grammar generator and the executor already use -- @c ConfigRegistry::visit,
- * @ref config::visitField, @c ConfigTable.hpp's registry list -- so it needs
+ * @ref config::visitField, @c ConfigFieldResolver.hpp's registry list -- so it needs
  * no per-protocol code: adding a registry to CONFIG_ID_LIST is enough for its
  * fields to serialize.
  *
@@ -1056,12 +1056,5 @@ private:
     std::vector<GatheredKey> gatheredKeys;
 };
 }
-
-// Declares serialize<ENUM, Registry> as defined elsewhere, one registry at a
-// time, for every entry in CONFIG_ID_LIST -- see ConfigSerializerExtern.hpp's
-// doc. Included here, after the class itself, so it also covers every
-// recursive serialize<ChildEnum> call inside this file, not just calls from
-// outside it.
-#include "registry/serializer/ConfigSerializerExtern.hpp"
 
 #endif // CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP

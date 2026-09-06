@@ -16,7 +16,7 @@ class Internal_GeneratedCommandTest;
 #include <cli/tree/nodes/Command.h>
 #include <cli/tree/nodes/ModeEntry.h>
 #include <core/Global.h>
-#include <registry/config/ConfigTable.hpp>
+#include <registry/config/ConfigFieldResolver.hpp>
 #include <registry/serializer/ConfigSerializer.hpp>
 #include <registry/serializer/ConfigWriter.hpp>
 

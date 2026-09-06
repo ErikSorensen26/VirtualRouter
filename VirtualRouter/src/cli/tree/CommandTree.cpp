@@ -2,7 +2,7 @@
 
 #include "CommandTree.h"
 #include "nodes/FileHeader.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/ConfigFieldHash.h"
 #include <Json.hpp>
 #include <fstream>
 #include <cstdio>
@@ -143,7 +143,7 @@ void CommandTree::bindBase()
 
     // Registry ids are list positions, so a file written against a different
     // registry list would decode its ids as the wrong registries entirely.
-    if (header->registryHash != config::REGISTRY_FIELD_HASH)
+    if (header->registryHash != config::REGISTRY_FIELD_HASH_VALUE)
         throw std::runtime_error("cli::tree::CommandTree: registry list changed since this file was written");
 
     // [FileHeader][ModeEntryNode[]][CommandNode[]][StrRef[]][blob]
