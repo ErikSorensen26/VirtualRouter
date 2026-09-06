@@ -39,16 +39,16 @@ namespace action
  * so that the `IsActionRegistry` concept can detect them without depending on
  * the full template parameter list.
  */
-struct ConfigRegistryFlag {};
+struct ActionRegistryFlag {};
 
 template <typename T>
 concept IsActionRegistry =
-    std::derived_from<T, ConfigRegistryFlag>;
+    std::derived_from<T, ActionRegistryFlag>;
 
 /**
  * @brief Recovers an entry's Arg type from its function-pointer shape.
  *
- * dispatchAt has the entry's function pointer but not its Arg -- that type
+ * EntryAt has the entry's function pointer but not its Arg -- that type
  * only exists as the second-to-last parameter of whichever signature the
  * entry turned out to be (ComplexActionFn or TraversalFn; a SimpleActionFn
  * has no Arg and never reaches this). The two partial specializations below
@@ -208,7 +208,7 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
  *                 TraversalFn<T,Arg>.
  */
 template <typename ENUM, typename T, auto... Entries>
-class ActionRegistry : public ConfigRegistryFlag
+class ActionRegistry : public ActionRegistryFlag
 {
 public:
     static_assert(sizeof...(Entries) == static_cast<size_t>(ENUM::COUNT),

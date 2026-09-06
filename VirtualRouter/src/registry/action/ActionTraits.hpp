@@ -6,7 +6,7 @@
  * Mirrors ConfigTraits.hpp: split out because ActionRegistry.hpp needs these
  * and ActionBuilder.hpp includes ActionRegistry.hpp, so declaring them there
  * instead would be a cycle. Left undefined so an enum never run through
- * DEFINE_ACTION_GROUP fails at the point of use instead of resolving quietly.
+ * DEFINE_ACTION_REGISTRY fails at the point of use instead of resolving quietly.
  */
 
 #ifndef ACTION_TRAITS_HPP

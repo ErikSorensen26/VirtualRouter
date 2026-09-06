@@ -14,6 +14,7 @@ add_link_options(-fuse-ld=mold -Wl,--thread-count=8)
 
 option(BUILD_STATIC_ROUTER "Build only a full static VirtualRouterExec" OFF)
 option(ENABLE_DEBUG_SYMBOLS "Include -g and -rdynamic for crash backtrace" ON)
+option(ENABLE_BUILD_PROFILE "Enabled GCC template time-trace and time-report" ON)
 
 # SCRIPTS
 
@@ -86,8 +87,17 @@ else()
         #-gsplit-dwarf
         -fno-omit-frame-pointer
         #-fno-ident
-        -Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wconversion -Wsign-conversion
+        -ftemplate-backtrace-limit=0
+        -w
+        -fno-strict-aliasing
+        #-Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wconversion -Wsign-conversion
     )
+
+    # Vector Profiling
+    if (ENABLE_BUILD_PROFILE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options(-ftime-report)
+    endif()
+
     add_compile_definitions(DEBUG)
     add_link_options(-Wl,--compress-debug-sections=zlib -fsanitize=address)
 

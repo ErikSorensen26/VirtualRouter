@@ -14,10 +14,11 @@
  * to the CLI and protocol engines.
  *
  * ## Architectural Role
- * Configuration is separated from behaviour. Registry types hold values; protocol
- * processes subscribe via `ContextProvider` and receive callbacks whenever a field
- * that affects them changes. This keeps the CLI layer decoupled from the protocol
- * implementation.
+ * Configuration is separated from behaviour. Registry types hold values; a
+ * protocol process registers itself as a registry's type-erased @ref Context
+ * (`ConfigRegistry::context().set(this)`) and receives callbacks whenever a
+ * field that affects it changes. This keeps the CLI layer decoupled from the
+ * protocol implementation.
  */
 
 #ifndef CONFIG_TYPES_HPP
@@ -55,6 +56,8 @@ template <typename...>
 class RegistryDatabase;
 
 // TYPE ALIASES
+
+/// @brief Type-erased handle to whatever object a registry's appliers/validators should call back into.
 using Context = utils::Any;
 template <typename T>
 using ApplyFn = void (*)(Context&, T&); ///< Callback signature for live-notification appliers.
@@ -104,9 +107,9 @@ struct OptionalAtomicFieldFlag : AtomicFieldFlag {};
 struct RefContainerFieldFlag {};
 
 /**
- * @brief Flag type that markes a field as an optional reference-container (sub-scope).
+ * @brief Flag type that marks a field as an optional reference-container (sub-scope).
  * @ingroup CONFIG
- * 
+ *
  * Used by @ref OptionalRegistryContainer to satisfy the @ref IsOptionalRefContainer concept.
  */
 struct OptionalRefContainerFieldFlag {};
@@ -139,7 +142,7 @@ struct OwnedListFieldFlag {};
  * @brief Flag type that marks a tuple field as a compare type.
  * @ingroup CONFIG
  *
- * Types derived by 'IgnoreCompareFlag' satisfy the @ref IsIgnoreCompare concept.
+ * Types derived from `IgnoreCompareFlag` satisfy the @ref IsIgnoreCompare concept.
  */
 struct IgnoreCompareFlag {};
 /**
@@ -193,11 +196,11 @@ struct CallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
     CallbackHolder(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
         : ValidatorHolder<Flag, T, V>(t, i),
           applier(+[](Context& s, T& type) { Context::cast<S*>(s)->template runApplier<static_cast<typename S::type>(EF)>(false, type); }) {}
-    ApplyFn<T> applier; ///< Callback invoked whenever the effective value changes.
+    ApplyFn<T> applier; ///< Per-instance trampoline into ConfigRegistry::runApplier, which calls applierImpl below.
 private:
     template <typename, typename, typename>
     friend class ConfigRegistry;
-    static constexpr ApplyFn<T> applierImpl = H;
+    static constexpr ApplyFn<T> applierImpl = H; ///< H itself; the callback actually invoked whenever the effective value changes.
 };
 
 /**
@@ -220,11 +223,11 @@ struct OptionalCallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
     OptionalCallbackHolder(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
         : ValidatorHolder<Flag, T, V>(t, i),
           applier(+[](Context& s, T* type) { Context::cast<S*>(s)->template runApplier<static_cast<typename S::type>(EF)>(false, type); }) {}
-    OptApplyFn<T> applier; ///< Callback invoked whenever the effective value changes.
+    OptApplyFn<T> applier; ///< Per-instance trampoline into ConfigRegistry::runApplier, which calls applierImpl below.
 private:
     template <typename, typename, typename>
     friend class ConfigRegistry;
-    static constexpr OptApplyFn<T> applierImpl = H; ///< Callback invoked whenever the effective value changes.
+    static constexpr OptApplyFn<T> applierImpl = H; ///< H itself; the callback actually invoked whenever the effective value changes.
 };
 
 /**
@@ -247,11 +250,11 @@ struct ListCallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
     ListCallbackHolder(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
         : ValidatorHolder<Flag, T, V>(t, i),
           applier(+[](Context& s, T& type, bool add) { Context::cast<S*>(s)->template runApplier<static_cast<typename S::type>(EF)>(false, type, add); }) {}
-    ListApplyFn<T> applier; ///< Callback invoked whenever the effective value changes.
+    ListApplyFn<T> applier; ///< Per-instance trampoline into ConfigRegistry::runApplier, which calls applierImpl below.
 private:
     template <typename, typename, typename>
     friend class ConfigRegistry;
-    static constexpr ListApplyFn<T> applierImpl = H; ///< Callback invoked whenever the effective value changes.
+    static constexpr ListApplyFn<T> applierImpl = H; ///< H itself; the callback actually invoked whenever the effective value changes.
 };
 
 
@@ -275,11 +278,11 @@ struct OwnedCallbackHolder<Flag, T, K, H, V> : ValidatorHolder<Flag, K, V>
     OwnedCallbackHolder(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
         : ValidatorHolder<Flag, K, V>(t, i),
           applier(+[](Context& s, T* type, const K& key) { Context::cast<S*>(s)->template runApplier<static_cast<typename S::type>(EF)>(false, type, key); }) {}
-    OwnedApplyFn<T, K> applier = nullptr; ///< Callback invoked whenever the effective value changes.
+    OwnedApplyFn<T, K> applier = nullptr; ///< Per-instance trampoline into ConfigRegistry::runApplier, which calls applierImpl below.
 private:
     template <typename, typename, typename>
     friend class ConfigRegistry;
-    static constexpr OwnedApplyFn<T, K> applierImpl = H; ///< Callback invoked whenever the effective value changes.
+    static constexpr OwnedApplyFn<T, K> applierImpl = H; ///< H itself; the callback actually invoked whenever the effective value changes.
 };
 
 // FIELD CONCEPTS
@@ -301,8 +304,8 @@ concept IsFieldBase =
  * @brief Satisfied by any field type that exposes a static `applier` function pointer.
  *
  * When a field satisfies `RequiresContext`, the owning @ref ConfigRegistry must
- * supply a @ref ContextProvider so that the applier can be called when the
- * field value changes.
+ * have a live @ref Context registered (`context().set(...)`) so the applier
+ * can be called when the field value changes.
  *
  * @tparam T  Field type to test.
  */
@@ -314,8 +317,8 @@ concept RequiresContext =
  * @brief Satisfied by any field type that exposes a static `validator` function pointer.
  *
  * When a field satisfies `RequiresValidation`, the owning @ref ConfigRegistry must
- * supply a @ref ContextProvider so that the validator can be called before the
- * field value changes.
+ * have a live @ref Context registered (`context().set(...)`) so the validator
+ * can be called before the field value changes.
  *
  * @tparam T  Field type to test.
  */
@@ -670,7 +673,7 @@ private:
  *            Defaults to `nullptr` (no notification).
  *
  * @see RegistryDatabase::emplaceBack
- * @see Reference
+ * @see RegistryContainer
  */
 template <typename T, typename K, auto H = nullptr, auto V = nullptr>
 class OwnedListField : public OwnedCallbackHolder<OwnedListFieldFlag, T, K, H, V>
@@ -739,5 +742,5 @@ struct IgnoreCompare : public IgnoreCompareFlag
 };
 }
 
-#endif // REGISTRY_TYPES_HPP
+#endif // CONFIG_TYPES_HPP
 

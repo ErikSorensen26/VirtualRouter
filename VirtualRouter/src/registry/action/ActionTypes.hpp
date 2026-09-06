@@ -12,11 +12,6 @@
 
 namespace action
 {
-// FORWARD DECLARATIONS
-
-template <typename...>
-class RegistryDatabase;
-
 // FUNCTION SIGNATURES
 
 /// @brief A terminal action taking no extra argument.

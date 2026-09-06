@@ -191,7 +191,7 @@ bool translateValue(T& value, const Token& token)
     }
     else if constexpr (std::is_same_v<T, std::string>)
     {
-        value = token.value; 
+        value = token.value;
         return true;
     }
     return false;
@@ -811,7 +811,7 @@ inline bool mergeDeferredResolver(Token& tok, Token& r)
  * so both halves have to be found and merged (see @ref mergeDeferredResolver)
  * before anything downstream can treat a token's position as meaningful.
  *
- * Kept here rather than as a method so @ref action::ActionRegistry::dispatchAt
+ * Kept here rather than as a method so @ref action::ActionRegistry::dispatch
  * can run the same pairing over an action's own remaining tokens -- an
  * action's Arg is resolved the same way a config field's value is, deferred
  * words included, and duplicating this pass beside it would let the two

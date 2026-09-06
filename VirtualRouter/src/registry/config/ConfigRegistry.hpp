@@ -40,7 +40,7 @@ inline constexpr size_t toIndex = static_cast<size_t>(E);
 struct ConfigRegistryFlag {};
 
 template <typename T>
-concept IsConfigRegistry = 
+concept IsConfigRegistry =
     std::derived_from<T, ConfigRegistryFlag>;
 
 template <typename T>
@@ -142,7 +142,7 @@ public:
     /**
      * @brief Gets this registry's own context provider (call `.set(this)` from the owner).
      *
-     * Every registry instance owns an independent `ContextProvider`; it is
+     * Every registry instance owns an independent @ref config::Context "Context"; it is
      * @b not shared with or inherited from a masked parent/base registry
      * (the masking constructor only copies it once, at construction, as a
      * convenience default) nor from an enclosing registry when this instance
@@ -336,6 +336,22 @@ public:
         return utils::Any::cast<P*>(parent);
     }
 
+    /**
+     * @brief Invokes field `EF`'s applier, then cascades to every derived registry masking against it.
+     *
+     * Called from an accessor's `set()`/`unset()` after the value itself is
+     * written; @p args are whatever that applier's signature needs (the new
+     * value, an add/remove flag for a list, ...). Cascading stops at a derived
+     * registry whose own copy of `EF` is `CANNED` -- an override shadows the
+     * parent, so the parent's new value has nothing to say about it -- unless
+     * @p derivedCall is false, meaning this is the original (non-cascaded)
+     * call on the field that actually changed, which always fires regardless
+     * of its own state.
+     *
+     * @tparam EF   Field being applied.
+     * @param derivedCall True when this call is itself a cascade from a
+     *                    parent's runApplier, rather than the original call.
+     */
     template <ENUM EF, typename... Args>
     void runApplier(bool derivedCall, Args&&... args)
     {
@@ -357,6 +373,19 @@ public:
         }
     }
 
+    /**
+     * @brief Runs field `EF`'s validator against a candidate value, if one is configured.
+     *
+     * Called before a write actually lands, so a false return must stop the
+     * write rather than merely being logged. No cascade to derived
+     * registries -- unlike @ref runApplier, a validator only ever runs
+     * against the field a session is actually writing.
+     *
+     * @tparam EF Field being validated.
+     * @param type Candidate value, passed by reference so the validator may
+     *             normalize it in place as well as accept/reject it.
+     * @return True when there is no validator, or the validator accepts @p type.
+     */
     template <ENUM EF, typename T>
     bool runValidator(T& type)
     {
@@ -420,7 +449,7 @@ public:
      * registered. Exposed as public so that the accessor implementation in
      * FieldAccessor.hpp can reach it without friendship.
      *
-     * @return Reference to the `ContextProvider` owned by this registry.
+     * @return Reference to this registry's own @ref config::Context "Context".
      */
     utils::Any& getProvider()
     {
@@ -610,7 +639,7 @@ private:
 
     /// Parent pointer, must point to the parent object
     utils::Any parent;
-    
+
     /// Pointer to parent registry for field inheritance (nullptr if root).
     ConfigRegistry* inherited{nullptr};
     std::vector<ConfigRegistry*> derived;

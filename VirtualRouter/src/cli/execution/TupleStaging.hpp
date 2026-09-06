@@ -8,9 +8,9 @@
  * names two members of one list entry, and writing each as it is parsed would
  * insert two half-filled entries instead of one whole one.
  *
- * So the executor stages instead of writing. Each bound token contributes a
- * @ref TupleMember naming its field and its index within that field's tuple, and
- * nothing reaches the config until the line is done. At that point the members
+ * So the executor stages instead of writing. Each bound token carries its own
+ * field and its index within that field's tuple (@ref cli::tree::CommandNode::tupleMember),
+ * and nothing reaches the config until the line is done. At that point the members
  * are grouped by field, each group fills one default-constructed tuple, and the
  * result is inserted once. Members the line never named keep their defaults,
  * which is what makes `range A.B.C.D` and `range A.B.C.D cost 100` differ only

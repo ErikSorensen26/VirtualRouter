@@ -6,69 +6,6 @@
  * @defgroup CONFIG_SERIALIZER Configuration Serializer
  * @ingroup CONFIG
  * @brief Reconstructs CLI command text from live registry state (the "show running-config" direction).
- *
- * The inverse of the CLI executor: where @ref cli::execution::Executor turns a
- * parsed line into a config write, this turns the config back into lines that
- * would produce it. It drives off the same generic field-visitation machinery
- * the grammar generator and the executor already use -- @c ConfigRegistry::visit,
- * @ref config::visitField, @c ConfigTable.hpp's registry list -- so it needs
- * no per-protocol code: adding a registry to CONFIG_ID_LIST is enough for its
- * fields to serialize.
- *
- * ## What gets printed
- * Only fields whose accessor reports @c overridden() (state @c CANNED or
- * @c UNSET -- anything but @c INHERIT): a field that still defers to its
- * parent scope is exactly what running-config omits on a real router, and
- * printing every field's default would make the output useless as a diff or
- * a record of intent. @c UNSET is included deliberately -- it is what a
- * field explicitly reset with `no`/`default` reaches when it does not
- * support inheritance (@ref config::FieldState), and that reset is itself
- * config a session applied, not silence. A field's canonical spelling comes
- * from @ref CommandPathIndex, not from the node that actually wrote it, so two
- * sessions that configured the same thing two different ways serialize
- * identically -- see the CommandPath.hpp doc for why.
- *
- * ## What gets printed for a tuple
- * @c ListField / @c LIST_FIELD_CB tuple lists (OSPF area ranges, networks,
- * summary addresses) print one line per vector entry, and a scalar field
- * whose stored value is itself a tuple schema (distribute-list, table-map,
- * OspfQueueDepth) prints the same way minus the vector -- both go through
- * @ref writeTupleLine, member by member in declared order via TupleSchema.
- * A bool member is a bare keyword (present only when true, the write side's
- * "named means true" convention -- see TupleStaging.hpp); an unset optional
- * member is skipped outright; an enum member's keyword already names its
- * value, the way a plain enum-change command's does.
- *
- * ## Owned-list fields: sub-mode nesting vs. flat, key-restating lines
- * An owned-list field (areas, BGP neighbors, VRFs, ...) is a child registry
- * per key. Real Cisco config prints it one of two ways depending on whether
- * that child registry ever got its own grammar mode:
- * - A genuine sub-mode (BGP's neighbor sub-mode, `router ospf 1` itself as
- *   Ospf's own mode) prints a one-time header line for the key, then the
- *   child's own fields indented underneath, unqualified -- @c serializeOwnedList's
- *   original shape.
- * - A registry reached only by a mid-command rescope, with no mode of its own
- *   (OSPF's `area <N>`: every `range`/`stub`/... command is one full line
- *   typed at the `router ospf` prompt, restating the area number -- there is
- *   no separate `(config-router-area)#`) prints flat instead: each of the
- *   child's own lines restates the owning field's words and the key, with no
- *   indentation and no shared header line, because that is what the grammar
- *   requires to reparse it -- an indented `area stub` with no leading `area 1`
- *   is not a command this grammar accepts.
- *
- * @ref CommandPathIndex::hasOwnMode tells the two apart, from the same walk
- * that builds the path table: a mode declaring @c registryId for a registry
- * makes it the first kind, and the absence of any such mode makes it the second.
- *
- * ## What is not yet handled
- * - Deferred/resolver fields (see grammar-variable-args): the field's value
- *   was supplied by whichever command resolved it, not the one that named the
- *   key, so its canonical path is not simply "the node bound to this configId".
- *
- * An @c InterfaceKey (an owned-list key) does print, via @c formatValue --
- * its two CLI tokens ("GigabitEthernet", "0/1") joined by a space, since the
- * one-token-per-line-element model here has no problem with a "word" that
- * happens to contain a space in the printed line.
  */
 
 #ifndef CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP
@@ -137,10 +74,73 @@ concept SerializableScalar = requires(const T& v) { formatValue(v); };
 
 /**
  * @brief Drives the walk over one registry instance and its children.
+ * @ingroup CONFIG_SERIALIZER
  *
  * Stateless apart from the index and writer it was constructed with, so one
  * instance can serialize as many registry trees as asked -- the global
  * registry, then each VRF's, with nothing to reset between them.
+ *
+ * The inverse of the CLI executor: where @ref cli::execution::Executor turns a
+ * parsed line into a config write, this turns the config back into lines that
+ * would produce it. It drives off the same generic field-visitation machinery
+ * the grammar generator and the executor already use -- @c ConfigRegistry::visit,
+ * @ref config::visitField, @c ConfigTable.hpp's registry list -- so it needs
+ * no per-protocol code: adding a registry to CONFIG_ID_LIST is enough for its
+ * fields to serialize.
+ *
+ * ## What gets printed
+ * Only fields whose accessor reports @c overridden() (state @c CANNED or
+ * @c UNSET -- anything but @c INHERIT): a field that still defers to its
+ * parent scope is exactly what running-config omits on a real router, and
+ * printing every field's default would make the output useless as a diff or
+ * a record of intent. @c UNSET is included deliberately -- it is what a
+ * field explicitly reset with `no`/`default` reaches when it does not
+ * support inheritance (@ref config::FieldState), and that reset is itself
+ * config a session applied, not silence. A field's canonical spelling comes
+ * from @ref CommandPathIndex, not from the node that actually wrote it, so two
+ * sessions that configured the same thing two different ways serialize
+ * identically -- see the CommandPath.hpp doc for why.
+ *
+ * ## What gets printed for a tuple
+ * @c ListField / @c LIST_FIELD_CB tuple lists (OSPF area ranges, networks,
+ * summary addresses) print one line per vector entry, and a scalar field
+ * whose stored value is itself a tuple schema (distribute-list, table-map,
+ * OspfQueueDepth) prints the same way minus the vector -- both go through
+ * @ref writeTupleLine, member by member in declared order via TupleSchema.
+ * A bool member is a bare keyword (present only when true, the write side's
+ * "named means true" convention -- see TupleStaging.hpp); an unset optional
+ * member is skipped outright; an enum member's keyword already names its
+ * value, the way a plain enum-change command's does.
+ *
+ * ## Owned-list fields: sub-mode nesting vs. flat, key-restating lines
+ * An owned-list field (areas, BGP neighbors, VRFs, ...) is a child registry
+ * per key. Real Cisco config prints it one of two ways depending on whether
+ * that child registry ever got its own grammar mode:
+ * - A genuine sub-mode (BGP's neighbor sub-mode, `router ospf 1` itself as
+ *   Ospf's own mode) prints a one-time header line for the key, then the
+ *   child's own fields indented underneath, unqualified -- @ref emitOwnedListEntryNested.
+ * - A registry reached only by a mid-command rescope, with no mode of its own
+ *   (OSPF's `area <N>`: every `range`/`stub`/... command is one full line
+ *   typed at the `router ospf` prompt, restating the area number -- there is
+ *   no separate `(config-router-area)#`) prints flat instead: each of the
+ *   child's own lines restates the owning field's words and the key, with no
+ *   indentation and no shared header line, because that is what the grammar
+ *   requires to reparse it -- an indented `area stub` with no leading `area 1`
+ *   is not a command this grammar accepts -- @ref emitOwnedListEntryFlat.
+ *
+ * @ref CommandPathIndex::hasOwnMode tells the two apart, from the same walk
+ * that builds the path table: a mode declaring @c registryId for a registry
+ * makes it the first kind, and the absence of any such mode makes it the second.
+ *
+ * ## What is not yet handled
+ * - Deferred/resolver fields (see grammar-variable-args): the field's value
+ *   was supplied by whichever command resolved it, not the one that named the
+ *   key, so its canonical path is not simply "the node bound to this configId".
+ *
+ * An @c InterfaceKey (an owned-list key) does print, via @c formatValue --
+ * its two CLI tokens ("GigabitEthernet", "0/1") joined by a space, since the
+ * one-token-per-line-element model here has no problem with a "word" that
+ * happens to contain a space in the printed line.
  */
 class ConfigSerializer
 {
@@ -156,6 +156,31 @@ private:
     {
         cli::tree::Command node;
         size_t pathLen;
+    };
+
+    /**
+     * @brief Saves linePrefix/linePrefixShared on construction, restores them on
+     * destruction -- the save/restore every recursive header (a container's, an
+     * owned-list entry's) needs around its own child @ref serialize call, regardless
+     * of which of the two shapes (nested sub-mode vs. flat, key-restating) it takes.
+     */
+    class PrefixScope
+    {
+    public:
+        explicit PrefixScope(ConfigSerializer& s)
+            : self(s), savedPrefix(std::move(s.linePrefix)), savedShared(s.linePrefixShared)
+        {}
+        ~PrefixScope()
+        {
+            self.linePrefix = std::move(savedPrefix);
+            self.linePrefixShared = savedShared;
+        }
+        PrefixScope(const PrefixScope&) = delete;
+        PrefixScope& operator=(const PrefixScope&) = delete;
+    private:
+        ConfigSerializer& self;
+        std::vector<std::string> savedPrefix;
+        size_t savedShared;
     };
 
 public:
@@ -218,23 +243,26 @@ private:
     }
 
     /**
-     * @brief A container field's registry is entered unconditionally; its fields gate themselves.
+     * @brief The field enum of the registry a container/owned-list @p T wraps.
      *
-     * `Registry::type` (a RegistryContainer's own `type` alias) is the registry
-     * *struct* it wraps (e.g. NdpBaseRegistry), not that struct's field enum --
-     * one more `::type` reaches the enum, inherited from ConfigRegistry itself.
-     * Skipping that second unwrap makes isRegisteredV/registryIdV resolve
-     * against the struct, which is never in CONFIG_ID_LIST, so this silently
-     * no-oped for every REGISTRY_CONTAINER field until the second `::type` was
-     * added -- e.g. an interface's inherited NDP base settings never appeared
-     * in `show running-config` at all.
+     * `T::type` (a RegistryContainer/OwnedListField's own `type` alias) is the
+     * registry *struct* it wraps (e.g. NdpBaseRegistry), not that struct's field
+     * enum -- one more `::type` reaches the enum, inherited from ConfigRegistry
+     * itself. Skipping that second unwrap makes isRegisteredV/registryIdV resolve
+     * against the struct, which is never in CONFIG_ID_LIST, so a caller doing this
+     * unwrap by hand silently no-oped for every REGISTRY_CONTAINER field until the
+     * second `::type` was added -- e.g. an interface's inherited NDP base settings
+     * never appeared in `show running-config` at all.
      */
+    template <typename T>
+    using ChildEnumOf = typename T::type::type;
+
+    /// @brief A container field's registry is entered unconditionally; its fields gate themselves.
     template <typename Accessor>
     void recurseContainer(Accessor& accessor)
     {
         using Registry = std::remove_cvref_t<decltype(accessor)>;
-        using ChildRegistry = typename Registry::type;
-        using ChildEnum = typename ChildRegistry::type;
+        using ChildEnum = ChildEnumOf<Registry>;
         if constexpr (config::isRegisteredV<ChildEnum>)
             serialize<ChildEnum>(accessor.get());
     }
@@ -249,16 +277,13 @@ private:
      * child's fields straight into the parent's own path with no keyword of
      * its own to restate.
      *
-     * `Registry::type` is the registry struct (e.g. BgpAddressFamilyRegistry),
-     * not its field enum -- see @ref recurseContainer's doc for why the second
-     * `::type` unwrap matters.
+     * See @ref ChildEnumOf's doc for why the double `::type` unwrap matters.
      */
     template <typename ENUM, typename Accessor>
     void recurseOptionalContainer(uint32_t configId, Accessor& accessor)
     {
         using Registry = std::remove_cvref_t<decltype(accessor)>;
-        using ChildRegistry = typename Registry::type;
-        using ChildEnum = typename ChildRegistry::type;
+        using ChildEnum = ChildEnumOf<Registry>;
 
         if constexpr (config::isRegisteredV<ChildEnum>)
         {
@@ -281,8 +306,7 @@ private:
 
             if (nested)
             {
-                auto savedPrefix = std::move(linePrefix);
-                auto savedShared = linePrefixShared;
+                PrefixScope scope(*this);
                 linePrefix.clear();
                 linePrefixShared = 0;
 
@@ -291,19 +315,13 @@ private:
                     ConfigWriter::Scope s = writer.scope();
                     serialize<ChildEnum>(accessor.get());
                 }
-
-                linePrefix = std::move(savedPrefix);
-                linePrefixShared = savedShared;
             }
             else
             {
-                auto savedPrefix = std::move(linePrefix);
-                auto savedShared = linePrefixShared;
+                PrefixScope scope(*this);
                 linePrefix = std::move(header);
                 linePrefixShared = words.words.size();
                 serialize<ChildEnum>(accessor.get());
-                linePrefix = std::move(savedPrefix);
-                linePrefixShared = savedShared;
             }
         }
     }
@@ -760,20 +778,16 @@ private:
      * @brief Recurses into every child of an owned-list field (areas, neighbors, VRFs, ...).
      *
      * Two shapes, chosen by @ref CommandPathIndex::hasOwnMode -- see the file
-     * doc's "Owned-list fields" section for why they have to differ:
-     * - A genuine sub-mode: one header line for the key, then the child's own
-     *   fields indented underneath via ConfigWriter::Scope, unqualified.
-     * - No mode of its own: no header line, no indentation. Each of the
-     *   child's own lines is instead prefixed with this field's words plus
-     *   the key, so it reparses as the single grammar-required line
-     *   ("area 1 stub", not an indented "stub" under a bare "area 1").
+     * doc's "Owned-list fields" section for why they have to differ, and
+     * @ref emitOwnedListEntryNested / @ref emitOwnedListEntryFlat for each shape's
+     * own printing. This method itself only builds what both shapes need for one
+     * entry: the key's own words and the deferred-resolver bookkeeping around it.
      */
     template <typename ENUM, typename Accessor>
     void serializeOwnedList(uint32_t configId, Accessor& accessor)
     {
         using Field = typename Accessor::Field;
-        using ChildRegistry = typename Field::type;
-        using ChildEnum = typename ChildRegistry::type;
+        using ChildEnum = ChildEnumOf<Field>;
 
         if constexpr (!config::isRegisteredV<ChildEnum>) return;
 
@@ -781,7 +795,6 @@ private:
         if (words.words.empty()) return;
 
         const bool nested = index.hasOwnMode(config::registryIdV<ChildEnum>);
-
         const bool deferredContainer = words.node.valid() && words.node.node().hasDeferred();
 
         for (auto& [key, child] : accessor.get())
@@ -808,41 +821,63 @@ private:
                 gatheredKeys.push_back({words.node.node().deferKey(), resolverWords});
 
             if (nested)
-            {
-                auto savedPrefix = std::move(linePrefix);
-                auto savedShared = linePrefixShared;
-                linePrefix.clear();
-                linePrefixShared = 0;
-
-                emitLine(prefix);
-                {
-                    ConfigWriter::Scope s = writer.scope();
-                    serialize<ChildEnum>(*child);
-                }
-
-                linePrefix = std::move(savedPrefix);
-                linePrefixShared = savedShared;
-            }
+                emitOwnedListEntryNested<ChildEnum>(prefix, *child);
             else
-            {
-                auto savedPrefix = std::move(linePrefix);
-                auto savedShared = linePrefixShared;
-                linePrefix = prefix;
-                linePrefixShared = words.words.size();
-                const bool keyStandsAlone = child->keyCommandIndex != config::NO_COMMAND_INDEX
-                    && index.nodeAt(child->keyCommandIndex).hasCarriageReturn();
-                const size_t before = writer.str().size();
-                serialize<ChildEnum>(*child);
-                if (keyStandsAlone && writer.str().size() == before)
-                    writer.line(prefix);
-
-                linePrefix = std::move(savedPrefix);
-                linePrefixShared = savedShared;
-            }
+                emitOwnedListEntryFlat<ChildEnum>(prefix, words.words.size(), *child);
 
             if (deferredContainer && !keyWord.empty())
                 gatheredKeys.pop_back();
         }
+    }
+
+    /**
+     * @brief The sub-mode shape of one owned-list entry: a header line for @p prefix,
+     * then @p child's own fields indented underneath, unqualified.
+     */
+    template <typename ChildEnum, typename ChildRegistry>
+    void emitOwnedListEntryNested(const std::vector<std::string>& prefix, ChildRegistry& child)
+    {
+        PrefixScope scope(*this);
+        linePrefix.clear();
+        linePrefixShared = 0;
+
+        emitLine(prefix);
+        {
+            ConfigWriter::Scope s = writer.scope();
+            serialize<ChildEnum>(child);
+        }
+    }
+
+    /**
+     * @brief The flat shape of one owned-list entry: no header, no indentation --
+     * @p child's own lines each pick up @p prefix via @ref emitLineDirect's
+     * linePrefix splice instead (see its doc), so the printed line restates
+     * @p prefix in place of the rescoped field path @p child's own lines resolve to.
+     *
+     * @p keySharedLen is @p prefix's own length -- linePrefixShared, so a child
+     * line's leading words (its own restatement of this field's path) are dropped
+     * before @p prefix is spliced in, same as linePrefix's other user.
+     *
+     * A key node marked `hasCarriageReturn()` accepts a bare `area 1` with no
+     * trailing clause, so a child with nothing else overridden would otherwise
+     * disappear from output entirely (no field prints, hence no line ever picks
+     * up @p prefix) even though the key itself is real config a session typed --
+     * @p keyStandsAlone is the flat shape's own detection since the nested
+     * shape's unconditional header line has no such gap to cover.
+     */
+    template <typename ChildEnum, typename ChildRegistry>
+    void emitOwnedListEntryFlat(const std::vector<std::string>& prefix, size_t keySharedLen,
+                                ChildRegistry& child)
+    {
+        PrefixScope scope(*this);
+        linePrefix = prefix;
+        linePrefixShared = keySharedLen;
+        const bool keyStandsAlone = child.keyCommandIndex != config::NO_COMMAND_INDEX
+            && index.nodeAt(child.keyCommandIndex).hasCarriageReturn();
+        const size_t before = writer.str().size();
+        serialize<ChildEnum>(child);
+        if (keyStandsAlone && writer.str().size() == before)
+            writer.line(prefix);
     }
 
     /**
@@ -874,6 +909,10 @@ private:
      *
      * Bypasses the chained-scalar buffer below -- only @ref emitLine and
      * @ref flushChainedScalar call this, never a field producer directly.
+     *
+     * @warning Not enforced by anything but this convention: a new field
+     * producer calling this instead of @ref emitLine would silently skip
+     * flushing whatever chained-scalar line was still pending.
      */
     void emitLineDirect(std::vector<std::string> line)
     {
@@ -1017,5 +1056,12 @@ private:
     std::vector<GatheredKey> gatheredKeys;
 };
 }
+
+// Declares serialize<ENUM, Registry> as defined elsewhere, one registry at a
+// time, for every entry in CONFIG_ID_LIST -- see ConfigSerializerExtern.hpp's
+// doc. Included here, after the class itself, so it also covers every
+// recursive serialize<ChildEnum> call inside this file, not just calls from
+// outside it.
+#include "registry/serializer/ConfigSerializerExtern.hpp"
 
 #endif // CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP

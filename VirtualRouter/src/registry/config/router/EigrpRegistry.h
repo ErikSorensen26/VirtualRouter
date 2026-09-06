@@ -22,7 +22,7 @@
 #include "interface/configs/InterfaceType.hpp"
 #include "EigrpInterfaceRegistry.h"
 
-namespace routing::eigrp { class Eigrp; } ///< EIGRP process object bound via this registry's ContextProvider.
+namespace routing::eigrp { class Eigrp; } ///< EIGRP process object bound via this registry's Context.
 
 /**
  * @brief Traffic sharing strategy across equal-cost EIGRP paths.

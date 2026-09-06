@@ -247,7 +247,7 @@ class ValueFieldAccessor
 {
 public:
     using Field = F;
-    
+
     template <IsConfigRegistry S, auto EF>
     ValueFieldAccessor(S& sub, AccessorField<EF>)
         : field(sub.template getValue<EF>()),
