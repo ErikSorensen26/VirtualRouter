@@ -9,6 +9,7 @@
 #include "ospf/area/Area.h"
 #include "ospf/OspfProcess.h"
 #include "interface/Interface.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

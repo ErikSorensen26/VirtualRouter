@@ -17,6 +17,7 @@
 
 #include "security/Encryption.hpp"
 #include "ospf/transmission/OspfFletcher.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

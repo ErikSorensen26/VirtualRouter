@@ -6,6 +6,7 @@
 #include "eigrp/core/Eigrp.h"
 #include "DualEngine.h"
 #include "registry/FieldAccessor.hpp"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

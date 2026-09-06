@@ -7,6 +7,7 @@
 #include "ospf/topology/RouteManagerUtility.h"
 #include "ospf/spf/SpfTypes.hpp"
 #include "ospf/OspfTypes.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

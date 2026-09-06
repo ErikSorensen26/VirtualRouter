@@ -7,6 +7,7 @@
 #include "PeerTemplate.h"
 #include "bgp/BgpScope.h"
 #include "bgp/af/ScopeAccessor.h"
+#include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {

@@ -2,6 +2,7 @@
 
 #include "RetransmissionList.h"
 #include "ospf/OspfProcess.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

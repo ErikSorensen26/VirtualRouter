@@ -44,7 +44,38 @@ struct PrefixListFields : FieldTuple<
  */
 template <types::IsIPPrefix P>
 struct PrefixListRegistry : ConfigRegistry<PrefixListRegistry<P>, PrefixList, PrefixListFields<P>>
-{ using ConfigRegistry<PrefixListRegistry<P>, PrefixList, PrefixListFields<P>>::ConfigRegistry; };
+{
+    using sub = ConfigRegistry<PrefixListRegistry<P>, PrefixList, PrefixListFields<P>>;
+    PrefixListRegistry();
+    ~PrefixListRegistry();
+private:
+    template <typename T, typename K, auto A, auto V> friend class OwnedListField;
+    template <IsOwnedListField> friend class OwnedListFieldAccessor;
+    explicit PrefixListRegistry(utils::Any& p) noexcept;
+    PrefixListRegistry(utils::Any& p, sub& mask);
+};
+
+/**
+ * @brief extern template declarations for PrefixListRegistry<P>'s constructors,
+ * destructor, removeMask() and setMask(), one per prefix family actually used.
+ *
+ * Declared right after the type itself so this reaches every translation unit
+ * that includes this header directly, not just ones walking the whole
+ * CONFIG_ID_LIST -- see DEFINE_CONFIG_REGISTRY_EXTERN's doc (ConfigBuilder.hpp).
+ *
+ * @see ConfigRegistryInstantiations.cpp, which defines these.
+ */
+extern template PrefixListRegistry<types::IPv4Prefix>::PrefixListRegistry();
+extern template PrefixListRegistry<types::IPv4Prefix>::~PrefixListRegistry();
+extern template PrefixListRegistry<types::IPv4Prefix>::PrefixListRegistry(utils::Any&);
+extern template void PrefixListRegistry<types::IPv4Prefix>::sub::removeMask();
+extern template void PrefixListRegistry<types::IPv4Prefix>::sub::setMask(PrefixListRegistry<types::IPv4Prefix>::sub::sub*);
+
+extern template PrefixListRegistry<types::IPv6Prefix>::PrefixListRegistry();
+extern template PrefixListRegistry<types::IPv6Prefix>::~PrefixListRegistry();
+extern template PrefixListRegistry<types::IPv6Prefix>::PrefixListRegistry(utils::Any&);
+extern template void PrefixListRegistry<types::IPv6Prefix>::sub::removeMask();
+extern template void PrefixListRegistry<types::IPv6Prefix>::sub::setMask(PrefixListRegistry<types::IPv6Prefix>::sub::sub*);
 }
 
 #endif // PREFIX_LIST_REGISTRY_HPP

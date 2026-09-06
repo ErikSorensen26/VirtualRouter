@@ -19,6 +19,7 @@
 #include "packet/headers/IpHeaders.hpp"
 #include "security/Checksums.h"
 #include <cstring>
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

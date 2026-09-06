@@ -7,13 +7,13 @@
 #ifndef BGP_PROCESS_H
 #define BGP_PROCESS_H
 
-#include "registry/config/router/BgpRegistry.h"
 #include "BgpTypes.hpp"
 #include "af/DirtyState.hpp"
 #include "attributes/AttributeManager.hpp"
 #include "neighbor/PeerTemplate.h"
 
 namespace core { class Global; }
+namespace config { struct BgpRegistry; struct BgpNeighborSessionRegistry; struct BgpNeighborRegistry; struct BgpAddressFamilyRegistry; }
 
 class Internal_BgpTest;
 class BenchmarkBgpTest;

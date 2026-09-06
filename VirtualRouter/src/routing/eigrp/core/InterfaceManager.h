@@ -10,11 +10,11 @@
 #include <unordered_map>
 
 #include "registry/config/ConfigReference.hpp"
-#include "registry/config/router/EigrpInterfaceRegistry.h"
 
 #include "interface/configs/InterfaceType.hpp"
 namespace interface { class Interface; }
 namespace types { struct IPAddress; }
+namespace config { struct EigrpInterfaceRegistry; }
 
 namespace routing::eigrp
 {

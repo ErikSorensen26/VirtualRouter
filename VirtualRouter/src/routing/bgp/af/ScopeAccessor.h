@@ -11,9 +11,8 @@
 
 #include <cstdint>
 
-#include "registry/config/router/BgpRegistry.h"
-
 namespace core { class VirtualRouter; class ProcessQueue; }
+namespace config { struct BgpRegistry; }
 
 namespace routing::bgp
 {

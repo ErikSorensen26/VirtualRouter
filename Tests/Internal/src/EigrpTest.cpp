@@ -20,6 +20,9 @@
 #include <infrastructure/Ndp.h>
 #include <security/keys/KeyChain.h>
 #include <security/keys/KeyChainManager.h>
+#include <registry/config/router/EigrpRegistry.h>
+#include <registry/config/interface/ArpRegistry.h>
+#include <registry/config/interface/NdpRegistry.h>
 #include <registry/FieldAccessor.hpp>
 #include <registry/config/global/GlobalRegistry.h>
 

@@ -11,6 +11,7 @@
 #include "hardware/HardwareManager.h"
 #include "eigrp/core/Eigrp.h"
 #include "interface/Interface.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 
 namespace interface
 {

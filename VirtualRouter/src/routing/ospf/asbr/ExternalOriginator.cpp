@@ -4,6 +4,7 @@
 #include "ospf/OspfTypes.hpp"
 #include "ospf/OspfProcess.h"
 #include "core/VirtualRouter.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

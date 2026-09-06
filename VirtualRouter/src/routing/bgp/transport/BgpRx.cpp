@@ -10,6 +10,7 @@
 #include "packet/headers/BgpHeader.hpp"
 #include "packet/headers/embedded/bgp/BgpOpenHeader.hpp"
 #include "bgp/session/Session.h"
+#include "registry/config/router/BgpRegistry.h"
 #include "bgp/neighbor/Neighbor.h"
 #include "tcp/rx/RxConsumer.h"
 #include "BgpRx.h"

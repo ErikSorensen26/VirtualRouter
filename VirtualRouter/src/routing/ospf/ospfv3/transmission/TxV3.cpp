@@ -17,6 +17,7 @@
 #include "packet/headers/embedded/ospf/Ospfv3DBDHeader.hpp"
 #include "packet/headers/embedded/ospf/Ospfv3LSAHeader.hpp"
 #include "packet/headers/embedded/ospf/Ospfv3LSRHeader.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

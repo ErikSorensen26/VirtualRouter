@@ -8,12 +8,12 @@
 
 #include <cstdint>
 #include <string>
-#include "registry/config/router/EigrpInterfaceRegistry.h"
 
 namespace core { class Global; }
 namespace processing { class PacketBuilder; }
 namespace security { namespace authentication { class KeyChainManager; } }
 namespace packet { struct TLV16Option; }
+namespace config { struct EigrpInterfaceRegistry; }
 
 namespace routing::eigrp
 {

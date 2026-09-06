@@ -6,6 +6,7 @@
 #include "Neighbor.h"
 #include "bgp/BgpProcess.h"
 #include "bgp/BgpScope.h"
+#include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {

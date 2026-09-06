@@ -136,7 +136,7 @@ public:
     FieldTypeAt<F>::type getDefault() const noexcept
     requires IsAtomicField<FieldTypeAt<F>>
     {
-        return Entry<ENUM, F>::template get<FieldTypeAt<F>::type>();
+        return Entry<ENUM, F>::template get<typename FieldTypeAt<F>::type>();
     }
 
     /**
@@ -462,6 +462,8 @@ private:
 
     template <IsOwnedListField>
     friend class OwnedListFieldAccessor;
+
+    friend Base;
 
     /**
      * @brief Constructs a root registry with no parent.

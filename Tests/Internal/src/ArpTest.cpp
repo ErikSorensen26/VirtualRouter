@@ -17,6 +17,7 @@
 #include <packet/PacketStructure.h>
 #include <packet/HeaderHelpers.hpp>
 #include <registry/FieldAccessor.hpp>
+#include <registry/config/interface/InterfaceRegistry.h>
 
 using processing::PacketBuilder;
 

@@ -11,6 +11,7 @@
 #include "eigrp/interface/EigrpInterface.h"
 #include "interface/Interface.h"
 #include "registry/FieldAccessor.hpp"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

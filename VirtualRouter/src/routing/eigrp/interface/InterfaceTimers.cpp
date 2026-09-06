@@ -8,6 +8,7 @@
 #include "eigrp/core/Eigrp.h"
 #include "eigrp/rtp/ReliableTransport.h"
 #include "registry/FieldAccessor.hpp"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

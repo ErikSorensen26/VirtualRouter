@@ -12,7 +12,6 @@
 #ifndef PACKET_DISPATCHER_H
 #define PACKET_DISPATCHER_H
 
-#include "registry/config/router/OspfInterfaceRegistry.h"
 #include "ospf/database/LsdbTypes.hpp"
 #include "ospf/neighbor/RetransmissionList.h"
 #include "ospf/interface/OspfInterfaceBase.h"
@@ -20,6 +19,7 @@
 
 namespace processing { class PacketBuilder; }
 namespace types { struct IPAddress; }
+namespace config { struct OspfRegistry; struct OspfAreaRegistry; struct OspfGlobalInterfaceBaseRegistry; struct OspfInterfaceBaseRegistry; }
 class Internal_OspfTest;
 class OspfBenchmarkTest;
 namespace routing::ospf

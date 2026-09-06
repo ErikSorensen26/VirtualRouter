@@ -10,6 +10,8 @@
 #include "ospf/ospfv2/transmission/PacketDispatcherV2.h"
 #include "ospf/ospfv3/transmission/PacketDispatcherV3.h"
 #include "interface/Interface.h"
+#include "registry/config/router/OspfRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 
 namespace routing
 {

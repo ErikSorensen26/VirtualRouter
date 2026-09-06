@@ -16,13 +16,13 @@
 #include <ControlScheduler.h>
 #include <AtomicHashMap.hpp>
 
-#include "registry/config/interface/NdpRegistry.h"
 #include "interface/configs/InterfaceConfigs.h"
 #include "packet/PacketStructure.h"
 
 namespace core { class Global; }
 namespace interface { class Interface; }
 namespace processing { class PacketBuilder; }
+namespace config { struct NdpRegistry; }
 
 class Internal_NdpTest;
 

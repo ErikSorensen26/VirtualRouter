@@ -6,6 +6,7 @@
 #include "security/Encryption.hpp"
 #include "security/keys/KeyChainManager.h"
 #include "security/keys/KeyChain.h"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 
 namespace routing::eigrp
 {

@@ -6,6 +6,7 @@
 #include "ospf/interface/OspfInterface.h"
 #include "ospf/transmission/PacketDispatcher.h"
 #include "ospf/OspfProcess.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

@@ -8,6 +8,7 @@
 #include "Neighbor.h"
 #include "bgp/neighbor/NeighborTable.h"
 #include "bgp/af/AddressFamilyInstance.h" // IWYU pragma: keep
+#include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {

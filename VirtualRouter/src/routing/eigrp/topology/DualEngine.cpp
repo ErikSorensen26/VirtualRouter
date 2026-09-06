@@ -7,6 +7,7 @@
 #include "eigrp/core/Eigrp.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/rtp/NeighborTable.h"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

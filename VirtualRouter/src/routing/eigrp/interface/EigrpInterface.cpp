@@ -4,8 +4,10 @@
 #include <VirtualRouter.h>
 
 #include "hardware/HardwareManager.h"
+#include "interface/Interface.h"
 #include "EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

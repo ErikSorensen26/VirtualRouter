@@ -13,6 +13,8 @@
 #include "Ethernet.h"
 #include "processing/PacketBuilder.hpp"
 #include "interface/Interface.h"
+#include "registry/config/interface/NdpRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include "registry/FieldAccessor.hpp"
 
 namespace infrastructure

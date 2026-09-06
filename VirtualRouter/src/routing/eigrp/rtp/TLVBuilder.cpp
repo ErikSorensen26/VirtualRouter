@@ -4,6 +4,7 @@
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/topology/TopologyTable.h"
 #include "registry/FieldAccessor.hpp"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 
 namespace routing::eigrp
 {

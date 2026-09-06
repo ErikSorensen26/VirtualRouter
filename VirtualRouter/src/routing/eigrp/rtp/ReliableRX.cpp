@@ -6,6 +6,7 @@
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
 #include "eigrp/EigrpTypes.hpp"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/Interface.h"
 
 namespace routing::eigrp

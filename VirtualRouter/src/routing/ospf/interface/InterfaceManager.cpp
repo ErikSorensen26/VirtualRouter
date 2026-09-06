@@ -13,7 +13,9 @@
 #include "ospf/OspfProcess.h"
 #include "ospf/neighbor/NeighborTable.h"
 #include "interface/Interface.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include "ospf/transmission/PacketDispatcher.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

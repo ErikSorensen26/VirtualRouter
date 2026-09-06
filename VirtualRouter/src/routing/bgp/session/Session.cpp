@@ -9,6 +9,7 @@
 #include "bgp/af/ScopeAccessor.h"
 #include "bgp/transport/BgpRx.h"
 #include "bgp/transport/BgpTx.h"
+#include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {

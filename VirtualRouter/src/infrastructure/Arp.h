@@ -14,10 +14,10 @@
 #include <IPAddress.h>
 #include <Mac.hpp>
 #include <ControlScheduler.h>
-#include "registry/config/interface/ArpRegistry.h"
 
 namespace core { class Global; }
 namespace interface { class Interface; }
+namespace config { struct ArpRegistry; }
 namespace processing { class PacketBuilder; }
 namespace packet { struct ArpHeader; }
 

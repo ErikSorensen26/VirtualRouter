@@ -13,6 +13,7 @@
 #include <VirtualRouter.h>
 #include <Global.h>
 #include <registry/config/global/GlobalRegistry.h>
+#include <registry/config/interface/InterfaceRegistry.h>
 #include "hardware/egress/NullEgress.h"
 #include "qos/egress/TxQueue.hpp"
 #include "qos/egress/TxDistributor.h"

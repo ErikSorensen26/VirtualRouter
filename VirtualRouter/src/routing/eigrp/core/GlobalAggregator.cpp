@@ -6,6 +6,7 @@
 #include "Topology.h"
 #include "eigrp/interface/RouteAggregator.h"
 #include "eigrp/interface/EigrpInterface.h"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

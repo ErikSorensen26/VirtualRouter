@@ -7,6 +7,7 @@
 #include "ospf/asbr/ExternalOriginator.h"
 #include "VirtualRouter.h"
 #include "ospf/area/OriginatorContext.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

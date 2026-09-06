@@ -19,9 +19,10 @@
 #include <string>
 #include <unistd.h>
 
-#include "interface/Interface.h"
 #include "hardware/ingress/IngressBase.h"
 #include "RxQueueOpts.hpp"
+
+namespace interface { class Interface; }
 
 namespace qos::ingress
 {

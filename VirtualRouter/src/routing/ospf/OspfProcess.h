@@ -26,9 +26,9 @@
 #include "ospf/asbr/ExternalOriginator.h"
 #include "ospf/abr/InterRouteManager.h"
 #include "ospf/asbr/ExternalRouteManager.h"
-#include "registry/config/router/OspfRegistry.h"
 
 namespace core { class VirtualRouter; }
+namespace config { struct OspfRegistry; }
 
 /**
  * @namespace routing::ospf

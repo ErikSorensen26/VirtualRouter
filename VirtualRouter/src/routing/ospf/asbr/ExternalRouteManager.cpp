@@ -8,6 +8,7 @@
 #include "core/routing/RoutingTable.h"
 #include "utils/RCU.hpp"
 #include "VirtualRouter.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

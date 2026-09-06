@@ -16,6 +16,7 @@
 #include "ospfv3/transmission/PacketDispatcherV3.h"
 #include "packet/headers/Ospfv2Header.hpp"
 #include "packet/headers/Ospfv3Header.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

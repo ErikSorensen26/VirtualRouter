@@ -7,6 +7,7 @@
 #include "bgp/session/Session.h"
 #include "bgp/session/SessionTimers.h"
 #include "bgp/BgpScope.h"
+#include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {

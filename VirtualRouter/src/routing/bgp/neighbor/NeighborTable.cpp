@@ -5,6 +5,7 @@
 #include "Neighbor.h"
 #include "NeighborTable.h"
 #include "bgp/BgpScope.h"
+#include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {

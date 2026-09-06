@@ -9,6 +9,7 @@
 #include "eigrp/topology/TopologyTable.h"
 #include "TLVBuilder.h"
 #include "Neighbor.h"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

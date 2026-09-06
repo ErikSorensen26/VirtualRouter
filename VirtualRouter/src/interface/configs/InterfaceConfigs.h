@@ -21,13 +21,13 @@
 #include <Mac.hpp>
 #include <optional>
 
-#include "registry/config/interface/InterfaceRegistry.h"
 #include "InterfaceType.hpp"
 
 namespace core { class Global; class TimeManager; }
 namespace hardware { struct HwIfaceInfo; }
 namespace infrastructure { class Ndp; }
 namespace services::dhcp { struct InterfaceConfigs; struct DhcpNetwork; }
+namespace config { struct InterfaceRegistry; }
 class Internal_NdpTest;
 
 namespace interface

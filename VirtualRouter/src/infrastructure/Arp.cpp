@@ -4,6 +4,7 @@
 #include <VirtualRouter.h>
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/interface/ArpRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include <ByteUtils.hpp>
 
 #include "Arp.h"

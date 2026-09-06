@@ -4,6 +4,7 @@
 #include <VirtualRouter.h>
 #include "BgpProcess.h"
 #include "BgpScope.h"
+#include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {
