@@ -619,7 +619,6 @@ private:
         DirtyState snap = dirty.drain();
 
         // 1. NETWORK: reconcile locally-originated network-command routes/watches.
-        //    syncNetworkRoutes() itself calls recomputeNlri for any prefix it changes.
         if (snap.testAf(AfDirty::NETWORK))
             syncNetworkRoutes();
 
@@ -658,8 +657,6 @@ private:
         }
         else if (snap.testAf(AfDirty::DISTANCE))
         {
-            // Distance-only: reinstall winners with the new admin distance/metric,
-            // no best-path re-selection needed.
             std::vector<LocalRoute<NlriT>*> installs;
             installs.reserve(locRib.size());
             for (auto& [nlri, route] : locRib)
@@ -676,8 +673,7 @@ private:
         if (snap.testAf(AfDirty::AGGREGATE))
             scheduleAggregateRecompute();
 
-        // 6. Outbound: partial rebuild per dirty neighbor. Skipped when a best-path rerun
-        //    already refreshed every Adj-RIB-Out entry above.
+        // 6. Outbound: partial rebuild per dirty neighbor.
         if (!rerunBest)
         {
             for (uint32_t peerRid : snap.outNeighbors)
@@ -712,8 +708,6 @@ private:
         if (outIt == adjRibOut.end()) return;
         PerPeerOutTable<NlriT>& peerOut = outIt->second;
 
-        // Membership / path-set changes: these are not single-attribute rewrites, so
-        // recompute the affected prefixes in full.
         if (testBit(dirtyAttrs, OutAttr::ACTIVATE) || testBit(dirtyAttrs, OutAttr::ADD_PATH))
         {
             std::unordered_set<NlriT> prefixes;
@@ -754,9 +748,6 @@ private:
             PathAttribute pa  = attrMgr.get(oPid);
             reDeriveAttrs(pa, src, *srcRoute, *nbrAf, *session, dirtyAttrs);
 
-            // acquire() yields one reference. Each Adj-RIB-Out entry's OutboundRoute takes
-            // ownership of exactly one pre-counted reference, so hold K total: the acquire
-            // ref covers the first entry, retain once per additional entry.
             uint32_t newPid = attrMgr.acquire(pa.attrs, pa.path);
             if (newPid == oPid)
             {

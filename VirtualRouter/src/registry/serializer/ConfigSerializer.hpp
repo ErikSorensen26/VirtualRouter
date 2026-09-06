@@ -37,8 +37,10 @@ inline constexpr bool isStdTupleV = false;
 template <typename... Ts>
 inline constexpr bool isStdTupleV<std::tuple<Ts...>> = true;
 
-/// @brief True for std::optional<T>; a local copy rather than a pull on cli/execution's, which
-/// this layer should not depend on -- config is beneath cli, not beside it.
+/**
+ * @brief True for std::optional<T>; a local copy rather than a pull on cli/execution's, which
+ * this layer should not depend on -- config is beneath cli, not beside it.
+ */
 namespace rt
 {
 template <typename T>
@@ -46,10 +48,12 @@ struct IsOptional : std::false_type {};
 template <typename T>
 struct IsOptional<std::optional<T>> : std::true_type {};
 
-/// @brief The std::optional<T> a tuple member actually is, bare or seen
-/// through IGNOR() (OspfNeighbor::cost and friends) -- same local-copy
-/// reasoning as IsOptional above, mirroring TupleStaging.hpp's write-side
-/// OptionalInside.
+/**
+ * @brief The std::optional<T> a tuple member actually is, bare or seen
+ * through IGNOR() (OspfNeighbor::cost and friends) -- same local-copy
+ * reasoning as IsOptional above, mirroring TupleStaging.hpp's write-side
+ * OptionalInside.
+ */
 template <typename T>
 struct OptionalInside { using type = void; };
 template <typename T>
@@ -150,12 +154,39 @@ public:
     {}
 
 private:
-    /// @brief One member/field already appended to a line, and how many words of that
-    /// line existed once it was added -- see emitChainedScalar's and appendWords's docs.
+    /**
+     * @brief One member/field already appended to a line, and how many words of that
+     * line existed once it was added -- see emitChainedScalar's and appendWords's docs.
+     */
     struct ChainAnchor
     {
         cli::tree::Command node;
         size_t pathLen;
+    };
+
+    /**
+     * @brief Saves linePrefix/linePrefixShared on construction, restores them on
+     * destruction -- the save/restore every recursive header (a container's, an
+     * owned-list entry's) needs around its own child @ref serialize call, regardless
+     * of which of the two shapes (nested sub-mode vs. flat, key-restating) it takes.
+     */
+    class PrefixScope
+    {
+    public:
+        explicit PrefixScope(ConfigSerializer& s)
+            : self(s), savedPrefix(std::move(s.linePrefix)), savedShared(s.linePrefixShared)
+        {}
+        ~PrefixScope()
+        {
+            self.linePrefix = std::move(savedPrefix);
+            self.linePrefixShared = savedShared;
+        }
+        PrefixScope(const PrefixScope&) = delete;
+        PrefixScope& operator=(const PrefixScope&) = delete;
+    private:
+        ConfigSerializer& self;
+        std::vector<std::string> savedPrefix;
+        size_t savedShared;
     };
 
     /**
@@ -294,12 +325,6 @@ private:
 
             const bool nested = index.hasOwnMode(config::registryIdV<ChildEnum>);
 
-            // words.deferredClause is a deferred ancestor's own trailing
-            // clause ("vrf WORDVAL") found while climbing to this container's
-            // own header -- see CommandWords::deferredClause's doc. This
-            // container names no key of its own to place it after (unlike
-            // serializeOwnedList's entries), so it belongs right at the end
-            // of the header line itself.
             std::vector<std::string> header(words.words.begin(), words.words.end());
             for (std::string_view w : words.deferredClause)
                 header.push_back(std::string(w));
@@ -369,21 +394,11 @@ private:
         }
         else if constexpr (std::is_enum_v<Value> && registry::hasEnumSchemaV<Value>)
         {
-            // The recorded node, when there is one, already names this exact
-            // member -- an enum-change node binds one member each -- so it is
-            // as precise as lookupEnumMember and preferred the same way a
-            // plain value's node is.
             CommandWords words = resolveWords(configId, accessor,
                 [&] { return index.lookupEnumMember(configId, static_cast<uint16_t>(accessor.load()),
                                                      gatheredKeys); });
             if (words.words.empty()) return;
 
-            // An enum member's keyword already names its value, the same way
-            // a bare bool does -- no separate value token to append. Chains
-            // onto an open line the same as any other scalar (IPsec's
-            // `esp aes-cbc 128 <key> md5 <key>` alternates enum and value
-            // fields on one line; emitLine here would flush and restart a
-            // fresh line at every enum field instead of extending it).
             emitChainedScalar(words, "");
         }
         else
@@ -395,16 +410,10 @@ private:
             {
                 if (accessor.load())
                 {
-                    // A true bool is a bare keyword -- "dampened" -- with no
-                    // value of its own, but it chains onto a sibling field's
-                    // open line the same way a value does (maximum-prefix's
-                    // dampened alongside its own <N> and reset-time <M>).
                     emitChainedScalar(words, "");
                 }
                 else
                 {
-                    // A negated bool's `no <path>` is its own full command,
-                    // never a trailing clause of a sibling field's line.
                     std::vector<std::string> line(words.words.begin(), words.words.end());
                     line.insert(line.begin(), "no");
                     emitLine(std::move(line));
@@ -544,10 +553,6 @@ private:
 
         if constexpr (config::hasTupleSchemaV<Element>)
         {
-            // One commandIndex per field (see ConfigTypes.hpp), not per
-            // entry -- every entry in this list prints through whichever
-            // node last wrote any of them, the same pre-existing coarseness
-            // as any other field the executor did not touch this write.
             const uint32_t written = accessor.commandIndex();
             accessor.readEach([&](const auto& element)
             {
@@ -625,8 +630,6 @@ private:
                 }
                 else if constexpr (rt::IgnoredOptional<Elem>)
                 {
-                    // IGNOR(optional) (OspfNeighbor::cost and friends): same
-                    // unwrap as IgnoredBool above, one level deeper.
                     if (elem.value.has_value()) out = formatOneValue(*elem.value, nodeName);
                 }
                 else if constexpr (types::isEnumBitMapV<Elem>)
@@ -699,14 +702,6 @@ private:
             if (c.node().hasTuple())
             {
                 const uint16_t member = c.node().tupleMember();
-                // A two-token value (see the doc above) reaches this member
-                // from two tree levels with no enum index of its own, so the
-                // plain member check is enough to catch the repeat. A bitmap
-                // member (BgpLocalAs::props' "no-prepend"/"replace-as"/
-                // "dual-as") reaches the SAME member from as many ancestors
-                // as bits are set, each with its own tupleEnumIndex() and its
-                // own word to print -- collapsing those the same way would
-                // drop every bit but the deepest.
                 const bool isEnumMember = c.node().hasTupleEnum();
                 const uint16_t enumIdx = isEnumMember ? c.node().tupleEnumIndex()
                                                        : cli::tree::CommandNode::REGISTRY_EXT_NONE;
@@ -975,12 +970,6 @@ private:
     {
         if (words.node && !chainAnchors.empty())
         {
-            // A field whose own node is itself an ancestor of something
-            // already merged (SINGLE_HOP's node is CHECK_CONTROL_PLANE_
-            // FAILURE's parent, once the line went through it first) has
-            // nothing left to contribute: every word its own path would add
-            // is already in pendingLine from the deeper field's merge, and
-            // a bare bool carries no value of its own to lose by skipping it.
             for (const ChainAnchor& a : chainAnchors)
                 for (cli::tree::Command c = a.node; c; c = c.parent())
                     if (c.nodeIndex() == words.node.nodeIndex())
@@ -1000,8 +989,6 @@ private:
             }
         }
 
-        // Starts a fresh chain: this field's own node becomes the one anchor
-        // every later field in the same run is compared against.
         flushChainedScalar();
         pendingLine.assign(words.words.begin(), words.words.end());
         insertDeferredValue(pendingLine, words, value, 0);
@@ -1043,18 +1030,11 @@ private:
     /**
      * @brief Every deferred key resolved so far on the way down from the mode
      * root to whichever owned-list entry is currently being printed.
-     *
-     * Grows on entry to a deferred owned list's own iteration and shrinks back
-     * on the way out, mirroring linePrefix's save/restore discipline -- a
-     * child several levels deeper than where a key was gathered still needs
-     * it (BGP's `address-family` gathers "vrf WORDVAL" for every field printed
-     * anywhere under that VRF's own address-family entry, arbitrarily deep).
-     * Looked up by deferKey rather than position, since a resolver's value
-     * belongs wherever CommandPathIndex::buildWords finds a deferred ancestor
-     * with a matching key while it climbs, not at any fixed offset.
      */
     std::vector<GatheredKey> gatheredKeys;
 };
 }
+
+#include "registry/serializer/ConfigSerializerExtern.hpp"
 
 #endif // CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP

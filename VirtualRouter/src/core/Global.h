@@ -387,8 +387,7 @@ public:
      */
     services::dhcp::Dhcpv6Server* getDhcpv6Server();
 
-    cli::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties for actions
-                                        ///< that persist config after construction (e.g. `write memory`).
+    cli::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties.
     cli::StartupFiles stfs;            ///< Startup/config file paths, retained for the same reason.
 
     core::ThreadPool threadPool;       ///< Global thread pool for off-loading.

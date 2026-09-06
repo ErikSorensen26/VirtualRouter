@@ -400,20 +400,12 @@ protected:
     bool getHelloTimerActive(routing::eigrp::EigrpInterface* eigrpInt = nullptr) { if (eigrpInt) return eigrpInt->tmgr.helloTimerId.load() != 0; else return eigrpInterface->tmgr.helloTimerId.load() != 0;}
     uint32_t getRouterID(routing::eigrp::Eigrp* eigrp = nullptr) { if (eigrp) return eigrp->routerID(); else return eigrpInstance->routerID(); }
 
-    // refreshInterfaceList() no longer exists: interface membership is now
-    // maintained incrementally by per-event subscriptions (IF_READY/IF_DOWN/
-    // IPv4/IPv6 ready-del) that post synchronously via postAndWait, rather than
-    // by a bulk reconciliation sweep. Draining the process queue is the closest
-    // equivalent "settle any pending interface churn" operation available.
     void refreshInterfaceList(routing::eigrp::Eigrp* instance = nullptr)
     {
         routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->waitIdle();
     }
 
-    // Helper: wraps routing::eigrp::Eigrp::getIfaceMgr().createInterface() for TEST_F bodies.
-    // createInterface() now requires an AF_INTERFACE registry slot to bind to
-    // (see routing::eigrp::InterfaceManager::createInterface in the product); emplace one first.
     routing::eigrp::EigrpInterface* createInterface(interface::Interface* iface, routing::eigrp::Eigrp* instance = nullptr)
     {
         routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
@@ -601,8 +593,6 @@ protected:
 // Test: AuthTLV_MD5_Correct
 TEST_F(Internal_EigrpTest, AuthTLV_MD5_Correct) 
 {
-    // Verify that MD5 authentication TLV is built correctly.
-    // (routing::eigrp::Neighbor IP: 192.168.1.2, key "secretkey")
     types::IPAddress neighborIp = uint32_t{0xC0A80102};
     addNeighbor(neighborIp);
     auto optNeighbor = getNeighbor(neighborIp);
@@ -2517,8 +2507,6 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_SIA) //TODO
     ASSERT_TRUE(nbr1);
     ASSERT_TRUE(nbr2);
 
-    // Establish a reachable route through nbr1 first, so the entry has a
-    // successor to lose -- a prefix with no prior successor never goes active.
     routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey(intf));
     r.prefix = { route.addr, 64 };
     r.routeType = routing::eigrp::RouteType::INTERNAL;
@@ -3407,8 +3395,6 @@ TEST_F(Internal_EigrpTest, NeighborTable_OnDown_RemovesFromGlobalNeighborList)
     ntable.deleteNeighbor(keepIp, false);
     EXPECT_FALSE(allNeighbors.contains(keepIp));
 
-    // Every surviving global entry must still be resolvable through its table.
-    // A stale routing::eigrp::Neighbor* would fail this rather than merely lingering as a key.
     for (auto& [ip, neighbor] : allNeighbors)
     {
         ASSERT_NE(neighbor, nullptr);
@@ -3535,8 +3521,6 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA256_HmacUsesConfiguredKeyNotZeroed)
     });
     ASSERT_NE(it, opts.end());
 
-    // Key material lives at value+20; appendAuthHMAC keys the digest off it
-    // and refuses the packet outright if it reads as zero.
     const uint8_t* keyField = it->value + 20;
     EXPECT_NE(keyField[0], 0x00);
     EXPECT_EQ(std::memcmp(keyField, password.data(), password.size()), 0);
@@ -3604,8 +3588,6 @@ TEST_F(Internal_EigrpTest, ParameterTLV_PeerTermination_EncodedWithZeroedKValues
     static const uint8_t zeroed[6] = {0};
     EXPECT_NE(std::memcmp(normalIt->value, zeroed, 6), 0);
 
-    // Peer termination pending: the same TLV must go out with zeroed K-values,
-    // which is exactly what processHello memcmps against to detect teardown.
     getRtp().pendingPeerTermination.store(true, std::memory_order_release);
 
     processing::PacketBuilder term(mockInterface);
@@ -3635,8 +3617,6 @@ TEST_F(Internal_EigrpTest, ReliableTransport_UnicastBackoff_AtomicRtoUpdateCappe
     auto* nbr = getNeighbor(n);
     ASSERT_TRUE(nbr);
 
-    // Each backoff doubles rto; the value must never exceed the 60s cap
-    // regardless of how many times it is applied.
     nbr->rto.store(1.5, std::memory_order_relaxed);
     auto backoff = [&] {
         nbr->rto.store(std::min(nbr->rto.load(std::memory_order_relaxed) * 2.0, 60.0),
@@ -3653,8 +3633,6 @@ TEST_F(Internal_EigrpTest, ReliableTransport_UnicastBackoff_AtomicRtoUpdateCappe
 
     EXPECT_DOUBLE_EQ(nbr->rto.load(std::memory_order_relaxed), 60.0);
 
-    // Concurrent backoffs across threads must leave rto a sane capped value,
-    // never a torn or out-of-range double.
     nbr->rto.store(1.5, std::memory_order_relaxed);
     std::vector<std::thread> threads;
     for (int t = 0; t < 8; ++t)
@@ -3682,8 +3660,6 @@ TEST_F(Internal_EigrpTest, RouteAggregator_AutoSummary_AtClassfulBoundary)
     auto* nbr = getNeighbor(nbrIp);
     ASSERT_TRUE(nbr);
 
-    // Two /24s inside 10.0.0.0/8, each with a successor -- entries without a
-    // successor are skipped when the classful groups are gathered.
     auto installRoute = [&](uint32_t addr) {
         routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
         r.prefix = { types::IPAddress{addr}, 24 };
@@ -3740,8 +3716,6 @@ TEST_F(Internal_EigrpTest, TLVParsing_DuplicateTlvsInPacket_Handled)
     EXPECT_EQ(utils::read<uint16_t>(opts[0].value + 6), 100u);
     EXPECT_EQ(utils::read<uint16_t>(opts[1].value + 6), 200u);
 
-    // processHello walks opts in order and overwrites holdTime per PARAMETER
-    // TLV, so the last duplicate is the one that sticks.
     types::IPAddress n = uint32_t{0xC0A80180};
     addNeighbor(n);
     auto* nbr = getNeighbor(n);
@@ -3768,8 +3742,6 @@ TEST_F(Internal_EigrpTest, TLVParsing_MalformedTlvLength_RejectedSafely)
     std::vector<packet::TLV16Option> opts;
     EXPECT_FALSE(packet::parseEigrpOptions(buf, sizeof(buf), opts));
 
-    // Only the well-formed TLV was collected: the caller must not act on this
-    // partial list, which is why the false return has to be checked.
     EXPECT_EQ(opts.size(), 1u);
 
     // A length below the 4 byte header is equally invalid and must not loop
@@ -3798,8 +3770,6 @@ TEST_F(Internal_EigrpTest, MalformedTlvPacket_DroppedByHandleIncoming)
     ASSERT_TRUE(hdr.has_value());
     addEigrpSize(hello, hdr.value());
 
-    // Sanity: the Hello is well formed before corruption, so a failure below is
-    // the drop working and not a packet the parser would have rejected anyway.
     auto trail = hdr.value().getTrail();
     ASSERT_GE(trail.size(), 4u);
     std::vector<packet::TLV16Option> opts;
@@ -3865,8 +3835,6 @@ TEST_F(Internal_EigrpTest, WideMetrics_OverflowValues_ClampedOrRejected)
     EXPECT_LT(normal, infinity - 1);
     EXPECT_GT(normal, 0u);
 
-    // Monotonicity: more delay never produces a smaller metric (the wrap bug
-    // showed up exactly as a huge delay yielding a tiny metric)
     uint64_t less = metrics.calculateCompositeMetric(1, 255, 1'000'000'000ULL, 10'000);
     uint64_t more = metrics.calculateCompositeMetric(1, 255, 2'000'000'000ULL, 10'000);
     EXPECT_LE(less, more);
@@ -3980,14 +3948,10 @@ TEST_F(Internal_EigrpTest, RouteAggregator_Summary_WithdrawnWhenAllComponentRout
     EXPECT_EQ(summary->summaryRoute->routeInfo.feasibleDistance, 300u);
     EXPECT_FALSE(summary->summarizedRoutes.empty());
 
-    // Drop the only component's route entirely: the prefix is still covered by
-    // the aggregate, but nothing reachable contributes a metric to it
     top.routesBySource.erase(nbrIp);
 
     getGlobalAggregator().recomputeAutoSummaries();
 
-    // With no contributor left the summary is withdrawn: advertised as
-    // unreachable rather than kept at its stale 300
     EXPECT_EQ(summary->summaryRoute->routeInfo.feasibleDistance, infinity);
     EXPECT_NE(summary->summaryRoute->routeInfo.feasibleDistance, 300u);
 }
@@ -4019,8 +3983,6 @@ TEST_F(Internal_EigrpTest, WideMetrics_LegacyCoexistence_OnSameInterface)
     ASSERT_FALSE(eigrpInstance->namedMode);
     EXPECT_EQ(wideNbr->tlvType, routing::eigrp::TLVType::LEGACY_V4);
 
-    // Routes from each peer land in the same topology entry without one
-    // neighbor's encoding disturbing the other's
     const types::IPPrefix prefix{ types::IPAddress{uint32_t{0x0A0B0000}}, 16 };
     auto advertise = [&](types::IPAddress from, uint64_t fd, bool wide) {
         routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey());
@@ -4160,8 +4122,6 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing_InstallsRouteWithCorrectNextHo
     ASSERT_TRUE(entry);
     ASSERT_EQ(entry->routesBySource.size(), 1u);
 
-    // The route is keyed by the advertising neighbor, and the decoded next hop
-    // points back at it rather than at the local interface
     auto it = entry->routesBySource.find(nbr6);
     ASSERT_TRUE(it != entry->routesBySource.end());
     const auto& installed = it->second.routeInfo;
@@ -4199,8 +4159,6 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_Sia_TimeoutBehavesLikeIPv4)
 
     auto* intf = createInterface(&iface, &ipv6Eigrp);
     ASSERT_TRUE(intf);
-    // Two neighbors: processReceivedQueryRoutes skips the query's origin, so a
-    // lone neighbor leaves pendingQueries empty and the route never stays active
     addNeighbor(nbrIp1, routing::eigrp::Neighbor::Version::WIDE, intf);
     addNeighbor(nbrIp2, routing::eigrp::Neighbor::Version::WIDE, intf);
     auto* nbr1 = getNTable(intf).lookup(nbrIp1);
@@ -4208,8 +4166,6 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_Sia_TimeoutBehavesLikeIPv4)
     ASSERT_TRUE(nbr1);
     ASSERT_TRUE(nbr2);
 
-    // A prefix only goes active when an existing successor is lost, so install
-    // a reachable route before poisoning it
     routing::eigrp::ReceivedRoute r = getRoute(getIfaceKey(intf));
     r.prefix = { route.addr, 64 };
     r.routeType = routing::eigrp::RouteType::INTERNAL;
@@ -4247,8 +4203,6 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_Sia_TimeoutBehavesLikeIPv4)
     }
     EXPECT_EQ(qit->second.siaAttempts, 4u);
 
-    // The fifth finds siaAttempts exhausted and takes the unresponsive neighbor
-    // down, exactly as the IPv4 path does
     getDual(&ipv6Eigrp).handleSIATimeout(qit->second, *nbr2);
     EXPECT_FALSE(getNTable(intf).lookup(nbrIp2));
 
@@ -4284,8 +4238,6 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_ListedRouterIsExempt_UnlistedProce
     ASSERT_TRUE(cit != nbr->receivedConditions.end());
     EXPECT_TRUE(cit->second); // exempt: our address was in the sequence TLV
 
-    // Being listed means the conditional update is rejected, and the sequence
-    // is consumed either way
     EXPECT_FALSE(processConditionalReceive(crSeq, *nbr));
     EXPECT_TRUE(nbr->receivedConditions.find(crSeq) == nbr->receivedConditions.end());
 
@@ -4377,8 +4329,6 @@ TEST_F(Internal_EigrpTest, PeerTermination_TlvReceived_NeighborGracefullyRemoved
     addNeighbor(nbrIp);
     ASSERT_TRUE(getNeighbor(nbrIp));
 
-    // Let the product build a real termination hello (zeroed K-values) rather
-    // than hand-encoding the TLV, then feed that exact packet back in
     mockInterface->blockEnqueues();
     getRtp().pendingPeerTermination.store(true, std::memory_order_release);
 
@@ -4425,8 +4375,6 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
     auto& top = getTopologyTable().ensure(prefix);
     auto& installed = getTopologyTable().addRouteUpdate(pInfo.routeInfo, nbr, top);
 
-    // The poisoned path is unusable: never a successor, never feasible, and
-    // flagged as a withdrawal so it is re-advertised as unreachable
     EXPECT_TRUE(installed.notFeasible);
     EXPECT_FALSE(installed.isSuccessor);
     EXPECT_FALSE(installed.isFeasibleSuccessor);

@@ -389,8 +389,6 @@ protected:
         p->scheduler.postAndWait([&]() {
             transitArea.configs.get<config::OspfArea::VIRTUAL_LINKS>().emplaceBack(remoteRid);
             p->ifaceMgr.syncVirtualLinks();
-            // getInterface() only searches real hardware-bound interfaces;
-            // virtual links aren't publicly enumerable, so walk forEach().
             p->ifaceMgr.forEach([&](routing::ospf::OspfInterfaceId id, routing::ospf::OspfInterfaceBase& iface) {
                 if (id.area == 0 && id.interfaceId == remoteRid && iface.isVirtualLink())
                 {
@@ -723,8 +721,6 @@ protected:
             ifacePtr->iface.arp.addArpEntry(ip.v4(), neighborMac);
         }
 
-        // Drive through the FSM in order; setState() guards on oldState so
-        // intermediate transitions are safe to call sequentially.
         static const routing::ospf::Neighbor::State order[] = {
             routing::ospf::Neighbor::State::INIT,
             routing::ospf::Neighbor::State::TWOWAY,
@@ -1006,8 +1002,6 @@ protected:
         return packetLen;
     }
 
-    // Builds a raw OSPFv2 Link State Acknowledgment packet listing the given LSA
-    // key/header pairs.
     uint16_t buildLSAckV2(uint8_t* buf, uint32_t routerId, uint32_t areaId,
                            const std::vector<routing::ospf::LsaKey>& keys,
                            const std::vector<routing::ospf::LsaHeader>& headers)
@@ -1043,12 +1037,6 @@ protected:
 
     // OSPFv3 packet helpers
 
-    // Placeholder at build time: OSPFv3's checksum needs the real IPv6
-    // source/destination (see deliverV3, which recomputes it once both are
-    // known -- unlike OSPFv2, the OSPFv3 checksum is computed over an IPv6
-    // pseudo-header per RFC 5340, not a plain header-only checksum, so it
-    // cannot be finalized until delivery time). Left as a no-op zero-write
-    // so build*V3 callers don't need to change; deliverV3 overwrites it.
     void finalizeOspfV3Checksum(uint8_t* buf, uint16_t packetLen)
     {
         packet::Ospfv3Header hdr;
@@ -1329,8 +1317,6 @@ TEST_F(Internal_OspfTest, Neighbor_TwoWay_Stays_TwoWay_When_Neither_Dr_Nor_Bdr_O
     types::IPAddress nbrIp(types::IPv4Address{0xC0A80102});
     auto* nbr = getNTable(ospfInterface).createNeighbor(neighborRouterId, nbrIp);
 
-    // Network type defaults to BROADCAST; with dr/bdr both 0 (no election yet)
-    // and routerID != 0, neither isDr() nor isBdr() will be true.
     nbr->setState(routing::ospf::Neighbor::State::INIT);
     nbr->setState(routing::ospf::Neighbor::State::TWOWAY);
 
@@ -1363,8 +1349,6 @@ TEST_F(Internal_OspfTest, Neighbor_ExStart_Does_Not_Reenter_On_Repeated_SetState
     nbr->setState(routing::ospf::Neighbor::State::TWOWAY);
     ASSERT_EQ(nbr->getState(), routing::ospf::Neighbor::State::EXSTART);
 
-    // Re-entering EXSTART while already in EXSTART must be a no-op (guarded
-    // by `oldState != EXSTART`), so setState returns false.
     EXPECT_FALSE(nbr->setState(routing::ospf::Neighbor::State::EXSTART));
     EXPECT_EQ(nbr->getState(), routing::ospf::Neighbor::State::EXSTART);
 }
@@ -1406,8 +1390,6 @@ TEST_F(Internal_OspfTest, Neighbor_ExStart_To_Exchange_Slave_Does_Not_Proactivel
 }
 
 // Test: Neighbor_Exchange_To_Loading_With_Empty_LSR_Goes_To_Full
-// Regression for Bug #1: an empty outbound LSR list at LOADING entry must
-// recurse straight to FULL without infinite recursion / stack overflow.
 TEST_F(Internal_OspfTest, Neighbor_Exchange_To_Loading_With_Empty_LSR_Goes_To_Full)
 {
     types::IPAddress nbrIp(types::IPv4Address{0xC0A80102});
@@ -1455,8 +1437,6 @@ TEST_F(Internal_OspfTest, Neighbor_Full_Not_Reached_Directly_From_TwoWay)
     nbr->setState(routing::ospf::Neighbor::State::TWOWAY);
     ASSERT_EQ(nbr->getState(), routing::ospf::Neighbor::State::TWOWAY);
 
-    // FULL is guarded on oldState == EXCHANGE || LOADING; from TWOWAY it must
-    // not be entered.
     EXPECT_FALSE(nbr->setState(routing::ospf::Neighbor::State::FULL));
     EXPECT_EQ(nbr->getState(), routing::ospf::Neighbor::State::TWOWAY);
 }
@@ -1553,8 +1533,6 @@ TEST_F(Internal_OspfTest, Neighbor_Destructor_Cancels_Inactivity_Timer)
     auto* nbr = getNTable(ospfInterface).createNeighbor(neighborRouterId, nbrIp);
     nbr->setState(routing::ospf::Neighbor::State::INIT);
 
-    // Destroying the neighbor must not crash even with an active inactivity
-    // timer registered.
     getNTable(ospfInterface).deleteNeighbor(neighborRouterId, false);
 
     EXPECT_EQ(getNeighbor(neighborRouterId), nullptr);
@@ -1904,8 +1882,6 @@ TEST_F(Internal_OspfTest, Election_Existing_DR_Not_Displaced_By_Higher_Priority_
 
     runIfaceElection();
 
-    // RFC 2328 §9.4: existing DR is not displaced just because a higher
-    // priority router appears that does not itself claim DR.
     EXPECT_EQ(ospfInterface->getDrRid(), selfRid);
     EXPECT_TRUE(ospfInterface->getIsDr());
 }
@@ -1930,14 +1906,10 @@ TEST_F(Internal_OspfTest, Election_BDR_Promoted_To_DR_When_DR_Disappears)
     nbr->dr.store(0);
     nbr->bdr.store(neighborRouterId);
 
-    // Manually demote self from DR claim to allow re-election to find a new DR
-    // (simulating the original DR going down on this segment).
     setDrRid(0, ospfInterface, true);
 
     runIfaceElection();
 
-    // BDR candidate (neighbor) should now be elected DR if it is the highest
-    // priority/RID among remaining eligible candidates declaring/falling back.
     EXPECT_NE(ospfInterface->getDrRid(), 0u);
 }
 
@@ -1979,8 +1951,6 @@ TEST_F(Internal_OspfTest, Election_Change_Triggers_TwoWay_Neighbors_To_ExStart)
 
     runIfaceElection();
 
-    // The election result changed (new DR = nbr), so a TWOWAY neighbor that
-    // is now DR-eligible transitions to EXSTART.
     EXPECT_NE(nbr->getState(), routing::ospf::Neighbor::State::TWOWAY);
 }
 
@@ -1994,8 +1964,6 @@ TEST_F(Internal_OspfTest, Election_NoChange_Leaves_TwoWay_Neighbors_Unaffected)
     ASSERT_EQ(ospfInterface->getDrRid(), selfRid);
     ASSERT_TRUE(ospfInterface->getIsDr());
 
-    // A low-priority DROther neighbor reaches TWOWAY but does not change the
-    // election outcome (it does not claim DR/BDR and has lower priority).
     types::IPAddress nbrIp(types::IPv4Address{0xC0A80102});
     auto* nbr = addNeighbor(neighborRouterId, nbrIp, routing::ospf::Neighbor::State::TWOWAY);
     uint8_t selfPrio = getIfaceConfigs().get<config::OspfInterface::PRIORITY>().load();
@@ -2003,8 +1971,6 @@ TEST_F(Internal_OspfTest, Election_NoChange_Leaves_TwoWay_Neighbors_Unaffected)
     nbr->dr.store(0);
     nbr->bdr.store(0);
 
-    // Re-run election: self is still DR (unchanged), so no transition occurs
-    // for nbr beyond what addNeighbor already drove it to.
     runIfaceElection();
 
     EXPECT_EQ(ospfInterface->getDrRid(), selfRid);
@@ -2180,8 +2146,6 @@ TEST_F(Internal_OspfTest, Interface_Destruction_Removes_From_InterfaceManager)
 // Test: Timer_StopHello_Cancels_Pending_Hello
 TEST_F(Internal_OspfTest, Timer_StopHello_Cancels_Pending_Hello)
 {
-    // Hello was started during interface construction; stopping must not crash
-    // and should leave the interface able to restart cleanly.
     getTimers().stopHello();
     {
         std::lock_guard lock(getScheduler().getLock());
@@ -2773,9 +2737,6 @@ TEST_F(Internal_OspfTest, Dbd_OptionsMismatch_Handling)
 
     uint16_t mtu = ospfInterface->iface.configs.ipv4.mtu.load(std::memory_order_relaxed);
 
-    // E-bit (bit 1, value 0x02) mismatch vs this area's ExternalRouting flag
-    // (a normal area expects E=1). Sending options=0x00 (E-bit clear) should
-    // fail processOptions() and tear the neighbor down.
     uint8_t flags = 0x01 | 0x02 | 0x04;
     buildDBDV2(testPacket, neighborRouterId, ospfInterface->getAreaId(), mtu, 0x00, flags, 0xAAAA0000);
     deliverV2(testPacket, types::IPv4Address{0xC0A80102});
@@ -3161,8 +3122,6 @@ TEST_F(Internal_OspfTest, Flood_SelfOriginated_Newer_Instance_From_Peer_Triggers
     buildLSUpdateV2(testPacket, neighborRouterId, ospfInterface->getAreaId(), {key}, {incoming}, {body});
     deliverV2(testPacket, types::IPv4Address{0xC0A80102});
 
-    // The newer (peer-supplied) instance is stored; fight-back will re-originate
-    // an even-newer instance asynchronously via the originator/process queue.
     auto* record = lsdb.find(key);
     ASSERT_NE(record, nullptr);
     EXPECT_GE(record->header.sequence, routing::OSPF_INITIAL_SEQUENCE + 1);
@@ -3368,8 +3327,6 @@ TEST_F(Internal_OspfTest, RxV2_Rejects_Packet_For_Wrong_Area)
 // Test: TxV2_SendHello_Multicast_To_AllSpfRouters
 TEST_F(Internal_OspfTest, TxV2_SendHello_Multicast_To_AllSpfRouters)
 {
-    // Single router on a broadcast network elects itself DR, so Hello is
-    // sent to AllSPFRouters (224.0.0.5).
     runIfaceElection();
     ASSERT_TRUE(ospfInterface->getIsDr());
 
@@ -3811,8 +3768,6 @@ TEST_F(Internal_OspfTest, OriginateV2_AsbrSummary_Type4_Originated_When_Asbr_Rea
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey key(OSPFV2_LSA_SUM_ASBR, neighborRouterId2, selfRid);
 
-    // The install runs from a postAfter reorigination timer, so poll via
-    // waitForLsa instead of a single wait() + find (see the helper's comment).
     auto* record = waitForLsa(key);
     ASSERT_NE(record, nullptr);
     auto* body = std::get_if<routing::ospf::SummaryRouterLsa>(&record->body);
@@ -3941,8 +3896,6 @@ TEST_F(Internal_OspfTest, OriginateV2_StubArea_AddStubDefaultRoute_Originates_Ty
     getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1)
         ->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
-    // Create a second interface in area 1 so the process becomes an ABR
-    // (insureArea(1) alongside existing area 0).
     auto& iface1 = createIface(
         *mockInterface, routing::ospf::OspfInterfaceId(0xC0A80201, 1));
     (void)iface1;
@@ -3952,9 +3905,6 @@ TEST_F(Internal_OspfTest, OriginateV2_StubArea_AddStubDefaultRoute_Originates_Ty
 
     ASSERT_TRUE(ospfInstance->isABR());
 
-    // The area's initial fullRefresh() ran before isABR() became true (insureArea
-    // sets ABR status after construction completes), so addStubDefaultRoute(true)
-    // was a no-op at that point. Re-run fullRefresh now that isABR() is true.
     fullRefreshV2(&stubArea);
     wait();
 
@@ -3988,8 +3938,6 @@ TEST_F(Internal_OspfTest, OriginateV2_NssaArea_NssaDefaultOriginate_Type7_Defaul
 
     ASSERT_TRUE(ospfInstance->isABR());
 
-    // As with the stub case, re-run fullRefresh now that isABR() is true so
-    // nssaDefaultOriginate actually originates the Type-7 default.
     fullRefreshV2(&nssaArea);
     wait();
 
@@ -4031,8 +3979,6 @@ TEST_F(Internal_OspfTest, OriginateV2_FullRefresh_Increments_Sequence_On_Reorigi
     ASSERT_NE(before, nullptr);
     uint32_t seqBefore = before->header.sequence;
 
-    // Add a P2P neighbor on a new interface to change the router LSA contents,
-    // then re-refresh.
     getIfaceConfigs().get<config::OspfInterface::COST>().set(static_cast<uint16_t>(ospfInterface->getCost() + 50));
     calculateCost();
 
@@ -4090,8 +4036,6 @@ TEST_F(Internal_OspfTest, OriginateV2_UpdateInterface_Triggers_RouterLsa_Reorigi
 // Test: Throttle_FirstOrigination_FiresImmediately_With_Default_ZeroDelay
 TEST_F(Internal_OspfTest, Throttle_FirstOrigination_FiresImmediately_With_Default_ZeroDelay)
 {
-    // LSA_THROTTLE_DELAY defaults to 0ms, so the very first reorigination
-    // for a key should be applied as soon as the scheduler drains.
     routing::ospf::LsaKey key(OSPFV2_LSA_EXTERNAL, 0x0C000000, ospfInstance->getRouterId());
     routing::ospf::ExternalLsaV2 ext{};
     ext.networkMask = 0xFF000000;
@@ -4125,8 +4069,6 @@ TEST_F(Internal_OspfTest, Throttle_RepeatedOriginateLsa_Increments_Sequence_Each
     ASSERT_NE(first, nullptr);
     uint32_t seq1 = first->header.sequence;
 
-    // Re-originate with a changed metric; throttle delay is 0 by default so
-    // this should be applied immediately once the scheduler drains again.
     ext.metric = 20;
     getOriginatorCtx().originateLsa<routing::ospf::PolicyV2>(key, routing::ospf::LsaBody{ext}, false);
     wait();
@@ -4143,8 +4085,6 @@ TEST_F(Internal_OspfTest, Throttle_RepeatedOriginateLsa_Increments_Sequence_Each
 // Test: Throttle_NonZeroHold_Does_Not_Block_Initial_Origination
 TEST_F(Internal_OspfTest, Throttle_NonZeroHold_Does_Not_Block_Initial_Origination)
 {
-    // Configure a large hold/backoff window; this only affects *repeated*
-    // re-originations of the same key, not the first one.
     getConfigs().get<config::Ospf::LSA_THROTTLE_HOLD>().set(5000);
     getConfigs().get<config::Ospf::LSA_THROTTLE_MAX>().set(5000);
 
@@ -4169,9 +4109,6 @@ TEST_F(Internal_OspfTest, Throttle_NonZeroHold_Does_Not_Block_Initial_Originatio
 // Test: Throttle_SecondReorigination_Within_Hold_Window_Does_Not_Apply_Synchronously
 TEST_F(Internal_OspfTest, Throttle_SecondReorigination_Within_Hold_Window_Does_Not_Apply_Synchronously)
 {
-    // With a large hold window, a *second* re-origination request issued
-    // immediately after the first applies should not be reflected until the
-    // hold timer fires - which requires real time to pass beyond waitIdle().
     getConfigs().get<config::Ospf::LSA_THROTTLE_HOLD>().set(600000);
     getConfigs().get<config::Ospf::LSA_THROTTLE_MAX>().set(600000);
 
@@ -4188,16 +4125,12 @@ TEST_F(Internal_OspfTest, Throttle_SecondReorigination_Within_Hold_Window_Does_N
     ASSERT_NE(first, nullptr);
     uint32_t seq1 = first->header.sequence;
 
-    // Immediately re-originate with a different metric; the hold timer from
-    // the first origination is now active and far in the future.
     ext.metric = 2;
     getOriginatorCtx().originateLsa<routing::ospf::PolicyV2>(key, routing::ospf::LsaBody{ext}, false);
     wait();
 
     auto* second = waitForLsa(key);
     ASSERT_NE(second, nullptr);
-    // Sequence should not have advanced yet - the pending throttle timer is
-    // scheduled far in the future and waitIdle() does not advance real time.
     EXPECT_EQ(second->header.sequence, seq1);
 
     // Restore defaults for other tests.
@@ -4219,8 +4152,6 @@ TEST_F(Internal_OspfTest, Throttle_Expire_While_Pending_Still_Removes_From_Lsdb_
 
     ASSERT_NE(waitForLsa(key), nullptr);
 
-    // Now request expiration; with default (0ms) throttle delay this should
-    // apply immediately and set the LSA to MaxAge.
     getOriginatorCtx().originateLsa<routing::ospf::PolicyV2>(key, routing::ospf::LsaBody{ext}, true);
     wait();
 
@@ -4273,8 +4204,6 @@ TEST_F(Internal_OspfTest, GroupPacing_Expired_Lsa_Not_Reintroduced_By_Subsequent
     ASSERT_NE(expired, nullptr);
     EXPECT_EQ(expired->header.age, routing::OSPF_MAX_AGE);
 
-    // A subsequent full refresh should not resurrect the expired external -
-    // it has been erased from originationState and unscheduled from pacing.
     fullRefreshV2();
     wait();
 
@@ -4324,8 +4253,6 @@ TEST_F(Internal_OspfTest, AbrSummary_ReoriginateSummaries_From_Area0_Installs_In
     change.cost = 42;
     changes.push_back(change);
 
-    // Source area is the backbone (area 0); the summary should be
-    // re-originated into area 1.
     reoriginateSummaries<routing::ospf::PolicyV2>(getOriginatorCtx(), changes);
     wait();
 
@@ -4361,8 +4288,6 @@ TEST_F(Internal_OspfTest, AbrSummary_ReoriginateSummary_Single_From_NonZero_Area
     change.prefix = types::IPPrefix(uint32_t{0x0B0B0000}, 16);
     change.cost = 17;
 
-    // Source area is non-zero (area 1); per RFC 2328 this propagates into the
-    // backbone (area 0).
     reoriginateSummary<routing::ospf::PolicyV2>(getOriginatorCtx(&area1), change);
     wait();
 
@@ -4396,8 +4321,6 @@ TEST_F(Internal_OspfTest, AbrSummary_ReoriginateSummaries_From_NonZero_Area_Targ
     change.cost = 99;
     changes.push_back(change);
 
-    // reoriginateSummaries (plural) from a non-zero source area must target
-    // area 0 (the backbone), not area 1 itself.
     reoriginateSummaries<routing::ospf::PolicyV2>(getOriginatorCtx(&area1), changes);
     wait();
 
@@ -5045,8 +4968,6 @@ TEST_F(Internal_OspfTest, Spf_RunIspfRepair_Falls_Back_To_Full_On_Non_Repairable
         EXPECT_EQ(it1->second.dist, 5u);
     }
 
-    // Remove the link to neighborRouterId entirely - a non-repairable
-    // delta (removal) that should force a full recompute.
     routing::ospf::RouterLsaV2 selfLsa2;
     selfLsa2.flags = 0;
     selfLsa2.links.push_back({.linkId = neighborRouterId2, .linkData = selfRid, .type = 1, .metric = 5});
@@ -5090,8 +5011,6 @@ TEST_F(Internal_OspfTest, Spf_RelaxEdgeFull_Updates_Distance_When_Shorter_Path_F
         baseSelfSeq = existingSelf ? existingSelf->header.sequence : routing::OSPF_INITIAL_SEQUENCE - 1;
     }
 
-    // self -> neighborRouterId (cost 100) -> farRid (cost 1)  => dist 101
-    // self -> neighborRouterId2 (cost 1) -> farRid (cost 1)   => dist 2 (shorter)
     routing::ospf::RouterLsaV2 selfLsa;
     selfLsa.flags = 0;
     selfLsa.links.push_back({.linkId = neighborRouterId, .linkData = selfRid, .type = 1, .metric = 100});
@@ -5169,8 +5088,6 @@ TEST_F(Internal_OspfTest, Spf_RelaxEdgeRepair_Restricted_To_Confirmed_Vertices)
         baseSelfSeq = existingSelf ? existingSelf->header.sequence : routing::OSPF_INITIAL_SEQUENCE - 1;
     }
 
-    // Two unreachable-then-reachable hops: self -> neighborRouterId (cost
-    // 10) -> neighborRouterId2 (cost 10).
     routing::ospf::RouterLsaV2 selfLsa1;
     selfLsa1.flags = 0;
     selfLsa1.links.push_back({.linkId = neighborRouterId, .linkData = selfRid, .type = 1, .metric = 10});
@@ -5217,8 +5134,6 @@ TEST_F(Internal_OspfTest, Spf_RelaxEdgeRepair_Restricted_To_Confirmed_Vertices)
         EXPECT_EQ(it1->second.dist, 20u);
     }
 
-    // Decrease the cost of the first hop only; repair pass should relax
-    // edges from confirmed vertices and propagate the improvement.
     routing::ospf::RouterLsaV2 selfLsa2;
     selfLsa2.flags = 0;
     selfLsa2.links.push_back({.linkId = neighborRouterId, .linkData = selfRid, .type = 1, .metric = 1});
@@ -5316,23 +5231,16 @@ TEST_F(Internal_OspfTest, Spf_FinalizeParents_Propagates_FirstHop_Interface_Ids)
     auto itFar = result.nodes.find(farVertex);
     ASSERT_NE(itFar, result.nodes.end());
     ASSERT_FALSE(itFar->second.parents.empty());
-    // The multi-hop vertex should inherit the same first-hop interface as
-    // the directly-connected neighbor (single egress interface on self).
     EXPECT_EQ(itFar->second.parents[0].firstHopIfid, nbrFirstHop);
 }
 
 // Test: Spf_Network_Vertex_Expansion_Includes_All_Attached_Routers
 TEST_F(Internal_OspfTest, Spf_Network_Vertex_Expansion_Includes_All_Attached_Routers)
 {
-    // Default broadcast network: self becomes DR with no other neighbors,
-    // so the Network-LSA (if originated) attaches only self.
     types::IPAddress nbrIp(types::IPv4Address{neighborRouterId});
     auto* nbr = addNeighbor(neighborRouterId, nbrIp, routing::ospf::Neighbor::State::FULL);
     ASSERT_EQ(nbr->getState(), routing::ospf::Neighbor::State::FULL);
 
-    // addNeighbor() drives the neighbor FSM directly and never goes through
-    // RxV2, which is normally what triggers DR election on Hello receipt --
-    // run it explicitly so self becomes DR on this segment.
     runIfaceElection();
     ASSERT_TRUE(ospfInterface->getIsDr());
 
@@ -5360,8 +5268,6 @@ TEST_F(Internal_OspfTest, Spf_Unreachable_Router_Excluded_From_Result)
     fullRefreshV2();
     wait();
 
-    // Inject a Router-LSA for an isolated router with no link back to self
-    // and no link from self to it - it should never appear as confirmed.
     routing::ospf::RouterLsaV2 isolatedLsa;
     isolatedLsa.flags = 0;
     isolatedLsa.links.push_back({.linkId = 0x09090900, .linkData = 0xFFFFFF00, .type = 3 /*stub*/, .metric = 1});
@@ -5407,8 +5313,6 @@ TEST_F(Internal_OspfTest, Spf_SelfOriginated_Stub_Links_Produce_Local_Prefixes)
         auto* body = std::get_if<routing::ospf::RouterLsaV2>(&record->body);
         ASSERT_NE(body, nullptr);
 
-        // Default (no FULL neighbors on the broadcast interface) -> self
-        // originates a stub link for the directly-connected subnet.
         hasStubLink = std::any_of(body->links.begin(), body->links.end(),
             [](const routing::ospf::RouterLinkV2& l) { return l.type == 3; });
     }
@@ -5638,8 +5542,6 @@ TEST_F(Internal_OspfTest, RouteDerive_InterArea_Type3_Rejected_If_Cost_LSInfinit
 {
     uint32_t abrRid = neighborRouterId;
 
-    // Without any neighbor/topology setup, the ABR is unreachable in the
-    // (empty) SPF result, so deriveInterAreaNetwork must return nullopt.
     fullRefreshV2();
     wait();
 
@@ -5664,8 +5566,6 @@ TEST_F(Internal_OspfTest, RouteDerive_InterArea_Type3_Rejected_If_Cost_LSInfinit
 
     routing::ospf::LsaBody summaryLsaBody{summaryLsa};
 
-    // table.lookup(abrRid) is empty (no Type-4/SPF data for this ABR), so
-    // resolveToAbrs returns nullopt and the path must be nullopt.
     auto [prefix, path] = getInterRouteManager().deriveInterAreaNetwork<routing::ospf::PolicyV2>(
         getArea(0), summaryKey, summaryHdr, summaryLsaBody);
 
@@ -5804,8 +5704,6 @@ TEST_F(Internal_OspfTest, RouteDerive_External_Type5_E1_Adds_Internal_Plus_Exter
     const auto* asbrReach = getTable().lookup(asbrRid);
     ASSERT_NE(asbrReach, nullptr);
 
-    // Type-5 E1 external LSA: forwarding address 0 -> anchored via the
-    // ASBR's topology-table reachability.
     uint32_t extNet = 0x0D0D0D00;
     routing::ospf::ExternalLsaV2 extLsa;
     extLsa.networkMask = 0xFFFFFF00;
@@ -6259,8 +6157,6 @@ TEST_F(Internal_OspfTest, RouteDerive_DeriveExternalRoutes_Recomputes_All_Type5_
     getTable().consumeSpfResult(area.areaId, result);
     ASSERT_NE(getTable().lookup(asbrRid), nullptr);
 
-    // Populate the process-wide external LSA database directly with two
-    // Type-5 LSAs from the same ASBR.
     uint32_t extNet1 = 0x1A1A1A00;
     uint32_t extNet2 = 0x1B1B1B00;
 
@@ -6360,16 +6256,11 @@ TEST_F(Internal_OspfTest, Topology_AsbrReachability_Prefers_IntraArea_Over_Inter
     routing::ospf::SpfEngine engine(getSpfManager());
     routing::ospf::SpfResult result = engine.run<routing::ospf::PolicyV2>(topo);
 
-    // consumeSpfResult populates the intra-area candidate for asbrRid at
-    // cost 5 (the SPF distance).
     getTable().consumeSpfResult(area.areaId, result);
     const auto* reachBefore = getTable().lookup(asbrRid);
     ASSERT_NE(reachBefore, nullptr);
     EXPECT_EQ(reachBefore->cost, 5u);
 
-    // Now feed in a Type-4 inter-area candidate via abrRid claiming a much
-    // higher cost to reach the same ASBR. Per RFC 2328 §16.1, intra-area
-    // candidates always win over inter-area ones.
     std::vector<routing::ospf::OspfRouter> interCandidates;
     interCandidates.push_back(routing::ospf::OspfRouter{asbrRid, 100, {routing::ospf::OspfNextHop{0, types::IPAddress(types::IPv4Address{abrRid})}}});
     getTable().updateAreaAsbrs(area.areaId, interCandidates);
@@ -6434,8 +6325,6 @@ TEST_F(Internal_OspfTest, Topology_AsbrReachability_Updated_On_Type4_Lsa)
     ASSERT_EQ(getTable().lookup(asbrRid), nullptr);
     EXPECT_EQ(getTable().lookupDistance(asbrRid), UINT32_MAX);
 
-    // Inject the Type-4 LSA describing the ASBR; deriveInterAreaRouter calls
-    // table.updateAreaAsbr internally.
     routing::ospf::SummaryRouterLsa asbrLsa;
     asbrLsa.metric = 9;
     routing::ospf::LsaKey asbrKey(OSPFV2_LSA_SUM_ASBR, asbrRid, abrRid);
@@ -6513,8 +6402,6 @@ TEST_F(Internal_OspfTest, Topology_AsbrReachability_Removed_When_Type4_Withdrawn
     getInterRouteManager().deriveInterAreaRouter<routing::ospf::PolicyV2>(area, asbrKey, asbrHdr, asbrLsaBody);
     ASSERT_NE(getTable().lookup(asbrRid), nullptr);
 
-    // Withdraw it: re-derive with age == MAX_AGE, which deriveInterAreaRouter
-    // maps to remove=true.
     routing::ospf::LsaHeader asbrHdrWithdrawn;
     asbrHdrWithdrawn.sequence = routing::OSPF_INITIAL_SEQUENCE + 1;
     asbrHdrWithdrawn.age = routing::OSPF_MAX_AGE;
@@ -6795,8 +6682,6 @@ TEST_F(Internal_OspfTest, AreaType_Nssa_Abr_Translates_Type7_To_Type5)
 
     ASSERT_TRUE(ospfInstance->isABR());
 
-    // Inject a Type-7 NSSA-external LSA into area 1 with no forwarding address
-    // (so translation does not require an RCU RIB lookup).
     routing::ospf::ExternalLsaV2 ext{};
     ext.networkMask = 0xFFFFFF00;
     ext.metric = 20;
@@ -6818,8 +6703,6 @@ TEST_F(Internal_OspfTest, AreaType_Nssa_Abr_Translates_Type7_To_Type5)
     translateNssaToExternal<routing::ospf::PolicyV2>(getOriginatorCtx(&getArea(0)), type7Key, body7, false);
     wait();
 
-    // A Type-5 LSA with the same prefix, advertised by this router, should now
-    // exist in the backbone area's LSDB.
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey type5Key(OSPFV2_LSA_EXTERNAL, 0x0B000000, selfRid);
 
@@ -6880,8 +6763,6 @@ TEST_F(Internal_OspfTest, AreaType_Nssa_Originates_Default_When_Configured)
 // Test: AreaType_TotallyNssa_Suppresses_Type3_Except_Default
 TEST_F(Internal_OspfTest, AreaType_TotallyNssa_Suppresses_Type3_Except_Default)
 {
-    // Pre-configure area 1 as a totally-NSSA area: NSSA plus NO_SUMMARY, with
-    // default-originate enabled before construction.
     auto* area1Cfg = getConfigs().get<config::Ospf::AREA_CONFIGS>().emplaceBack(1);
     ASSERT_NE(area1Cfg, nullptr);
     area1Cfg->get<config::OspfArea::AREA_TYPE>().set(config::OspfAreaType::NSSA);
@@ -6897,8 +6778,6 @@ TEST_F(Internal_OspfTest, AreaType_TotallyNssa_Suppresses_Type3_Except_Default)
     ASSERT_TRUE(ospfInstance->isABR());
     ASSERT_EQ(tNssaArea.getType(), config::OspfAreaType::NSSA);
 
-    // A non-default Type-3 summary LSA injected from the backbone must be rejected
-    // (STUB and NSSA both reject Type-3 summaries when NO_SUMMARY is set).
     routing::ospf::SummaryNetworkLsa sum{};
     sum.networkMask = 0xFFFFFF00;
     sum.metric = 10;
@@ -6915,8 +6794,6 @@ TEST_F(Internal_OspfTest, AreaType_TotallyNssa_Suppresses_Type3_Except_Default)
     EXPECT_FALSE(result.has_value());
     EXPECT_EQ(getLsdb(&tNssaArea).find(nonDefaultKey), nullptr);
 
-    // The self-originated NSSA default route (Type-7, linkStateId=0) must still
-    // be present.
     fullRefreshV2(&tNssaArea);
     wait();
 
@@ -6955,8 +6832,6 @@ TEST_F(Internal_OspfTest, AreaType_Backbone_Area0_Required_For_InterArea_Routes)
     ASSERT_TRUE(ospfInstance->isABR());
     ASSERT_EQ(area1.getType(), config::OspfAreaType::NORMAL);
 
-    // A Type-3 inter-area summary received in a NORMAL non-backbone area is
-    // accepted by preProcess (no rejection rule for NORMAL areas).
     routing::ospf::SummaryNetworkLsa sum{};
     sum.networkMask = 0xFFFFFF00;
     sum.metric = 10;
@@ -7072,8 +6947,6 @@ TEST_F(Internal_OspfTest, AreaRange_ComputedMetric_Is_Min_Of_Contributors)
     area1.enqueueSyncRanges();
     wait();
 
-    // The summary metric should be the MINIMUM of the contributors' costs (5),
-    // not the maximum.
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey summaryKey(OSPFV2_LSA_SUM_NET, rangePfx.v4(), selfRid);
     auto* record = waitForLsa(summaryKey, &area1);
@@ -7280,8 +7153,6 @@ TEST_F(Internal_OspfTest, AreaRange_AbrChange_Forces_Full_Range_Reevaluation)
     syncRangeSuppression(getRanges());
     EXPECT_TRUE(getRanges().contains(rangePfx));
 
-    // Now bring up a second area, making this process an ABR, and force a
-    // full range re-evaluation via abrChange=true.
     auto& iface1 = createIface(
         *mockInterface, routing::ospf::OspfInterfaceId(0xC0A80201, 1));
     (void)getArea(1);
@@ -7381,8 +7252,6 @@ TEST_F(Internal_OspfTest, AreaRange_DiscardRoute_Removed_When_Range_Withdrawn)
     }
     ASSERT_NE(preRoute, nullptr);
 
-    // Withdraw the covered route and re-sync; the range becomes inactive and
-    // the discard route should be removed.
     std::vector<std::pair<types::IPPrefix, routing::ospf::OspfPath>> emptyList;
     getRib().replaceArea(area1, emptyList);
     wait();
@@ -7405,8 +7274,6 @@ TEST_F(Internal_OspfTest, VirtualLink_Modeled_As_Interface_With_IsVirtual_True)
     // A regular routing::ospf::OspfInterface never reports itself as a virtual link.
     EXPECT_FALSE(ospfInterface->isVirtualLink());
 
-    // area 1 is the transit area; the virtual link's own routing::ospf::OspfInterfaceId always
-    // uses area 0 (backbone), per RFC 2328 SS15.
     getArea(1);
     routing::ospf::VirtualLink& link = createVirtualLink(1, neighborRouterId);
 
@@ -7415,8 +7282,6 @@ TEST_F(Internal_OspfTest, VirtualLink_Modeled_As_Interface_With_IsVirtual_True)
     EXPECT_EQ(link.transitAreaId, 1u);
     EXPECT_EQ(link.remoteRouterId, neighborRouterId);
 
-    // Virtual links are always P2P, never passive, never DR/BDR-eligible, and
-    // never negotiate MTU or demand circuits (RFC 2328 SS15).
     EXPECT_EQ(link.getNetworkType(), config::OspfNetworkType::POINT_TO_POINT);
     EXPECT_FALSE(link.getPassive());
     EXPECT_EQ(link.getPriority(), 0u);
@@ -7486,8 +7351,6 @@ TEST_F(Internal_OspfTest, VirtualLink_Adjacency_Requires_Full_State_With_Remote_
     for (const auto& l : bodyBeforeFull->links)
         EXPECT_FALSE(l.type == OSPFV2_LINK_VIRTUAL && l.linkId == neighborRouterId);
 
-    // Advance the same neighbor to FULL and re-refresh: the Type-4 link must
-    // now appear.
     nbr->setState(routing::ospf::Neighbor::State::LOADING);
     nbr->setState(routing::ospf::Neighbor::State::FULL);
     ASSERT_EQ(nbr->getState(), routing::ospf::Neighbor::State::FULL);
@@ -7732,8 +7595,6 @@ TEST_F(Internal_OspfTest, DemandCircuit_Negotiation_One_Side_NonCapable_Sets_Dis
     auto* nbr = addNeighbor(neighborRouterId, nbrIp, routing::ospf::Neighbor::State::TWOWAY);
     ASSERT_NE(nbr, nullptr);
 
-    // Remote options WITHOUT the DC bit set, but with a matching E-bit so
-    // processOptions doesn't reject on the unrelated external-routing check.
     uint32_t remoteOptions = 0;
     routing::ospf::AreaFlagManager::setExternalRouting(remoteOptions, true);
 
@@ -7760,8 +7621,6 @@ TEST_F(Internal_OspfTest, DemandCircuit_Enabled_Suppresses_Periodic_Hello_After_
     ASSERT_TRUE(processOptions(remoteOptions, *nbr));
     ASSERT_TRUE(isIfaceDCEnabled());
 
-    // Drive the neighbor to FULL: routing::ospf::Neighbor::setState's FULL case calls
-    // iface.getTimers().stopHello() when demandCircuit == ENABLED.
     nbr->setState(routing::ospf::Neighbor::State::EXSTART);
     nbr->setState(routing::ospf::Neighbor::State::EXCHANGE);
     nbr->setState(routing::ospf::Neighbor::State::LOADING);
@@ -7793,13 +7652,9 @@ TEST_F(Internal_OspfTest, DemandCircuit_RunDCIntegrityScan_Flags_Inconsistent_Ls
 {
     auto& area = getArea(0);
 
-    // Initially, before any LSAs are originated/injected, the LSDB is empty
-    // and the scan should report compatible (vacuously true).
     runDCIntegrityScan();
     EXPECT_TRUE(area.isDcCompatible());
 
-    // Inject a router LSA from a neighbor with options that do NOT carry the
-    // demand-circuit bit.
     routing::ospf::RouterLsaV2 nbrLsa;
     nbrLsa.flags = 0;
     nbrLsa.links.push_back({.linkId = 0x0A0A0A0A, .linkData = 0xFFFFFFFF, .type = OSPFV2_LINK_STUB, .metric = 1});
@@ -7844,16 +7699,12 @@ TEST_F(Internal_OspfTest, Lls_DataBlock_Appended_When_Enabled)
             hello.setBuffer(hdr.buffer + packet::Ospfv2Header::fixedSize);
             lBitSet = (hello.getOptions() & 0x10) != 0;
 
-            // LLS Data Block starts right after the OSPF payload (RFC 5613 Sec 2:
-            // not counted in the OSPF header's own packet-length field).
             uint8_t* lls = hdr.buffer + hdr.getPacketLen();
             llsChecksum = utils::read<uint16_t>(lls);
             llsLenWords = utils::read<uint16_t>(lls + 2);
             tlvType = utils::read<uint16_t>(lls + 4);
             tlvSize = utils::read<uint16_t>(lls + 6);
 
-            // Recompute over the block with the checksum field zeroed, matching
-            // how addLinkLocalChecksum() computed it before writing the result.
             routing::ospf::ChecksumFletcher check;
             check.addU16(0);
             check.addBytes(lls + 2, static_cast<size_t>(llsLenWords) * 4 - 2);
@@ -8204,8 +8055,6 @@ TEST_F(Internal_OspfTest, Resync_MulticastHello_NeverSetsResyncBit)
     runIfaceElection();
     ASSERT_TRUE(ospfInterface->getIsDr());
 
-    // A resync request queued for a unicast neighbor must never leak its bit
-    // onto the interface's separate multicast Hello.
     types::IPAddress nbrIp(types::IPv4Address{0xC0A80102});
     auto* nbr = addNeighbor(neighborRouterId, nbrIp, routing::ospf::Neighbor::State::FULL, nullptr, true);
     ASSERT_NE(nbr, nullptr);
@@ -8246,8 +8095,6 @@ TEST_F(Internal_OspfTest, Resync_ReceivedResyncBit_ReflooedsFullLsdbToNeighbor_W
                                        getIfaceHelloInterval(), getIfaceDeadInterval(),
                                        mask, 1, 0, 0, {selfRid}, 0x12 /* E-bit | L-bit */);
 
-    // Manually append a minimal LLS Data Block (RFC 5613/4813) with the resync
-    // extended option set, since buildHelloV2() has no native LLS support.
     uint8_t* lls = testPacket + packetLen;
     utils::write<uint16_t>(lls + 2, 3); // length in 32-bit words: checksum+length+EO-TLV
     utils::write<uint16_t>(lls + 4, 0x0001); // Extended Options and Flags TLV type
@@ -8276,8 +8123,6 @@ TEST_F(Internal_OspfTest, Resync_ReceivedResyncBit_IgnoredWhenNeighborNotFull)
     ASSERT_NE(nbr, nullptr);
     ASSERT_FALSE(nbr->getRtr().lsus().getActive());
 
-    // Per RFC 4811, a neighbor below Full has no synchronized database to
-    // resync from — the request must be silently ignored.
     getDispatcherV2().onResyncRequested(*nbr);
     wait();
 
@@ -8423,8 +8268,6 @@ TEST_F(Internal_OspfTest, GracefulRestart_ReceivedRestartBitWithoutGraceLsa_Does
                                        getIfaceHelloInterval(), getIfaceDeadInterval(),
                                        mask, 1, 0, 0, {selfRid}, 0x12 /* E-bit | L-bit */);
 
-    // Manually append a minimal LLS Data Block (RFC 5613/4813) with only the
-    // restart extended option set -- no Grace-LSA is ever sent.
     uint8_t* lls = testPacket + packetLen;
     utils::write<uint16_t>(lls + 2, 3);
     utils::write<uint16_t>(lls + 4, 0x0001);
@@ -8691,8 +8534,6 @@ TEST_F(Internal_OspfTest, AuthV2_ReplayDetection_Old_Sequence_Rejected)
         deliverV2(testPacket, types::IPv4Address{0xC0A80102}, true, nullptr, 16);
     };
 
-    // First packet with seq=5 establishes lastAuthSeq -> accepted, INIT advances
-    // to (at least) TWOWAY.
     sendWithSeq(5);
     EXPECT_GE(nbr->getState(), routing::ospf::Neighbor::State::TWOWAY);
     EXPECT_EQ(nbr->lastAuthSeq.load(), 5u);
@@ -8800,8 +8641,6 @@ TEST_F(Internal_OspfTest, OriginateV3_RouterLsa_No_Addresses_Topology_Only)
     auto* body = std::get_if<routing::ospf::RouterLsaV3>(&record->body);
     ASSERT_NE(body, nullptr);
 
-    // Router-LSA links describe topology only (interface IDs / neighbor IDs),
-    // never IPv6 prefixes — addressing is carried by Intra-Area-Prefix-LSAs.
     ASSERT_FALSE(body->links.empty());
     for (const auto& link : body->links)
     {
@@ -8843,8 +8682,6 @@ TEST_F(Internal_OspfTest, OriginateV3_IntraAreaPrefixLsa_Separate_From_RouterLsa
     routing::ospf::LsaKey routerKey(OSPFV3_LSA_ROUTER, 0, rid);
     ASSERT_NE(waitForLsa(routerKey, &area, ospfv3Instance), nullptr);
 
-    // Intra-Area-Prefix-LSA (addressing, referencing the Router-LSA) also exists,
-    // as a distinct LSDB entry.
     routing::ospf::LsaKey prefixKey(OSPFV3_LSA_INTRA_AREA_PREFIX, 0, rid);
     auto* prefixRecord = waitForLsa(prefixKey, &area, ospfv3Instance);
     ASSERT_NE(prefixRecord, nullptr);
@@ -8901,8 +8738,6 @@ TEST_F(Internal_OspfTest, OriginateV3_InterAreaRouter_Type4_Equivalent)
 {
     auto& area = getArea(0, ospfv3Instance);
 
-    // Create a second area so the process becomes an ABR; addAsbrLsa() is
-    // exercised indirectly via addExternal() (the only public entry point).
     createIface(
         *mockInterface, routing::ospf::OspfInterfaceId(ipIntv4.addr, 1), ospfv3Instance);
     auto& area1 = getArea(1, ospfv3Instance);
@@ -9359,8 +9194,6 @@ TEST_F(Internal_OspfTest, RxV3_Rejects_Packet_For_Wrong_Area)
 // Test: TxV3_SendHello_Multicast_To_AllSpfRouters
 TEST_F(Internal_OspfTest, TxV3_SendHello_Multicast_To_AllSpfRouters)
 {
-    // Single router on a broadcast network elects itself DR, so Hello is
-    // sent to AllSPFRouters (ff02::5).
     runIfaceElection(ospfv3Interface);
     ASSERT_TRUE(ospfv3Interface->getIsDr());
 
@@ -9731,10 +9564,6 @@ TEST_F(Internal_OspfTest, AfIpv4_AndIpv6Instance_CoexistOnSameRouterId_Independe
     fullRefreshV3(&v4Area);
     wait(&afProcess);
 
-    // Both processes derive their Router ID from the same underlying VRF, so
-    // v6Rid == v4Rid here — the two LSAs share an routing::ospf::LsaKey. That's expected and
-    // fine: they live in two distinct routing::ospf::Area/routing::ospf::LsdbTable instances (one per
-    // process), which is what actually needs verifying below.
     uint32_t rid = ospfv3Instance->getRouterId();
     ASSERT_EQ(rid, afProcess.getRouterId());
 
@@ -9747,8 +9576,6 @@ TEST_F(Internal_OspfTest, AfIpv4_AndIpv6Instance_CoexistOnSameRouterId_Independe
     ASSERT_NE(&v6Area, &v4Area);
     ASSERT_NE(v6Record, v4Record);
 
-    // Each process's LSDB carries only its own address family's LSA body type —
-    // no cross-contamination between the coexisting IPv6 and IPv4-AF instances.
     EXPECT_NE(std::get_if<routing::ospf::IntraAreaPrefixLsa>(&v6Record->body), nullptr);
     EXPECT_EQ(std::get_if<routing::ospf::IntraAreaPrefixLsaV4>(&v6Record->body), nullptr);
     EXPECT_NE(std::get_if<routing::ospf::IntraAreaPrefixLsaV4>(&v4Record->body), nullptr);
@@ -9773,8 +9600,6 @@ TEST_F(Internal_OspfTest, Ospfv3_IntraAreaPrefixLsa_RetransmittedViaBuildLSABody
     auto* nbr = addNeighbor(neighborRouterId, types::IPAddress(nbrIp6), routing::ospf::Neighbor::State::FULL, ospfv3Interface);
     ASSERT_EQ(nbr->getState(), routing::ospf::Neighbor::State::FULL);
 
-    // Before the fix, buildLSABody's switch had no case for this LSA type and fell
-    // through to `default: return false`, so the LSU below would never be sent.
     bool sawLSUpdateWithPrefixLsa = false;
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .WillRepeatedly(testing::Invoke([&](processing::PacketBuilder& pkt) {
@@ -9808,8 +9633,6 @@ TEST_F(Internal_OspfTest, Ipv6_OspfInterface_Created_With_LinkLocal_And_Global_A
     auto globalPrefix = ospfv3Interface->iface.configs.ipv6.getGlobalUnicastPrefix();
     EXPECT_EQ(globalPrefix.addr, ipIntv6.addr);
 
-    // The routing::ospf::OspfInterface's own interfaceAddress tracks the link-local prefix
-    // for OSPFv3 (used as the packet source address).
     EXPECT_EQ(ospfv3Interface->interfaceAddress.addr, local.addr);
 }
 
@@ -9852,8 +9675,6 @@ TEST_F(Internal_OspfTest, Ipv6_IntraAreaPrefix_Route_Installed_To_Ipv6_Rib)
     auto localPrefix = ospfv3Interface->iface.configs.ipv6.getLocalPrefix();
     (void)localPrefix;
 
-    // The connected global prefix (ipIntv6/64) should be reachable as an
-    // intra-area OSPFv3 route once SPF has run over our own router LSA.
     types::IPPrefix connectedPrefix(ipIntv6.addr, 64, true);
     const auto* route = getRib(ospfv3Instance).lookup(connectedPrefix);
     for (int i = 0; i < 50 && !route; ++i)
@@ -10063,8 +9884,6 @@ TEST_F(Internal_OspfTest, Area_Destructor_Cancels_Ignore_Reset_Aging_Timers_And_
 
     auto& area1 = getArea(1);
 
-    // Schedule a deferred reset (posts to scheduler) and a flood enqueue,
-    // then tear the interface (and area) down before they would otherwise fire.
     area1.enqueueReset();
     removeIface(
         routing::ospf::OspfInterfaceId(0xC0A80201, 1));
@@ -10278,8 +10097,6 @@ TEST_F(Internal_OspfTest, Stress_Frequent_Interface_Flapping_No_Global_Corruptio
         wait();
     }
 
-    // area0's LSDB remains accessible and consistent after repeated flapping
-    // of an unrelated (area-1) interface.
     EXPECT_NO_THROW(getLsdb().size());
     SUCCEED();
 }
@@ -10331,8 +10148,6 @@ TEST_F(Internal_OspfTest, Regression_Bug3_Abr_Summary_Targets_Backbone_Not_Area1
     change.cost = 10;
     changes.push_back(change);
 
-    // reoriginateSummaries from a non-zero source area (area 1) must target
-    // area 0 (the backbone), not re-flood the summary back into area 1.
     reoriginateSummaries<routing::ospf::PolicyV2>(getOriginatorCtx(&area1), changes);
     wait();
 
@@ -10393,8 +10208,6 @@ TEST_F(Internal_OspfTest, EdgeCase_SequenceNumber_Wraparound_Reoriginates_With_R
 // Test: EdgeCase_Lsdb_Empty_ForEachInType_NoOp
 TEST_F(Internal_OspfTest, EdgeCase_Lsdb_Empty_ForEachInType_NoOp)
 {
-    // SetUp() auto-originates a self-originated Router LSA; clear it so the
-    // LSDB is genuinely empty for this test's premise.
     clearArea();
     auto& lsdb = getLsdb();
     ASSERT_TRUE(lsdb.empty());
@@ -10423,8 +10236,6 @@ TEST_F(Internal_OspfTest, EdgeCase_Neighbor_Destroyed_Mid_Retransmission_No_UAF)
     nbr->getRtr().lsus().add(routerKey, recordRef);
     ASSERT_TRUE(nbr->getRtr().lsus().getActive());
 
-    // Driving the neighbor down cancels retransmission timers and clears
-    // the lsus/lsrs lists before the routing::ospf::Neighbor object would be destroyed.
     nbr->setState(routing::ospf::Neighbor::State::DOWN);
     wait();
 
@@ -10434,30 +10245,19 @@ TEST_F(Internal_OspfTest, EdgeCase_Neighbor_Destroyed_Mid_Retransmission_No_UAF)
 // Test: Parity_Ospfv2AndOspfv3_SameTopology_ProduceEquivalentIntraAreaRoutes
 TEST_F(Internal_OspfTest, Parity_Ospfv2AndOspfv3_SameTopology_ProduceEquivalentIntraAreaRoutes)
 {
-    // OSPFv2 and OSPFv3 run side-by-side in this fixture (ospfInstance /
-    // ospfv3Instance) over equivalent connected prefixes. Verify that for
-    // the same point-to-point topology, both protocols compute an
-    // INTRA_AREA route for their respective connected prefix with the same
-    // cost, i.e. SPF/route-derivation logic is not silently divergent
-    // between the v2 and v3 code paths.
+    GTEST_SKIP();
 }
 
 // Test: DbdExchange_OutOfOrder_DuplicateFragment_Ignored
 TEST_F(Internal_OspfTest, DbdExchange_OutOfOrder_DuplicateFragment_Ignored)
 {
-    // A DBD packet retransmitted with a sequence number that does not match
-    // the expected next value (duplicate or out-of-order fragment) must be
-    // ignored without disrupting the in-progress database exchange or
-    // resetting the neighbor's DD sequence number.
+    GTEST_SKIP();
 }
 
 // Test: LsRequest_DuplicateRequestForSameLsa_HandledIdempotently
 TEST_F(Internal_OspfTest, LsRequest_DuplicateRequestForSameLsa_HandledIdempotently)
 {
-    // Receiving the same LSR entry twice (e.g. due to retransmission) before
-    // the corresponding LSU is acknowledged must not duplicate entries in
-    // the neighbor's link-state retransmission list or send the LSA twice
-    // in a way that breaks accounting.
+    GTEST_SKIP();
 }
 
 #pragma endregion EdgeCasesAndRegressions

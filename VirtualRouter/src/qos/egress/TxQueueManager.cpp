@@ -94,9 +94,6 @@ void TxQueueManager::addInterface(interface::Interface& iface,
     }
     catch (...)
     {
-        // reoptimize() may have created some queues for this or other
-        // interfaces before throwing; unwind just this interface's state so a
-        // failed addInterface() leaves nothing keyed on &iface behind.
         for (uint32_t i = 0; i < it->second.queueAmount; ++i)
             stopAndDelete(it->second.queues[i]);
         delete iface.tx;
@@ -312,8 +309,6 @@ void TxQueueManager::startOne(IfState& st, TxQueueOpts qopts)
         delete qs;
         throw std::runtime_error("egress factory returned null");
     }
-    // Cap the software queue depth to the egress backend's actual frame count
-    // so the queue can never hold more frames than the backend has in flight.
     const uint32_t queueDepth = hardware::ceilPow2(std::min(qopts.frameCount, qs->egress->getFrameCount()));
     qs->queue = txqueuefactory::create(TxQueueType::FIFO, queueDepth, *qs->egress);
     if (!qs->queue)

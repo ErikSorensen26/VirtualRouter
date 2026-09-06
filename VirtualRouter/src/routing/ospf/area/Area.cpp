@@ -118,8 +118,6 @@ void Area::resetCommon()
     // Reset all neighbors on all interfaces in this area
     process.ifaceMgr.resetNeighbors();
 
-    // Flush and clear LSDB
-    // MaxAge-flood all LSAs so neighbors know we're resetting
     for (auto& [key, record] : lsdb.getIterableLSDB())
     {
         record.header.age = OSPF_MAX_AGE;
@@ -621,8 +619,6 @@ Area::Result Area::Private::process(IncomingLsaContext& ctx, const LsaBody& body
     if (out.decision.action == InstallAction::REJECT_INVALID ||
         out.decision.action == InstallAction::IGNORE_OLDER)
     {
-        // IGNORE_OLDER still acks (per RFC 2328 §13) using the existing, newer
-        // stored instance; REJECT_INVALID never acks (shouldAck is false).
         out.record = existing;
         return out;
     }

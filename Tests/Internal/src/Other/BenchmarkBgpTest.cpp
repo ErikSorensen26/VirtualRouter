@@ -105,8 +105,6 @@ TEST_F(BenchmarkBgpTest, BestPathDecisionThroughput)
     AttributeManager& mgr = ScopeAccessor::getAttrMgr(scope());
     BestPathComparator cmp(scope());
 
-    // Build kNumPeers distinct attribute sets up front (shared across all
-    // prefixes -- realistic: a peer applies the same policy to every route).
     struct PeerAttrs { Attributes attrs; Path path; };
     std::vector<PeerAttrs> peerAttrs(kNumPeers);
     uint32_t rngState = 7;

@@ -13,8 +13,6 @@ DoTime::DoTime() // Default constructor for the DoTime class.
     // Nothing implemented
 }
 
-// Returns the current time formatted as a string based on object settings.
-// Includes milliseconds if 'includeMilliseconds' is true.
 std::string DoTime::getTime() 
 {
     std::time_t now = std::time(nullptr); // Get current time as std::time_t.

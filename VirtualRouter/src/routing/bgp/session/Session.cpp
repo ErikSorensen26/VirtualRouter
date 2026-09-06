@@ -167,8 +167,6 @@ bool Session::isActivated() const
 
 void Session::acceptConnection(transport::tcp::Connection&& conn)
 {
-    // A second inbound connection while one is already staged: keep the existing one
-    // and drop the newcomer, rather than leaking the connection we would overwrite.
     if (passiveConn.has_value())
     {
         scope.routingInstance.getTcp().close(conn.getId());

@@ -123,8 +123,7 @@ void InterfaceManager::runDCIntegrityScan(bool enabled)
         {
             iface.floodReduction = enabled;
 
-            // Re-announce the updated DC bit to neighbors and re-originate
-            // this interface's router-LSA contribution with the new options.
+            // Re-announce the updated DC bit to neighbors and re-originate lsas.
             iface.tmgr.scheduleHello();
             iface.updateOriginations();
         }
@@ -155,16 +154,11 @@ OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& inter
 
 void InterfaceManager::addInterface(interface::Interface& interface)
 {
-    // OSPFv3 only: interfaces are enabled directly, no NETWORKS-range match.
-    // The OSPFV3 applier (InterfaceRegistry.cpp) creates the OspfInterface(s)
-    // and inserts them into ospfInterfaceList once the registry slot exists.
     interface.configs.getConfigs().get<config::Interface::OSPFV3>().emplaceBack(process.procId);
 }
 
 void InterfaceManager::removeInterface(interface::Interface& interface)
 {
-    // The OSPFV3 applier (InterfaceRegistry.cpp) tears down the OspfInterface(s)
-    // via removeInterface(id) once the registry slot is gone.
     interface.configs.getConfigs().get<config::Interface::OSPFV3>().erase(process.procId);
 }
 

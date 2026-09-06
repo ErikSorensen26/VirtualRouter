@@ -1,8 +1,4 @@
-// EgressTest.cpp — TX pipeline benchmark (requires a real or dummy network interface)
-//
-// Default interface: "dummy0"
-//   Create with: ip link add dummy0 type dummy && ip link set dummy0 up
-// To test loopback instead, change kTestIface to "lo".
+// EgressTest.cpp
 
 #include <gtest/gtest.h>
 

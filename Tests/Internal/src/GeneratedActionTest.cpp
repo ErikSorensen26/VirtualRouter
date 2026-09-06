@@ -15,22 +15,6 @@ class Internal_GeneratedActionTest;
 #include <string>
 #include <vector>
 
-// Exhaustively walks the shipped grammar for every action-bound node.
-//
-// The action counterpart of GeneratedCommandTest.cpp's generative walk, but
-// scoped to what actions actually need checked. A config-writing command's
-// generator has to track which registry a line lands in, whether it moves or
-// enters a mode, and whether the write actually took -- none of that applies
-// here: an action runs against whatever mode it is grammar-bound in (today,
-// always PrivilegedExec) and either it runs without crashing or it does not,
-// so the walk is simpler by construction rather than by omission.
-//
-// What this catches that ActionTest.cpp's hand-written cases cannot: a new
-// "action" binding added to the grammar later that resolves to nothing (a
-// typo'd "Registry::action" string), or one whose handler crashes on a
-// generic session -- caught here the moment it is reachable, without anyone
-// having to remember to add a case for it.
-
 namespace
 {
 // One root-to-leaf path ending in a node with an action binding.

@@ -257,8 +257,6 @@ public:
         /** @brief Recompute best by scanning the subtree breadth-first. */
         T* subtreeBest() const noexcept
         {
-            // For the purposes of updateBest we just use localBest — the
-            // invariant is maintained bottom-up during insert/erase.
             return localBest();
         }
 
@@ -607,8 +605,6 @@ public:
     {
         if (len == 0)  return AddrT{0};
         if (len >= W)  return addr;
-        // Shift a full-width mask right by (W - len) positions.
-        // Special-case: shifting by W bits is UB for fixed-width types.
         AddrT mask = ~AddrT{0};
         mask <<= (W - len);
         return addr & mask;
@@ -716,8 +712,6 @@ private:
                 leaf->skipMask    = makeMask(pos, leaf->skipLen);
             }
 
-            // INHERITANCE: The child must inherit the parent's current best
-            // as a fallback for LPM.
             T* parentBest = n->best.load(std::memory_order_relaxed);
             if (parentBest) leaf->best.store(parentBest, std::memory_order_relaxed);
 
@@ -731,8 +725,6 @@ private:
             return;
         }
 
-        // INHERITANCE: Before descending, ensure the child knows about the
-        // parent's best match if the child doesn't have a better one.
         T* parentBest = n->best.load(std::memory_order_relaxed);
         if (parentBest) updateBest(child, parentBest);
 
@@ -772,8 +764,6 @@ private:
                 sub->sparseChild[i].store(n->sparseChild[i].load(std::memory_order_relaxed),
                                            std::memory_order_relaxed);
             }
-            // sub isn't published until n->setChild() below, so release
-            // here just needs to precede that, not guard readers directly.
             sub->sparseCount.store(nCount, std::memory_order_release);
             n->sparseCount.store(0, std::memory_order_relaxed);
             for (auto& s : n->sparseIdx)
@@ -874,8 +864,6 @@ private:
     static void retireNode(Node* n) noexcept
     {
         if (!n) return;
-        // Recursively retire children too before the node itself,
-        // so readers that still hold a pointer to n see valid children.
         if constexpr (useRCU)
         {
             // Schedule child retirements first.

@@ -180,8 +180,6 @@ void NeighborTable::clear()
 
 void NeighborTable::restartNeighbor(Neighbor& neighbor)
 {
-    // A session-reset config change bounces an existing session; it must not create one
-    // where none exists.
     if (!scope.findSession(neighbor.neighborAddress))
         return;
     scope.shutdownNeighbor(neighbor);

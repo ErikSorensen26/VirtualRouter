@@ -301,8 +301,6 @@ void OriginatorContext::processReoriginatedLsa(const LsaKey& key, const Originat
         unscheduleForGroupPacing(key);
         originationState.erase(key);
 
-        // Re-originate after a short delay; the LSDB will have no existing entry
-        // so the new instance starts from InitialSequenceNumber.
         area.scheduler.postAfter(
             std::chrono::steady_clock::now() + std::chrono::seconds(5),
             [&area = area](uint32_t) { area.originator.fullRefresh(); }

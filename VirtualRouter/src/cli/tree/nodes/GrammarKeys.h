@@ -19,7 +19,6 @@
 
 namespace cli::tree
 {
-// Keys as they appear on a command object in a grammar file.
 /// @brief "prompt" or "prompt/variant" on a command that enters a mode.
 constexpr std::string_view KEY_MODE        = "mode";
 constexpr std::string_view KEY_NAME        = "name";
@@ -56,8 +55,7 @@ constexpr std::string_view COMMAND_KEYS[] = {
     KEY_DEFERRED, KEY_RESOLVER, KEY_RECURSE_EXCLUDE, KEY_ACTION,
 };
 
-// Keys of a per-mode grammar file. Each file is one mode: its prompt, the
-// registry it configures, and its command list.
+// Keys of a per-mode grammar file. Each file is one mode.
 constexpr std::string_view KEY_PROMPT      = "prompt";
 constexpr std::string_view KEY_REGISTRY    = "registry";
 constexpr std::string_view KEY_COMMANDS    = "commands";

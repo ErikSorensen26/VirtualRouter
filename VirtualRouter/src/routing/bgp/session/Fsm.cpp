@@ -1,8 +1,5 @@
 // Fsm.cpp
 
-// BGP Finite State Machine
-// All transitions are serialized through the Session's ProcessQueue
-
 #include "Fsm.h"
 #include "bgp/session/Session.h"
 #include "bgp/session/SessionTimers.h"
@@ -94,8 +91,6 @@ void Fsm::initiateOutgoingTcp()
 
 bool Fsm::negotiateHoldTime()
 {
-    // RFC 4271 4.2: the negotiated hold time is the smaller of the two advertised
-    // values. session.holdTime currently carries the peer's advertised value.
     auto& baseCfg = session.getBaseConfig();
 
     auto minHtCfg = baseCfg.get<config::BgpTransportBase::MINIMUM_HOLDTIME>();
@@ -222,8 +217,6 @@ void Fsm::handleConnect(FsmEvent event)
         }
         case FsmEvent::TCP_CONNECTION_VALID:
         {
-            // Inbound connection arrived while outbound is in progress.
-            // Track it via passiveConn; collision resolved when OPENs are exchanged.
             break;
         }
         case FsmEvent::TCP_CR_INVALID:

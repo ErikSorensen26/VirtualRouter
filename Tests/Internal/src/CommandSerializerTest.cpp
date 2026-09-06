@@ -23,9 +23,6 @@
 
 namespace
 {
-// A grammar directory that deletes itself. Mirrors CliTreeTest.cpp's helper of
-// the same shape -- flattenDir reads the grammar off disk, so a case that
-// states its grammar inline needs it materialized somewhere first.
 class TempGrammarDir
 {
 public:
@@ -59,8 +56,6 @@ private:
     std::filesystem::path dir;
 };
 
-// One mode, prompt fixed to "(config-router)#" -- every case here only cares
-// about the command list, not mode navigation.
 cli::tree::CommandTree buildCommands(const std::string& commandsArray)
 {
     TempGrammarDir dir;
@@ -70,16 +65,6 @@ cli::tree::CommandTree buildCommands(const std::string& commandsArray)
     return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
 }
 
-// Builds the tree and indexes it in one step, since every test needs both.
-//
-// config::serializer::CommandPathIndex keeps a pointer into the tree it was built from
-// (CommandPath.hpp's sourceTree), captured once at construction. The tree
-// therefore has to sit at a stable address before indexing starts and stay
-// there afterward -- returning a cli::tree::CommandTree by value (even via a structured
-// binding, which still move-constructs the bound object) would leave
-// sourceTree pointing at a since-relocated cli::tree::CommandTree. Heap-allocating it
-// sidesteps that: the cli::tree::CommandTree object itself never moves again once
-// built, only the owning pointer returned alongside the index does.
 std::pair<std::unique_ptr<cli::tree::CommandTree>, config::serializer::CommandPathIndex> buildIndexed(const std::string& commandsArray)
 {
     auto tree = std::make_unique<cli::tree::CommandTree>(buildCommands(commandsArray));
@@ -95,8 +80,6 @@ std::pair<std::unique_ptr<cli::tree::CommandTree>, config::serializer::CommandPa
     return {std::move(owned), std::move(index)};
 }
 
-// Builds a tree from one or more complete mode-file JSON objects, for cases that need
-// to control a mode's "registry" key directly (buildCommands's fixed template omits it).
 cli::tree::CommandTree buildModes(std::initializer_list<std::string> modeFiles)
 {
     TempGrammarDir dir;
@@ -130,10 +113,6 @@ uint32_t deepestTupleNode(const config::serializer::CommandPathIndex& index,
     return best;
 }
 }
-
-// ============================================================================
-// config::serializer::ConfigWriter
-// ============================================================================
 
 TEST(Internal_ConfigWriterTest, SingleLineWrite)
 {
@@ -259,8 +238,6 @@ TEST(Internal_ConfigWriterTest, ZeroIndentWidth)
 
 TEST(Internal_ConfigWriterTest, DeepNestedScopes)
 {
-    // Scope is move-only RAII, so depth is driven with push()/pop() directly
-    // rather than holding a vector of live scopes.
     config::serializer::ConfigWriter writer;
 
     for (int i = 0; i < 50; ++i)
@@ -273,10 +250,6 @@ TEST(Internal_ConfigWriterTest, DeepNestedScopes)
     EXPECT_NE(writer.str().find("deepest"), std::string::npos);
     EXPECT_EQ(writer.str().find("level 0"), 0u);
 }
-
-// ============================================================================
-// ValueFormat
-// ============================================================================
 
 TEST(Internal_ValueFormatTest, FormatIntegers)
 {
@@ -310,10 +283,6 @@ TEST(Internal_ValueFormatTest, FormatIPv4Prefix)
 
 TEST(Internal_ValueFormatTest, FormatBoolIsDeleted)
 {
-    // config::serializer::formatValue(bool) is a hard =delete rather than SFINAE'd away, so a
-    // bool argument is a compile error at the call site -- checked here via
-    // the serializer's own config::serializer::SerializableScalar concept, which is what
-    // actually gates a bool field away from the generic "path + value" path.
     EXPECT_FALSE(config::serializer::SerializableScalar<bool>);
     EXPECT_TRUE(config::serializer::SerializableScalar<uint32_t>);
 }
@@ -326,9 +295,6 @@ TEST(Internal_ValueFormatTest, FormatInterfaceKey)
 
 TEST(Internal_ValueFormatTest, FormatInterfaceKeySubInterface)
 {
-    // The sub-interface number is fixed-point at 1/256 (encodeInterfaceKey),
-    // so only a multiple of 1/256 round-trips exactly through config::serializer::formatValue --
-    // 0.5 (128/256) does; 0.1 does not (it prints as 0.097656).
     interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, 0.5f);
     EXPECT_EQ(config::serializer::formatValue(key), "GigabitEthernet 0.5");
 }
@@ -338,10 +304,6 @@ TEST(Internal_ValueFormatTest, FormatEnumMember)
     EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::STUB), "stub");
     EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::NORMAL), "normal");
 }
-
-// ============================================================================
-// config::serializer::CommandPathIndex
-// ============================================================================
 
 TEST(Internal_CommandPathIndexTest, LookupUnknownFieldReturnsEmpty)
 {
@@ -376,8 +338,6 @@ TEST(Internal_CommandPathIndexTest, LookupPlainField)
 
 TEST(Internal_CommandPathIndexTest, FirstSeenWinsOnDuplicateBinding)
 {
-    // Two nodes bind the same bool field (a value form and its "no" form would
-    // be the real-world shape); the walk keeps whichever it reaches first.
     auto [tree, index] = buildIndexed(R"([
         { "name": "nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
           "subcommands": [ { "name": "<cr>", "description": "" } ] },
@@ -393,10 +353,6 @@ TEST(Internal_CommandPathIndexTest, FirstSeenWinsOnDuplicateBinding)
     ASSERT_EQ(words.words.size(), 1u);
     EXPECT_EQ(words.words[0], "nssa-default-originate");
 }
-
-// ============================================================================
-// config::serializer::ConfigSerializer -- scalar fields
-// ============================================================================
 
 TEST(Internal_ConfigSerializerTest, SkipsUnoverriddenFields)
 {
@@ -438,14 +394,6 @@ TEST(Internal_ConfigSerializerTest, SerializesOverriddenScalar)
 
 TEST(Internal_ConfigSerializerTest, UnsetOptionalFieldPrintsItsNoForm)
 {
-    // Regression: overridden() is true for both CANNED and UNSET (anything
-    // but INHERIT) -- correctly, since an UNSET field was explicitly reset
-    // via `no`/`default` and that reset belongs in the output. But
-    // OptionalAtomicFieldAccessor::load() is documented CANNED-only (an
-    // assert catches a violation in a debug build) and ValueFieldAccessor's
-    // backing pointer is null until the first set(), so serializeScalar
-    // calling load() unconditionally once overridden() passed used to abort
-    // or null-deref on exactly the field state this test creates.
     auto [tree, index] = buildIndexed(R"([
         { "name": "process-id", "description": "", "config": "Ospf::PROCESS_ID",
           "subcommands": [
@@ -466,8 +414,6 @@ TEST(Internal_ConfigSerializerTest, UnsetOptionalFieldPrintsItsNoForm)
 
 TEST(Internal_ConfigSerializerTest, StillInheritedOptionalFieldPrintsNothing)
 {
-    // The other half of the same distinction: a field that was never touched
-    // stays INHERIT, not UNSET, and overridden() must still exclude it.
     auto [tree, index] = buildIndexed(R"([
         { "name": "process-id", "description": "", "config": "Ospf::PROCESS_ID",
           "subcommands": [
@@ -521,12 +467,6 @@ TEST(Internal_ConfigSerializerTest, BoolFalsePrependsNo)
 
 TEST(Internal_ConfigSerializerTest, MultipleBoolFieldsAllSerializeIndependently)
 {
-    // Regression: serializeScalar's "no config::serializer::formatValue overload -> skip" branch
-    // used to run before the bool check, so config::serializer::formatValue(bool)'s deliberate
-    // =delete made every bool field look unformattable and get silently
-    // dropped -- not just the field under test, every bool field on the
-    // registry. Exercises three at once so a fix that only special-cases the
-    // one field under direct test would not be enough to pass this.
     auto [tree, index] = buildIndexed(R"([
         { "name": "nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
           "subcommands": [ { "name": "<cr>", "description": "" } ] },
@@ -553,11 +493,6 @@ TEST(Internal_ConfigSerializerTest, MultipleBoolFieldsAllSerializeIndependently)
 
 TEST(Internal_ConfigSerializerTest, PlaceholderTypeFieldSkippedNotCrashed)
 {
-    // Ospf::REDISTRIBUTE is declared std::nullptr_t (a registry TODO stub) --
-    // config::serializer::formatValue has no overload for it, so it must still hit the "skip"
-    // branch cleanly, with no grammar node for it at all. Distinguishes that
-    // branch from the bool-only bug above: this one really has no way to
-    // print and should stay silent, not crash on an empty config::serializer::CommandPathIndex.
     auto [tree, index] = buildIndexed(R"([
         { "name": "router-id", "description": "", "config": "Ospf::ROUTER_ID",
           "subcommands": [
@@ -600,14 +535,8 @@ TEST(Internal_ConfigSerializerTest, EnumChangeNodePrintsBareKeyword)
     config::serializer::ConfigSerializer ser(index, writer);
     ser.serialize<config::OspfArea>(area);
 
-    // Only "stub" prints -- the leaf keyword already names the value, so no
-    // trailing value token follows it the way a plain scalar's would.
     EXPECT_EQ(writer.str(), "area stub\n");
 }
-
-// ============================================================================
-// config::serializer::ConfigSerializer -- bitmap fields
-// ============================================================================
 
 TEST(Internal_ConfigSerializerTest, BitMapPrintsEverySetMemberOnOneLine)
 {
@@ -634,9 +563,6 @@ TEST(Internal_ConfigSerializerTest, BitMapPrintsEverySetMemberOnOneLine)
     config::serializer::ConfigSerializer ser(index, writer);
     ser.serialize<config::Eigrp>(reg);
 
-    // Enum declaration order is CONNECTED, RECEIVE_ONLY, REDISTRIBUTED,
-    // STATIC, SUMMARY -- the bitmap walk visits in that order, so CONNECTED's
-    // node supplies the shared "stub" keyword and SUMMARY appends its own leaf.
     EXPECT_EQ(writer.str(), "stub connected summary\n");
 }
 
@@ -664,13 +590,6 @@ TEST(Internal_ConfigSerializerTest, BitMapSingleMemberPrintsOneLine)
     EXPECT_EQ(writer.str(), "stub receive-only\n");
 }
 
-// ============================================================================
-// config::serializer::ConfigSerializer -- tuple-list fields (OSPF area range)
-// ============================================================================
-
-// Matches real production shape (Ospf.json): "cost" is reachable both
-// directly under the prefix and nested under "not-advertise", so
-// "range A.B.C.D not-advertise cost N" is a real path this grammar accepts.
 constexpr const char* AREA_RANGE_GRAMMAR = R"([
     { "name": "range", "description": "",
       "subcommands": [
@@ -697,12 +616,6 @@ constexpr const char* AREA_RANGE_GRAMMAR = R"([
 
 TEST(Internal_ConfigSerializerTest, TupleListPrintsOneLinePerEntry)
 {
-    // commandIndex is one node per field, not per entry (see writeTupleLine's
-    // doc) -- every entry in a list prints through whichever node last wrote
-    // any of them, so two entries needing genuinely different commandIndexes
-    // (one bare, one with a chained not-advertise+cost) each get their own
-    // registry instance here, the same way two different fields would each
-    // carry their own provenance in production.
     auto [tree, index] = buildIndexed(AREA_RANGE_GRAMMAR);
 
     const uint16_t regId = config::registryIdV<config::OspfArea>;
@@ -784,10 +697,6 @@ TEST(Internal_ConfigSerializerTest, TupleListEmptyListPrintsNothing)
     EXPECT_EQ(writer.str(), "");
 }
 
-// ============================================================================
-// config::serializer::ConfigSerializer -- scalar field storing a tuple schema (OspfQueueDepth)
-// ============================================================================
-
 constexpr const char* QUEUE_DEPTH_GRAMMAR = R"([
     { "name": "hello-queue-depth", "description": "",
       "subcommands": [
@@ -820,11 +729,6 @@ TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaPrintsMembersOnOneLine)
 
 TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaBoolMemberPrintsOnItsOwn)
 {
-    // unlimited and depth are real alternatives (see production Ospf.json's
-    // "queue-depth hello unlimited" vs "queue-depth hello <N>"), never both
-    // set by one real command -- commandIndex has to point at unlimited's own
-    // node for a bare "queue-depth hello unlimited" to resolve correctly, the
-    // same way any other bool-only command does.
     auto [tree, index] = buildIndexed(QUEUE_DEPTH_GRAMMAR);
 
     const uint16_t regId = config::registryIdV<config::Ospf>;
@@ -855,10 +759,6 @@ TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaNotOverriddenPrintsNothing)
 
     EXPECT_EQ(writer.str(), "");
 }
-
-// ============================================================================
-// config::serializer::ConfigSerializer -- owned-list fields (areas, nested scopes)
-// ============================================================================
 
 constexpr const char* OSPF_PROCESS_GRAMMAR = R"([
     { "name": "router-id", "description": "",
@@ -1094,10 +994,6 @@ TEST(Internal_ConfigSerializerTest, OptionalRegistryContainerAllocatedPrintsNest
     EXPECT_EQ(writer.str(), "address-family ipv4\n maximum-paths 4\n");
 }
 
-// ============================================================================
-// config::serializer::ConfigSerializer -- plain-value list fields (not tuple-schema elements)
-// ============================================================================
-
 TEST(Internal_ConfigSerializerTest, PlainValueListPrintsOneLinePerElement)
 {
     auto [tree, index] = buildIndexed(R"([
@@ -1125,10 +1021,6 @@ TEST(Internal_ConfigSerializerTest, PlainValueListPrintsOneLinePerElement)
     EXPECT_NE(out.find("passive-interface GigabitEthernet 0\n"), std::string::npos);
     EXPECT_NE(out.find("passive-interface GigabitEthernet 1\n"), std::string::npos);
 }
-
-// ============================================================================
-// config::serializer::ConfigSerializer -- full multi-field integration
-// ============================================================================
 
 TEST(Internal_ConfigSerializerTest, FullOspfProcessRoundTripsToExpectedText)
 {

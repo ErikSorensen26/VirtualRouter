@@ -45,8 +45,6 @@ void IntraOriginatorV3::updateInterface(uint32_t ifaceId)
 {
     addRouterLsa(ifaceId, false);
 
-    // Refresh the Link LSA for this specific interface (virtual links have
-    // no Link-LSA; see fullRefresh()).
     auto& ifmgr = context.getIfaceMgr();
     ifmgr.forEach([&](OspfInterfaceId id, const OspfInterfaceBase& iface) {
         if (id.area == context.area.areaId && id.interfaceId == ifaceId && !iface.isVirtualLink())

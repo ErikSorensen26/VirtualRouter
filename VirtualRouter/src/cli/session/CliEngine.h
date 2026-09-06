@@ -289,8 +289,10 @@ private:
     tree::CommandTree& commandTree; ///< Loaded command tree describing the full CLI grammar.
     std::condition_variable stateCondition; ///< Condition variable reserved for future synchronization.
 
-    /// @brief Lazily built by @ref getCommandPathIndex; heap-allocated so this header
-    /// need not see CommandPathIndex's definition (it is not a small type to inline).
+    /**
+     * @brief Lazily built by @ref getCommandPathIndex; heap-allocated so this header
+     * need not see CommandPathIndex's definition (it is not a small type to inline).
+     */
     std::unique_ptr<config::serializer::CommandPathIndex> pathIndex;
 };
 }

@@ -1,6 +1,5 @@
-// Forward-declare at global scope BEFORE any namespace-qualified includes.
-// This ensures that 'friend class Internal_CliTest' inside namespace cli
-// resolves to ::Internal_CliTest (global scope) rather than cli::Internal_CliTest.
+// CliTest.cpp
+
 class Internal_CliTest;
 
 #include <gtest/gtest.h>
@@ -190,8 +189,6 @@ public:
         types::IPv6Address addr;
         if (!cli::utils::extractIPv6Address(ip, addr))
             return "";
-        // Format back to full notation: 8 groups of 4 hex digits
-        // addr.addr is __uint128_t in host byte order; extract groups from the high bits down
         __uint128_t raw = addr.addr;
         uint16_t groups[8];
         for (int i = 7; i >= 0; --i)
@@ -362,11 +359,6 @@ TEST_F(Internal_CliTest, DoCommand_FromConfigurationMode_ShouldExecutePrivileged
     changeMode(cli::CliMode::GlobalConfiguration);
     std::string doCommand = "do show running-config\n";
 
-    // Expectation: Terminal executes the "do" command and prints output.
-    // The hostname is always overridden -- core::Global's constructor sets it to
-    // the "router" default explicitly (VALUE_FIELD has no compile-time
-    // default of its own) -- so "hostname router" is real running-config,
-    // not a stub artifact.
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
 
     // Act
@@ -417,8 +409,6 @@ TEST_F(Internal_CliTest, DoCommand_MissingParameters_ShouldRejectCommand) {
 // Test Executing a "do" command from sub-mode
 TEST_F(Internal_CliTest, DoCommand_FromSubMode_ShouldExecuteCommandWithinSubMode)
 {
-    // Arrange
-    // First, enter sub-mode
     changeMode(cli::CliMode::GlobalConfiguration);
     std::string enterSubModeCmd = "interface GigabitEthernet 1\n";
     std::string doCommand = "do show interface GigabitEthernet 1";
@@ -438,8 +428,6 @@ TEST_F(Internal_CliTest, DoCommand_FromSubMode_ShouldExecuteCommandWithinSubMode
     EXPECT_EQ(mockConsole->getCapturedOutput(), "interface GigabitEthernet 1\r\nrouter(config-if)#do show interface GigabitEthernet 1\r\nrouter(config-if)#");
 }
 
-// A global command typed in a sub-mode runs against global config rather than
-// being rejected, and leaves the session in the sub-mode it was typed from.
 TEST_F(Internal_CliTest, GlobalSwap_UnknownInSubMode_ShouldExecuteInGlobalConfig)
 {
     changeMode(cli::CliMode::GlobalConfiguration);
@@ -454,9 +442,6 @@ TEST_F(Internal_CliTest, GlobalSwap_UnknownInSubMode_ShouldExecuteInGlobalConfig
     EXPECT_EQ(getCurrentMode(), cli::CliMode::Interface);
 }
 
-// A global command that itself enters a mode, typed from a sub-mode, has to
-// land in GlobalConfiguration on `exit` -- not back in the sub-mode it was
-// typed from, since it was never entered from there in the first place.
 TEST_F(Internal_CliTest, GlobalSwap_ModeChangeInSubMode_ExitReturnsToGlobalConfig)
 {
     changeMode(cli::CliMode::GlobalConfiguration);
@@ -473,8 +458,6 @@ TEST_F(Internal_CliTest, GlobalSwap_ModeChangeInSubMode_ExitReturnsToGlobalConfi
     EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
 }
 
-// A command that is genuinely unknown everywhere is still rejected -- the
-// detour through global config must not turn typos into silent successes.
 TEST_F(Internal_CliTest, GlobalSwap_UnknownEverywhere_ShouldStillBeInvalid)
 {
     changeMode(cli::CliMode::GlobalConfiguration);
@@ -497,8 +480,6 @@ TEST_F(Internal_CliTest, GlobalSwap_UnknownEverywhere_ShouldReportOnlyOnce)
     std::string bogus = "notacommand";
     EXPECT_FALSE(handleInput(bogus));
 
-    // The sub-mode refuses it, the global retry refuses it again, and only the
-    // outer attempt is the user's line -- the retry is an internal probe.
     const std::string out = mockConsole->getCapturedOutput();
 
     size_t markers = 0;
@@ -510,17 +491,10 @@ TEST_F(Internal_CliTest, GlobalSwap_UnknownEverywhere_ShouldReportOnlyOnce)
     EXPECT_EQ(markers, 1u);
 }
 
-// The bindings added to the grammar are only useful if the value reaches the
-// registry, so these drive the CLI and read the field back rather than checking
-// that the line merely parsed. One test per value shape: a bool toggle carries
-// no token, the others translate one.
-
 TEST_F(Internal_CliTest, ConfigBinding_GlobalBoolToggle_ShouldWriteField)
 {
     changeMode(cli::CliMode::GlobalConfiguration);
 
-    // `proxy` is the terminal and carries the binding. Defaults false, so a
-    // run must flip it and `no` must put it back.
     std::string on = "ip arp proxy";
     ASSERT_TRUE(handleInput(on));
     EXPECT_TRUE(global->getConfigs().get<config::Global::IP_ARP_PROXY>().load());
@@ -530,9 +504,6 @@ TEST_F(Internal_CliTest, ConfigBinding_GlobalBoolToggle_ShouldWriteField)
     EXPECT_FALSE(global->getConfigs().get<config::Global::IP_ARP_PROXY>().load());
 }
 
-// Entering an interface from inside interface mode falls back to global config,
-// runs there, and re-enters. The detour frame has to be unwound each time or the
-// nav stack fills up and the retry starts being refused.
 TEST_F(Internal_CliTest, GlobalFallback_RepeatedInterfaceEntry_ShouldNotExhaustNavStack)
 {
     changeMode(cli::CliMode::GlobalConfiguration);
@@ -565,8 +536,6 @@ TEST_F(Internal_CliTest, ConfigBinding_InterfaceUnsignedValue_ShouldWriteField)
     std::string enter = "interface GigabitEthernet 1";
     ASSERT_TRUE(handleInput(enter));
 
-    // Inside the grammar's <1500-4470>; a value outside it is refused by the
-    // parser before any binding is reached.
     std::string cmd = "mtu 4000";
     ASSERT_TRUE(handleInput(cmd));
 
@@ -596,9 +565,6 @@ TEST_F(Internal_CliTest, ConfigBinding_InterfaceStringValue_ShouldWriteField)
     ASSERT_NE(cfg, nullptr);
     EXPECT_EQ(cfg->get<config::Interface::DESCRIPTION>().load(), "uplink to core");
 }
-
-
-
 
 #pragma endregion
 #pragma region AutoComplete
@@ -669,8 +635,7 @@ TEST_F(Internal_CliTest, HelpRequest_UnmatchedPrefix_ShouldReportUnrecognized)
     // Act
     bool result = handleInput(helpCommand);
 
-    // Assert: '?' is always consumed as help, even when nothing matches, so the
-    // line is not treated as a failed command here.
+    // Assert: '?'
     EXPECT_TRUE(result);
     EXPECT_EQ(mockConsole->getCapturedOutput(), "zz?\r\n% Unrecognized Command\r\nrouter>zz");
 }
@@ -778,8 +743,7 @@ TEST_F(Internal_CliTest, AutoComplete_ExactMatchThatIsAlsoAPrefix_ShouldNotCompl
     // Act
     bool result = handleInput(ambiguous);
 
-    // Assert: "ip" is a whole command and the start of "ipv6", so there are two
-    // ways to continue and nothing to complete to.
+    // Assert: "ip" is a whole command and the start of "ipv6"
     EXPECT_TRUE(result);
     EXPECT_EQ(mockConsole->getCapturedOutput(), "ip\r\nrouter(config)#ip");
 }
@@ -797,8 +761,7 @@ TEST_F(Internal_CliTest, HelpRequest_ExactMatchThatIsAlsoAPrefix_ShouldListBoth)
     // Act
     handleInput(prefixHelp);
 
-    // Assert: matching "ip" exactly must not hide "ipv6"; the user typed "ip?"
-    // precisely to find out what else starts that way.
+    // Assert: matching "ip" exactly must not hide "ipv6"
     const std::string out = mockConsole->getCapturedOutput();
     EXPECT_NE(out.find("ipv6"), std::string::npos);
     EXPECT_NE(out.find("\r\n  ip "), std::string::npos);
@@ -813,8 +776,7 @@ TEST_F(Internal_CliTest, HelpRequest_InSubMode_ShouldDisplayAvailableSubCommands
     std::string enterSubModeCmd = "interface GigabitEthernet 1\n";
     std::string helpCommand = "?";
 
-    // Expectation: no fixed count -- how many lines help prints is a property of
-    // the grammar, not of help.
+    // Expect no fixed count
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
 
     // Act: Enter sub-mode
@@ -825,10 +787,6 @@ TEST_F(Internal_CliTest, HelpRequest_InSubMode_ShouldDisplayAvailableSubCommands
     bool result2 = handleInput(helpCommand);
     EXPECT_FALSE(result2);
 
-    // Assert: help listed the sub-mode's commands, not the parent's. Checked by
-    // the shape of the listing rather than its contents -- this covers which
-    // node help descends from, and spelling out all 45 interface commands would
-    // instead pin the grammar, so that every unrelated edit to it fails here.
     const std::string out = mockConsole->getCapturedOutput();
 
     // The prompt moved, so the mode change took effect before help ran.
@@ -838,8 +796,6 @@ TEST_F(Internal_CliTest, HelpRequest_InSubMode_ShouldDisplayAvailableSubCommands
     EXPECT_NE(out.find("\r\n  shutdown "), std::string::npos);
     EXPECT_NE(out.find("\r\n  mtu "), std::string::npos);
 
-    // A global-mode command that interface mode does not carry, so the listing
-    // is the sub-mode's own rather than the one help would print a level up.
     EXPECT_EQ(out.find("\r\n  hostname "), std::string::npos);
 }
 
@@ -1141,8 +1097,6 @@ TEST_F(Internal_CliTest, GlobalCommand_ExitConfigurationMode_ShouldChangeMode)
 
     // Assert
     EXPECT_TRUE(result);
-    // "exit" from global config returns to privileged EXEC, which is also what
-    // the expected "router#" prompt below describes.
     EXPECT_EQ(getCurrentMode(), cli::CliMode::PrivilegedExec);
 
     EXPECT_EQ(mockConsole->getCapturedOutput(), "exit\r\nrouter#");
@@ -1287,7 +1241,6 @@ TEST_F(Internal_CliTest, IPv6Expanding_MultipleCompressedSections_ShouldHandleEr
     // Act
     std::string expanded = expandIPv6Address(compressedIPv6);
 
-    // Assert
     // Assuming the method returns an empty string on error
     EXPECT_EQ(expanded, "");
 }
@@ -1295,15 +1248,6 @@ TEST_F(Internal_CliTest, IPv6Expanding_MultipleCompressedSections_ShouldHandleEr
 #pragma endregion
 #pragma region BatchProcessing
 
-// Runs a batch of commands. Named for a recovery step it no longer performs:
-// saving and reading the config back was removed with the nlohmann schema tree,
-// and `save()` is a stub returning false because cli::CliEngine::saveConfig is gone.
-//
-// What it checked cannot be checked until Configs::recoverConfigs is
-// reimplemented on top of utils::json, so it no longer claims to. The callers
-// still assert what survives -- the config each line wrote, the mode the batch
-// ended in, and the transcript -- which is what makes running a batch of
-// commands worth a test at all.
 void Internal_CliTest::batchProcess(const std::vector<std::string>& commands)
 {
     for (auto& command : commands) {
@@ -1558,8 +1502,6 @@ TEST_F(Internal_CliTest, ShowRunningConfig_InterfaceConfig_PrintsAddressDescript
     EXPECT_NE(out.find("ip address 10.1.1.1/24"), std::string::npos);
     EXPECT_NE(out.find("no shutdown"), std::string::npos);
 
-    // Interface fields print indented under their own "interface ..." header,
-    // the way a real nested sub-mode does -- not restated on every line.
     EXPECT_EQ(out.find("interface GigabitEthernet 2 description"), std::string::npos);
 }
 
@@ -1685,8 +1627,6 @@ TEST_F(Internal_CliTest, WriteTerminal_PrintsSameConfigTextAsShowRunningConfig)
     ASSERT_TRUE(handleInput("write terminal"));
     const std::string written = mockConsole->getCapturedOutput();
 
-    // Both captures lead with their own echoed command text before the
-    // shared config body, so only the part after the first line is compared.
     auto configPart = [](const std::string& captured)
     {
         const size_t nl = captured.find("\r\n");

@@ -109,8 +109,6 @@ public:
     using sub     = ConfigRegistry;
     using type    = ENUM;
 
-    // Meta tuple: used ONLY for compile-time checks / type indexing.
-    /// Type alias for the field tuple (for type checking only, not storage).
     using FieldTuple = Fields::Type;
 
     template <ENUM i>

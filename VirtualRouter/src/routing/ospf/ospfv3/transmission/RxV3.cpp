@@ -333,8 +333,6 @@ void PacketDispatcherV3::processDBD(PacketDispatcher::HeaderInfo& info)
 
         bool peerHasMore = hdr.getFlagM();
 
-        // Slave must ack every Master DBD, including the final empty one.
-        // Master only needs to reply while it still has more to describe.
         if (info.neighbor->getRole() == Neighbor::Role::SLAVE || info.neighbor->currentDbd.has_value())
             sendDbd(*info.neighbor);
 
@@ -579,8 +577,6 @@ std::optional<LsaBody> PacketDispatcherV3::buildLsaBody(uint16_t type, const uin
             return ExternalLsaV3::build(buf, len);
         default:
         {
-            // RFC 5340: if U-bit (bit 15) is set, store and flood as unknown
-            // using the scope indicated by bits 14-13. Otherwise discard.
             if (type & 0x8000)
             {
                 // Store as raw opaque payload — reuse OpaqueLsaV2 for unknown V3 LSAs

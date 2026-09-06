@@ -75,9 +75,6 @@ struct ActionEntryArg<void (*)(std::span<cli::Token*>&, T&, Arg&)>
 
 namespace detail
 {
-// A tuple member that is a bool is set by being named, and a `no` prefix
-// turns it off. Whether the action's context even carries a negate flag is a
-// property of T (DummyCtx has none), so it is detected rather than assumed.
 template <typename C, typename = void>
 inline constexpr bool ctxHasNegateV = false;
 template <typename C>
@@ -117,8 +114,6 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
             auto& elem = std::get<Is>(staging);
             using Elem = std::remove_cvref_t<decltype(elem)>;
 
-            // An enum member is set by being named: the value rides the node
-            // rather than the word, so no token is read for it.
             if (bound.hasTupleEnum())
             {
                 if constexpr (std::is_enum_v<Elem>)
@@ -129,8 +124,6 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
                 return;
             }
 
-            // A bool member is set by being named, so it takes no token and
-            // must not be failed for arriving without one.
             if constexpr (std::is_same_v<Elem, bool>)
             {
                 elem = !ctxNegate(ctx);
@@ -180,8 +173,6 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
 
     for (size_t i = 0; i < members.size(); )
     {
-        // A member spelled with two words binds twice on the same slot, and the
-        // second token is the rest of the value rather than another member.
         cli::Token* extra = nullptr;
         if (i + 1 < members.size() &&
             members[i + 1]->node.node().tupleMember() == members[i]->node.node().tupleMember())

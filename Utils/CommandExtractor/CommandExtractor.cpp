@@ -218,11 +218,6 @@ std::vector<std::string> splitLines(const std::string& input) {
     return lines;
 }
 
-// Utility: Parse a single command line into a JSON object.
-// This assumes the output line is of the form:
-//   <command> <spaces> <description>
-// For example:
-//   address-family       Enter Address Family command mode
 json parseCommandLine(const std::string& line) {
     std::string name{};
     std::string description{};
@@ -302,9 +297,6 @@ bool isValidPreset(std::vector<std::string> base, std::vector<std::string> canid
     return true;
 }
 
-// Recursive function to build the command tree by querying the device.
-// At each level, it sends a query (i.e., <prefix> ?), parses the output,
-// then for each returned command, appends it to the prefix and recurses.
 json getCommandTree(CLIENT_TYPE& telnet, const std::string& prefix, int depth = 0, int maxDepth = 30, std::vector<std::unordered_set<std::string>>* ancestorResponses = nullptr) {
     // Stop if we reach the maximum recursion depth.
     if (depth >= maxDepth)
@@ -315,8 +307,6 @@ json getCommandTree(CLIENT_TYPE& telnet, const std::string& prefix, int depth = 
         ancestorResponses = &ownAncestorResponses;
 
     // Build the query string.
-    // If prefix is empty, simply query "?"
-    // Otherwise, append a space and then "?"
     telnet.sendCommand("\x15");
     std::string query = prefix.empty() ? "?" : prefix + " ?";
     std::string response = telnet.sendCommand(query, true);
@@ -324,8 +314,7 @@ json getCommandTree(CLIENT_TYPE& telnet, const std::string& prefix, int depth = 
     // Parse the response into lines.
     std::vector<std::string> lines = splitLines(response);
 
-    // Stop if this node's response set matches an ancestor's in the current
-    // chain (cycle: the menu has looped back to an identical option list).
+    // Stop if this node's response set matches an ancestor's.
     std::unordered_set<std::string> lineSet(lines.begin(), lines.end());
     for (const auto& seen : *ancestorResponses)
     {

@@ -102,10 +102,6 @@ void IngressPacket::bindIface()
         int arg = (opts.fanoutGroup & 0xFFFF) | (opts.fanoutMode << 16);
         if (setsockopt(fd, SOL_PACKET, PACKET_FANOUT, &arg, sizeof(arg)) != 0)
         {
-            // EINVAL here specifically means this group ID is already held by another
-            // socket (possibly another process) with a different mode. That's distinct
-            // from every other setsockopt failure this constructor can hit, and is the
-            // one case a caller can recover from by retrying with a fresh group ID.
             if (errno == EINVAL)
                 throw FanoutCollisionError("PACKET_FANOUT group " + std::to_string(opts.fanoutGroup) +
                                             " already in use with a different mode");
@@ -289,8 +285,6 @@ ALWAYS_INLINE HOT void IngressPacket::returnToDevice(uint32_t index)
 
 void IngressPacket::stopRx()
 {
-    // shutdown() on an AF_PACKET socket does not unblock epoll_wait(); write
-    // evtfd instead so waitEvent() actually wakes up and observes running == false.
     if (evtfd >= 0)
     {
         uint64_t one = 1;

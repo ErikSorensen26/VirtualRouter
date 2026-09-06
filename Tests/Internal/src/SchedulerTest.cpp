@@ -33,9 +33,7 @@ bool waitFor(Cond cond, std::chrono::milliseconds timeout = 2000ms)
 }
 } // namespace
 
-// =====================================================================================
 // core::ThreadPool
-// =====================================================================================
 
 class Internal_ThreadPoolTest : public ::testing::Test {};
 
@@ -55,8 +53,6 @@ TEST_F(Internal_ThreadPoolTest, MultipleTasksAllRun)
     constexpr int kTasks = 200;
     std::atomic<int> counter{0};
 
-    // The ring is smaller than kTasks; enqueue() returning false is documented
-    // backpressure, so retry until the workers make room.
     for (int i = 0; i < kTasks; ++i)
     {
         while (!pool.enqueue([&]{ counter.fetch_add(1, std::memory_order_relaxed); }))
@@ -130,9 +126,7 @@ TEST_F(Internal_ThreadPoolTest, ShutdownIsIdempotent)
     SUCCEED();
 }
 
-// =====================================================================================
 // core::TimeManager
-// =====================================================================================
 
 class Internal_TimeManagerTest : public ::testing::Test
 {
@@ -265,8 +259,6 @@ TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadBlocksAndPr
         int n = count.fetch_add(1, std::memory_order_acq_rel) + 1;
         if (n == 1)
         {
-            // Sleep so the test thread can observe `executing[id] == true`
-            // from a different thread and exercise the cross-thread cancel path.
             std::this_thread::sleep_for(50ms);
         }
     });
@@ -278,8 +270,6 @@ TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadBlocksAndPr
     EXPECT_TRUE(tm.cancelTimer(id));
     auto cancelDuration = std::chrono::steady_clock::now() - beforeCancel;
 
-    // cancelTimer should have blocked for roughly the remainder of the
-    // in-flight callback's sleep, not returned immediately.
     EXPECT_GE(cancelDuration, 10ms);
 
     int afterCancel = count.load();
@@ -372,9 +362,6 @@ TEST_F(Internal_TimeManagerTest, TimerIdsAreUnique)
 
 TEST_F(Internal_TimeManagerTest, CancelFromWithinOwnCallbackStopsRecurrence)
 {
-    // A recurring timer that cancels itself on its first tick must not fire
-    // again, and the self-cancel must not deadlock (same-thread cancel cannot
-    // block on its own completion).
     std::atomic<int> ticks{0};
     std::atomic<bool> selfCancelReturned{false};
     std::atomic<bool> selfCancelResult{false};
@@ -401,8 +388,6 @@ TEST_F(Internal_TimeManagerTest, CancelFromWithinOwnCallbackStopsRecurrence)
 
 TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadWaitsForCompletion)
 {
-    // Cancelling from another thread while the callback is executing blocks
-    // until that callback finishes before returning.
     std::atomic<bool> callbackStarted{false};
     std::atomic<bool> callbackFinished{false};
 
@@ -525,8 +510,6 @@ TEST_F(Internal_ControlSchedulerTest, ResetDiscardsUnstartedTasks)
     core::ProcessQueue ref = q.ref();
     std::atomic<int> ran{0};
 
-    // Block the queue with a long-running first task so subsequent posts are
-    // still pending when reset() is called.
     std::atomic<bool> release{false};
     ASSERT_TRUE(ref.post([&]{
         while (!release.load(std::memory_order_acquire))
@@ -779,8 +762,6 @@ TEST_F(Internal_ControlSchedulerTest, RefPostDroppedAfterReleaseEvenIfQueueAlive
         // ref destroyed (released) at end of this scope.
     }
 
-    // ref destroyed (released) above; queue itself still alive via q.
-    // A fresh ref should still work, demonstrating the queue wasn't affected.
     core::ProcessQueue ref2 = q.ref();
     ASSERT_TRUE(ref2.post([&]{ ran.store(true, std::memory_order_release); }));
     ASSERT_TRUE(waitFor([&]{ return ran.load(std::memory_order_acquire); }));
@@ -916,8 +897,6 @@ TEST_F(Internal_ControlSchedulerTest, WaitIdleBeforeDirectMutationAvoidsRace)
         taskRan.store(true, std::memory_order_release);
     });
 
-    // Correct pattern: wait for the queue to drain BEFORE directly mutating
-    // shared state, instead of mutating immediately as in the tests above.
     q.waitIdle();
     EXPECT_TRUE(taskRan.load(std::memory_order_acquire));
 
@@ -1144,8 +1123,6 @@ TEST_F(Internal_ControlSchedulerTest, DelayedFireCancelAccounting)
                 << " scheduled=" << scheduled.load();
 }
 
-// Concurrent cancels of the same handle racing its fire: at most one winner,
-// and winner + fire must account for every handle.
 TEST_F(Internal_ControlSchedulerTest, ConcurrentCancelHasSingleWinner)
 {
     core::ControlScheduler scheduler(pool, tm, 8, 512);
@@ -1197,8 +1174,6 @@ TEST_F(Internal_ControlSchedulerTest, ConcurrentCancelHasSingleWinner)
                 << " fired=" << fires.load() << " handles=" << handles.load();
 }
 
-// Refs released while their short timers are firing: the node-refcount
-// protocol must neither leak, double-free, nor hang.
 TEST_F(Internal_ControlSchedulerTest, ReleaseVsFiringTimers)
 {
     core::ControlScheduler scheduler(pool, tm, 8, 256);
@@ -1304,8 +1279,6 @@ TEST_F(Internal_ControlSchedulerTest, TimerSurvivesFullRing)
     std::atomic<bool> release{false};
     std::atomic<bool> fired{false};
 
-    // Occupy the drain with a long task, then fill the ring so the timer
-    // trampoline cannot be posted when it fires.
     ASSERT_TRUE(ref.post([&]{
         while (!release.load(std::memory_order_acquire))
             std::this_thread::sleep_for(1ms);

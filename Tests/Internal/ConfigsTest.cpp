@@ -283,7 +283,6 @@ TEST_F(Internal_ConfigTest, InitConfigs_ValidStartupAndAdditionalConfig_ShouldIn
     configs->initConfigs({});
 
     // Verify that configurations are loaded correctly
-    // Verify hostname
     EXPECT_EQ(configs->root["hostname"]["word"], "TestRouter");
 
     // Verify interface configurations
@@ -320,7 +319,6 @@ TEST_F(Internal_ConfigTest, InitConfigs_EmptyStartupAndAdditionalConfig_ShouldIn
     configs->initConfigs({});
 
     // Verify that configurations are loaded correctly
-    // Verify hostname is not set
     EXPECT_FALSE(configs->root.contains("hostname"));
 
     // Verify interface configurations are empty
@@ -345,7 +343,6 @@ TEST_F(Internal_ConfigTest, InitConfigs_MissingStartupFile_ShouldFailInitializat
 // Test Initialization with Malformed JSON in Startup File
 TEST_F(Internal_ConfigTest, InitConfigs_MalformedStartupJSON_ShouldInitializeWithEmptyRoot) {
     // Define malformed startup configuration JSON
-    // Trailing comma makes it invalid
     std::string malformedStartupConfig = R"(
     {
         "hostname": {
@@ -1285,10 +1282,6 @@ TEST_F(Internal_ConfigTest, InitConfigs_InvalidInterfaceTypes_ShouldHandleGracef
     // Initialize configurations
     configs->initConfigs({});
 
-    // Verify that unsupported interface types are ignored or handled
-    // Assuming that 'Ethernet' is not a supported interface type, expect it to be loaded or not
-    // Depending on implementation, adjust the expectations
-
     // For this example, let's assume 'Ethernet' is ignored
     EXPECT_FALSE(configs->root["interface"].contains("Ethernet"));
 
@@ -1586,10 +1579,6 @@ TEST_F(Internal_ConfigTest, ReInitConfigs_ShouldResetAndLoadNewConfigurations) {
 
 // Test No State Leakage Between Tests
 TEST_F(Internal_ConfigTest, Test_NoStateLeakage_BetweenTests_ShouldBeIsolated) {
-    // Assuming that each test runs independently
-    // No actual state leakage needs to be tested since each test uses a fresh fixture
-    // But to confirm, run a test that verifies default state
-
     // Define empty startup configuration
     std::string startupConfig = "{}";
 
@@ -3598,127 +3587,125 @@ TEST_F(Internal_ConfigTest, InitConfigs_EmptyConfiguration_ShouldInitializeWithD
 TEST_F(Internal_ConfigTest, ProcessConfigs_DeleteInterface_ShouldRemoveInterfaceAndSaveCorrectly) 
 {
     // Define initial startup configuration with two interfaces
-//     std::string startupConfig = R"(
-//     {
-//         "hostname": {
-//             "word": "DeleteInterfaceRouter"
-//         },
-//         "interface": {
-//             "GigabitEthernet": [
-//                 {
-//                     "id": "1",
-//                     "commands": {
-//                         "ip": {
-//                             "address": {
-//                                 "ip": "10.8.8.1",
-//                                 "mask": "255.255.255.0"
-//                             }
-//                         },
-//                         "mtu": {
-//                             "value": "1500"
-//                         }
-//                     }
-//                 },
-//                 {
-//                     "id": "2",
-//                     "commands": {
-//                         "ip": {
-//                             "address": {
-//                                 "ip": "10.8.8.2",
-//                                 "mask": "255.255.255.0"
-//                             }
-//                         },
-//                         "mtu": {
-//                             "value": "1500"
-//                         }
-//                     }
-//                 }
-//             ]
-//         }
-//     }
-//     )";
+    std::string startupConfig = R"(
+    {
+        "hostname": {
+            "word": "DeleteInterfaceRouter"
+        },
+        "interface": {
+            "GigabitEthernet": [
+                {
+                    "id": "1",
+                    "commands": {
+                        "ip": {
+                            "address": {
+                                "ip": "10.8.8.1",
+                                "mask": "255.255.255.0"
+                            }
+                        },
+                        "mtu": {
+                            "value": "1500"
+                        }
+                    }
+                },
+                {
+                    "id": "2",
+                    "commands": {
+                        "ip": {
+                            "address": {
+                                "ip": "10.8.8.2",
+                                "mask": "255.255.255.0"
+                            }
+                        },
+                        "mtu": {
+                            "value": "1500"
+                        }
+                    }
+                }
+            ]
+        }
+    }
+    )";
 
     // Define additional Configs.json
-//     std::string additionalConfig = R"(
-//     {
-//         "Interface": {
-//             "PORT_0": "ge-0/0/1",
-//             "PORT_1": "ge-0/0/2"
-//         },
-//         "Mac": {
-//             "OUI": "AA1122",
-//             "GigabitEthernet": {
-//                 "1": "AAA111",
-//                 "2": "BBB222"
-//             }
-//         }
-//     }
-//     )";
+    std::string additionalConfig = R"(
+    {
+        "Interface": {
+            "PORT_0": "ge-0/0/1",
+            "PORT_1": "ge-0/0/2"
+        },
+        "Mac": {
+            "OUI": "AA1122",
+            "GigabitEthernet": {
+                "1": "AAA111",
+                "2": "BBB222"
+            }
+        }
+    }
+    )";
 
     // Define additional Configs.json after deletion
-//     std::string additionalConfigAfterDeletion = R"(
-//     {
-//         "Interface": {
-//             "PORT_0": "ge-0/0/1"
-//         },
-//         "Mac": {
-//             "OUI": "AA1122",
-//             "GigabitEthernet": {
-//                 "1": "AAA111"
-//             }
-//         }
-//     }
-//     )";
+    std::string additionalConfigAfterDeletion = R"(
+    {
+        "Interface": {
+            "PORT_0": "ge-0/0/1"
+        },
+        "Mac": {
+            "OUI": "AA1122",
+            "GigabitEthernet": {
+                "1": "AAA111"
+            }
+        }
+    }
+    )";
 
     // Set up initial mock files
-//     mockFileSystem->setupMockFile(startupFilePath, startupConfig);
-//     mockFileSystem->setupMockFile(additionalConfigPath, additionalConfig);
+    mockFileSystem->setupMockFile(startupFilePath, startupConfig);
+    mockFileSystem->setupMockFile(additionalConfigPath, additionalConfig);
 
     // Initialize configurations
-//     configs->initConfigs(startupFilePath);
+    configs->initConfigs(startupFilePath);
 
     // Delete interface with id "2"
-    // Assuming there's a method to delete interfaces, e.g., deleteInterface("2")
-    // If not, you can manipulate the JSON directly for the purpose of the test
-//     configs->root["interface"]["GigabitEthernet"].erase(
-//         std::remove_if(
-//             configs->root["interface"]["GigabitEthernet"].begin(),
-//             configs->root["interface"]["GigabitEthernet"].end(),
-//             [](const json& iface) { return iface["id"] == "2"; }
-//         ),
-//         configs->root["interface"]["GigabitEthernet"].end()
-//     );
+    configs->root["interface"]["GigabitEthernet"].erase(
+        std::remove_if(
+            configs->root["interface"]["GigabitEthernet"].begin(),
+            configs->root["interface"]["GigabitEthernet"].end(),
+            [](const json& iface) { return iface["id"] == "2"; }
+        ),
+        configs->root["interface"]["GigabitEthernet"].end()
+    );
 
     // Update additional configurations accordingly
-//     mockFileSystem->setupMockFile(additionalConfigPath, additionalConfigAfterDeletion);
+    mockFileSystem->setupMockFile(additionalConfigPath, additionalConfigAfterDeletion);
 
     // Mock the writeFile function to verify that the interface has been deleted
-//     EXPECT_CALL(*mockFileSystem, writeFile(startupFilePath, _))
-//         .Times(1)
-//         .WillOnce(Invoke([&](const std::string& /*path*/, const std::string& content) -> bool {
+    EXPECT_CALL(*mockFileSystem, writeFile(startupFilePath, _))
+        .Times(1)
+        .WillOnce(Invoke([&](const std::string& /*path*/, const std::string& content) -> bool {
             // Parse the content to verify that interface "2" is removed
-//             json savedJson;
-//             try {
-//                 savedJson = json::parse(content);
-//             } catch (...) {
-//                 return false;
-//             }
+            json savedJson;
+            try {
+                savedJson = json::parse(content);
+            } catch (...) {
+                return false;
+            }
 
             // Verify hostname
-//             bool hostnameCorrect = savedJson["hostname"]["word"] == "DeleteInterfaceRouter";
+            bool hostnameCorrect = savedJson["hostname"]["word"] == "DeleteInterfaceRouter";
 
             // Verify only one interface remains
-//             bool singleInterface = savedJson["interface"]["GigabitEthernet"].size() == 1 &&
-//                                     savedJson["interface"]["GigabitEthernet"][0]["id"] == "1";
+            bool singleInterface = savedJson["interface"]["GigabitEthernet"].size() == 1 &&
+                                    savedJson["interface"]["GigabitEthernet"][0]["id"] == "1";
 
-//             return hostnameCorrect && singleInterface;
-//         }));
+            return hostnameCorrect && singleInterface;
+        }));
 
     // Call processConfigs to save the configuration after deletion
-//     bool saveResult = configs->saveConfig();
+    bool saveResult = configs->saveConfig();
 
     // Verify that save was successful
-//     EXPECT_TRUE(saveResult);
+    EXPECT_TRUE(saveResult);
 }
 
 // Test adding a new GigabitEthernet interface
@@ -4343,14 +4330,6 @@ TEST_F(Internal_ConfigTest, RecoverConfigs_ExtremelyLargeNumberOfInterfaces_Shou
     // Recover commands
     std::vector<std::string> recoveryCommands = configs->recoverConfigs();
 
-    // Expected number of commands:
-    // 1 hostname command
-    // For each interface:
-    //   1 interface command
-    //   1 ip address command
-    //   1 bandwidth command
-    // Total = 1 + 3 * numInterfaces
-
     EXPECT_EQ(recoveryCommands.size(), 1 + 3 * numInterfaces);
 
     // Verify the first command is the hostname
@@ -4705,7 +4684,6 @@ TEST_F(Internal_ConfigTest, RecoverConfigs_ExtremelyLargeAndDeeplyNested_ShouldR
     std::vector<std::string> recoveryCommands = configs->recoverConfigs();
 
     // Expected number of commands:
-    // 1 hostname command + 3 commands per interface (interface, ip address, bandwidth)
     EXPECT_EQ(recoveryCommands.size(), 1 + 3 * numInterfaces);
 
     // Verify hostname command

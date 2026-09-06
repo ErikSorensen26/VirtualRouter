@@ -51,8 +51,6 @@ OspfInterfaceBase::~OspfInterfaceBase()
         tmgr.cancleInactiveTimer(nbr);
     });
 
-    // Tell the originator to withdraw this interface's contributions
-    // (removes the network LSA if DR, removes router link, rebuilds router LSA)
     updateOriginations();
 
     delete &dispatcher;

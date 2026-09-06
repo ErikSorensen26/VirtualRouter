@@ -117,12 +117,6 @@ void PacketDispatcherV2::sendHello()
     if (!buildHello(builder, lls)) return;
 
     finalizeHeader(*ospfHeader, builder, lls);
-    // Hello always goes to AllSPFRouters (RFC 2328 SS9.5) - unlike Update/LSAck,
-    // it is not conditional on this router's DR/BDR status. A brand new
-    // interface cannot be DR yet (DR election itself depends on Hello
-    // exchange), so relying on transmit()'s DR-conditional default here sent
-    // Hello to AllDRouters (224.0.0.6) instead, which other not-yet-DR/BDR
-    // routers never join.
     types::IPAddress allSpfRouters(OSPFV2_ALL_SPF_ROUTERS, types::AddressFamily::IPv4);
     transmit(pkt, &allSpfRouters);
 }

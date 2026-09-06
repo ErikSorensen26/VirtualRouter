@@ -33,14 +33,6 @@ namespace
 
 // ARGUMENT SYNTHESIS
 
-/**
- * A value the parser will accept for a placeholder node.
- *
- * The values are deliberately boring except for numeric ranges, which take the
- * declared low bound. The bounds are where an off-by-one in the range check
- * lives, and the low bound is the one that is always valid -- a range whose high
- * bound overflows its field would otherwise fail here for the wrong reason.
- */
 std::string synthesizeArg(std::string_view placeholder, cli::Pattern pattern, bool asMask = false)
 {
     switch (pattern)
@@ -68,24 +60,6 @@ std::string synthesizeArg(std::string_view placeholder, cli::Pattern pattern, bo
     }
 }
 
-/**
- * Interface types the test's hardware config (Configs.json) gives no ports
- * to. Every other type -- Loopback, Tunnel, Vlan, Null, Port-channel,
- * Virtual-Template, NVI, pseudowire -- has no backing NIC to resolve
- * against, so any command naming one refuses regardless of what value gets
- * synthesized for its interface number. Filtering the keyword itself out of
- * the walk keeps the generated set to interfaces this test can actually
- * stand up.
- */
-/**
- * True when `child`, an A.B.C.D node, is immediately preceded on the line by
- * another A.B.C.D -- the mask half of an address/mask pair ("ip address
- * A.B.C.D A.B.C.D", "aggregate-address A.B.C.D A.B.C.D"), never the address
- * half itself. Positional rather than config-based: the second A.B.C.D binds
- * no field of its own in some grammars (Interface::IP_ADDRESS) and the same
- * tuple member as the first in others (BgpAddressFamily::AGGREGATE_ADDRESS),
- * but either way it is always a mask, and 10.0.0.1 is not a valid one.
- */
 bool isIPv4Mask(const cli::tree::Command& node, std::string_view name)
 {
     return name == "A.B.C.D" && node.name() == "A.B.C.D";
@@ -142,23 +116,6 @@ struct GeneratedLine
     int16_t entersModeTarget = -1;
 };
 
-/**
- * Walks every root-to-<cr> path under `node`, appending a line for each.
- *
- * Depth and breadth are both capped. The shipped grammar has nodes with a
- * hundred-odd children (`redistribute` and its protocol sub-grammars), and the
- * full cross product is neither runnable nor more informative than a sample --
- * the point is to reach every *node*, which a bounded walk still does.
- *
- * A child is worth descending into only when the flattener's own support flag
- * says a config write is reachable below it (isSupported() or
- * isPartiallySupported() -- a mode change always hasConfig(), so this covers
- * that case too, see CommandNode::hasModeChange()) or it leaves a mode
- * (hasModeExit(), e.g. `exit`), which writes nothing but is still a real,
- * reachable line the support flag was never meant to speak to. Anything else
- * is a branch the tree itself has marked as leading nowhere, so there is no
- * need to walk it just to discard what falls out at its <cr>.
- */
 void collectPaths(const cli::tree::Command& node, std::vector<std::string>& words,
                   std::vector<GeneratedLine>& out,
                   bool boundConfig, bool movedMode, bool enteredMode,
@@ -228,17 +185,6 @@ inline void mixInto(uint64_t& h, uint64_t v)
     h ^= v + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
 }
 
-/**
- * Hashes every field of the registry a context points at.
- *
- * A command's write can land anywhere in the registry the mode configures, and
- * naming the field per command is exactly the hand-maintenance this file exists
- * to avoid -- so the whole registry is hashed and any change counts.
- *
- * Reads go through the same accessors the executor writes through, which is why
- * this is a visit rather than a memcmp: a field's storage may be a pointer to a
- * heap list whose bytes do not move when the list grows.
- */
 template <typename ENUM>
 uint64_t hashRegistry(void* ptr)
 {
@@ -259,8 +205,6 @@ uint64_t hashRegistry(void* ptr)
             {
                 mixInto(h, accessor.get().size());
 
-                // The map's order is not stable across rehashes, so the pointers
-                // are combined commutatively rather than mixed in sequence.
                 uint64_t members = 0;
                 for (const auto& [k, v] : accessor.get())
                 {
@@ -555,13 +499,6 @@ public:
         return all;
     }
 
-    /**
-     * @brief True when `target` sits in `mode`'s own lines or under one of the
-     * modes it enters.
-     *
-     * Used to prune a single-command config down to just the branch that
-     * leads to `target`, rather than every sibling mode reachable from here.
-     */
     static bool subtreeContainsLine(cli::CliMode mode, const GeneratedLine* target,
                                     const std::map<cli::CliMode, const ModeLines*>& byMode,
                                     std::set<cli::CliMode>& inStack)
@@ -590,15 +527,6 @@ public:
         return found;
     }
 
-    /**
-     * @brief Appends one mode's body, and recurses into the modes it enters.
-     *
-     * `only` set writes just that one line wherever it lives, plus the
-     * entersMode lines on the path down to it -- everything else in every
-     * mode along that path, and every sibling branch off it, is left out.
-     * That is what turns generateAll()'s output into the minimal
-     * single-command file buildIsolatedConfigText loads.
-     */
     static void emitModeBody(std::ostringstream& ss, const ModeLines& ml,
                              const std::map<cli::CliMode, const ModeLines*>& byMode,
                              std::set<cli::CliMode>& inStack, const std::string& indent,
@@ -611,12 +539,6 @@ public:
             ss << indent << line.text << '\n';
         }
 
-        // A mode reached through more than one line of its own -- "address-family
-        // ipv4" and "address-family ipv4 vrf WORD" both land on
-        // (config-router-af)#/eigrp-ipv4 -- gets entered at most once here.
-        // Without this, the second sibling line re-enters the same mode right
-        // after the first one's "exit" popped back out of it, typed at the
-        // wrong nesting level entirely.
         std::set<cli::CliMode> entered;
 
         for (const GeneratedLine& line : ml.lines)
@@ -649,14 +571,6 @@ public:
         }
     }
 
-    /**
-     * @brief A minimal config file that reaches `target`'s mode and runs just
-     * that one command there.
-     *
-     * Empty when `target`'s mode is not reachable from GlobalConfiguration
-     * (unused by any generateAll() line, in practice never the case for a
-     * line generateAll() itself produced).
-     */
     static std::string buildIsolatedConfigText(const std::vector<ModeLines>& all,
                                                const GeneratedLine& target)
     {
@@ -709,15 +623,6 @@ public:
 
     void clearScratch() { scratchRegistries.clear(); }
 
-    /**
-     * @brief Tears the router back down to a fresh boot and stands a new
-     * session up in its place, in GlobalConfiguration.
-     *
-     * What SetUp()/TearDown() do, made callable mid-test: an isolated
-     * per-command check needs this once per command rather than once per
-     * TEST_F, so state from the previous command -- registries, the routing
-     * instance, the old session -- never leaks into the next one.
-     */
     void resetRouter()
     {
         scratchRegistries.clear();
@@ -735,29 +640,6 @@ public:
         mockConsole->resetCapturedOutput();
     }
 
-    /**
-     * @brief Fresh, isolated config state for one command check: engine and
-     * command tree only, no core::Global underneath it.
-     *
-     * global exists here for its command tree and its engine -- that is all
-     * this test touches it for. Its own registries (global->getConfigs())
-     * carry a context() bound to the real core::Global, and every write
-     * through that context runs its applier, which for INTERFACE reaches
-     * into Global::addInterface() and from there into real/dummy hardware --
-     * exactly the dependency an isolated per-command check should not have.
-     *
-     * A GlobalRegistry built here instead never gets context().set() called
-     * on it at all, so ctxProvider stays unset: appliers see hasValue() ==
-     * false and skip straight past the Context::cast<core::Global*> that
-     * would otherwise fire. The config write itself -- the field actually
-     * changing -- still happens; only the side effect of reaching into a
-     * live router is skipped, which is exactly what an isolated check wants.
-     *
-     * Deleting and reconstructing this registry (rather than calling some
-     * reset() on it) IS the isolation: a fresh instance starts every field
-     * back at its declared default, with nothing left over from the last
-     * command.
-     */
     void resetIsolated()
     {
         isolatedSession.reset();
@@ -817,8 +699,6 @@ TEST_F(Internal_GeneratedCommandTest, SynthesizedArgumentsMatchTheirPlaceholders
     EXPECT_EQ(synthesizeArg("WORD", cli::P_WORD), "WORDVAL");
     EXPECT_EQ(synthesizeArg("A.B.C.D", cli::P_IPV4), "10.0.0.1");
 
-    // Dotted AS notation cannot be spelled numerically and is skipped rather
-    // than guessed at.
     EXPECT_TRUE(isUnsynthesizable("<1.0-XX.YY>", cli::P_NUMRNG));
     EXPECT_FALSE(isUnsynthesizable("<1-65535>", cli::P_NUMRNG));
 }
@@ -905,8 +785,6 @@ TEST_F(Internal_GeneratedCommandTest, EveryBindingCommandChangesTheConfig)
             const uint64_t after = hashContext(ctx);
             ++checked;
 
-            // A line that did not run is the parse test's finding, not this
-            // one's -- reporting it twice would bury the silent writes.
             if (!ran) continue;
 
             if (before == after && silent.size() < 400)
@@ -1072,17 +950,12 @@ TEST_F(Internal_GeneratedCommandTest, EveryCommandLoadsAndExportsInIsolation)
                 continue;
             }
 
-            config::serializer::ConfigWriter writer;
-            config::serializer::ConfigSerializer serializer(engine->getCommandPathIndex(), writer);
-            serializer.serialize<config::Global>(isolatedGlobalConfigs());
+            const std::string rendered =
+                config::serializer::renderRunningConfig(engine->getCommandPathIndex(), isolatedGlobalConfigs());
 
-            const std::set<std::string> roundTripped = normalize(writer.take());
+            const std::set<std::string> roundTripped = normalize(rendered);
             if (!roundTripped.count(line.text))
             {
-                config::serializer::ConfigWriter writer2;
-                config::serializer::ConfigSerializer serializer2(engine->getCommandPathIndex(), writer2);
-                serializer2.serialize<config::Global>(isolatedGlobalConfigs());
-
                 std::cout << "---------BEFORE---------\n";
                 std::cout << configText << "\n";
                 std::cout << "---------AFTER----------\n";

@@ -299,8 +299,7 @@ private:
                 {
                     // We own the slot now
                     s->task.run();      // execute
-                    s->task.cleanup();  // destroy captures + reset
-                    // recycle slot for producers: set seq = pos + capacity
+                    s->task.cleanup();  // cleanup capture slots
                     s->seq.store(pos + capacity_, std::memory_order_release);
                     return true;
                 }

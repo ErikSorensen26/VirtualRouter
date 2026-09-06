@@ -698,8 +698,6 @@ void DhcpClient::processOptionalOption(const std::vector<packet::TLV8Option>& op
                 break;
 
             case DHCP_OPTION_DOMAIN_SEARCH:
-                //TODO full domain parsing
-                //configs.domainSearch.assign(reinterpret_cast<const char*>(opt.value), opt.valueSize);
                 break;
 
             case DHCP_OPTION_NTP:

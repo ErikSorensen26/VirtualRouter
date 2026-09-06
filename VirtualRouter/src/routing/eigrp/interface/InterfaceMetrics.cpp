@@ -70,9 +70,6 @@ uint64_t InterfaceMetrics::calculateCompositeMetric(uint8_t load, uint8_t reliab
     base += loadTerm;
     base += static_cast<unsigned __int128>(k.k3_Delay) * scaledDelay;
 
-    // Saturate below uint64_t::max(): that value is DUAL's unreachable sentinel,
-    // so a merely expensive route must never be encoded as it or the route gets
-    // discarded instead of used as a last resort.
     constexpr unsigned __int128 metricCeiling = std::numeric_limits<uint64_t>::max() - 1;
     auto clamp = [](unsigned __int128 v) -> uint64_t {
         return static_cast<uint64_t>(v > metricCeiling ? metricCeiling : v);

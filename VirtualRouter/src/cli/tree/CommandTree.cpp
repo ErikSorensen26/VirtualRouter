@@ -251,8 +251,6 @@ const CommandNode& CommandTree::nodeAt(uint32_t idx) const
 
 uint32_t CommandTree::childIndex(const CommandNode& parent, uint32_t ordinal) const
 {
-    // Children sit in one contiguous block, so an unchecked ordinal would read
-    // a real but unrelated node rather than fail.
     if (ordinal >= parent.subcmdSiz)
         throw std::runtime_error("cli::tree::CommandTree: subcommand index out of range");
     return parent.subcmdOff + ordinal;

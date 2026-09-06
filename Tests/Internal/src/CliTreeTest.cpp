@@ -219,8 +219,6 @@ void explode(const std::string& json, const TempGrammarDir& out)
         const std::string value = rawValueOf(json, colon);
         cursor = colon + value.size();
 
-        // The literal names the table with the in-document key; flattenDir
-        // finds it by filename instead, so it moves to the file it expects.
         if (child.name == std::string(cli::tree::KEY_VARIABLES))
         {
             out.write(std::string(cli::tree::VARIABLES_STEM), value);
@@ -410,8 +408,6 @@ TEST_F(Internal_CliTreeTest, FindModeMatchesModeAndSubMode)
     EXPECT_EQ(t.findMode("(config)#"), 0u);
     EXPECT_EQ(t.findMode("(config-if)#", "Vlan"), 2u);
 
-    // A mode that routes to submodes has no entry under its bare name, and a
-    // submode is not reachable under the wrong mode.
     EXPECT_EQ(t.findMode("(config-if)#"), cli::tree::CommandTree::NPOS);
     EXPECT_EQ(t.findMode("(config)#", "Vlan"), cli::tree::CommandTree::NPOS);
     EXPECT_EQ(t.findMode("nope"), cli::tree::CommandTree::NPOS);
@@ -433,8 +429,6 @@ TEST_F(Internal_CliTreeTest, CommandsExposeNameAndDescription)
     EXPECT_EQ(c.at(0).name(), "hostname");
     EXPECT_EQ(c.at(0).desc(), "Set hostname");
 
-    // An absent description reads as empty rather than borrowing a neighbour's
-    // bytes out of the shared blob.
     EXPECT_EQ(c.at(1).name(), "bare");
     EXPECT_EQ(c.at(1).desc(), "");
 }
@@ -566,10 +560,6 @@ TEST_F(Internal_CliTreeTest, ConfigOnAnAncestorSupportsWithoutLookingFurther)
 
 TEST_F(Internal_CliTreeTest, BranchNeedsOnlyOneSupportedChildToBeFullySupported)
 {
-    // "ip" branches to "address" (supported) and "mtu" (not); the branch point
-    // still comes out isSupported() when every child that exists is itself
-    // fully supported or the branch's own config makes it moot -- here "mtu"
-    // is unsupported, so "ip" should NOT be fully supported, only partial.
     cli::tree::CommandTree t = buildCommands(R"([
         { "name": "ip", "description": "",
           "subcommands": [
@@ -637,8 +627,6 @@ TEST_F(Internal_CliTreeTest, BranchWithNoSupportedChildIsUnsupported)
 
 TEST_F(Internal_CliTreeTest, PartialSupportPropagatesUpThroughANonBranchingParent)
 {
-    // "router" has one child, "ip", which is itself only partially supported;
-    // router should read the same way rather than collapsing to unsupported.
     cli::tree::CommandTree t = buildCommands(R"([
         { "name": "router", "description": "",
           "subcommands": [
@@ -777,8 +765,6 @@ TEST_F(Internal_CliTreeTest, UnconfiguredInterfaceTypeKeepsItsPlaceholder)
     cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}});
 
-    // A type the hardware does not have gets no range, so no port number can
-    // match it -- which is the correct answer for a port that does not exist.
     EXPECT_EQ(portNode(t, "FastEthernet").name(), "<0>");
 }
 
@@ -787,8 +773,6 @@ TEST_F(Internal_CliTreeTest, PatchedNodeKeepsItsDescription)
     cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}});
 
-    // The name moves to a separate buffer, and desc() reads at a fixed offset
-    // past it, so the description has to travel with it.
     EXPECT_EQ(portNode(t, "GigabitEthernet").desc(), "Interface number");
 }
 
@@ -797,8 +781,6 @@ TEST_F(Internal_CliTreeTest, PatchingLeavesSiblingNamesIntact)
     cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}, {"FastEthernet", 4}});
 
-    // Names are packed contiguously in the blob, so a widened name written in
-    // place would run into whatever follows it.
     cli::tree::Command iface = t.modeEntry(0).commands().at(0);
     EXPECT_EQ(iface.name(), "interface");
     EXPECT_EQ(iface.at(0).name(), "GigabitEthernet");
@@ -828,8 +810,6 @@ TEST_F(Internal_CliTreeTest, ApplyingPortCountsTwiceIsIdempotent)
     t.applyPortCounts({{"GigabitEthernet", 10}});
     t.applyPortCounts({{"GigabitEthernet", 10}});
 
-    // The second pass reads the mapping, not the patch, so the already-expanded
-    // range is not mistaken for a placeholder and expanded again.
     EXPECT_EQ(portNode(t, "GigabitEthernet").name(), "<0-9>");
 }
 
@@ -1021,8 +1001,6 @@ TEST_F(Internal_CliTreeTest, EnumKeyResolvesToTheMemberValue)
 
     ASSERT_TRUE(n.hasEnumChange());
 
-    // The stored value is the member's own enum value, so it is written to the
-    // field without a second lookup at execution.
     EXPECT_EQ(n.regExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 }
 
@@ -1117,8 +1095,6 @@ TEST_F(Internal_CliTreeTest, ThirdKeyPartResolvesATupleMember)
 
     EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::OspfArea::RANGE));
 
-    // The stored index is the std::get position, which is what the executor
-    // stages the value under.
     EXPECT_EQ(n.regExt, 2u);
 }
 
@@ -1195,8 +1171,6 @@ TEST_F(Internal_CliTreeTest, AnEnumOnATupleMemberPacksBothIndexes)
 
     EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::Eigrp::DISTRIBUTE_LIST_IN));
 
-    // distribution is the first member of DistributeList, ACL the first
-    // member of PolicyDistributeListType.
     EXPECT_EQ(n.tupleMember(), 0u);
     EXPECT_EQ(n.tupleEnumIndex(),
               static_cast<uint8_t>(config::PolicyDistributeListType::ACL));
@@ -1340,8 +1314,6 @@ TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
     static_assert(good.typeMatched);
     static_assert(good.index == static_cast<uint16_t>(config::OspfAreaType::STUB));
 
-    // Right member name, wrong enum: caught by the type half rather than
-    // resolving against whatever table happened to hold a "STUB".
     constexpr config::EnumResolution wrongType = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
         registry::tokenHash("Duplex"), registry::tokenHash("STUB"));
@@ -1406,8 +1378,6 @@ TEST_F(Internal_CliTreeTest, EveryExpandedSiblingGetsTheArgument)
     const cli::tree::Command area = commandAt(t, 0);
     ASSERT_EQ(area.size(), 3u);
 
-    // All three bind the one field, which is the shape the exclusivity check
-    // has to tolerate: they are one field's worth of keyword, not three fields.
     for (size_t i = 0; i < area.size(); ++i)
         EXPECT_EQ(area.at(i).node().enumIndex(),
                   static_cast<uint16_t>(config::OspfArea::AREA_TYPE))
@@ -1454,8 +1424,6 @@ TEST_F(Internal_CliTreeTest, ArgumentsForwardThroughNestedVariables)
 
 TEST_F(Internal_CliTreeTest, ArgumentCarriesAModeAndEnumToo)
 {
-    // config/enum/mode all read through the same substitution, so a variable
-    // can be handed whichever of them the site means.
     cli::tree::CommandTree t = buildWithVariables(
         R"([
             { "name": "area", "description": "", "subcommands": [
@@ -1709,8 +1677,6 @@ TEST_F(Internal_CliTreeTest, ANestedRescopeRebasesTheExpectation)
           ] }
     ])");
 
-    // An owned list and a reference container are both containers, so the chain
-    // rescopes twice and the leaf lands in the innermost registry.
     const cli::tree::Command af = commandAt(t, 0);
     ASSERT_EQ(af.size(), 1u);
     EXPECT_TRUE(af.node().hasRegistryChange());
@@ -2030,8 +1996,6 @@ TEST_F(Internal_CliTreeTest, AValueRunDoesNotSwallowTheResolverBehindIt)
     ASSERT_EQ(areaCount(f.reg), 1u);
     EXPECT_EQ(areaAt(f.reg, 7).get<config::OspfArea::FILTER_LIST_OUT>().load(), "WORDVAL");
 
-    // ...and the key still reached its resolver (same assertion, restated:
-    // the owned-list entry itself only exists once the resolver committed).
     EXPECT_EQ(areaCount(f.reg), 1u);
 }
 

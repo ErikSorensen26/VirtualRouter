@@ -17,27 +17,6 @@
 
 namespace qos::egress
 {
-
-// Lock-free FIFO queue built on a classic MPSC bounded ring.
-//
-// Algorithm (Dmitry Vyukov / sequence-number variant)
-// ---------------------------------------------------
-//   Each slot carries an atomic sequence counter initialised to its index.
-//   Producers (multiple threads):
-//     1. CAS tail to claim a slot index.
-//     2. Spin-wait until slot.seq == claimed_pos  (another producer may be
-//        mid-write into an earlier slot — wait for it).
-//        In practice this spin is extremely rare because the ring is sized
-//        generously relative to the number of producers.
-//     3. Write pkt, release-store seq = pos + 1.
-//   Consumer (single thread — BaseQueue::runLoop):
-//     1. Peek at slots[head].seq; if != head + 1, queue is empty.
-//     2. Read pkt, release-store seq = head + capacity (recycles the slot).
-//     3. Increment head (plain, no atomic — single consumer).
-//
-// Full detection: if seq < pos (negative difference), all capacity slots
-// have been claimed but not yet consumed — the ring is full.  The frame
-// is dropped (BaseQueue::enqueue calls EgressBase::cancel).
 class FIFOQueue : public BaseQueue
 {
 public:
@@ -77,13 +56,10 @@ protected:
                 // Slot is free — try to claim it.
                 if (tail.compare_exchange_weak(pos, pos + 1,
                                                std::memory_order_relaxed))
-                    break; // claimed; pos holds our slot index
-                // CAS failed (another producer won); retry with updated pos.
+                    break;
             }
             else if (diff < 0)
             {
-                // seq < pos: the consumer hasn't recycled this slot yet.
-                // Ring is full — drop.
                 return false;
             }
             else
@@ -99,8 +75,6 @@ protected:
         s.seq.store(pos + 1, std::memory_order_release);
         return true;
     }
-
-    // ---- consumer side (called ONLY from BaseQueue::runLoop) -------------
 
     hardware::PacketSlot* tryDequeue() override
     {
@@ -122,8 +96,6 @@ protected:
     }
 
 private:
-    // Align each slot to a cache line to avoid false sharing between
-    // producers writing seq/pkt in adjacent slots.
     struct alignas(64) Slot
     {
         std::atomic<uint32_t>  seq{0};

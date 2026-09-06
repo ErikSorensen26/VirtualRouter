@@ -34,9 +34,6 @@ void BaseQueue::enqueue(hardware::PacketSlot* pkt)
 
 void BaseQueue::start()
 {
-    // Guard against being called on a queue whose worker thread is already
-    // running (e.g. a redundant carrier-up event) — assigning over a joinable
-    // std::thread calls std::terminate() with no active exception.
     if (runThread.joinable())
         return;
 

@@ -527,10 +527,6 @@ TEST_F(DhcpClientTest, LeaseRenewal_NoAck_HandlesTimeout)
 
     // Reset the flag
     eventOccurred = false;
-
-
-    // Optionally, verify that the client eventually stops trying after max retries
-    // This depends on your implementation's retry logic
 }
 
 // Test lease expiration triggers renewal
@@ -543,7 +539,6 @@ TEST_F(DhcpClientTest, LeaseExpiration_TriggersRenewal)
     dhcpClient->configs.renewalTime = ByteString("\x00\x00\x07\x08", 4); // 1800 seconds
 
     // Verify that leaseStart has been updated after receiving ACK
-    // Simulate receiving DHCP ACK
     PacketInfo ackPacket;
     EthernetHeader eth;
     eth.destinationMac = hardwareAddress; // Client MAC
@@ -640,9 +635,6 @@ TEST_F(DhcpClientTest, InitializeAndCleanup_DhcpClientLifecycle)
 
     // Verify that stopFlag is set
     EXPECT_TRUE(stopFlag());
-
-    // Optionally, verify that no more packets are enqueued after cleanup
-    // This depends on your implementation's thread handling
 }
 
 // Test full DHCP lease acquisition process: Discover -> Offer -> Request -> ACK

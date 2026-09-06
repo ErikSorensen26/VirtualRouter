@@ -70,8 +70,6 @@ TEST_F(BenchmarkFibTest, FibLookupLatency_100k_Prefixes)
     std::vector<uint32_t> prefixes;
     prefixes.reserve(kNumPrefixes);
 
-    // Populate with /24s spread across the full IPv4 space (worst case for
-    // trie depth vs. a clustered table, and realistic for a DFZ-shaped RIB).
     core::RibEntry<uint32_t> dummy{};
     for (uint32_t i = 0; i < kNumPrefixes; ++i)
     {
@@ -81,8 +79,6 @@ TEST_F(BenchmarkFibTest, FibLookupLatency_100k_Prefixes)
         fib.insert(addr, 24, &slots[i]);
     }
 
-    // Default route so every lookup hits something (measures the realistic
-    // "always resolves" path rather than mixing in nullptr-return misses).
     core::Fib<uint32_t>::FibEntry defaultSlot;
     defaultSlot.store(&dummy, std::memory_order_relaxed);
     fib.insert(uint32_t{0}, 0, &defaultSlot);

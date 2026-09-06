@@ -71,8 +71,7 @@ public:
     void enqueueConnectionRestart();
     void enqueueSyncPeerPolicyTemplate(std::optional<std::string> name);
 
-    // Synchronous peer-group set (caller already resolved the pointer and is on the
-    // scheduler thread) — used by Neighbor::enqueueSyncPeerGroup to fan out to every AF.
+    // Synchronous peer-group set, used by Neighbor::enqueueSyncPeerGroup to fan out to every AF.
     void setPeerGroupSync(PeerGroup* pg);
 
     // Synchronous mark (caller already on the BGP scheduler thread).
@@ -143,7 +142,6 @@ private:
 
     // Maximum-prefix tracking. Reset on session reset.
     bool maxPfxWarned = false; ///< True once the maximum-prefix warning threshold has been crossed.
-    // Slow peer tracking. Reset on session reset.
     bool isSlowPeer = false;                              ///< True when the peer has been classified as slow.
     std::chrono::steady_clock::time_point slowFirstSeen{}; ///< Timestamp when the peer was first seen as slow.
 

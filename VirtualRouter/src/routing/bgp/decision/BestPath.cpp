@@ -30,8 +30,7 @@ BestPathComparator::BestPathComparator(BgpScope& s, BestPathConfig cfg)
 
 inline bool BestPathComparator::compareMed(const InboundRouteBase& lhs, const InboundRouteBase& rhs) const
 {
-    // RFC 4271 9.1.2.2 (c): MED is only comparable between routes learned from the
-    // same neighbouring AS. `always-compare-med` lifts that restriction.
+    // RFC 4271 9.1.2.2 (c): MED is only comparable between routes learned from the same neighboring AS.
     if (!config.compareMed && !sameNeighborAs(lhs, rhs, config.medConfed))
         return false;
 

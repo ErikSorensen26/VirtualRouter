@@ -497,9 +497,6 @@ public:
         if (!isRepeatable(set)) return;
         if (ordinal >= tree::MAX_TRACKED_SIBLINGS) return;
 
-        // Re-entering the set already on top updates its mask; pushing a second
-        // frame for it would clear the spent bits and let a member repeat. A
-        // different set nests, so an inner run returns to the inner set first.
         if (!repeatStack.empty()
             && repeatStack.back().set.nodeIndex() == set.nodeIndex())
         {

@@ -603,14 +603,6 @@ private:
 
         const tree::CommandNode& bound = value.node.node();
 
-        // A node can carry "config" purely so `no <keyword>` has a field to
-        // reset (negate_all's own doc pattern -- see e.g. "fall-over",
-        // "local-as"), with no non-negated shape of its own: typed bare or
-        // with further args still staged as tuple members below it, its own
-        // token here writes nothing and is not a failure, the same as the
-        // "bare keyword" fallthrough at the end of execute(). Only a genuine
-        // TokenWritable/ScalarListWritable field failing to translate its
-        // token -- or a negate/default write failing -- is a real failure.
         bool ok = !ctx.negate && !ctx.defaulted;
         utils::visitBound(ctx, bound, [&](auto&& accessor)
         {
@@ -668,15 +660,6 @@ private:
                 }
                 else if constexpr (config::IsValueField<Field> && utils::IsTuple<typename Field::type>::value)
                 {
-                    // A tuple-schema ValueField's own gating keyword ("local-
-                    // as", "remove-private-as") can be a complete command on
-                    // its own, with every member left at its default (see
-                    // TokenWritable's own doc on why this node is not
-                    // TokenWritable) -- distinct from the field never having
-                    // been written at all, so it still has to mark the field
-                    // overridden() the same way a fully-staged tuple would.
-                    // Negate/default still route through setValueEntry's own
-                    // handling, same as the TokenWritable branches above.
                     using Node = typename Field::type;
                     Node staging = accessor.hasValue() ? accessor.load() : Node{};
                     ok = utils::setValueEntry(accessor, ctx, staging, value.nodeIdx);

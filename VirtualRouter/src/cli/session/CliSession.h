@@ -242,9 +242,7 @@ private:
     void displayCommands(std::vector<tree::Command>& list);
     bool handlePagination(char ch = '\0');
 
-    /// Carries the active mode's config pointer, plus the negate/default flags a
-    /// command line sets. Declared before nav, which binds a reference to it.
-    Context context;
+    Context context; ///< Carries the active mode's config pointer.
 
     // CONFIG-TREE TRACKING
 

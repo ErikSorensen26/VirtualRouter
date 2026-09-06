@@ -87,8 +87,6 @@ protected:
         utils::RCU::unregisterThread();
     }
 
-    // Returns the routing::bgp::BgpScope for the default VRF on `p`, creating it (via the
-    // real enqueueAddressFamily fan-out) if it doesn't exist yet.
     static routing::bgp::BgpScope& scopeOf(routing::bgp::BgpProcess& p)
     {
         if (auto it = p.scopes.find(DEFAULT_VRF); it != p.scopes.end())
@@ -104,10 +102,6 @@ protected:
     // Default-VRF scope for `proc`; use in place of the old routing::bgp::ScopeAccessor::X(scope()) calls.
     routing::bgp::BgpScope& scope() { return scopeOf(*proc); }
 
-    // The address-family config registry backing kAfiSafi on `p`'s default VRF;
-    // same slot enableAfOn<AF>(p) enables the AF instance from. routing::bgp::BgpProcess::configs
-    // is private (friendship doesn't extend to TEST_F-generated subclasses), so
-    // Internal_BgpPolicyTest::afConfigs() delegates here.
     static config::BgpAddressFamilyRegistry& afConfigsOn(routing::bgp::BgpProcess& p)
     {
         auto* afVrf = p.configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
@@ -147,15 +141,6 @@ protected:
         return p;
     }
 
-    // Wrappers around private routing::bgp::BgpProcess/routing::bgp::Neighbor/routing::bgp::NeighborAf members.
-    // (Friendship does not extend to TEST_F-generated subclasses, so tests
-    // must go through these fixture methods instead of touching privates directly.)
-
-    // Enables ExampleNlri::afi (the only AF the test grammar exercises) on
-    // the default-VRF scope of `p`, creating the scope on first use.
-    // Returns a mutable reference (const_cast'd, like the pre-rewrite fixture
-    // did) since routing::bgp::BgpScope only exposes a const lookup and tests need to drive
-    // onUpdateFromPeer()/other non-const AF instance methods directly.
     template <routing::bgp::AfiSafi AF>
     typename routing::bgp::AddressFamily<AF>::type& enableAfOn(routing::bgp::BgpProcess& p)
     {
@@ -172,21 +157,6 @@ protected:
     template <routing::bgp::AfiSafi AF>
     typename routing::bgp::AddressFamily<AF>::type& enableAf() { return enableAfOn<AF>(*proc); }
 
-    // Creates a statically-configured neighbor at `addr` on `p`'s default-VRF scope.
-    //
-    // emplaceBack() below synchronously fires the NEIGHBOR field's applier,
-    // which calls routing::bgp::BgpProcess::enqueueNeighbor -- but that only posts an async
-    // create task to scopes that already exist at the time emplaceBack runs
-    // (it iterates routing::bgp::BgpProcess::scopes). Most callers here create the neighbor
-    // before ever touching scope()/scopeOf(), so that loop is a no-op and no
-    // task gets posted at all. routing::bgp::NeighborTable::neighbors is a single-writer
-    // structure (only ever touched on the scope's scheduler thread in
-    // production) with no lock of its own, so unconditionally calling
-    // createNeighbor() again here on the test thread would race a task that
-    // -did- get posted (e.g. if a scope already exists). Wait for the
-    // scheduler to drain, reuse whatever the applier already created, and
-    // only fall back to creating it ourselves (still off-scheduler, but no
-    // longer racing anything) if the applier had no scope to post to.
     static routing::bgp::Neighbor* createNeighborOn(routing::bgp::BgpProcess& p, const types::IPAddress& addr)
     {
         auto* cfg = p.configs.get<config::Bgp::NEIGHBOR>().emplaceBack(addr);
@@ -302,8 +272,6 @@ struct TcpLoopbackPair
         acceptedB.connOut = &connB;
     }
 
-    // Installs a mock-backed engine so wire-format tests don't depend on real
-    // OS socket timing; returns the same transport::tcp::Tcp& so it can sit in an init-list.
     static transport::tcp::Tcp& mocked(core::VirtualRouter& v, transport::tcp::Tcp& t)
     {
         auto* m = new transport::tcp::MockTcpEngine(v);
@@ -318,8 +286,6 @@ struct TcpLoopbackPair
         return a;
     }
 
-    // Pumps both stacks until the accept side has captured its transport::tcp::Connection,
-    // or the iteration budget is exhausted.
     bool pumpUntilAccepted(int maxIters = 200)
     {
         for (int i = 0; i < maxIters; ++i)
@@ -379,8 +345,6 @@ TEST_F(Internal_BgpTest, AttrMgr_Retain_IncrementsRefcount)
 
     mgr.release(id);
     mgr.release(id);
-    // Should still be retrievable here is not guaranteed after final release;
-    // just verify no crash on balanced acquire/retain/release pairs.
     SUCCEED();
 }
 
@@ -632,8 +596,6 @@ TEST_F(Internal_BgpTest, NlriPath_EqualityAndHash)
 TEST_F(Internal_BgpTest, ExtendedCommunity_PackedAsUint64)
 {
     routing::bgp::Attributes attrs;
-    // Type=0x00 (two-octet AS specific, transitive), subtype=0x02 (route-target),
-    // AS=65001, local admin=100 packed per RFC 4360.
     uint64_t ec = (uint64_t(0x00) << 56) | (uint64_t(0x02) << 48) |
                   (uint64_t(65001) << 16) | uint64_t(100);
     attrs.extendedCommunities.push_back(ec);
@@ -655,8 +617,6 @@ TEST_F(Internal_BgpTest, LargeCommunity_PackedAsTriplet)
 
 namespace
 {
-// Drains all bytes currently queued in `from`'s TX buffer onto the wire and
-// pumps both TCP stacks until they land in the peer's RecvSink.
 void flushAndPump(TcpLoopbackPair& pair, transport::tcp::Connection& from)
 {
     from.flush();
@@ -968,8 +928,6 @@ TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_WithdrawnOnly_LegacyIPv4)
     EXPECT_EQ(body[4], 168);
     EXPECT_EQ(body[5], 0);
 
-    // Total path attribute length field follows immediately, must be 0
-    // (no announcements -> no attributes).
     uint16_t attrLen = utils::read<uint16_t>(body + 2 + withdrawnLen);
     EXPECT_EQ(attrLen, 0u);
 }
@@ -1371,34 +1329,40 @@ TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_EorrWithEnhancedRR)
 // once negotiated by both peers.
 TEST_F(Internal_BgpTest, BgpTx_ExtendedMessage_NegotiatedLargeUpdateAccepted)
 {
+    GTEST_SKIP();    
 }
 
 // Message length above kMaxMessageLen without extended-message negotiated
 // must be rejected (NOTIFICATION).
 TEST_F(Internal_BgpTest, BgpRx_ExtendedMessage_NotNegotiated_OversizeRejected)
 {
+    GTEST_SKIP();    
 }
 
 // RFC 5549: MP_REACH_NLRI carrying an IPv4 NLRI with an IPv6 (extended)
 // next hop, encode/decode round trip.
 TEST_F(Internal_BgpTest, BgpTx_ExtendedNextHop_Ipv6NextHopForIpv4Nlri)
 {
+    GTEST_SKIP();    
 }
 
 // RFC 8950: link-local IPv6 next hop encoded alongside global next hop in
 // MP_REACH_NLRI, encode/decode round trip.
 TEST_F(Internal_BgpTest, BgpTx_MpReach_LinkLocalNextHopEncoding)
 {
+    GTEST_SKIP();
 }
 
 // ROUTE-REFRESH ORF entries: add/remove, permit/deny prefix-list entries
 // encode/decode round trip (routing::bgp::BgpTx::buildRouteRefresh / routing::bgp::BgpRx processing).
 TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_OrfPrefixListAddRemoveEntries)
 {
+    GTEST_SKIP();
 }
 
 TEST_F(Internal_BgpTest, BgpRx_ProcessRouteRefresh_OrfPrefixListPermitDeny)
 {
+    GTEST_SKIP();
 }
 
 namespace
@@ -1475,8 +1439,6 @@ TEST_F(Internal_BgpTest, BestPath_Step3_LocallyOriginatedPreferred)
     // Locally-originated: sourceNeighbor == nullptr (weight defaults to 32768).
     routing::bgp::InboundRoute<types::IPv4Prefix> local = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, nullptr);
 
-    // Received: give it the same weight as the local route so step 1 doesn't
-    // already decide the outcome, isolating step 3.
     routing::bgp::InboundRoute<types::IPv4Prefix> received = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, &peer->getAfNeighbor(afiSafi));
     received.weigth = local.weigth;
     local.igpCost = kEqualIgpCost;
@@ -1551,8 +1513,7 @@ TEST_F(Internal_BgpTest, BestPath_Step4_ConfedSegmentsExcluded)
 
     routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    // CONFED_SEQUENCE entries don't count toward AS_PATH length, so this
-    // path's effective length is 1 (just the AS_SEQUENCE).
+    // CONFED_SEQUENCE entries don't count toward AS_PATH length.
     routing::bgp::Attributes attrsWithConfed;
     attrsWithConfed.origin = BGP_ORIGIN_IGP;
     attrsWithConfed.asPath.push_back({BGP_AS_CONFED_SEQUENCE, {64512, 64513, 64514}});
@@ -1644,8 +1605,6 @@ TEST_F(Internal_BgpTest, BestPath_Step6_LowerMedWins_SameNeighborAs)
 
 TEST_F(Internal_BgpTest, BestPath_Step6_MedMissingAsWorstFalse_TreatsMissingAsZero)
 {
-    // medMissingAsWorst = false (default): a missing MED is treated as 0,
-    // i.e. it is the *best* possible MED, so the route without MED wins.
     routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{.medMissingAsWorst = false});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
@@ -1675,8 +1634,6 @@ TEST_F(Internal_BgpTest, BestPath_Step6_MedMissingAsWorstFalse_TreatsMissingAsZe
 
 TEST_F(Internal_BgpTest, BestPath_Step6_MedMissingAsWorstTrue_TreatsMissingAsInfinity)
 {
-    // medMissingAsWorst = true: a missing MED is treated as the worst possible
-    // value, so the route *with* an explicit MED now wins.
     routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{.medMissingAsWorst = true});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
@@ -1867,13 +1824,9 @@ TEST_F(Internal_BgpTest, BestPath_Step9_CompareRouterId_SkipsOldestRouteStep)
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
-    // Make rhs "older" than lhs -- with compareRouterId=true this must NOT
-    // matter, since the oldest-route step is bypassed.
     lhs.receivedTime = std::chrono::steady_clock::now();
     rhs.receivedTime = std::chrono::steady_clock::now() - std::chrono::seconds(60);
 
-    // Both router IDs equal (proc->getRouterId()) -> final tiebreak by
-    // neighbor address: lower address wins.
     EXPECT_TRUE(cmp.better(lhs, nbrLow, rhs, nbrHigh));
     EXPECT_FALSE(cmp.better(rhs, nbrHigh, lhs, nbrLow));
 }
@@ -1959,15 +1912,9 @@ TEST_F(Internal_BgpTest, NeighborTable_CreateDynamicNeighbor_InheritsPeerGroupCo
     types::IPAddress dynAddr = mkV4(0x0A000010);
     routing::bgp::Neighbor* dyn = routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(dynAddr, "DYNPEERS");
     ASSERT_NE(dyn, nullptr);
-    // Dynamic neighbors alias the group's own session registry directly (see
-    // routing::bgp::NeighborConfigs(routing::bgp::PeerGroup&)) rather than going through the peerGroup/
-    // peerOwnedTable inheritance redirect used by static neighbors -- so
-    // getPeerGroup() stays null here, and origin is tracked via getDynamicGroup().
     EXPECT_EQ(dyn->getConfigs().getPeerGroup(), nullptr);
     EXPECT_EQ(dyn->getConfigs().getDynamicGroup(), &pg);
 
-    // REMOTE_AS is inherited from the peer group because `configs` is aliased
-    // directly to the group's session registry.
     auto remAs = dyn->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
     ASSERT_TRUE(remAs.hasValue());
     EXPECT_EQ(remAs.load(), 65099u);
@@ -1975,8 +1922,6 @@ TEST_F(Internal_BgpTest, NeighborTable_CreateDynamicNeighbor_InheritsPeerGroupCo
     routing::bgp::Neighbor* again = routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(dynAddr, "DYNPEERS");
     EXPECT_EQ(again, dyn);
 
-    // A statically-configured neighbor at the same address cannot be re-created
-    // as dynamic: createNeighbor() first makes it non-dynamic.
     types::IPAddress staticAddr = mkV4(0x0A000020);
     routing::bgp::Neighbor* stat = createNeighbor(staticAddr);
     ASSERT_NE(stat, nullptr);
@@ -1986,9 +1931,6 @@ TEST_F(Internal_BgpTest, NeighborTable_CreateDynamicNeighbor_InheritsPeerGroupCo
 
 TEST_F(Internal_BgpTest, NeighborTable_PeerGroupNotFound_DynamicNeighborRejected)
 {
-    // A dynamic neighbor always requires a resolvable peer-group/session
-    // template to inherit from -- there is no such thing as a group-less
-    // dynamic neighbor. An unresolvable group name must fail creation outright.
     types::IPAddress dynAddr = mkV4(0x0A000011);
     routing::bgp::Neighbor* dyn = routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(dynAddr, "NOSUCHGROUP");
     EXPECT_EQ(dyn, nullptr);
@@ -2138,8 +2080,6 @@ TEST_F(Internal_BgpTest, PeerGroup_AfConfig_PeerOwnedFieldsReadFromGroup)
     routing::bgp::PeerGroup& pg = createPeerGroup("GRP2");
     routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
-    // NEXT_HOP_SELF is in peerOwnedTable, so it is always sourced from the
-    // group's AF config once a peer group is attached.
     config::BgpNeighborRegistry* groupAf = pg.getAfConfigs(afiSafi);
     ASSERT_NE(groupAf, nullptr);
     groupAf->get<config::BgpNeighbor::NEXT_HOP_SELF>().set(true);
@@ -2171,8 +2111,6 @@ TEST_F(Internal_BgpTest, PeerSessionTemplate_InheritancePrecedence_OverPeerGroup
     routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
-    // setPeerGroup then setPeerSessionTemplate should fail (mutually exclusive),
-    // per routing::bgp::NeighborConfigs::setPeerSessionTemplate's "peerGroup already set" guard.
     ASSERT_TRUE(getMutableConfigs(*nbr).setPeerGroup(&pg));
     EXPECT_FALSE(getMutableConfigs(*nbr).setPeerSessionTemplate(&tmpl));
 
@@ -2327,8 +2265,6 @@ TEST_F(Internal_BgpTest, Fsm_OpenSentToOpenConfirm_ZeroHoldTimeDisablesTimers)
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
 
-    // Peer offers hold=0 (no timeout) -> negotiated min(0,180)=0 -> kaInterval=0,
-    // hold/keepalive timers stopped rather than started.
     session->holdTime = 0;
     session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
@@ -2413,8 +2349,6 @@ TEST_F(Internal_BgpTest, Fsm_Established_HoldTimerExpiry_TearsDownToIdle)
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // HOLD_TIMER_EXPIRES -> resetToIdle(true, HOLD_TIMER_EXPIRED) -> sendNotification
-    // (no-op without primaryConn), closeAllConnections (no-op), transitionTo(IDLE).
     session->postEvent(routing::bgp::FsmEvent::HOLD_TIMER_EXPIRES);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
@@ -2445,8 +2379,6 @@ TEST_F(Internal_BgpTest, Fsm_Established_KeepaliveTimerExpiry_SendsKeepaliveAndR
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // KEEPALIVE_TIMER_EXPIRES -> sendKeepalive() (no-op) + restartKeepaliveTimer();
-    // stays ESTABLISHED.
     session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_TIMER_EXPIRES);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
@@ -2564,10 +2496,6 @@ TEST_F(Internal_BgpTest, Fsm_ManualStop_FromActive_ReturnsToIdleAndResetsRetryCo
 
 TEST_F(Internal_BgpTest, Session_ResolveCollision_OpenConfirm_LocalRidHigher_KeepsOutgoingSession)
 {
-    // proc's router-id is derived from the (interface-less) test VRF, which
-    // resolves to 0 -- not the AS number. This test needs a deterministic,
-    // nonzero local RID to exercise the "local RID higher" branch, so it
-    // configures BGP_ROUTER_ID explicitly before constructing its own process.
     config::BgpRegistry ridRegistry;
     ridRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x0A0000FF); // 10.0.0.255
     routing::bgp::BgpProcess ridProc(ridRegistry, kLocalAs, *global);
@@ -2683,8 +2611,6 @@ TEST_F(Internal_BgpTest, SessionTimers_CancelAll_PreventsHoldTimerFromFiring)
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // Start a longer hold timer, then immediately cancel everything. The
-    // session should remain ESTABLISHED (no HOLD_TIMER_EXPIRES is posted).
     session->getTimers().startHoldTimer(std::chrono::seconds(0));
     session->getTimers().cancelAll();
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
@@ -2718,8 +2644,6 @@ TEST_F(Internal_BgpTest, SessionTimers_KeepaliveTimerExpiry_KeepsSessionEstablis
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // Near-zero keepalive timer fires KEEPALIVE_TIMER_EXPIRES repeatedly via
-    // its self-restart; session must stay ESTABLISHED throughout.
     session->getTimers().startKeepaliveTimer(std::chrono::seconds(0));
 
     std::this_thread::sleep_for(50ms);
@@ -2781,9 +2705,6 @@ struct SessionLoopbackPair
               return tcpA.connect(transport::tcp::TcpEndpoint{mkLoopback(), 0}, transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }()))
     {
-        // acceptedB is declared after connB, so its default member initializer
-        // (out = nullptr) runs after the listener above captured &acceptedB;
-        // wire the pointer here once every member is fully constructed.
         acceptedB.out = &connB;
     }
 
@@ -2821,8 +2742,6 @@ TEST_F(Internal_BgpTest, SessionEstablishment_RealLoopback_BothReachEstablishedW
     core::VirtualRouter* vrfB = globalB.getRoutingInstance("", types::AddressFamily::IPv4);
     vrfB->getTcp().swapEngineForTesting(new transport::tcp::MockTcpEngine(*vrfB));
     config::BgpRegistry procBRegistry;
-    // Distinct, nonzero router-id from proc's (see SetUp) -- BGP rejects an
-    // OPEN with identifier 0, and both sides here do a real OPEN exchange.
     procBRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x02020202); // 2.2.2.2
     routing::bgp::BgpProcess procB(procBRegistry, 65002, globalB);
 
@@ -2851,8 +2770,6 @@ TEST_F(Internal_BgpTest, SessionEstablishment_RealLoopback_BothReachEstablishedW
     ASSERT_TRUE(pair.pumpUntilAccepted());
     ASSERT_TRUE(pair.connB.has_value());
 
-    // Hand each end to its session: ACTIVE + TCP_CONNECTION_CONFIRMED ->
-    // sendOpen() (now a REAL write since primaryConn is set) -> OPEN_SENT.
     sessionA->acceptConnection(std::move(pair.connA));
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     sessionB->acceptConnection(std::move(*pair.connB));
@@ -2901,23 +2818,16 @@ TEST_F(Internal_BgpTest, SessionEstablishment_EbgpDetection_DifferentAsNumbers)
     (void)nbrA->isEbgp();
 }
 
-// RFC 8277 multi-session: per-AFI child Sessions under routing::bgp::MultiSession
-// negotiate independently when TRANSPORT_MULTI_SESSION is enabled.
 TEST_F(Internal_BgpTest, MultiSession_PerAfiChildSessionsNegotiateIndependently)
 {
     GTEST_SKIP();    
 }
 
-// Once routing::bgp::BgpRx::processOpen's inverted verifyConnection() check is fixed,
-// two real TCP-loopback sessions should reach ESTABLISHED with correct
-// negotiated capabilities (AS4/AS_TRANS, MP-BGP AFI/SAFI intersection).
 TEST_F(Internal_BgpTest, SessionEstablishment_RealTcpLoopback_ReachesEstablished)
 {
     GTEST_SKIP();    
 }
 
-// HOLD timer expiry on one side of a real established session tears down
-// with NOTIFICATION on the other side.
 TEST_F(Internal_BgpTest, SessionEstablishment_HoldTimerExpiry_TearsDownPeer)
 {
     GTEST_SKIP();    
@@ -2945,8 +2855,6 @@ struct UpdateBuilder
         ExampleNlri::encodeNlri(withdrawnBytes.data() + off, p);
     }
 
-    // Must be called after all addAnnouncement/addWithdrawn calls, since it
-    // captures pointers into nlriBytes/withdrawnBytes.
     routing::bgp::IncomingUpdate& finalize(const routing::bgp::Attributes& attrs, const routing::bgp::Path& path)
     {
         uinfo.attrs = attrs;
@@ -3016,8 +2924,6 @@ protected:
 
         sptr->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
         routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle(); // OPEN_CONFIRMED -> ESTABLISHED
-                                               // (triggers onSessionEstablished:
-                                               //  activatePeer, nbr->rid, nbr->session)
 
         return PeerFixture{nbr, sptr};
     }
@@ -3035,8 +2941,6 @@ protected:
         return e != nullptr && e->length == length && e->source == core::RouteSource::BGP;
     }
 
-    // The address-family config registry backing kAfiSafi on the default VRF;
-    // same slot enableAf<ExampleNlri::afi>() enables the AF instance from.
     config::BgpAddressFamilyRegistry& afConfigs()
     {
         return afConfigsOn(*proc);
@@ -3210,8 +3114,7 @@ TEST_F(Internal_BgpPolicyTest, Ingress_RrLoopCheck_SkippedForEbgpPeer)
     EXPECT_TRUE(isInstalled(0xC0000600, 24));
 }
 
-// BGP_ENFORCE_FIRST_AS (eBGP only, default true): peer's first AS_PATH ASN must
-// equal the neighbor's configured REMOTE_AS, otherwise the route is rejected.
+// BGP_ENFORCE_FIRST_AS (eBGP only, default true)
 TEST_F(Internal_BgpPolicyTest, Ingress_EnforceFirstAs_Mismatch_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
@@ -3443,10 +3346,6 @@ TEST_F(Internal_BgpPolicyTest, Ingress_LocalAsLoop_ConfiguredLocalAsInPath_Rejec
     auto& sessCfg = peer.nbr->getConfigs();
     config::BgpLocalAs la;
     std::get<0>(la) = kLocalAsOverride;
-    // DUAL_AS deliberately left unset: it suppresses the local-as loop check
-    // below (the router treats the local-as as an alias of its own AS), so
-    // this test -- which is verifying that loop check rejects the route --
-    // must not set it.
     sessCfg.getConfigs().get<config::BgpNeighborSession::LOCAL_AS>().set(la);
 
     routing::bgp::Attributes attrs;
@@ -3898,8 +3797,6 @@ TEST_F(Internal_BgpPolicyTest, SoftReconfig_SoftClearInbound_ReappliesIngressPol
     attrs.origin = BGP_ORIGIN_IGP;
     routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
-    // Own AS (kLocalAs) appears once: with ALLOWAS_IN_OCCURANCES=0, ownAsCount(1)
-    // > maxOccurrences(0) -> rejected.
     seg.asns = {65099, kLocalAs};
     attrs.asPath = {seg};
     routing::bgp::Path path = makePath(mkV4(0x0A000005));

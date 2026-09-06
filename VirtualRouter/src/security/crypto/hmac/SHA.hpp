@@ -255,8 +255,6 @@ struct Sha256Base
         utils::write<uint64_t>(buf + BLOCK - 8, bits);
         compress(h, buf);
 
-        // SHA-224 is SHA-256 truncated, so the emitted word count is what
-        // distinguishes them here.
         for (size_t i = 0; i < Bytes / 4; ++i) utils::write<uint32_t>(out + i * 4, h[i]);
     }
 };
@@ -400,8 +398,6 @@ struct Sha512Base
     {
         const uint64_t bits = total * 8;
 
-        // The length field is 128 bits here, but a routing packet never
-        // approaches 2^64 bytes, so the high half is always zero.
         buf[used++] = 0x80;
         if (used > BLOCK - 16)
         {

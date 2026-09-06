@@ -256,8 +256,6 @@ public:
         }
         bestEntryValue = winner ? std::optional<RibEntry<AddrType>>(*winner) : std::nullopt;
 
-        // Always push a fresh heap copy into the FIB so RCU readers are never
-        // exposed to a pointer into the (potentially reallocating) routes vector.
         RibEntry<AddrType>* copy = winner ? new RibEntry<AddrType>(*winner) : nullptr;
         RibEntry<AddrType>* old  = fibEntry.exchange(copy, std::memory_order_acq_rel);
         if (old) utils::RCU::retire(deleter, old);

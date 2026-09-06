@@ -187,9 +187,6 @@ private:
         TxIfacePolicy         policy;
         int                   hwTxQueues = 0;
 
-        // Fixed-capacity array of queue pointers.  Allocated once in
-        // addInterface with size == hardware maxTx; never reallocated so the
-        // raw pointer handed to TxDistributor remains stable.
         std::unique_ptr<QueueState*[]> queues;
         uint32_t queueCap    = 0; // allocated capacity
         uint32_t queueAmount = 0; // active queues [0, queueCap)

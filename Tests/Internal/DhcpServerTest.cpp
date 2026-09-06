@@ -258,7 +258,6 @@ TEST_F(DhcpServerTest, HandleDhcpRequest_SendsDhcpAck)
             EXPECT_EQ(ackHeader.boot, Variable::Dhcp::Type::ack);
             EXPECT_EQ(ackHeader.transID, transID);
             EXPECT_EQ(ackHeader.yourClientIP, ByteString("\xc0\xa8\x00\x02", 4)); // Acknowledged IP
-            // Additional verification of DHCP options can be added here
         }));
 
     // Handle the DHCP Request packet

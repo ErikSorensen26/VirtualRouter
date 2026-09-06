@@ -108,8 +108,7 @@ static uint16_t computeCapabilityLen(const Capabilities& caps)
     if (caps.extendedMessage)
         addParam(0);
 
-    // Graceful Restart: single parameter carrying flags/time plus every family,
-    // matching appendCapabilities.
+    // Graceful Restart
     if (caps.gracefulRestart)
         addParam(static_cast<uint8_t>(2 + grFamilyCount(caps) * 4));
 
@@ -331,8 +330,6 @@ static void appendCapabilities(const Capabilities& caps, transport::tcp::Connect
     // FQDN
     if (caps.fqdn)
     {
-        // Each name is length-prefixed by one byte and the whole capability must fit
-        // in a single parameter, so clamp both to what the encoding can carry.
         const auto [hostLen, domLen] = fqdnLengths(caps);
 
         uint8_t vlen = static_cast<uint8_t>(1 + hostLen + 1 + domLen);

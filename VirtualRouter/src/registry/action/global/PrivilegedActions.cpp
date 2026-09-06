@@ -5,8 +5,7 @@
 #include "cli/session/CliSession.h"
 #include "cli/session/CliEngine.h"
 #include "core/Global.h"
-#include "registry/serializer/ConfigSerializer.hpp"
-#include "registry/serializer/ConfigWriter.hpp"
+#include "registry/serializer/RunningConfig.h"
 #include "registry/config/global/GlobalRegistry.h"
 
 namespace
@@ -14,12 +13,7 @@ namespace
 std::string renderRunningConfig(cli::Context& ctx)
 {
     cli::CliEngine& engine = ctx.terminal.engine;
-
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer serializer(engine.getCommandPathIndex(), writer);
-    serializer.serialize<config::Global>(engine.global.getConfigs());
-
-    return writer.take();
+    return config::serializer::renderRunningConfig(engine.getCommandPathIndex(), engine.global.getConfigs());
 }
 
 std::string toTerminalText(const std::string& configText)

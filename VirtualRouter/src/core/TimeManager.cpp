@@ -135,8 +135,6 @@ void TimeManager::stopTimer()
     if (timerThread.joinable())
         timerThread.join();
 
-    // Wait for callbacks already handed to the pool; after this returns no
-    // callback can touch this object (or anything scheduled through it).
     uint32_t v = dispatched.load(std::memory_order_acquire);
     while (v != 0)
     {
@@ -232,9 +230,6 @@ void TimeManager::runSingleTimer(uint32_t id)
             }
             else
             {
-                // Reschedule in the same critical section that clears
-                // `executing`, so a concurrent cancelTimer() can never miss
-                // both the queue entry and the executing flag.
                 st.queuePos = queue.emplace(std::chrono::steady_clock::now() + st.interval, id);
                 st.queued = true;
                 cv.notify_one();

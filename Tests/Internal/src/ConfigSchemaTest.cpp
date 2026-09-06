@@ -55,8 +55,6 @@ TEST(Internal_ConfigSchemaTest, EnumNamesAreForDiagnosticsOnly)
     static_assert(registry::enumMemberName<config::OspfAreaType>(1) == "STUB");
     static_assert(registry::enumMemberName<config::OspfAreaType>(2) == "NSSA");
 
-    // Out of range is empty rather than undefined; a bad index reaches this from
-    // a corrupt binary, where reading past the table would be worse than a blank.
     static_assert(registry::enumMemberName<config::OspfAreaType>(3).empty());
     static_assert(registry::enumMemberName<config::OspfAreaType>(0xFFFF).empty());
     SUCCEED();
@@ -115,8 +113,6 @@ TEST(Internal_ConfigSchemaTest, TupleTypeDoesNotIdentifyASchema)
     static_assert(std::is_same_v<
         config::OspfTrafEngInterface::Tuple, config::PolicyRouteMapMetricRange::Tuple>);
 
-    // ...and they genuinely name their members differently, so answering one for
-    // the other would resolve to the wrong element rather than merely be untidy.
     static_assert(config::OspfTrafEngInterface::members[0] != config::PolicyRouteMapMetricRange::members[0]);
     SUCCEED();
 }
@@ -165,8 +161,6 @@ TEST(Internal_ConfigSchemaTest, LiveFieldsResolveTheirMembers)
     static_assert(config::hasTupleSchemaV<SchemaAt<config::Bgp, config::Bgp::BGP_LISTEN_RANGE>>);
     static_assert(config::hasTupleSchemaV<SchemaAt<config::Vrf, config::Vrf::ARP_STATIC_ENTRY>>);
 
-    // A field stores the tuple its declared schema names, so the index a name
-    // resolves to is a std::get into the shape actually held.
     static_assert(std::is_same_v<
         SchemaAt<config::OspfArea, config::OspfArea::RANGE>::Tuple, config::OspfAreaRange::Tuple>);
     SUCCEED();

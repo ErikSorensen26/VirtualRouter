@@ -339,8 +339,6 @@ TEST(Internal_TcpUnitTest, TxBuffer_ConsumeMoreThanHeldReturnsActual)
 
 TEST(Internal_TcpUnitTest, TxBuffer_ReserveSpanHonorsMinBytesContract)
 {
-    // Contract (transport::tcp::TxBuffer.h): "Writable span of at least minBytes, or empty
-    // on allocation failure." A short non-empty span violates it.
     transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
     transport::tcp::TxBufferPool pool(cfg);
@@ -469,8 +467,6 @@ TEST(Internal_TcpUnitTest, TxBuffer_MoveTransfersChain)
 
 TEST(Internal_TcpUnitTest, TxPool_ConcurrentAcquireWriteRelease)
 {
-    // The pool free-list is documented lock-free & thread-safe; hammer it
-    // from several threads, each with a private transport::tcp::TxBuffer.
     transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
     cfg.slabBlocks = 32;
@@ -1068,8 +1064,6 @@ TEST_F(Internal_TcpTest, Engine_ListenerDestructorClosesSocket)
 
 TEST_F(Internal_TcpTest, Engine_ListenerShutdownClosesSocket)
 {
-    // FINDING TARGET: transport::tcp::Listener::shutdown() early-returns when `id != 0`,
-    // i.e. for every *valid* listener, so shutdown() never does anything.
     const uint16_t port = kPortBase + 14;
 
     transport::tcp::Tcp tcp(*vrf);
@@ -1199,8 +1193,6 @@ TEST_F(Internal_TcpTest, Data_RecvCallbackDeliversBytes)
 
 TEST_F(Internal_TcpTest, Data_RecvCallbackPartialCommitCarriesOver)
 {
-    // Commit only part of each delivery; the tail must be re-presented
-    // together with the next segment (transport::tcp::RxBuffer BUFFERED accumulation).
     const uint16_t port = kPortBase + 18;
 
     transport::tcp::Tcp tcp(*vrf);
@@ -1300,8 +1292,6 @@ TEST_F(Internal_TcpTest, Data_ConnectionRefusedReportsError)
 
 TEST_F(Internal_TcpTest, Data_ReserveWithoutCommitSendsNothing)
 {
-    // Documents the two-phase TX contract: reserveSpan() alone must not
-    // enqueue bytes; only committed data may reach the wire.
     const uint16_t port = kPortBase + 21;
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
@@ -1630,8 +1620,6 @@ TEST_F(Internal_TcpTest, Engine_DestructorClosesLeakedHandles)
     ASSERT_GE(peer, 0);
     tcp->pump(1);
 
-    // Destroy the engine with the listener (and its accepted connection)
-    // still registered; the destructor must close every fd exactly once.
     delete tcp;
 
     // The peer must observe the close.
@@ -1641,7 +1629,5 @@ TEST_F(Internal_TcpTest, Engine_DestructorClosesLeakedHandles)
     EXPECT_LE(::recv(peer, tmp, sizeof(tmp), 0), 0);
 
     ::close(peer);
-    // `lst` is intentionally leaked: its destructor would dereference the
-    // destroyed engine. The test's subject is ~transport::tcp::TcpEngine's own cleanup.
     (void)lst;
 }

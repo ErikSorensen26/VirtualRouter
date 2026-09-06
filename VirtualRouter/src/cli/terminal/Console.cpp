@@ -315,8 +315,6 @@ void Console::handleEscapeSequence(std::string& input, std::string testKey)
 
     bool test = !(testKey.empty());
 
-    // readByte() already waits for the byte to show up and reports -1 if none
-    // does, so the continuation bytes need no separate kbhit() guard.
     char bracket = test ? testKey[0] : static_cast<char>(readByte());
     if (bracket != '[') return; // Not arrow or known seq
 

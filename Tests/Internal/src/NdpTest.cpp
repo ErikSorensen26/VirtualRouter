@@ -75,8 +75,6 @@ protected:
     std::mutex& getIPv6Mutex() { return iface->configs.ipv6.ipMutex; }
     void clearIPv6s() {
         std::lock_guard<std::mutex> lock(iface->configs.ipv6.ipMutex);
-        // Entries are heap-owned by globalAddresses; clear() alone drops the
-        // pointers without freeing them (leak), so delete each first.
         for (auto* addr : iface->configs.ipv6.globalAddresses) delete addr;
         iface->configs.ipv6.globalAddresses.clear();
     }
@@ -642,8 +640,6 @@ TEST_F(Internal_NdpTest, RA_MOFlagsUpdateConfig)
 // Test: RA_NonICMPv6HeaderIsDropped
 TEST_F(Internal_NdpTest, RA_NonICMPv6HeaderIsDropped)
 {
-    // This would normally be dropped before it reaches NDP
-    // We simulate this by ensuring no effect happens
     getConfigs().get<config::Ndp::RA_SUPPRESS>().set(false);
 
     uint8_t trail[8] = {0};

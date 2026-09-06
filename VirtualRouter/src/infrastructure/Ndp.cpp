@@ -34,10 +34,6 @@ uint8_t* calculateEui64(uint8_t* out, const uint8_t* prefix, const uint8_t* mac)
     return out;
 }
 
-// ---------------------------------------------------------------------------
-// Construction / destruction
-// ---------------------------------------------------------------------------
-
 Ndp::Ndp(interface::Interface& interface)
     : iface(interface),
       configs([&interface]() -> config::NdpRegistry& {
@@ -59,10 +55,6 @@ Ndp::~Ndp()
     scheduler.release();
     clear();
 }
-
-// ---------------------------------------------------------------------------
-// Lifecycle
-// ---------------------------------------------------------------------------
 
 void Ndp::refresh()
 {
@@ -119,20 +111,12 @@ void Ndp::clear()
     incompletes = 0;
 }
 
-// ---------------------------------------------------------------------------
-// Fast-path MAC lookup
-// ---------------------------------------------------------------------------
-
 uint8_t* Ndp::getMac(uint8_t* out, types::IPv6Address ip)
 {
     if (ndpTable.findAndWrite<48>(ip, out))
         return out;
     return nullptr;
 }
-
-// ---------------------------------------------------------------------------
-// Cache management
-// ---------------------------------------------------------------------------
 
 void Ndp::completeNdpEntry(types::IPv6Address targetIp, NdpCacheEntry& entry, types::Mac mac)
 {
@@ -222,10 +206,6 @@ void Ndp::removeNdpEntry(types::IPv6Address targetIp, bool proxy)
     }
 }
 
-// ---------------------------------------------------------------------------
-// Packet queuing and resolution
-// ---------------------------------------------------------------------------
-
 void Ndp::resolveAndSend(types::IPv6Address targetIp, processing::PacketBuilder& packetToSend)
 {
     bool cached = ndpCache.contains(targetIp);
@@ -301,10 +281,6 @@ void Ndp::sendQueuedPacket(processing::PacketBuilder& pkt, types::Mac mac)
             return;
     }
 }
-
-// ---------------------------------------------------------------------------
-// Neighbor Solicitation / NUD
-// ---------------------------------------------------------------------------
 
 void Ndp::sendNeighborSolicitation(types::IPv6Address targetIp, NdpCacheEntry& entry)
 {
@@ -443,10 +419,6 @@ void Ndp::refreshNeighborEntry(types::IPv6Address targetIp)
     if (it->second.state == NudState::REACHABLE)
         startNud(targetIp, it->second);
 }
-
-// ---------------------------------------------------------------------------
-// Receive handlers
-// ---------------------------------------------------------------------------
 
 void Ndp::receiveNeighborAdvertisement(const packet::Icmpv6Header& receivedNA, types::IPv6Address targetIp)
 {
@@ -707,10 +679,6 @@ void Ndp::receiveRedirectMessage(const packet::Icmpv6Header& redirect, types::IP
     }
 }
 
-// ---------------------------------------------------------------------------
-// Sending
-// ---------------------------------------------------------------------------
-
 void Ndp::sendNeighborAdvertisement(types::Mac destMac, types::IPv6Address targetIp)
 {
     if (configs.get<config::Ndp::BASE>().get().get<config::NdpBase::HOST_MODE_STRICT>().load()) return; // suppressNA
@@ -895,10 +863,6 @@ void Ndp::sendRedirectIfNeeded(const packet::PacketInfo& originalPacket, const u
     sendRedirectMessage(betterNextHop, dstIp);
 }
 
-// ---------------------------------------------------------------------------
-// RA scheduling
-// ---------------------------------------------------------------------------
-
 void Ndp::scheduleNextRA()
 {
     if (!running.load(std::memory_order_relaxed)) return;
@@ -941,10 +905,6 @@ void Ndp::scheduleNextRA()
     );
     raTimerIds.insert(raTimerId);
 }
-
-// ---------------------------------------------------------------------------
-// SLAAC / DAD
-// ---------------------------------------------------------------------------
 
 void Ndp::initiateSlaac()
 {
@@ -1033,10 +993,6 @@ void Ndp::preformDad(interface::InterfaceConfigs::IPv6State::IPv6Address& addr)
     }
 }
 
-// ---------------------------------------------------------------------------
-// RA Guard / SLAAC exclusion helpers
-// ---------------------------------------------------------------------------
-
 void Ndp::addSlaacExclusionPrefix(types::IPv6Address prefix, bool remove)
 {
     if (remove)
@@ -1055,10 +1011,6 @@ void Ndp::addRaGuardAllowedMac(types::Mac mac, bool remove)
         raGuardAllowedMacs.insert(mac);
 }
 
-// ---------------------------------------------------------------------------
-// Logging
-// ---------------------------------------------------------------------------
-
 bool Ndp::shouldLog()
 {
     auto now  = std::chrono::steady_clock::now();
@@ -1074,10 +1026,6 @@ bool Ndp::shouldLog()
     }
     return false;
 }
-
-// ---------------------------------------------------------------------------
-// ICMPv6 packet builders
-// ---------------------------------------------------------------------------
 
 types::IPv6Address Ndp::generateMulticastSolicitationAddress(types::IPv6Address targetIp)
 {

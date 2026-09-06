@@ -48,17 +48,12 @@ protected:
     bool encapsulateThis() { return encapsulate(*pkt); }
 };
 
-//--------------------------------------------------------------------------------
 // Ethernet Only
-//--------------------------------------------------------------------------------
 
 
 // Test EthernetOnly
 TEST_F(Internal_EncapsulationTest, EthernetOnly)
 {
-    // Build a minimal Ethernet "whole packet":
-    // [Ethernet(14)] + [Payload]
-
     uint8_t ethernetHeader[14] = {
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // Destination Mac (Broadcast)
         0x11, 0x22, 0x33, 0x44, 0x55, 0x66,
@@ -78,15 +73,11 @@ TEST_F(Internal_EncapsulationTest, EthernetOnly)
     EXPECT_EQ(std::memcmp(pkt->getBuffer(), ethernetHeader, 14), 0);
 }
 
-//--------------------------------------------------------------------------------
 // Ethernet + ARP
-//--------------------------------------------------------------------------------
 
 // Test EthernetArp
 TEST_F(Internal_EncapsulationTest, EthernetArp)
 {
-    // Build a minimal Ethernet + ARP "whole packet":
-    // [Ethernet(14)] + [ARP(28)] = 42 bytes
     uint8_t expectedEthernet[14] = {
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // Destination MAC
         0x11, 0x22, 0x33, 0x44, 0x55, 0x66, // Source MAC
@@ -136,9 +127,7 @@ TEST_F(Internal_EncapsulationTest, EthernetArp)
     EXPECT_EQ(std::memcmp(pkt->getBuffer() + 14, expectedArp, 28), 0);
 }
 
-//--------------------------------------------------------------------------------
 // Ethernet + MPLS + IPv4
-//--------------------------------------------------------------------------------
 
 // Test EthernetMplsIPv4
 TEST_F(Internal_EncapsulationTest, EthernetMplsIPv4)
@@ -207,9 +196,7 @@ TEST_F(Internal_EncapsulationTest, EthernetMplsIPv4)
     EXPECT_EQ(std::memcmp(pkt->getBuffer() + 18, expectedIPv4, 20), 0);
 }
 
-//--------------------------------------------------------------------------------
 // Ethernet + IPv4 + ICMP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4Icmp
 TEST_F(Internal_EncapsulationTest, EthernetIPv4Icmp)
@@ -281,9 +268,7 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Icmp)
     EXPECT_EQ(std::memcmp(pkt->getBuffer() + 34, expectedIcmp, 8), 0);
 }
 
-//--------------------------------------------------------------------------------
 // 6. Ethernet + IPv6 + ICMPv6
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv6Icmpv6
 TEST_F(Internal_EncapsulationTest, EthernetIPv6Icmpv6)
@@ -353,9 +338,7 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv6Icmpv6)
     EXPECT_EQ(std::memcmp(pkt->getBuffer() + 54, expectedIcmpv6, 28), 0);
 }
 
-//--------------------------------------------------------------------------------
 // 8. Ethernet + IPv4 + TCP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4Tcp
 TEST_F(Internal_EncapsulationTest, EthernetIPv4Tcp)
@@ -435,9 +418,7 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Tcp)
     EXPECT_EQ(std::memcmp(pkt->getBuffer() + 34, expectedTcp, 20), 0);
 }
 
-//--------------------------------------------------------------------------------
 // Ethernet + IPv4 + UDP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4Udp
 TEST_F(Internal_EncapsulationTest, EthernetIPv4Udp)
@@ -506,9 +487,7 @@ TEST_F(Internal_EncapsulationTest, EthernetIPv4Udp)
     EXPECT_EQ(std::memcmp(pkt->getBuffer() + 34, expectedUdp, 8), 0);
 }
 
-//--------------------------------------------------------------------------------
 // Ethernet + IPv4 + UDP + DHCP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4UdpDhcp
 TEST_F(Internal_EncapsulationTest, EthernetIPv4UdpDhcp)

@@ -216,8 +216,7 @@ public:
 
         if (session.neighbor.isEbgp())
         {
-            // RFC 4271 5.1.3: an eBGP speaker advertises its own interface address
-            // facing the peer, not the peer's address.
+            // RFC 4271 5.1.3: an eBGP speaker advertises its own interface address facing the peer.
             if (!cfgs.get<config::BgpNeighbor::NEXT_HOP_UNCHANGED>().load() ||
                 cfgs.get<config::BgpNeighbor::NEXT_HOP_SELF_ALL>().load())
                 pa.path.nextHop = localAddress(session, pa.path.nextHop);

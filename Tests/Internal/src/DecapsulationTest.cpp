@@ -7,9 +7,7 @@ using packet::HeaderType;
 using processing::inspect;
 using processing::decapsulate;
 
-//--------------------------------------------------------------------------------
 // Test Fixture
-//--------------------------------------------------------------------------------
 
 class Internal_DecapsulationTest : public ::testing::Test 
 {
@@ -26,29 +24,17 @@ protected:
     }
 };
 
-//
-// Below, we do two tests (valid & invalid) per protocol. Each "valid" test
-// includes at least the required L2 + optional L2.5 + L3 + L4... needed
-// to realistically reach that protocol or show that protocol's presence.
-//
-// We check the correct `std::any` type in the corresponding packetInfo.LayerX.
-//
-
-//--------------------------------------------------------------------------------
 // ETHERNET (L2) + ARP (L2.5)
-//--------------------------------------------------------------------------------
 
 // Test EthernetArp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetArp_Valid)
 {
-    // Build a minimal Ethernet + ARP "whole packet":
-    // [Ethernet(14)] + [ARP(28)] = 42 bytes
+    // Build a minimal Ethernet + ARP "whole packet": [Ethernet(14)] + [ARP(28)] = 42 bytes
     alignas(64) uint8_t packet[42] = {
        // Ethernet: 6 dst + 6 src + 2 type=0x0806(ARP)
        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,  // dst mac
        0x11, 0x11, 0x22, 0x33, 0x44, 0x55,  // src mac
        0x08, 0x06,                  // EtherType = ARP
-       // ARP (28 bytes):
        0x00, 0x01, 0x08, 0x00, 0x06, 0x04, 0x00, 0x01,  // htype=1, ptype=0x0800, hlen=6, plen=4, opcode=1
        0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,          // Sender MAC
        0xC0, 0xA8, 0x01, 0x01,                  // Sender IP
@@ -83,21 +69,16 @@ TEST_F(Internal_DecapsulationTest, EthernetArp_Valid)
 // Test EthernetArp_Invalid
 TEST_F(Internal_DecapsulationTest, EthernetArp_Invalid)
 {
-    // Make it too short to contain ARP (only 20 bytes total)
-    // Ethernet alone needs 14 bytes, so ARP can't fit
     alignas(64) uint8_t packet[18] = {
         // Ethernet: 6 dst + 6 src + 2 type=0x0806(ARP)
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,  // dst mac
         0x11, 0x11, 0x22, 0x33, 0x44, 0x55,  // src mac
         0x08, 0x06,                  // EtherType = ARP
-        // Invlaid Arp
         0xFF, 0xFF, 0xFF, 0xFF
     };
 
     EXPECT_FALSE(inspection(pkt, packet, 18));
 
-    // Likely we can parse Ethernet (because we do have 14 bytes),
-    // but there's not enough for ARP (28 needed).
     bool hasEth = false;
     bool hasArp = false;
     for (int i = 0; i < pkt.count; ++i)
@@ -111,10 +92,7 @@ TEST_F(Internal_DecapsulationTest, EthernetArp_Invalid)
     EXPECT_FALSE(hasArp);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + MPLS + IPv4
-//   (Pretend minimal MPLS label, then an IPv4 header. Real networks might do more.)
-//--------------------------------------------------------------------------------
 
 // Test EthernetMplsIPv4_Valid
 TEST_F(Internal_DecapsulationTest, EthernetMplsIPv4_Valid)
@@ -124,10 +102,8 @@ TEST_F(Internal_DecapsulationTest, EthernetMplsIPv4_Valid)
        // Ethernet
        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
        0x11, 0x11, 0x22, 0x33, 0x44, 0x55,
-       0x88, 0x47,   // EtherType for MPLS unicast
-       // MPLS (4 bytes)
-       0x00, 0x01, 0x11, 0xFF, // Label=0x0001, EXP=0, S=1, TTL=255
-       // Minimal IPv4 (20 bytes)
+       0x88, 0x47,   // EtherType for MPLS unicast MPLS (4 bytes)
+       0x00, 0x01, 0x11, 0xFF, // Label=0x0001, EXP=0, S=1, TTL=255 Minimal IPv4 (20 bytes)
        0x45, 0x00, 0x00, 0x14, 0x00, 0x00, 0x40, 0x00, 0x40, 0x00, 0x00, 0x00,
        0xC0, 0xA8, 0x01, 0x01, 0xC0, 0xA8, 0x01, 0x02
     };
@@ -170,8 +146,7 @@ TEST_F(Internal_DecapsulationTest, EthernetMplsIPv4_Invalid)
         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
         0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
         0x88, 0x47,
-        0x00, 0x01, 0x10, 0xFF, // MPLS
-        // Only 10 bytes for supposed IPv4 => incomplete
+        0x00, 0x01, 0x10, 0xFF, // MPLS Only 10 bytes for supposed IPv4 => incomplete
         0x45, 0x00, 0x00, 0x14, 0x00, 0x00, 0x40, 0x00, 0x40, 0x06,
     };
 
@@ -194,9 +169,7 @@ TEST_F(Internal_DecapsulationTest, EthernetMplsIPv4_Invalid)
     ASSERT_FALSE(hasIPv4);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv4 + ICMP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4Icmp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv4Icmp_Valid)
@@ -206,11 +179,9 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv4Icmp_Valid)
        // Ethernet
        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
        0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
-       0x08, 0x00,    // EtherType=IPv4
-       // IPv4 (20 bytes)
+       0x08, 0x00,    // EtherType=IPv4 IPv4 (20 bytes)
        0x45, 0x00, 0x00, 0x14, 0x00, 0x00, 0x40, 0x01, 0xAA, 0x01, 0x12, 0x34,
-       0xC0, 0xA8, 0x01, 0x01, 0xC0, 0xA8, 0x01, 0x02,
-       // ICMP (8 bytes)
+       0xC0, 0xA8, 0x01, 0x01, 0xC0, 0xA8, 0x01, 0x02, // ICMP (8 bytes)
        0x08, 0x00, 0x12, 0x34, 0x00, 0x01, 0x00, 0x02
     };
 
@@ -278,9 +249,7 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv4Icmp_Invalid)
     ASSERT_FALSE(hasIcmp);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv6 + ICMPv6
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv6Icmpv6_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv6Icmpv6_Valid)
@@ -291,7 +260,6 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Icmpv6_Valid)
        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
        0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
        0x86, 0xDD, // EtherType for IPv6
-       // Minimal IPv6 (40 bytes, NextHeader=58 => ICMPv6)
        0x60, 0x00, 0x00, 0x00, 0x00, 0x08, 0x3A, 0x40,  
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
@@ -365,9 +333,7 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Icmpv6_Invalid)
     ASSERT_FALSE(hasICMPv6);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv4 + TCP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4Tcp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv4Tcp_Valid)
@@ -421,12 +387,12 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv4Tcp_Invalid)
 {
     // Truncate TCP => only 10 bytes
     alignas(64) uint8_t packet[14 + 20 + 10] = {
-      0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-      0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
-      0x08, 0x00,
-      0x45, 0x00, 0x00, 0x14, 0x00, 0x00, 0x40, 0x00, 0x11, 0x06, 0x00, 0x00,
-      0xC0, 0xA8, 0x01, 0x01, 0xC0, 0xA8, 0x01, 0x02,
-      0x1F, 0x90, 0x00, 0x50, 0x00, 0x00, 0x00, 0x00, 0x50, 0x02,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
+        0x08, 0x00,
+        0x45, 0x00, 0x00, 0x14, 0x00, 0x00, 0x40, 0x00, 0x11, 0x06, 0x00, 0x00,
+        0xC0, 0xA8, 0x01, 0x01, 0xC0, 0xA8, 0x01, 0x02,
+        0x1F, 0x90, 0x00, 0x50, 0x00, 0x00, 0x00, 0x00, 0x50, 0x02,
     };
 
     EXPECT_FALSE(inspection(pkt, packet, 14 + 20 + 10));
@@ -449,9 +415,7 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv4Tcp_Invalid)
     EXPECT_FALSE(hasTcp);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv6 + TCP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv6Tcp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv6Tcp_Valid)
@@ -461,7 +425,6 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Tcp_Valid)
        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
        0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
        0x86, 0xDD, // EtherType for IPv6
-       // Minimal IPv6 (40 bytes, NextHeader=6 => TCP)
        0x60, 0x00, 0x00, 0x00, 0x00, 0x14, 0x06, 0x40,
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
@@ -535,9 +498,7 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Tcp_Invalid)
     ASSERT_FALSE(hasTcp);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv4 + UDP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4Udp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv4Udp_Valid)
@@ -620,9 +581,7 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv4Udp_Invalid)
     EXPECT_FALSE(hasUdp);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv6 + UDP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv6Udp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv6Udp_Valid)
@@ -632,7 +591,6 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Udp_Valid)
        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
        0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
        0x86, 0xDD, // EtherType for IPv6
-       // Minimal IPv6 (40 bytes, NextHeader=17 => UDP)
        0x60, 0x00, 0x00, 0x00, 0x00, 0x08, 0x11, 0x40,
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
@@ -706,16 +664,11 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Udp_Invalid)
     ASSERT_FALSE(hasUdp);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv4 + UDP + DHCP (L5 in your code)
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4UdpDhcp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv4UdpDhcp_Valid)
 {
-    // Build a minimal packet with DHCP ports: (src=67,dst=68 or vice versa)
-    // We'll keep it short but at least enough that decodeDhcp won't crash
-    // Ethernet(14) + IPv4(20, proto=17) + UDP(8) + DHCP(240 bytes?)
     alignas(64) uint8_t packet[14 + 20 + 8 + 236 + 17] = {
       0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
       0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
@@ -811,9 +764,7 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv4UdpDhcp_Invalid)
     EXPECT_FALSE(hasDhcp);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv6 + UDP + DHCPv6 (L5 in your code)
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv6UdpDhcpv6_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv6Dhcpv6_Valid)
@@ -823,7 +774,6 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Dhcpv6_Valid)
        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
        0x00, 0x11, 0x22, 0x33, 0x44, 0x55,
        0x86, 0xDD, // EtherType for IPv6
-       // Minimal IPv6 (40 bytes, NextHeader=17 => UDP)
        0x60, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x11, 0x40,
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
        0x20, 0x01, 0x0d, 0xb8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02,
@@ -910,9 +860,7 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv6Dhcpv6_Invalid)
     ASSERT_FALSE(hasDhcpv6);
 }
 
-//--------------------------------------------------------------------------------
 // ETHERNET + IPv4 + EIGRP
-//--------------------------------------------------------------------------------
 
 // Test EthernetIPv4Eigrp_Valid
 TEST_F(Internal_DecapsulationTest, EthernetIPv4Eigrp_Valid)
@@ -997,7 +945,3 @@ TEST_F(Internal_DecapsulationTest, EthernetIPv4Eigrp_Invalid)
     EXPECT_TRUE(hasIPv4);
     EXPECT_FALSE(hasEigrp);
 }
-
-//--------------------------------------------------------------------------------
-// Done
-//--------------------------------------------------------------------------------

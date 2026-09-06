@@ -206,7 +206,5 @@ bool NeighborAf::isConfedEbgp() const noexcept
 NeighborAf::~NeighborAf()
 {
     cancelPfxRestart();
-    //parent.getConfigs().get<config::BgpNeighborSession::AF_NEIGHBOR>().erase(
-        //family.afi | uint32_t(family.afi << 16));
 }
 } // namespace routing

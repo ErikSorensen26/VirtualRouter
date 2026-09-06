@@ -38,30 +38,29 @@ struct CommandNode
 {
     enum Property : uint32_t
     {
-        NEGATE            = 1u << 0,
-        NEGATE_ALL        = 1u << 1,
-        NEGATE_HIDE       = 1u << 2,
-        NEGATE_SHOW       = 1u << 3,
-        RECURSIVE         = 1u << 4, // On a parent: its children may repeat.
-        MULTI_USE         = 1u << 5, // In a recursive set: this child is not spent when used.
-        MODE_CHANGE       = 1u << 7, // Entering a mode; regExt names which one.
-        TUPLE_CHANGE      = 1u << 8,
-        ENUM_CHANGE       = 1u << 9,
-        MODE_EXIT         = 1u << 10, // Leaving one mode, as `exit` does.
-        ENUM_BITMAP       = 1u << 11, // Qualifies ENUM_CHANGE; the field is a bitmap.
-        REGISTRY_CHANGE   = 1u << 12, // Binds a container: rescopes the line, reverts after.
-        DEFERRED          = 1u << 13, // Holds its value under a key; regExt names which.
-        RESOLVER          = 1u << 14, // Supplies the value for a key; regExt names which.
-        TUPLE_ENUM        = 1u << 15, // Qualifies TUPLE_CHANGE; regExt is split, see tupleEnumIndex().
+        NEGATE              = 1u << 0,
+        NEGATE_ALL          = 1u << 1,
+        NEGATE_HIDE         = 1u << 2,
+        NEGATE_SHOW         = 1u << 3,
+        RECURSIVE           = 1u << 4, // On a parent: its children may repeat.
+        MULTI_USE           = 1u << 5, // In a recursive set: this child is not spent when used.
+        MODE_CHANGE         = 1u << 7, // Entering a mode; regExt names which one.
+        TUPLE_CHANGE        = 1u << 8,
+        ENUM_CHANGE         = 1u << 9,
+        MODE_EXIT           = 1u << 10, // Leaving one mode, as `exit` does.
+        ENUM_BITMAP         = 1u << 11, // Qualifies ENUM_CHANGE; the field is a bitmap.
+        REGISTRY_CHANGE     = 1u << 12, // Binds a container: rescopes the line, reverts after.
+        DEFERRED            = 1u << 13, // Holds its value under a key; regExt names which.
+        RESOLVER            = 1u << 14, // Supplies the value for a key; regExt names which.
+        TUPLE_ENUM          = 1u << 15, // Qualifies TUPLE_CHANGE; regExt is split, see tupleEnumIndex().
         RECURSE_EXCLUDE_ALL = 1u << 16, // In a repeat set: using this member ends the set outright.
         RECURSE_HIDE        = 1u << 17, // In a repeat set: absent from the re-offer once a sibling is used.
         RECURSE_SHOW_ALL    = 1u << 18, // In a repeat set: using this member waives RECURSE_HIDE for the rest of the line.
         RECURSE_EXCLUDE     = 1u << 19, // In a repeat set: using this member drops the named siblings in recurseExcludeId.
-        ACTION            = 1u << 20, // regId names an action entry rather than a config field; see hasAction().
-        SUPPORTED         = 1u << 21, // Computed by the flattener: every <cr> below this node ends on a config write.
+        ACTION              = 1u << 20, // regId names an action entry rather than a config field; see hasAction().
+        SUPPORTED           = 1u << 21, // Computed by the flattener: every <cr> below this node ends on a config write.
         PARTIALLY_SUPPORTED = 1u << 22, // Computed by the flattener: some but not all <cr>s below this node end on a config write.
-        AMBIGUOUS_TUPLE   = 1u << 23, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash, not a
-                                       // packed registry/field -- see hasAmbiguousTuple().
+        AMBIGUOUS_TUPLE     = 1u << 23, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
     };
 
     /**

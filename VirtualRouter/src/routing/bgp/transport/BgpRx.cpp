@@ -1,11 +1,5 @@
 // BgpRx.cpp
 
-// TODO: finish multi session
-//
-//make temp list of connections using connection id
-//all neighbor af sessions will already be up because they go up once the base session goes up
-//if session is already established, assume its a temp cid, get af, apply it to the session
-
 #include "bgp/BgpScope.h"
 #include "packet/headers/BgpHeader.hpp"
 #include "packet/headers/embedded/bgp/BgpOpenHeader.hpp"
@@ -1224,8 +1218,6 @@ bool BgpRx::parsePathAttributes(Session& session, std::span<uint8_t> data, Incom
         }
     }
 
-    // AS4 path reconstruction (RFC 4893 §4.2.3)
-    // If the peer doesn't support 4-byte ASN but sent AS4_PATH, merge them.
     if (!session.getNegotiated().asn32bit && !attrs.as4Path.empty())
     {
         // Count total effective AS hops in each path
@@ -1239,8 +1231,6 @@ bool BgpRx::parsePathAttributes(Session& session, std::span<uint8_t> data, Incom
         const size_t asLen  = countHops(attrs.asPath);
         const size_t as4Len = countHops(attrs.as4Path);
 
-        // Keep the leftmost (asLen - as4Len) hops from asPath (added by 2-byte AS speakers),
-        // then append the full as4Path for the 4-byte portion.
         std::vector<AsPathSegment> merged;
         size_t toKeep = (asLen > as4Len) ? (asLen - as4Len) : 0;
 

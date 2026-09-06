@@ -159,9 +159,6 @@ TEST_F(Internal_ConsoleTest, IsCursorAtLineEnd_AfterMultipleMovements_ShouldRetu
 // Test isCursorAtLineEnd with varying terminal widths
 TEST_F(Internal_ConsoleTest, IsCursorAtLineEnd_VaryingTerminalWidths_ShouldReturnCorrectly)
 {
-    // Mock getTerminalWidth to return different widths
-    // Assuming getTerminalWidth is called within isCursorAtLineEnd
-
     // First, terminal width 80
     mockConsole->setTerminalWidth(80);
 
@@ -186,10 +183,7 @@ TEST_F(Internal_ConsoleTest, MoveCursorLeft_ShouldMoveCursorLeftProperly)
 {
     setCursorPos(5);
     size_t moveCount = 3;
-
-    // moveCursorLeft only tracks cursorPos internally; the terminal cursor is
-    // repositioned later via renderInput's frameBuffer diff, not per-step calls
-    // into the controller.
+    
     moveCursorLeft(moveCount);
 
     EXPECT_EQ(getCursorPos(), 2);
@@ -251,8 +245,6 @@ TEST_F(Internal_ConsoleTest, MoveCursorRight_AcrossLineBoundaries_ShouldHandleLi
     size_t moveCount = 2;
     std::string input = std::string(85, ' ');
 
-    // Cursor movement is now purely logical: the terminal is not touched here,
-    // FrameBuffer repositions on the next render.
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(0);
 
     moveCursorRight(moveCount, &input);
@@ -302,8 +294,6 @@ TEST_F(Internal_ConsoleTest, RenderInput_ShorterContent_ShouldEraseTrailingChara
     setCursorPos(second.size());
     renderInput(second);
 
-    // Column 9 (1-based) is the first input cell: rewrite "zz", blank the orphaned
-    // 'c', then park the cursor back at column 11.
     EXPECT_EQ(mockConsole->getCapturedOutput(), "\033[9Gzz \033[11G");
 }
 
@@ -530,9 +520,6 @@ TEST_F(Internal_ConsoleTest, ClearCurrentLine_ShouldClearLineAndSetNextLine)
 
     setCursorPos(input.size());
 
-    // clearCurrentLine reassigns input and re-renders via renderInput's
-    // frameBuffer diff rather than calling moveCursorLeft/clearLineAfterCursor
-    // directly.
     console->clearCurrentLine(input, nextLine);
 
     // Verify that input is updated and cursorPos is set correctly
@@ -580,8 +567,6 @@ TEST_F(Internal_ConsoleTest, HandlePrintableChar_ShouldInsertCharacterAtEndOfInp
 
     seedDisplay(input, 10);
 
-    // renderInput's frameBuffer diff never calls saveCursorPosition/
-    // restoreCursorPosition; only clearLineAfterCursor does.
     EXPECT_CALL(*mockConsole, print("d", ::testing::_)).Times(1);
 
     handlePrintableChar(newChar, input);
@@ -601,8 +586,6 @@ TEST_F(Internal_ConsoleTest, HandlePrintableChar_ShouldInsertCharacter)
 
     handlePrintableChar(newChar, input);
 
-    // One render seeks to the insertion point, rewrites the tail from there,
-    // then puts the cursor back just after the inserted character.
     EXPECT_EQ(mockConsole->getCapturedOutput(), "\033[5Go World\033[6G");
     EXPECT_EQ(input, "Hello World");
     EXPECT_EQ(getCursorPos(), 5);
@@ -684,8 +667,6 @@ TEST_F(Internal_ConsoleTest, HandlePrintableChar_MultipleInsertions_ExceedTermin
     setCursorPos(0);
     std::string expectedOutput = "";
 
-    // Appending at the end of the line, so each render emits exactly the one
-    // new character and nothing else.
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(81);
 
     // Insert 80 characters to fill the first line
@@ -785,8 +766,6 @@ TEST_F(Internal_ConsoleTest, HandlePrintableChar_CursorWrappingMultipleLines_Sho
     size_t terminalWidth = 40; // Mock terminal width to 40 for testing
     mockConsole->setTerminalWidth(terminalWidth);
 
-    // Appending at the end of the line, so each render emits exactly the one
-    // new character and nothing else.
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(80);
 
     // Insert 80 characters to wrap twice
@@ -972,8 +951,6 @@ TEST_F(Internal_ConsoleTest, HandleSpecialKey_Backspace_ShouldEraseCharacter)
     EXPECT_EQ(result, "");
     EXPECT_EQ(input, "Hello Worl");
     EXPECT_EQ(getCursorPos(), 10);
-    // Seeks to the dropped 'd', writes a space over it, then steps the cursor
-    // back onto that column.
     EXPECT_EQ(mockConsole->getCapturedOutput(), "\033[11G \033[11G");
 }
 
@@ -1005,9 +982,6 @@ TEST_F(Internal_ConsoleTest, HandleSpecialKey_Tab_ShouldInsertTabCharacter)
 {
     std::string input = "Hello";
     setCursorPos(5); // End of input
-
-    // Expect the console's print method to be called with '\t'
-    //EXPECT_CALL(*mockConsole, print("\t")).Times(1);
 
     // Call handleSpecialKey with Tab key
     std::string result = handleSpecialKey('\x09', input);
@@ -1111,18 +1085,16 @@ TEST_F(Internal_ConsoleTest, HandleEscapeSequence_InsertKey_ShouldToggleInsertMo
 
     // Toggle insert mode
     toggleInsertMode(input);
-    // Since 'insert' is a member variable, verify its state
-    // For demonstration, assume insert was initially false
 
-     toggleInsertMode(input);
+    toggleInsertMode(input);
 
-     handleEscapeSequence(input, "[2~");
+    handleEscapeSequence(input, "[2~");
 
-     EXPECT_TRUE(getInsertMode());
+    EXPECT_TRUE(getInsertMode());
 
-     handleEscapeSequence(input, "[2~");
+    handleEscapeSequence(input, "[2~");
 
-     EXPECT_FALSE(getInsertMode());
+    EXPECT_FALSE(getInsertMode());
 }
 
 // Test handleEscapeSequence with Home and End keys sequentially
@@ -1217,11 +1189,6 @@ TEST_F(Internal_ConsoleTest, GetHistory_EmptyHistory_ShouldReturnCurrentInput)
 // Test navigateHistory moving up
 TEST_F(Internal_ConsoleTest, NavigateHistory_Up_ShouldSetInputFromHistory)
 {
-    // Simulate adding commands to history via handleSpecialKey with Enter.
-    // The frame buffer rewrite (see FrameBuffer.hpp) changed the exact
-    // render call counts per keystroke; this test cares about history
-    // navigation, not incidental rendering call counts, so those are
-    // unconstrained here rather than pinned to stale magic numbers.
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
     EXPECT_CALL(*mockConsole, saveCursorPosition()).Times(::testing::AnyNumber());
     EXPECT_CALL(*mockConsole, restoreCursorPosition()).Times(::testing::AnyNumber());
@@ -1240,14 +1207,6 @@ TEST_F(Internal_ConsoleTest, NavigateHistory_Up_ShouldSetInputFromHistory)
 
     setCursorPos(0);
 
-    // From here on, the frame buffer only repaints cells that actually
-    // changed vs. the previous frame (see FrameBuffer::commit), so the
-    // captured output is a diff against what's already on screen, not a
-    // full reprint of the new text. In particular, this first navigation
-    // lands on "third command", which is already what's on screen from
-    // typing it in above -- so a correct diff emits nothing at all here.
-    // The meaningful assertions are the resulting `input`/cursor state,
-    // which is what this test is actually about.
     mockConsole->resetCapturedOutput();
     input = "";
     handleEscapeSequence(input, "[A");
@@ -1276,11 +1235,6 @@ TEST_F(Internal_ConsoleTest, NavigateHistory_Up_ShouldSetInputFromHistory)
 // Test navigateHistory moving down
 TEST_F(Internal_ConsoleTest, NavigateHistory_Down_ShouldSetInputFromHistory)
 {
-    // Simulate adding commands to history via handleSpecialKey with Enter.
-    // The frame buffer rewrite (see FrameBuffer.hpp) changed the exact
-    // render call counts per keystroke; this test cares about history
-    // navigation, not incidental rendering call counts, so those are
-    // unconstrained here rather than pinned to stale magic numbers.
     EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
     EXPECT_CALL(*mockConsole, saveCursorPosition()).Times(::testing::AnyNumber());
     EXPECT_CALL(*mockConsole, restoreCursorPosition()).Times(::testing::AnyNumber());
@@ -1307,8 +1261,6 @@ TEST_F(Internal_ConsoleTest, NavigateHistory_Down_ShouldSetInputFromHistory)
     EXPECT_EQ(input, "second command");
     EXPECT_EQ(getCursorPos(), input.size());
 
-    // See NavigateHistory_Up_ShouldSetInputFromHistory for why this only
-    // checks that something was repainted, not the literal substring.
     mockConsole->resetCapturedOutput();
     handleEscapeSequence(input, "[B");
     EXPECT_EQ(input, "third command");
@@ -1333,26 +1285,6 @@ TEST_F(Internal_ConsoleTest, UpdateDisplayInput_ShouldUpdateInputDisplayCorrectl
     // Verify internal state
     EXPECT_EQ(getCursorPos(), newInput.length());
     EXPECT_EQ(mockConsole->getCapturedOutput(), newInput);
-}
-
-#pragma endregion
-#pragma region Kbhit
-
-// Test kbhit when key is pressed
-TEST_F(Internal_ConsoleTest, Kbhit_KeyPressed_ShouldReturnTrue)
-{
-    // Mock getchar to return a character
-    // Since kbhit is implemented within Console class, it's challenging to mock
-    // Consider refactoring to allow mocking of getchar or system calls
-    // For demonstration, skip this test or assume it works as expected
-    //SUCCEED() << "kbhit method requires refactoring for testability.";
-}
-
-// Test kbhit when no key is pressed
-TEST_F(Internal_ConsoleTest, Kbhit_NoKeyPressed_ShouldReturnFalse)
-{
-    // Similar to the above test, requires refactoring
-    //SUCCEED() << "kbhit method requires refactoring for testability.";
 }
 
 #pragma endregion

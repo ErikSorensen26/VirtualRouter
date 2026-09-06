@@ -46,9 +46,7 @@ PeerPolicyTemplate::PeerPolicyTemplate(const std::string& groupName, config::Bgp
       configs(cfgs)
 {}
 
-// ---------------------------------------------------------------------------
-// PeerTemplateTable
-// ---------------------------------------------------------------------------
+// PEER TEMPLATE TABLE
 
 PeerTemplateTable::PeerTemplateTable(BgpProcess& proc)
     : process(proc)

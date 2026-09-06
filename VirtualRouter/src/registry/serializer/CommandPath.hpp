@@ -201,8 +201,10 @@ public:
         return lookupKey(CommandKey{regId, member, 0xFFFFu}, gathered);
     }
 
-    /// @brief The canonical path for one member of a tuple-valued field that is itself an enum,
-    /// naming the specific enum member -- the tuple counterpart of lookupEnumMember.
+    /**
+     * @brief The canonical path for one member of a tuple-valued field that is itself an enum,
+     * naming the specific enum member -- the tuple counterpart of lookupEnumMember.
+     */
     CommandWords lookupTupleEnumMember(uint32_t regId, uint16_t member, uint16_t enumMember,
                                         std::span<const GatheredKey> gathered = {}) const
     {
@@ -338,10 +340,6 @@ private:
         {
             if (n.hasAmbiguousTuple())
             {
-                // Names its schema, not a field -- index it under every
-                // concrete field that schema is actually stored in, since
-                // execution decides which one applies per line, not the
-                // grammar. See CommandNode::hasAmbiguousTuple().
                 const uint16_t member = n.tupleMember();
                 const uint32_t nodeIndex = cmd.nodeIndex();
                 config::forEachTupleField(config::RegistryEntries{}, n.ambiguousSchemaHash(),
@@ -395,30 +393,12 @@ private:
 
         std::vector<std::string_view> reversed;
         uint16_t deferredKeyFound = cli::tree::CommandNode::REGISTRY_EXT_NONE;
-        // Position, counted from the leaf end (i.e. an index into
-        // `reversed`), of a deferred ancestor found along the way that is
-        // ALSO its own value-bearing placeholder -- converted to a forward
-        // index once the walk reverses into out.words. npos means none was
-        // found: the ordinary case, a value belongs at the very end.
         size_t deferredValueAtFromLeaf = std::string_view::npos;
         for (cli::tree::Command c = out.node; c; c = c.parent())
         {
             std::string_view name = c.name();
             const bool isPlaceholder = cli::matchVolatilePattern(name) != cli::P_NONE;
 
-            // A deferred ancestor typically has no value of its own to place
-            // -- "ospf" in "router ospf 1 vrf WORDVAL" is a literal keyword,
-            // and what it is missing (the resolver's own clause) is handled
-            // below via deferredClause instead, appended once the whole
-            // climb finishes (the resolver always types after the deferred
-            // word's own header is complete, never spliced into the middle
-            // of it). A deferred ancestor that is *also* a placeholder --
-            // "WORD" in "filter-list prefix WORD in", deferred and the very
-            // value the resolver ("in") eventually names -- is different:
-            // out.node here already IS the resolver, so this climb is the
-            // one place that ever sees where WORD's own value belongs, and
-            // only the first (deepest) one matters, since two such ancestors
-            // on one path is not a shape this grammar uses.
             if (!name.empty() && name != "<cr>" && c.node().hasDeferred())
             {
                 deferredKeyFound = c.node().deferKey();
@@ -436,11 +416,6 @@ private:
         out.deferredValueAt = deferredValueAtFromLeaf == std::string_view::npos
             ? out.words.size() : out.words.size() - deferredValueAtFromLeaf;
 
-        // Left in deferredClause rather than appended to words directly --
-        // out.node's own value (a process id, an enum member, ...) still has
-        // to land between them once the caller appends it, and this function
-        // has no way to know when that append will happen. See
-        // CommandWords::deferredClause's doc.
         if (deferredKeyFound != cli::tree::CommandNode::REGISTRY_EXT_NONE)
         {
             for (const GatheredKey& g : gathered)

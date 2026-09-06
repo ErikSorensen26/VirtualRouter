@@ -1,9 +1,4 @@
 // IngressTest.cpp — RX pipeline benchmark
-//
-// Sends frames into loopback via the TX path and measures how fast the
-// TPACKET_V3 ingress ring delivers them through processIngress().
-//
-// Requires loopback (lo) — loopback is always available.
 
 #include <gtest/gtest.h>
 

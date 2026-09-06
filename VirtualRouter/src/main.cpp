@@ -129,8 +129,6 @@ int main(int argc, char* argv[])
 
     core::Global* global = new core::Global(props);
 
-    // Apply the startup configuration before any interactive session binds its
-    // context, so sessions see the loaded running-config.
     global->loadStartupConfig();
 
     cli::CliEngine* engine = global->engine;

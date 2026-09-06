@@ -402,9 +402,6 @@ void Interface::startThreads()
     vrf->getGlobal().hwManager.bringUp(configs.hwInfo.ifname);
 
     threadsRunning = true;
-
-    //ingress->start();
-    //TODO
 }
 
 void Interface::stopThreads() 

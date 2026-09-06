@@ -218,8 +218,7 @@ struct ModeFile
     const ::utils::json::JsonNode* commands = nullptr;
 };
 
-// Checks every registry fits what regId can index; a field's own command is
-// recorded in the registry at write time, so nothing is laid out here.
+// Checks every registry fits what regId can index.
 struct RegBuilder
 {
     template <typename Entry>
@@ -501,8 +500,6 @@ struct TreeEmitter
 
         RegKey key = splitRegKey(cfg);
 
-        // A two-part key naming a known schema is a tuple member; anything else
-        // is a registry and field, including a two-part key that is not one.
         if (key.member.empty() && !key.field.empty())
         {
             if (bindTupleSchema(n, key, emitName))
@@ -602,8 +599,6 @@ struct TreeEmitter
                 + "' enum '" + en
                 + "' is not of the form \"Type::MEMBER\"");
 
-        // On a tuple member the member's own type is the authority, not the
-        // field's: the field stores a whole tuple and is never an enum itself.
         const bool onTupleMember = n.has(CommandNode::TUPLE_CHANGE);
 
         config::EnumResolution res = config::resolveEnumAt(
@@ -628,8 +623,6 @@ struct TreeEmitter
                 + "' names member '" + std::string(ek.field)
                 + "', which '" + std::string(res.fieldTypeName) + "' does not declare");
 
-        // A tuple member keeps its own index and gains the enum's, four bits
-        // each, so both are checked against the half rather than the byte.
         if (onTupleMember)
         {
             const uint16_t member = n.regExt;
@@ -844,9 +837,6 @@ struct TreeEmitter
         {
             bindConfig(n, *cfg, emitName, cfgKeyText);
 
-            // An ambiguous tuple write's registry is not known until execution,
-            // so it cannot be checked against a rescope here; whichever concrete
-            // write resolves it is checked in its place.
             if (expect != REGISTRY_ANY && !n.hasAmbiguousTuple()
                 && n.fieldRegistryId() != expect)
                 throw std::runtime_error("cli::grammar: '" + emitName
@@ -878,8 +868,6 @@ struct TreeEmitter
         if (const std::string* key = keyValue(KEY_RESOLVER); key && !configDropped)
             bindResolver(n, *key, emitName);
 
-        // "member1,member2,..." names siblings this member drops from the
-        // repeat set's re-offer once used.
         if (const std::string* csv = keyValue(KEY_RECURSE_EXCLUDE))
             bindRecurseExclude(n, *csv, emitName);
 
@@ -901,16 +889,10 @@ struct TreeEmitter
                     + "' enters a mode and also sets an enum or tuple member;"
                     " configExt holds one");
 
-            // Deferring a mode change composes fine: deferKeyId is its own
-            // field now, so it costs configExt nothing that MODE_CHANGE needs.
-
             n.regExt = static_cast<uint8_t>(resolveMode(*md, emitName));
             n.flags |= CommandNode::MODE_CHANGE;
         }
 
-        // An ambiguous tuple write's registry is not known until execution, so
-        // it has no scope to resolve here -- and being a tuple member, it can
-        // never be a container regardless.
         if (n.hasConfig() && !(n.flags & CommandNode::MODE_CHANGE) && !n.hasAmbiguousTuple())
         {
             config::FieldScope scope = config::resolveScopeAt(
@@ -1316,8 +1298,6 @@ uint32_t hashDir(const std::string& dir)
     for (size_t i = 0; i < sizeof(digest); ++i)
         full |= uint64_t(digest[i]) << (8 * i);
 
-    // Folded to 32 bits to fit FileHeader::grammarHash; XOR-fold rather than
-    // truncate so both halves of the digest contribute.
     const uint32_t h32 = static_cast<uint32_t>(full) ^ static_cast<uint32_t>(full >> 32);
 
     // Reserved for "could not read", so a real hash never collides with it.

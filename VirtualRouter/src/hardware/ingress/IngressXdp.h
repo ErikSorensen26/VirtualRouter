@@ -78,7 +78,8 @@ protected:
     void waitUntilAllFramesReleased()       override;
 
 private:
-    // === SETUP ===
+    // SETUP
+
     /// @brief Creates and configures the AF_XDP socket.
     void setupSocket();
     
@@ -118,26 +119,30 @@ private:
         return uint64_t(idx) * uint64_t(frameSize);
     }
 
-    // === CONFIGURATION ===
+    // CONFIGURATION
+
     uint32_t frameCount = 0; ///< UMEM frame count (power-of-2).
     uint32_t frameMask  = 0; ///< frameCount - 1, for fast modulo arithmetic.
     uint32_t frameSize  = 0; ///< Bytes per UMEM chunk (always 4096).
     uint64_t umemSize   = 0; ///< Total UMEM allocation size in bytes.
 
-    // === SOCKET STATE ===
+    // SOCKET STATE
+
     int  xskFd      = -1;      ///< AF_XDP socket file descriptor.
     int  epfd       = -1;      ///< epoll file descriptor for event detection.
     int  evtfd      = -1;      ///< Eventfd written by stopRx() to unblock epoll_wait.
     bool zeroCopy   = false;   ///< True if kernel supports zero-copy mode.
     bool needWakeup = false;   ///< True when XDP_RING_NEED_WAKEUP flag is active.
 
-    // === UMEM REGION ===
+    // UMEM REGION
+
     void* umemArea = nullptr;  ///< Mmap'd UMEM region containing frame buffers.
     
     /// Kernel-provided UMEM ring offsets (for mmap calculations).
     struct xdp_mmap_offsets off{};
 
-    // === RX RING (kernel → user) ===
+    // RX RING (kernel → user)
+
     uint32_t         rxEntries     = 0;     ///< RX ring capacity (power-of-2).
     uint32_t         rxMask        = 0;     ///< rxEntries - 1, for fast modulo.
     void*            rxRingArea    = nullptr; ///< Mmap'd RX ring region.
@@ -147,7 +152,8 @@ private:
     struct xdp_desc* rxDesc        = nullptr; ///< RX descriptor array (offset, length pairs).
     uint32_t         rxConsShadow  = 0;     ///< Local shadow of consumer; used for batching.
 
-    // === FILL RING (user → kernel) ===
+    // FILL RING (user → kernel)
+
     uint32_t  fqEntries    = 0;     ///< Fill ring capacity (power-of-2).
     uint32_t  fqMask       = 0;     ///< fqEntries - 1, for fast modulo.
     void*     fqArea       = nullptr; ///< Mmap'd fill ring region.
@@ -157,7 +163,8 @@ private:
     uint64_t* fqAddr       = nullptr; ///< Fill ring address array (UMEM offsets).
     uint32_t  fqProdShadow = 0;     ///< Local shadow; committed in onReturnFlush().
 
-    // === RX BATCH CACHE ===
+    // RX BATCH CACHE
+
     /// Maximum frames cached from RX ring before polling again.
     static constexpr uint32_t RX_CACHE_CAP = 512;
 

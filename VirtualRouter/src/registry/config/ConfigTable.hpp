@@ -79,8 +79,6 @@ struct RegistryIdList {};
 #define CONFIG_FORWARD_DECLARE(X) enum class X;
 CONFIG_ID_LIST(CONFIG_FORWARD_DECLARE)
 
-// Leading comma, stripped by CONFIG_STRIP_LEADING_COMMA, so the list can grow
-// without a trailing comma dangling at the end of the pack.
 #define CONFIG_ID_ENTRY(ENUM) \
     , RegistryIdEntry<ENUM, registry::tokenHash(#ENUM)>
 

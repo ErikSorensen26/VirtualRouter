@@ -64,13 +64,6 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
 
             if (isTupleEnum)
             {
-                // A plain enum member is replaced outright -- one keyword
-                // names the whole value. A bitmap member (BgpLocalAs::props
-                // and its "no-prepend"/"replace-as"/"dual-as" flags) is
-                // several independent keywords accumulating into one field,
-                // the same "named means true" convention a bare bool member
-                // already has, so the bit this node names is set (or cleared,
-                // negated) rather than replacing every other bit already on.
                 if constexpr (std::is_enum_v<Elem>)
                 {
                     elem = static_cast<Elem>(enumIdx);
@@ -90,13 +83,6 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
                 elem = !ctx.negate;
                 done = true;
             }
-            // IGNOR(optional) (OspfNeighbor::cost and friends) is an
-            // optional wrapped for compareTuple's sake, not a different
-            // shape to write -- unwrapped the same way IgnoredBool already
-            // is above, or translateValue would be asked to fill a whole
-            // IgnoreCompare<std::optional<T>> from one token, which no
-            // branch of it (nor plain std::optional<T>, for that matter)
-            // has ever had a case for.
             else if constexpr (utils::IgnoredOptional<Elem>)
             {
                 using Opt = utils::OptionalInsideT<Elem>;
@@ -146,14 +132,6 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
 
     for (size_t i = 0; i < members.size(); )
     {
-        // A member spelled with two words binds twice on the same slot, and the
-        // second token is the rest of the value rather than another member --
-        // but only for a plain (non-enum) member. A bitmap member's own
-        // consecutive tokens sharing a slot ("no-prepend replace-as") are the
-        // opposite: two independent flags, each with its own tupleEnumIndex(),
-        // never a value continuation -- pairing them the same way would drop
-        // the second flag's bit entirely (writeTupleMember never reads
-        // `extra` for an enum member) and skip past its token unprocessed.
         Token* extra = nullptr;
         if (i + 1 < members.size() &&
             members[i + 1]->effectiveTupleMember() == members[i]->effectiveTupleMember() &&
@@ -163,12 +141,6 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
         }
         else if (!members[i]->node.node().hasTupleEnum())
         {
-            // Two plain (non-enum) tokens naming the same member with no
-            // two-word pairing between them is a genuine collision -- there
-            // is only one value to hold and both typed one. A bitmap
-            // member's own repeats are not: each later flag sharing this
-            // member is independently valid and gets its own writeTupleMember
-            // call in its own iteration of this loop, never reaching here.
             for (size_t j = i + 1; j < members.size(); ++j)
                 if (members[j]->effectiveTupleMember() == members[i]->effectiveTupleMember())
                     filled = false;
@@ -325,8 +297,6 @@ inline bool commitTuples(cli::Context& ctx, std::vector<Token*>& staged)
 
     if (!resolveAmbiguousTuples(staged)) return false;
 
-    // Grouped by field so each one commits once, and stable so a member spelled
-    // with two words keeps the order its tokens arrived in.
     std::stable_sort(staged.begin(), staged.end(),
         [](const Token* a, const Token* b)
         { return a->effectiveRegId() < b->effectiveRegId(); });
