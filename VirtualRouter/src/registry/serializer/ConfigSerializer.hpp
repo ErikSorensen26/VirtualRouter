@@ -189,31 +189,6 @@ private:
         size_t savedShared;
     };
 
-    /**
-     * @brief Saves linePrefix/linePrefixShared on construction, restores them on
-     * destruction -- the save/restore every recursive header (a container's, an
-     * owned-list entry's) needs around its own child @ref serialize call, regardless
-     * of which of the two shapes (nested sub-mode vs. flat, key-restating) it takes.
-     */
-    class PrefixScope
-    {
-    public:
-        explicit PrefixScope(ConfigSerializer& s)
-            : self(s), savedPrefix(std::move(s.linePrefix)), savedShared(s.linePrefixShared)
-        {}
-        ~PrefixScope()
-        {
-            self.linePrefix = std::move(savedPrefix);
-            self.linePrefixShared = savedShared;
-        }
-        PrefixScope(const PrefixScope&) = delete;
-        PrefixScope& operator=(const PrefixScope&) = delete;
-    private:
-        ConfigSerializer& self;
-        std::vector<std::string> savedPrefix;
-        size_t savedShared;
-    };
-
 public:
     /**
      * @brief Serializes every overridden field of @p reg, recursing into child scopes.

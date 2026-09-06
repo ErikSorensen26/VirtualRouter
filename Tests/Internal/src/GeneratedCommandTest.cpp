@@ -19,6 +19,7 @@ class Internal_GeneratedCommandTest;
 #include <registry/config/ConfigFieldResolver.hpp>
 #include <registry/serializer/ConfigSerializer.hpp>
 #include <registry/serializer/ConfigWriter.hpp>
+#include <registry/serializer/RunningConfig.h>
 
 #include <algorithm>
 #include <iterator>
