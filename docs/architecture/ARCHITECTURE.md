@@ -74,8 +74,10 @@ immediately visible design violation — the directory boundary makes it auditab
 ```
 VirtualRouter/src/
 │
-├── core/                       VirtualRouter, RoutingTable
-│   └── routing/                RIB, FIB, RouteWatcher, RibBucket
+├── core/                       VirtualRouter, ControlScheduler, ThreadPool, TimeManager
+│   └── routing/                RoutingTable, RouteWatcher
+│       ├── rib/                Rib, RibBucket, RibEntry, RouteSource
+│       └── fib/                Fib (RCU-protected)
 │
 ├── routing/
 │   ├── bgp/                    RFC 4271 BGP
@@ -103,19 +105,33 @@ VirtualRouter/src/
 │   ├── tree/                   CommandTree, Storage, TreeParser (flattener)
 │   │   └── nodes/              CommandNode, ModeEntry, FileHeader
 │   ├── modes/                  Mode enum, path/prompt table, ContextBase
-│   ├── session/                CliSession, TreeNavigator, TraversalContext
+│   ├── session/                CliSession, CliEngine, ConfigLoader, TreeNavigator, TraversalContext
 │   ├── execution/              Executor, field dispatch, tuple staging
 │   └── terminal/               Console, ConsoleController, FrameBuffer
 │
-├── configs/
-│   ├── RegistryTypes.hpp       Field types and concepts
-│   ├── SubRegistry.hpp         Hierarchical registry with masking
+├── registry/
+│   ├── RegistryTypes.hpp       Field types and concepts (shared by config and action)
 │   ├── FieldAccessor.hpp       Typed accessors with live notification
-│   └── registry/
-│       ├── global/             GlobalRegistry, VrfRegistry
-│       ├── interface/          InterfaceRegistry, ArpRegistry, NdpRegistry
-│       ├── policy/             RouteMapRegistry, AccessListRegistry, PrefixListRegistry
-│       └── router/             BgpRegistry, OspfRegistry, EigrpRegistry, etc.
+│   ├── TupleSchema.hpp         Tuple-member schema, shared by config tuples and action Args
+│   ├── config/
+│   │   ├── SubRegistry.hpp             Hierarchical registry with masking
+│   │   ├── ConfigBuilder.hpp           Field macros (ATOMIC_FIELD, OWNED_LIST_FIELD, ...)
+│   │   ├── ConfigTable.hpp             CONFIG_ID_LIST — registry identity only, no concrete headers
+│   │   ├── ConfigFieldResolver.hpp     Field-name/type resolution — pulls every registry header
+│   │   ├── ConfigFieldHash.{h,cpp}     REGISTRY_FIELD_HASH_VALUE as a linked constant, not a template
+│   │   ├── global/                     GlobalRegistry, VrfRegistry
+│   │   ├── interface/                  InterfaceRegistry, ArpRegistry, NdpRegistry
+│   │   ├── policy/                     RouteMapRegistry, AccessListRegistry, PrefixListRegistry
+│   │   └── router/                     BgpRegistry, OspfRegistry, EigrpRegistry, etc.
+│   ├── action/
+│   │   ├── ActionBuilder.hpp   Action macros (SIMPLE_ACTION, COMPLEX_ACTION, TRAVERSAL_ACTION)
+│   │   ├── ActionRegistry.hpp  ActionRegistry<ENUM, T, Entries...>, dispatch/rescope
+│   │   ├── ActionTable.hpp     ACTION_REGISTRY_LIST — action-registry identity and lookup
+│   │   └── global/             PrivilegedActions (show running-config, write)
+│   └── serializer/
+│       ├── ConfigSerializer.hpp    Chain/anchor mechanism, pattern-driven formatting
+│       ├── RunningConfig.{h,cpp}   renderRunningConfig — walks a registry via the config table
+│       └── CommandPath.hpp, ConfigWriter.hpp
 │
 ├── policy/                     Policy runtime engine (JIT — in design)
 ├── transport/tcp/              Tcp, TcpEngine, Connection, TxBuffer, Listener
@@ -384,7 +400,7 @@ per-AFI `AddressFamilyVariant` map, the live `Session` map, and a dedicated
 `ProcessQueue scheduler` — is owned instead by a `BgpScope`, one per (AS, VRF)
 pair, held in `BgpProcess::scopes` and keyed by VRF name. `BgpScope` also owns
 a port-179 TCP `Listener` and registers the same three `noexcept` TCP callbacks
-described under [TCP Transport Layer](#13-tcp-transport-layer), posting
+described under [TCP Transport Layer](#14-tcp-transport-layer), posting
 through its own scheduler rather than a shared one.
 
 `BgpScope` is created lazily — the first time an address family is enabled for
@@ -870,9 +886,133 @@ applier already wired in.
   and FieldState are unmodified after a rejected `set()`, and the ApplyFn does
   not fire — callers can rely on failure meaning nothing happened.
 
+**Registry identity is split from field resolution for compile time.**
+`CONFIG_ID_LIST` — the canonical list of registry enums — lives in
+`ConfigTable.hpp` alone, expressed only in terms each registry's forward
+declaration (`enum class Bgp;`) can answer: a type's position in the list, and
+whether a given `ENUM` is a registered registry at all. Everything that needs
+a registry's *real* fields — `ENUM::COUNT`, a field's concrete type, the
+per-field name hash table, `findField`/`visitField`/`resolveEnumAt` — lives
+instead in `ConfigFieldResolver.hpp`, which pulls every concrete registry header
+through `ConfigIncludes.hpp` to get them. That pull is expensive: several
+seconds and several hundred MB of compiler memory from cold, paid by every
+translation unit that includes it. A caller that only needs a registry's
+identity — `TreeNavigator.hpp` matching a wrapper's `ENUM` back to its slot,
+say — includes `ConfigTable.hpp` alone and never pays for the concrete headers.
+
+> **Decision: `REGISTRY_FIELD_HASH` as a linked constant, not a header-visible `constexpr`**
+>
+> Constraint: `REGISTRY_FIELD_HASH` folds every registry's field-name hashes into one value used as a stale-cache check against the flattened grammar's header. Computing it needs `ConfigFieldResolver.hpp`'s full field-visitor machinery, so any header that exposed it as `constexpr` would force every includer to pay that header's full cost just to read a stale-cache guard value.
+>
+> Mechanism: `ConfigFieldHash.h` declares `REGISTRY_FIELD_HASH_VALUE` as an ordinary `extern const uint32_t`. `ConfigFieldHash.cpp` — the one translation unit that includes `ConfigFieldResolver.hpp` for this purpose — initializes it once from the same `constexpr` expression `ConfigFieldResolver.hpp` always used, and every other caller links against the symbol.
+>
+> Trade-offs: The value is no longer usable in a `constexpr` context from the lightweight header — no caller needs that today. Reversing this means folding the declaration back into `ConfigFieldResolver.hpp` and accepting its cost at every include site again.
+
+**Registry instantiation is per-file, one translation unit per concrete
+registry.** Each registry (`GlobalRegistry.cpp`, `BgpRegistry.cpp`, ...) is
+its own compile unit rather than being instantiated wherever it's used, so a
+change to one registry's fields recompiles that file and whatever directly
+includes its header — not every translation unit that touches the config
+system. This is the same discipline as the extern-template pattern used
+elsewhere in the registry: declare, instantiate once, link.
+
+#### ConfigLoader
+
+Startup configuration is applied through the same executor an interactive
+operator drives, not a separate parse path. `ConfigLoader` owns a dedicated,
+non-interactive `CliSession` created before any real session exists; that
+session's executor context is bound to `Global`'s config registry at
+construction, so every line it executes — including mode transitions like
+`interface` and `router` — writes into the live running configuration exactly
+as if typed at a terminal. This means there is exactly one code path that
+turns command text into config state; a startup-file parser that duplicated
+the executor's logic would drift from it the first time either one changed
+without the other.
+
+Loading stops at the first line the executor refuses, unless the caller uses
+the `*Collecting` variants, which keep going and report every failing line —
+used by tests that load a large config and want the full list of rejections
+rather than the first one.
+
 ---
 
-### 10. Policy Engine
+### 10. Action Registry
+
+#### Purpose
+
+Not every CLI command sets a config field. `show running-config`, `write
+memory`, and `write erase` run an action against live system state — reading
+the registry to render text, writing a file, clearing one — and have no
+config field to write at all. The Configuration Registry's dispatch
+(`configId` → typed field accessor) has no way to express "run this code,"
+so a parallel mechanism is needed for grammar nodes that name a behavior
+instead of a value.
+
+It can't be folded into the Configuration Registry because the two resolve
+to fundamentally different things at the end of a command line: a field
+accessor that a value is written into, or a function that runs. Sharing one
+dispatch table would mean every `configId` lookup site guards against the
+other kind, when today no grammar node is ever both.
+
+#### Design Decision
+
+**Same macro discipline as the config registry, mirrored on purpose.**
+`ActionBuilder.hpp` defines `SIMPLE_ACTION`, `COMPLEX_ACTION`, and
+`TRAVERSAL_ACTION`, and `DEFINE_ACTION_REGISTRY` — the action equivalents of
+`ConfigBuilder.hpp`'s field macros and `DEFINE_CONFIG_REGISTRY`. An action
+registry is one `ACTION_LIST(X)` macro expanded through different `X`s to
+produce an enum, a name-hash table, and an `ActionRegistry<ENUM, T,
+Entries...>` — the same one-list-many-expansions shape the config registry
+uses, so anyone who already knows how a config registry is declared can read
+an action registry without learning a second pattern.
+
+A `SIMPLE_ACTION` takes no argument off the command line (`show
+running-config`). A `COMPLEX_ACTION` fills one `Arg` — a plain value or a
+tuple-schema struct, resolved the same `TupleSchemaFor` way a config tuple
+field is — from tokens on the same line. A `TRAVERSAL_ACTION` additionally
+receives the remaining token span and a target registry to dispatch into,
+for an action that partially consumes a line and hands the rest to another
+lookup.
+
+Rejected alternative: extending `configId` with a "this is an action, not a
+field" bit and one shared dispatch site. This was rejected before
+implementation — the two resolve to different things at the leaf (a typed
+accessor vs. a function pointer with an unrelated signature per kind), so a
+shared table only relocates the branch rather than removing it, and does so
+at the one site every field write already goes through.
+
+**Actions run against the CLI's own context type**, not a bespoke one.
+`PrivilegedActions` runs against `cli::Context` directly — `terminal` reaches
+the session's console for output, `terminal.engine.global` reaches the live
+`GlobalRegistry` the serializer walks. An action never needs a context richer
+than what the executor already carries.
+
+**No cross-registry slot table.** The Configuration Registry packs a
+registry id and a field index into one `configId` because a field is
+addressed into a shared table and read later, from anywhere. An action is
+resolved and dispatched in the same step (`ActionRegistry::dispatch`), so
+`ActionTable.hpp`'s `RegistryIdList` only needs to answer "which registry,
+which entry" for one lookup — there's no packed id format to keep in sync
+with a serializer, because actions are never serialized back to text.
+
+#### Invariants
+
+- An action registry's handler set is exhaustive over its enum, enforced by
+  `DEFINE_ACTION_REGISTRY` requiring one function per entry at compile time.
+  A grammar node naming an action with no matching entry is a build-time
+  mismatch the flattener catches, not a runtime dispatch failure.
+- An action never writes through a `FieldAccessor`. Code that needs to both
+  read/write config state and perform a side effect (print, write a file)
+  does the side effect in the action handler and reaches config state through
+  the same registry accessors protocol code uses — it does not get a third,
+  action-specific write path into the registry.
+- `COMPLEX_ACTION`/`TRAVERSAL_ACTION` argument-filling follows the same
+  all-or-nothing rule as config tuple staging: a member named on the line but
+  untranslatable fails the whole `Arg`, mirroring `fillTuple`.
+
+---
+
+### 11. Policy Engine
 
 #### Purpose
 
@@ -928,7 +1068,7 @@ how compiled sets are referenced from the protocol path — are in active design
 
 ---
 
-### 11. CLI Grammar Tree
+### 12. CLI Grammar Tree
 
 #### Purpose
 
@@ -1019,14 +1159,16 @@ exist.
 
 ---
 
-### 12. CLI Runtime
+### 13. CLI Runtime
 
 #### Purpose
 
 The CLI runtime turns a line of operator input into configuration writes. It
 tokenizes the line, walks it through the grammar tree one word at a time,
 resolves tab-completion and `?` help against the same walk, tracks the mode
-stack, and dispatches the matched command to the registry field it names.
+stack, and dispatches the matched command to the registry field it names — or,
+for a node that names an action rather than a field, to the
+[Action Registry](#10-action-registry) instead.
 
 It is separate from the Configuration Registry because the two answer different
 questions: the registry stores values and fires callbacks; the runtime decides
@@ -1172,7 +1314,7 @@ column, so there is one place stating which modes `end` unwinds.
 
 ---
 
-### 13. TCP Transport Layer
+### 14. TCP Transport Layer
 
 #### Purpose
 
@@ -1224,7 +1366,7 @@ never calls into BGP directly.
 
 ---
 
-### 14. Packet Processing Pipeline
+### 15. Packet Processing Pipeline
 
 #### Purpose
 
@@ -1269,7 +1411,7 @@ ingress backend delivered the frame.
 
 ---
 
-### 15. Hardware I/O — Ingress & Egress
+### 16. Hardware I/O — Ingress & Egress
 
 #### Purpose
 
@@ -1331,7 +1473,7 @@ socket call, incurring one syscall and one kernel copy per frame. Used when
 
 ---
 
-### 16. Infrastructure — ARP & NDP
+### 17. Infrastructure — ARP & NDP
 
 #### Purpose
 
@@ -1384,7 +1526,7 @@ Duplicate Address Detection for link-local address assignment.
 
 ---
 
-### 17. Interface Layer
+### 18. Interface Layer
 
 #### Purpose
 
@@ -1441,7 +1583,7 @@ event bus — `setVRF` doesn't need to know which protocols are active.
 
 ---
 
-### 18. QoS
+### 19. QoS
 
 #### Purpose
 
