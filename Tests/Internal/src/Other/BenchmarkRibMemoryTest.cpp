@@ -11,12 +11,13 @@
 #include <Logger.h>
 #include <Global.h>
 #include <VirtualRouter.h>
-#include <MockFileSystem.hpp>
 #include <core/routing/RoutingTable.h>
 #include <core/routing/rib/RibEntry.hpp>
 #include <core/routing/rib/RibBucket.hpp>
 #include <core/routing/fib/Fib.hpp>
 #include <interface/configs/InterfaceType.hpp>
+
+#include "mocks/MockFileSystem.hpp"
 
 namespace {
 

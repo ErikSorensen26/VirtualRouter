@@ -1,9 +1,12 @@
+// ConsoleTest.cpp
+
 #include <cli/terminal/Console.h>
 #include <cli/session/CliEngine.h>
-#include <MockConsole.hpp>
 #include <gtest/gtest.h>
 #include <string>
 #include <vector>
+
+#include <mocks/MockConsole.hpp>
 
 class Internal_ConsoleTest : public ::testing::Test
 {

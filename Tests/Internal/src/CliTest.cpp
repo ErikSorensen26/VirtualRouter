@@ -3,8 +3,6 @@
 class Internal_CliTest;
 
 #include <gtest/gtest.h>
-#include <MockConsole.hpp>
-#include <MockFileSystem.hpp>
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/session/CliUtils.h>
@@ -12,6 +10,9 @@ class Internal_CliTest;
 #include <cli/modes/Mode.hpp>
 #include <core/Global.h>
 #include <registry/config/global/GlobalRegistry.h>
+
+#include "mocks/MockConsole.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 // Declare the test class as a friend to access private members
 class Internal_CliTest : public ::testing::Test

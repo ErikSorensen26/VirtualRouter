@@ -255,7 +255,7 @@ public:
      * @brief Binds a parser to the text to read.
      * @param text Borrowed for the lifetime of the parse; must outlive this parser.
      */
-    explicit JsonParser(std::string_view text) :s(text) {}
+    explicit JsonParser(std::string_view text) : s(text) {}
 
     /**
      * @brief Parses the text as one complete JSON document.

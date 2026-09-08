@@ -1,8 +1,6 @@
 class Internal_GeneratedActionTest;
 
 #include <gtest/gtest.h>
-#include <MockConsole.hpp>
-#include <MockFileSystem.hpp>
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/modes/Mode.hpp>
@@ -13,7 +11,9 @@ class Internal_GeneratedActionTest;
 
 #include <algorithm>
 #include <string>
-#include <vector>
+
+#include "mocks/MockConsole.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 namespace
 {

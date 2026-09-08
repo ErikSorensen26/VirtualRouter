@@ -1,4 +1,4 @@
-// Internal_CommandSerializerTest.cpp
+// CommandSerializerTest.cpp
 
 #include <gtest/gtest.h>
 

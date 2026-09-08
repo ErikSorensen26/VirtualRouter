@@ -1,0 +1,47 @@
+
+// GeneratedSuiteMap.h
+
+#ifndef GENERATED_SUITE_MAP_H
+#define GENERATED_SUITE_MAP_H
+
+#include <map>
+#include <string>
+
+inline const std::map<std::string, std::string>& getSuiteGeneratedMap() {
+    static const std::map<std::string, std::string> suiteToDir = {        {"Internal_ActionRegistryTest", "Internal"},
+        {"Internal_ActionDispatchTest", "Internal"},
+        {"Internal_ActionTest", "Internal"},
+        {"Internal_ArpTest", "Internal"},
+        {"Internal_BgpTest", "Internal"},
+        {"Internal_BgpPolicyTest", "Internal"},
+        {"Internal_ChecksumTest", "Internal"},
+        {"Internal_CliTest", "Internal"},
+        {"Internal_CliTreeTest", "Internal"},
+        {"Internal_ConfigWriterTest", "Internal"},
+        {"Internal_ValueFormatTest", "Internal"},
+        {"Internal_CommandPathIndexTest", "Internal"},
+        {"Internal_ConfigSerializerTest", "Internal"},
+        {"Internal_ConfigSchemaTest", "Internal"},
+        {"Internal_ConsoleTest", "Internal"},
+        {"Internal_DecapsulationTest", "Internal"},
+        {"EgressTest", "Internal"},
+        {"Internal_EigrpTest", "Internal"},
+        {"Internal_EncapsulationTest", "Internal"},
+        {"Internal_GeneratedActionTest", "Internal"},
+        {"Internal_GeneratedCommandTest", "Internal"},
+        {"IngressTest", "Internal"},
+        {"Internal_JsonTest", "Internal"},
+        {"Internal_JsonLoadTest", "Internal"},
+        {"Internal_NdpTest", "Internal"},
+        {"Internal_OspfTest", "Internal"},
+        {"Internal_ThreadPoolTest", "Internal"},
+        {"Internal_TimeManagerTest", "Internal"},
+        {"Internal_ControlSchedulerTest", "Internal"},
+        {"Internal_ControlSchedulerLifecycleTest", "Internal"},
+        {"Internal_TcpUnitTest", "Internal"},
+        {"Internal_TcpTest", "Internal"},
+};
+    return suiteToDir;
+}
+
+#endif // GENERATED_SUITE_MAP_H

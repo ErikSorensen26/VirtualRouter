@@ -17,7 +17,6 @@
 #include "interface/Interface.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "hardware/HardwareManager.h"
-#include "hardware/Ifname.h"
 #include "hardware/PacketSlot.hpp"
 #include "qos/egress/TxDistributor.h"
 #include <registry/config/global/GlobalRegistry.h>

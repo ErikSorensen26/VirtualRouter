@@ -12,8 +12,6 @@
 #include <Logger.h>
 #include <Global.h>
 #include <VirtualRouter.h>
-#include <MockFileSystem.hpp>
-#include <MockTcpEngine.hpp>
 
 #include "bgp/BgpProcess.h"
 #include "bgp/BgpScope.h"
@@ -26,6 +24,9 @@
 #include "core/routing/RoutingTable.h"
 #include "core/routing/rib/RibEntry.hpp"
 #include "interface/configs/InterfaceType.hpp"
+
+#include "mocks/MockFileSystem.hpp"
+#include "mocks/MockTcpEngine.hpp"
 
 using namespace routing::bgp;
 using namespace transport::tcp;

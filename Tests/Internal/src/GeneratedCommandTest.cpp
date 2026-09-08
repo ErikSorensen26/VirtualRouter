@@ -3,8 +3,6 @@
 class Internal_GeneratedCommandTest;
 
 #include <gtest/gtest.h>
-#include <MockConsole.hpp>
-#include <MockFileSystem.hpp>
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/session/CliUtils.h>
@@ -27,7 +25,9 @@ class Internal_GeneratedCommandTest;
 #include <set>
 #include <sstream>
 #include <string>
-#include <vector>
+
+#include "mocks/MockConsole.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 namespace
 {

@@ -1,4 +1,4 @@
-// Internal_BgpTest.cpp
+// BgpTest.cpp
 
 #include <gtest/gtest.h>
 #include <cstdint>
@@ -10,7 +10,6 @@
 
 #include <VirtualRouter.h>
 #include <Global.h>
-#include <MockFileSystem.hpp>
 #include <IPAddress.h>
 #include <interface/configs/InterfaceType.hpp>
 
@@ -44,7 +43,9 @@
 #include "tcp/Tcp.h"
 #include "tcp/Connection.h"
 #include "tcp/rx/RxConsumer.h"
-#include "MockTcpEngine.hpp"
+
+#include "mocks/MockTcpEngine.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 using routing::ExampleNlri;
 using std::chrono_literals::operator""ms;

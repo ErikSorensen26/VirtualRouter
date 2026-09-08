@@ -1,2 +1,0 @@
-test for 2 pattern variables
-

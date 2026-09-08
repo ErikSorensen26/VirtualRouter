@@ -4,10 +4,7 @@
 #include <gmock/gmock.h>
 #include <memory.h>
 
-// Include the ARP implementation and mock classes
 #include <infrastructure/Arp.h>
-#include <MockInterface.hpp>
-#include <MockFileSystem.hpp>
 #include <interface/Interface.h>
 #include <Global.h>
 #include <registry/config/global/GlobalRegistry.h>
@@ -18,6 +15,9 @@
 #include <packet/HeaderHelpers.hpp>
 #include <registry/FieldAccessor.hpp>
 #include <registry/config/interface/InterfaceRegistry.h>
+
+#include "mocks/MockInterface.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 using processing::PacketBuilder;
 

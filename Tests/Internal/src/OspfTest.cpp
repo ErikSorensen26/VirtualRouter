@@ -1,4 +1,4 @@
-// Internal_OspfTest.cpp
+// OspfTest.cpp
 
 #include <cassert>
 #include <cstdint>
@@ -46,8 +46,6 @@
 #include <security/Checksums.h>
 #include <packet/headers/IpHeaders.hpp>
 #include <VirtualRouter.h>
-#include <MockInterface.hpp>
-#include <MockFileSystem.hpp>
 #include <packet/PacketStructure.h>
 #include <mutex>
 #include <condition_variable>
@@ -55,6 +53,9 @@
 #include <infrastructure/Ndp.h>
 #include <registry/FieldAccessor.hpp>
 #include <types/IPAddress.h>
+
+#include "mocks/MockInterface.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 // Test fixture for global OSPF tests
 class Internal_OspfTest : public ::testing::Test

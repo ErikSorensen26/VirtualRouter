@@ -1,0 +1,6 @@
+{
+  "python.pythonPath": "./Tests/Routing/.venv/bin/python",
+  "python.analysis.diagnosticMode": "workspace",
+  "python.analysis.useLibraryCodeForTypes": true,
+  "python.analysis.extraPaths": ["./Tests/Routing"]
+}

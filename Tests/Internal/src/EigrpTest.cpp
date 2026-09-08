@@ -9,13 +9,10 @@
 #include <eigrp/rtp/TLVBuilder.h>
 #include <eigrp/rtp/Neighbor.h>
 #include <VirtualRouter.h>
-#include <MockInterface.hpp>
-#include <MockFileSystem.hpp>
 #include <packet/PacketStructure.h>
 #include <thread>
 #include <mutex>
 #include <condition_variable>
-#include <ListenerManager.hpp>
 #include <infrastructure/Arp.h>
 #include <infrastructure/Ndp.h>
 #include <security/keys/KeyChain.h>
@@ -25,6 +22,9 @@
 #include <registry/config/interface/NdpRegistry.h>
 #include <registry/FieldAccessor.hpp>
 #include <registry/config/global/GlobalRegistry.h>
+
+#include "mocks/MockInterface.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 // Test fixture for global EIGRP tests
 class Internal_EigrpTest : public ::testing::Test 

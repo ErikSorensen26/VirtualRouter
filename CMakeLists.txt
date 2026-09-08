@@ -14,7 +14,7 @@ add_link_options(-fuse-ld=mold -Wl,--thread-count=8)
 
 option(BUILD_STATIC_ROUTER "Build only a full static VirtualRouterExec" OFF)
 option(ENABLE_DEBUG_SYMBOLS "Include -g and -rdynamic for crash backtrace" ON)
-option(ENABLE_BUILD_PROFILE "Enabled GCC template time-trace and time-report" ON)
+option(ENABLE_BUILD_PROFILE "Enabled GCC template time-trace and time-report" OFF)
 
 # SCRIPTS
 

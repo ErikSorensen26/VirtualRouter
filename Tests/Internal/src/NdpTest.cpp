@@ -1,6 +1,4 @@
 #include <gtest/gtest.h>
-#include <MockInterface.hpp>
-#include <MockFileSystem.hpp>
 #include <infrastructure/Ndp.h>
 #include <Global.h>
 #include <NetworkSpan.hpp>
@@ -10,6 +8,9 @@
 #include <registry/FieldAccessor.hpp>
 #include <registry/config/interface/NdpRegistry.h>
 #include <registry/config/interface/InterfaceRegistry.h>
+
+#include "mocks/MockInterface.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 class Internal_NdpTest : public ::testing::Test
 {

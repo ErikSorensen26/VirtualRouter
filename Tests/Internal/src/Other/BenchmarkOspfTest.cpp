@@ -2,7 +2,6 @@
 
 #include <cassert>
 #include <cstdint>
-#include <algorithm>
 #include <gtest/gtest.h>
 #include <ospf/OspfProcess.h>
 #include <ospf/interface/OspfInterface.h>
@@ -24,12 +23,12 @@
 #include <ospf/topology/RoutingTable.h>
 #include <ByteUtils.hpp>
 #include <VirtualRouter.h>
-#include <MockInterface.hpp>
-#include <MockFileSystem.hpp>
 #include <registry/FieldAccessor.hpp>
 #include <types/IPAddress.h>
 #include <mutex>
-#include <condition_variable>
+
+#include "mocks/MockInterface.hpp"
+#include "mocks/MockFileSystem.hpp"
 
 using namespace routing::ospf;
 
