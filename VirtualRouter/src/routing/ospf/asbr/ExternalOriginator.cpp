@@ -4,6 +4,7 @@
 #include "ospf/OspfTypes.hpp"
 #include "ospf/OspfProcess.h"
 #include "core/VirtualRouter.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -20,18 +21,18 @@ void ExternalOriginator::distributeExternalLsa(const OriginatorContext& areaCtx,
             if (targetAreaId == areaCtx.area.areaId)
                 return;
 
-            config::ospf::AreaType srcType = areaCtx.area.getType();
-            config::ospf::AreaType trgType = trgCtx.area.getType();
+            config::OspfAreaType srcType = areaCtx.area.getType();
+            config::OspfAreaType trgType = trgCtx.area.getType();
 
             if (lsaCtx.key.lsaType == Policy::NssaType &&
-                srcType == config::ospf::AreaType::NSSA &&
-                trgType == config::ospf::AreaType::NORMAL)
+                srcType == config::OspfAreaType::NSSA &&
+                trgType == config::OspfAreaType::NORMAL)
             {
                 translateNssaToExternal<Policy>(trgCtx, lsaCtx.key, body, expire);
                 return;
             }
 
-            if (lsaCtx.key.lsaType == Policy::ExternalType && srcType == config::ospf::AreaType::NORMAL)
+            if (lsaCtx.key.lsaType == Policy::ExternalType && srcType == config::OspfAreaType::NORMAL)
             {
                 trgCtx.processExternalLsa<Policy>(lsaCtx, body);
             }
@@ -78,7 +79,7 @@ void ExternalOriginator::originateExternal(ExternalOriginateContext& ctx, bool e
     buildExternalBody<Policy>(ctx, std::get<typename Policy::ExternalLsa>(lsa), false);
 
     process.forEachOriginCtx([&ctx, expire, &lsa, &key](uint32_t, OriginatorContext& areaCtx) {
-        if (areaCtx.area.getType() != config::ospf::AreaType::NORMAL)
+        if (areaCtx.area.getType() != config::OspfAreaType::NORMAL)
             return;
 
         if (ctx.nextHop.has_value())
@@ -110,7 +111,7 @@ void ExternalOriginator::originateExternals(std::vector<std::pair<ExternalOrigin
         buildExternalBody<Policy>(ctx, external, false);
 
         process.forEachOriginCtx([&ctx, &key, &body, &external, expire](uint32_t, OriginatorContext& trgCtx) {
-            if (trgCtx.area.getType() != config::ospf::AreaType::NORMAL)
+            if (trgCtx.area.getType() != config::OspfAreaType::NORMAL)
                 return;
 
             if (ctx.nextHop.has_value())
@@ -195,7 +196,7 @@ void ExternalOriginator::addDefaultRoute(bool add)
         .metric = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC>().load(),
         .tag = 0,
         .nextHop = std::nullopt,
-        .metricIsE2 = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC_TYPE>().load()
+        .metricIsE2 = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC_TYPE>().load() == 2
     };
 
     process.isV3 ? process.externalOriginator.originateExternal<PolicyV3>(ctx, !add)
@@ -212,18 +213,16 @@ void ExternalOriginator::syncSummaryConfig()
 
     std::unordered_set<types::IPPrefix> seen;
 
-    cfg.withRead([&](const auto& tsList) {
-        for (const auto& ts : tsList)
+    cfg.readEach(
+        [&](const config::OspfSummaryAddress& sum)
         {
-            const auto& [pfx, noAdv, nssaOnly, tag] = ts;
-            seen.insert(pfx);
-
-            auto& s = active[pfx];
-            s.notAdvertise = noAdv;
-            s.nssaOnly = nssaOnly;
-            s.tag = tag;
+            seen.insert(sum.prefix());
+            auto& s = active[sum.prefix()];
+            s.notAdvertise = sum.notAdvertise();
+            s.nssaOnly = sum.nssaOnly();
+            s.tag = sum.tag();
         }
-    });
+    );
 
     for (auto it = active.begin(); it != active.end();)
     {

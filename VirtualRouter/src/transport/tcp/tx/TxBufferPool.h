@@ -7,6 +7,7 @@
 #define TCP_TX_BUFFER_POOL_H
 
 #include <atomic>
+#include <mutex>
 #include <vector>
 
 namespace transport::tcp

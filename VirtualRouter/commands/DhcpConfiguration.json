@@ -1284,17 +1284,11 @@
                     "subcommands": [
                         {
                             "description": "{/nn || A.B.C.D}  Network address",
-                            "name": "A.B.C.D",
+                            "name": "A.B.C.D/nn",
                             "subcommands": [
                                 {
-                                    "description": "IP prefix mask",
-                                    "name": "A.B.C.D",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
+                                    "description": "",
+                                    "name": "<cr>"
                                 }
                             ]
                         }

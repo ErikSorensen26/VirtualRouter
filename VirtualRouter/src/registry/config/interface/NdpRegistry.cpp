@@ -1,0 +1,8 @@
+// NdpRegistry.cpp
+
+#include "NdpRegistry.h"
+#include "registry/serializer/ConfigSerializer.hpp"
+
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(NdpBase, NDP_BASE_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(NdpEntry, NDP_ENTRY_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY_INSTANTIATE(Ndp, NDP_FIELD_LIST);

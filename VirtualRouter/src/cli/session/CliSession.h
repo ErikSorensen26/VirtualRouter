@@ -1,6 +1,7 @@
 /**
  * @file CliSession.h
  * @brief Per-user CLI session: command parsing, mode navigation, and execution dispatch.
+ * @ingroup CLI_RUNTIME
  */
 
 #ifndef CLI_SESSION_H
@@ -22,6 +23,8 @@
 class Internal_CliTest;
 class Internal_EigrpConfigTest;
 class Internal_GeneratedCommandTest;
+class Internal_ActionTest;
+class Internal_GeneratedActionTest;
 
 namespace core { class VirtualRouter; }
 namespace interface { class Interface; }
@@ -34,7 +37,7 @@ namespace cli
 {
 class CommandProcessor;
 class CliEngine;
-class Configs;
+class ConfigLoader;
 
 
 /**
@@ -52,7 +55,7 @@ class Configs;
  * `CliSession` is the boundary between the terminal layer (@ref Console /
  * @ref ConsoleController) and the config registries. It holds no protocol or
  * routing state directly — parsing resolves a command to a tree node, and the
- * field applier bound to that node writes through @ref ContextBase.
+ * field applier bound to that node writes through @ref Context.
  *
  * The shared command tree and global engine state live in @ref CliEngine;
  * `CliSession` only holds per-user view state (current mode, working directory
@@ -69,9 +72,11 @@ public:
     friend class ::Internal_CliTest;
     friend class ::Internal_EigrpConfigTest;
     friend class ::Internal_GeneratedCommandTest;
+    friend class ::Internal_ActionTest;
+    friend class ::Internal_GeneratedActionTest;
     friend class CommandProcessor;
     friend class CliEngine;
-    friend Configs;
+    friend class ConfigLoader;
 
     /**
      * @brief Constructs a session and enters the initial UserExec mode.
@@ -83,8 +88,13 @@ public:
      * @param engine      The shared CLI engine (command tree, global state).
      * @param controller  Terminal controller for I/O.
      * @param enableDebug Enables debug-mode output; only meaningful in DEBUG builds.
+     * @param interactive True for a user-facing terminal session; false for a
+     *                    config-loading session, which skips terminal setup
+     *                    (raw mode, screen clear, banner) but still binds its
+     *                    context to the global registry.
      */
-    CliSession(CliEngine& engine, ConsoleController& controller, bool enableDebug = false);
+    CliSession(CliEngine& engine, ConsoleController& controller, bool enableDebug = false,
+               bool interactive = true);
 
     CliSession(const CliSession&) = delete;
     CliSession& operator=(const CliSession&) = delete;
@@ -112,12 +122,12 @@ public:
 
     /// Enters a sub-mode, pushing the current one so `popMode` can return here.
     template <typename S>
-    requires config::IsSubRegistryWrapper<S>
+    requires config::IsConfigRegistryWrapper<S>
     bool changeMode(CliMode mode, S& configs) { return nav.changeMode(mode, configs); }
 
     /// Jumps to a fixed mode and clears the nav stack (`end`, Ctrl-Z).
     template <typename S>
-    requires config::IsSubRegistryWrapper<S>
+    requires config::IsConfigRegistryWrapper<S>
     bool resetAndChangeMode(CliMode mode, S& configs) { return nav.resetAndChangeMode(mode, configs); }
 
     /// Returns to the previous mode; false if already at the bottom.
@@ -232,9 +242,7 @@ private:
     void displayCommands(std::vector<tree::Command>& list);
     bool handlePagination(char ch = '\0');
 
-    /// Carries the active mode's config pointer, plus the negate/default flags a
-    /// command line sets. Declared before nav, which binds a reference to it.
-    ContextBase context;
+    Context context; ///< Carries the active mode's config pointer.
 
     // CONFIG-TREE TRACKING
 

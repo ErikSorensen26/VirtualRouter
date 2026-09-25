@@ -5,8 +5,9 @@
 #include "RouteManager.h"
 #include "Eigrp.h"
 #include "eigrp/interface/EigrpInterface.h"
-#include "routing/RoutingTable.hpp"
+#include "routing/RoutingTable.h"
 #include "interface/Interface.h"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {

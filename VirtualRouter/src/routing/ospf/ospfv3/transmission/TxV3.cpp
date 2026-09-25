@@ -17,6 +17,7 @@
 #include "packet/headers/embedded/ospf/Ospfv3DBDHeader.hpp"
 #include "packet/headers/embedded/ospf/Ospfv3LSAHeader.hpp"
 #include "packet/headers/embedded/ospf/Ospfv3LSRHeader.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -41,6 +42,7 @@ void PacketDispatcherV3::finalizeHeader(packet::Ospfv3Header& hdr, OspfBuilder& 
     }
 
     hdr.setTrailSize(builder.offset);
+    builder.pkt.addTLVSize(builder.offset);
 }
 
 void PacketDispatcherV3::sendHello()
@@ -295,7 +297,7 @@ std::optional<packet::Ospfv3HelloHeader> PacketDispatcherV3::buildHello(OspfBuil
     hello.setRouterPriority(iface.getPriority());
     hello.setDeadInterval(getDeadInterval());
     auto ntype = iface.getNetworkType();
-    if (ntype != config::ospf::NetworkType::POINT_TO_POINT)
+    if (ntype != config::OspfNetworkType::POINT_TO_POINT)
     {
         hello.setDrID(static_cast<OspfInterface*>(&iface)->getDrRid());
         hello.setBdrID(static_cast<OspfInterface*>(&iface)->getBdrRid());
@@ -306,7 +308,7 @@ std::optional<packet::Ospfv3HelloHeader> PacketDispatcherV3::buildHello(OspfBuil
         hello.setBdrID(0);
     }
 
-    if (ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         auto result = ntable.addNeighborList(builder.getBuf(), builder.maxSize - builder.offset);
         if (!result.has_value()) return std::nullopt;

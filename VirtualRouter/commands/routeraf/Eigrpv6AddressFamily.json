@@ -10,14 +10,12 @@
                 {
                     "description": "IEEE 802.3",
                     "name": "Ethernet",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<Ethernet>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -30,14 +28,12 @@
                 {
                     "description": "FastEthernet IEEE 802.3",
                     "name": "FastEthernet",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<FastEthernet>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -50,14 +46,12 @@
                 {
                     "description": "GigabitEthernet IEEE 802.3z",
                     "name": "GigabitEthernet",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<GigabitEthernet>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -70,42 +64,36 @@
                 {
                     "description": "Loopback interface",
                     "name": "Loopback",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
-                            "name": "<Loopback>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            }
+                            "name": "<Loopback>"
                         }
                     ]
                 },
                 {
                     "description": "NAT virtual interface",
                     "name": "NVI",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
-                            "name": "<NVI>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            }
+                            "name": "<NVI>"
                         }
                     ]
                 },
                 {
                     "description": "Null interface",
                     "name": "Null",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<NullIface>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -118,14 +106,12 @@
                 {
                     "description": "Ethernet Channel of interfaces",
                     "name": "Port-channel",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<Portchannel>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -154,14 +140,12 @@
                 {
                     "description": "Tunnel interface",
                     "name": "Tunnel",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<Tunnel>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -174,14 +158,12 @@
                 {
                     "description": "Virtual Template interface",
                     "name": "Virtual-Template",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<VirtualTemplate>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -194,14 +176,12 @@
                 {
                     "description": "Vlan Interface",
                     "name": "Vlan",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
                             "name": "<Vlan>",
-                            "args": {
-                                "CONFIG": "Eigrp::AF_INTERFACE",
-                                "MODE": "(config-router-af)#/eigrp-ipv6"
-                            },
                             "subcommands": [
                                 {
                                     "description": "",
@@ -218,8 +198,8 @@
                 {
                     "description": "Address-family default interface configuration",
                     "name": "default",
-                    "config": "Eigrp::AF_INTERFACE_DEFAULT",
-                    "mode": "(config-router-af)#/eigrp-ipv6",
+                    "config": "Eigrp::AF_INTERFACE",
+                    "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
                             "description": "",
@@ -442,7 +422,7 @@
                             "description": "Do advertise connected routes",
                             "name": "connected",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::CONNECTED",
+                            "enum": "EigrpStub::CONNECTED",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -474,7 +454,7 @@
                             "description": "Set receive only neighbor",
                             "name": "receive-only",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::RECEIVE_ONLY",
+                            "enum": "EigrpStub::RECEIVE_ONLY",
                             "properties": [
                                 "recurse_exclude_all",
                                 "recurse_hide"
@@ -490,7 +470,7 @@
                             "description": "Do advertise redistributed routes",
                             "name": "redistributed",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::REDISTRIBUTED",
+                            "enum": "EigrpStub::REDISTRIBUTED",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -502,7 +482,7 @@
                             "description": "Do advertise static routes",
                             "name": "static",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::STATIC",
+                            "enum": "EigrpStub::STATIC",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -514,7 +494,7 @@
                             "description": "Do advertise summary routes",
                             "name": "summary",
                             "config": "Eigrp::STUB",
-                            "enum": "Stub::SUMMARY",
+                            "enum": "EigrpStub::SUMMARY",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -746,32 +726,32 @@
                         {
                             "description": "K1",
                             "name": "<0-255>",
-                            "config": "Eigrp::WEIGHT_K1",
+                            "config": "Eigrp::WEIGHTS::w1",
                             "subcommands": [
                                 {
                                     "description": "K2",
                                     "name": "<0-255>",
-                                    "config": "Eigrp::WEIGHT_K2",
+                                    "config": "Eigrp::WEIGHTS::w2",
                                     "subcommands": [
                                         {
                                             "description": "K3",
                                             "name": "<0-255>",
-                                            "config": "Eigrp::WEIGHT_K3",
+                                            "config": "Eigrp::WEIGHTS::w3",
                                             "subcommands": [
                                                 {
                                                     "description": "K4",
                                                     "name": "<0-255>",
-                                                    "config": "Eigrp::WEIGHT_K4",
+                                                    "config": "Eigrp::WEIGHTS::w4",
                                                     "subcommands": [
                                                         {
                                                             "description": "K5",
                                                             "name": "<0-255>",
-                                                            "config": "Eigrp::WEIGHT_K5",
+                                                            "config": "Eigrp::WEIGHTS::w5",
                                                             "subcommands": [
                                                                 {
                                                                     "description": "K6",
                                                                     "name": "<0-255>",
-                                                                    "config": "Eigrp::WEIGHT_K6",
+                                                                    "config": "Eigrp::WEIGHTS::w6",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",

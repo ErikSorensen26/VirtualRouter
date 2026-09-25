@@ -1,6 +1,7 @@
 /**
  * @file TraversalContext.hpp
  * @brief The state of one walk through the command tree, one word at a time.
+ * @ingroup CLI_RUNTIME
  *
  * Parsing a CLI line is a walk: each word selects a node, and the node's
  * children become the candidates for the next word. @ref cli::TraversalContext
@@ -141,6 +142,7 @@ struct TraversalContext
     bool eoc = false; // End of Command
     bool err = false; // Error
     bool nwh = false; // Next Word Help
+    bool exactWordMatch = false; // The last resolved word
 
     TraversalContext(CliEngine& e, tree::ModeEntry& mode)
         : engine(e), currentMode(mode), currentDirectory(mode.commands())
@@ -215,6 +217,7 @@ struct TraversalContext
 
         eoc = false;
         endCmdNode = {};
+        exactWordMatch = false;
 
         bool addCarriage = false;
         if ((negateMode || defaultMode) && prevCmd)
@@ -260,7 +263,10 @@ struct TraversalContext
                 if (state >= MatchState::PARTIAL && !hasExact)
                     matchNode = cmd, ++matchCount;
                 if (state == MatchState::EXACT)
+                {
                     hasExact = true;
+                    exactWordMatch = true;
+                }
 
                 if (state >= MatchState::PARTIAL && !isMarker) prefixMatches.push_back(cmd);
             }
@@ -350,6 +356,13 @@ struct TraversalContext
 
         // WORD
         if (pattern == "WORD" && matchWord(input, previousMatch))
+        {
+            accept();
+            return true;
+        }
+
+        // HEX
+        if (pattern == "Hex-string" && cli::utils::isHexString(input))
         {
             accept();
             return true;
@@ -484,9 +497,6 @@ public:
         if (!isRepeatable(set)) return;
         if (ordinal >= tree::MAX_TRACKED_SIBLINGS) return;
 
-        // Re-entering the set already on top updates its mask; pushing a second
-        // frame for it would clear the spent bits and let a member repeat. A
-        // different set nests, so an inner run returns to the inner set first.
         if (!repeatStack.empty()
             && repeatStack.back().set.nodeIndex() == set.nodeIndex())
         {

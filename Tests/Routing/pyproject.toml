@@ -1,0 +1,15 @@
+[project]
+name = "vrtest-routing"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "pexpect",
+    "pytest",
+]
+
+[tool.setuptools]
+packages = ["vrlib", "pytest_backend"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

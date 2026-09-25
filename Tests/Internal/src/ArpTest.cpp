@@ -4,22 +4,21 @@
 #include <gmock/gmock.h>
 #include <memory.h>
 
-// Include the ARP implementation and mock classes
 #include <infrastructure/Arp.h>
-#include <MockInterface.hpp>
-#include <MockFileSystem.hpp>
 #include <interface/Interface.h>
 #include <Global.h>
-#include <configs/registry/global/GlobalRegistry.h>
+#include <registry/config/global/GlobalRegistry.h>
 #include <processing/PacketBuilder.hpp>
 #include <packet/headers/ArpHeader.hpp>
 #include <packet/headers/EthernetHeader.hpp>
 #include <packet/PacketStructure.h>
 #include <packet/HeaderHelpers.hpp>
-#include <configs/FieldAccessor.hpp>
+#include <registry/FieldAccessor.hpp>
+#include <registry/config/interface/InterfaceRegistry.h>
 
-using namespace utils;
-using namespace packet;
+#include "mocks/MockInterface.hpp"
+#include "mocks/MockFileSystem.hpp"
+
 using processing::PacketBuilder;
 
 class Internal_ArpTest : public ::testing::Test
@@ -39,7 +38,12 @@ protected:
 
     void SetUp() override
     {
-        global = new core::Global(fs, {}, true, true);
+        core::GlobalProperties props(fs);
+        props.enableDummies = true;
+        props.enableRouting = true;
+        props.threadPoolCapacity = (1 << 8);
+
+        global = new core::Global(props);
         std::memset(buf, 0, 128);
 
         mockInterface = new interface::MockInterface(*global);
@@ -93,8 +97,8 @@ protected:
 
     void setupPacket(PacketBuilder& builder)
     {
-        builder.reserveHeader(HeaderType::ETHERNET, EthernetHeader::fixedSize);
-        builder.reserveAndBuildHeader<IPv4Header>(HeaderType::IPV4);
+        builder.reserveHeader(packet::HeaderType::ETHERNET, packet::EthernetHeader::fixedSize);
+        builder.reserveAndBuildHeader<packet::IPv4Header>(packet::HeaderType::IPV4);
     }
 };
 
@@ -111,11 +115,11 @@ void simulateArpReply(uint8_t* buffer, infrastructure::Arp& arp, const uint32_t&
 // Test: StaticEntry_ImmediateResolution
 TEST_F(Internal_ArpTest, StaticEntry_ImmediateResolution)
 {
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     uint8_t resMac[6];
     uint8_t addr[4];
-    write<uint32_t>(addr, ip);
+    utils::write<uint32_t>(addr, ip);
     ASSERT_TRUE(arp->getMac(resMac, addr));
     EXPECT_EQ(std::memcmp(resMac, mac, 6), 0);
 }
@@ -123,14 +127,14 @@ TEST_F(Internal_ArpTest, StaticEntry_ImmediateResolution)
 // Test: StaticEntry_Overwrite
 TEST_F(Internal_ArpTest, StaticEntry_Overwrite)
 {
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    write<uint32_t>(addr, ip);
+    utils::write<uint32_t>(addr, ip);
     ASSERT_TRUE(arp->getMac(resolvedMac, addr));
     EXPECT_EQ(std::memcmp(resolvedMac, mac, 6), 0);
 
-    addArpEntry(ip, read<uint64_t, 6>(mac2));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac2));
     ASSERT_TRUE(arp->getMac(resolvedMac, addr));
     EXPECT_EQ(std::memcmp(resolvedMac, mac2, 6), 0);
 }
@@ -138,11 +142,11 @@ TEST_F(Internal_ArpTest, StaticEntry_Overwrite)
 // Test: StaticEntry_Removal
 TEST_F(Internal_ArpTest, StaticEntry_Removal)
 {
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    write<uint32_t>(addr, ip);
+    utils::write<uint32_t>(addr, ip);
     ASSERT_TRUE(arp->getMac(resolvedMac, addr));
 
     removeArpEntry(ip);
@@ -154,41 +158,41 @@ TEST_F(Internal_ArpTest, StaticEntry_Removal)
 TEST_F(Internal_ArpTest, StaticProxyEntry_RepliesToArpRequest)
 {
     mockInterface->blockEnqueues();
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
 
     request.setTargetIpAddr(ip);
     request.setSenderIpAddr(ifaceIp);
 
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
-    arp->receiveRequest(request, read<uint64_t, 6>(request.getSenderHwAddr()));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.getSenderHwAddr()));
 }
 
 // Test: StaticNonProxyEntry_DoesNotReplyToUnownedRequest
 TEST_F(Internal_ArpTest, StaticNonProxyEntry_DoesNotReplyToUnownedRequest)
 {
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
 
     request.setTargetIpAddr(ip);
     request.setSenderIpAddr(ifaceIp);
 
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0); // No reply expected
 
-    arp->receiveRequest(request, read<uint64_t, 6>(request.getSenderHwAddr()));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.getSenderHwAddr()));
 }
 
 // Test: StaticEntry_NeverExpiresOrProbes
 TEST_F(Internal_ArpTest, StaticEntry_NeverExpiresOrProbes)
 {
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    write<uint32_t>(addr, ip);
+    utils::write<uint32_t>(addr, ip);
     ASSERT_TRUE(arp->getMac(resolvedMac, addr));
 
     std::this_thread::sleep_for(std::chrono::seconds(2));
@@ -204,7 +208,7 @@ TEST_F(Internal_ArpTest, StaticEntries_MultipleUniqueEntries)
     {
         uint8_t ipBytes[4] = {(uint8_t)192, (uint8_t)168, (uint8_t)1, (uint8_t)(20 + i)};
         uint8_t macBytes[6] = {0x00, 0x11, 0x22, 0x33, 0x44, (uint8_t)i};
-        addArpEntry(read<uint32_t>(ipBytes), read<uint64_t, 6>(macBytes));
+        addArpEntry(utils::read<uint32_t>(ipBytes), utils::read<uint64_t, 6>(macBytes));
 
         uint8_t resolvedMac[6];
         ASSERT_TRUE(arp->getMac(resolvedMac, utils::read<uint32_t>(ipBytes)));
@@ -217,7 +221,7 @@ TEST_F(Internal_ArpTest, DynamicEntry_ExpiresAfterTimeout)
 {
     mockInterface->blockEnqueues();
     mockInterface->configs.getConfigs().get<config::Interface::ARP>().get().get<config::Arp::TIMEOUT>().set(1);
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     uint8_t resolvedMac[6];
     ASSERT_TRUE(arp->getMac(mac, ip));
@@ -230,8 +234,8 @@ TEST_F(Internal_ArpTest, DynamicEntry_ExpiresAfterTimeout)
 // Test: DynamicEntry_IfIncompleteEnabled
 TEST_F(Internal_ArpTest, DynamicEntry_ReprobesWhenStale_IfIncompleteEnabled)
 {
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE>().set(true);
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE_RETRY>().set(2);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE>().set(true);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE_RETRY>().set(2);
 
     bool requestSent = false;
     bool retrySent = false;
@@ -260,7 +264,7 @@ TEST_F(Internal_ArpTest, DynamicEntry_ReprobesWhenStale_IfIncompleteEnabled)
 TEST_F(Internal_ArpTest, DynamicEntry_RemovedWhenStale_IfIncompleteDisabled)
 {
     mockInterface->configs.getConfigs().get<config::Interface::ARP>().get().get<config::Arp::TIMEOUT>().set(1);
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE>().set(false);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE>().set(false);
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
 
@@ -274,9 +278,9 @@ TEST_F(Internal_ArpTest, DynamicEntry_RemovedWhenStale_IfIncompleteDisabled)
 // Test: DynamicEntry_TimerIsCancelledWhenOverwritten
 TEST_F(Internal_ArpTest, DynamicEntry_TimerIsCancelledWhenOverwritten)
 {
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    addArpEntry(ip, read<uint64_t, 6>(mac2));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac2));
 
     // Wait just under 1 second (timeout default is longer)
     std::this_thread::sleep_for(std::chrono::seconds(2));
@@ -291,7 +295,7 @@ TEST_F(Internal_ArpTest, IncompleteEntry_RemovedAfterMaxRetries)
 {
     mockInterface->blockEnqueues();
     PacketBuilder pkt(mockInterface);
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE_RETRY>().set(2);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE_RETRY>().set(2);
 
     arp->resolveAndSend(ip, pkt);
     std::this_thread::sleep_for(std::chrono::seconds(7));
@@ -305,10 +309,10 @@ TEST_F(Internal_ArpTest, IncompleteEntry_LateReplyRestoresIfNotCleared)
     mockInterface->blockEnqueues();
     PacketBuilder pkt(mockInterface);
 
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE_RETRY>().set(10);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE_RETRY>().set(10);
 
     uint8_t addr[4];
-    arp->resolveAndSend(write<uint32_t>(addr, ip), pkt);
+    arp->resolveAndSend(utils::write<uint32_t>(addr, ip), pkt);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(500)); // before max retries
 
@@ -339,7 +343,7 @@ TEST_F(Internal_ArpTest, ReplyStatus_ResetBetweenAttempts)
 TEST_F(Internal_ArpTest, IncompleteDisabled_SkipsRequestAndEntry)
 {
     PacketBuilder pkt(mockInterface);
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE>().set(false);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE>().set(false);
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
 
@@ -370,7 +374,7 @@ TEST_F(Internal_ArpTest, PacketQueue_FlushesOnResolution)
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(::testing::AtLeast(1))
         .WillRepeatedly([&](PacketBuilder& pkt) {
-            if (pkt.getHeader(HeaderType::IPV4)) // Only ethernet
+            if (pkt.getHeader(packet::HeaderType::IPV4)) // Only ethernet
                 flushed = true;
         });
 
@@ -384,14 +388,14 @@ TEST_F(Internal_ArpTest, PacketQueue_FlushesOnResolution)
 TEST_F(Internal_ArpTest, PacketQueue_MultiplePacketsSentInOrder)
 {
     PacketBuilder pkt1(mockInterface), pkt2(mockInterface);
-    IPv4Header hdr;
+    packet::IPv4Header hdr;
 
     setupPacket(pkt1);
-    hdr.setBuffer(pkt1.getHeader(HeaderType::IPV4)->buffer);
+    hdr.setBuffer(pkt1.getHeader(packet::HeaderType::IPV4)->buffer);
     hdr.setSourceAddress(1);
 
     setupPacket(pkt2);
-    hdr.setBuffer(pkt2.getHeader(HeaderType::IPV4)->buffer);
+    hdr.setBuffer(pkt2.getHeader(packet::HeaderType::IPV4)->buffer);
     hdr.setSourceAddress(2);
 
     bool pkt1sent = false;
@@ -400,9 +404,9 @@ TEST_F(Internal_ArpTest, PacketQueue_MultiplePacketsSentInOrder)
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(::testing::AtLeast(1))
         .WillRepeatedly([&](PacketBuilder& pkt) {
-            if (auto* hdr = pkt.getHeader(HeaderType::IPV4); hdr)
+            if (auto* hdr = pkt.getHeader(packet::HeaderType::IPV4); hdr)
             {
-                IPv4Header ipv4;
+                packet::IPv4Header ipv4;
                 ipv4.setBuffer(hdr->buffer);
                 if (utils::read<uint32_t>(ipv4.getSourceAddress()) == 1)
                     pkt1sent = true;
@@ -424,7 +428,7 @@ TEST_F(Internal_ArpTest, PacketQueue_MultiplePacketsSentInOrder)
 TEST_F(Internal_ArpTest, PacketQueue_RespectsQueueLimit)
 {
     mockInterface->blockEnqueues();
-    global->configs.get<config::Global::IP_ARP_QUEUE>().set(2);
+    global->getConfigs().get<config::Global::IP_ARP_QUEUE>().set(2);
     PacketBuilder pkt(mockInterface);
 
     arp->resolveAndSend(ip, pkt);
@@ -437,146 +441,146 @@ TEST_F(Internal_ArpTest, PacketQueue_RespectsQueueLimit)
 // Test: GarpAccepted_CreatesEntry
 TEST_F(Internal_ArpTest, GarpAccepted_CreatesEntry)
 {
-    global->configs.get<config::Global::IP_ARP_GRATUITOUS>().set(1);
+    global->getConfigs().get<config::Global::IP_ARP_GRATUITOUS>().set(1);
 
-    ArpHeader garp;
+    packet::ArpHeader garp;
     garp.setBuffer(buf);
     garp.setSenderIpAddr(ip);
     garp.setTargetIpAddr(ip);
-    garp.setSenderHwAddr(read<uint64_t, 6>(mac));
+    garp.setSenderHwAddr(utils::read<uint64_t, 6>(mac));
 
     arp->receiveReply(garp);
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    ASSERT_TRUE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    ASSERT_TRUE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
     EXPECT_EQ(std::memcmp(resolvedMac, mac, 6), 0);
 }
 
 // Test: GarpRejected_IgnoredIfDisabled
 TEST_F(Internal_ArpTest, GarpRejected_IgnoredIfDisabled)
 {
-    global->configs.get<config::Global::IP_ARP_GRATUITOUS>().set(0);
+    global->getConfigs().get<config::Global::IP_ARP_GRATUITOUS>().set(0);
 
-    ArpHeader garp;
+    packet::ArpHeader garp;
     garp.setBuffer(buf);
     garp.setSenderIpAddr(ip);
     garp.setTargetIpAddr(ip);
-    garp.setSenderHwAddr(read<uint64_t, 6>(mac));
+    garp.setSenderHwAddr(utils::read<uint64_t, 6>(mac));
 
     arp->receiveReply(garp);
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    ASSERT_FALSE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    ASSERT_FALSE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
 }
 
 // Test: GarpRefreshes_ExistingEntry
 TEST_F(Internal_ArpTest, GarpRefreshes_ExistingEntry)
 {
-    global->configs.get<config::Global::IP_ARP_GRATUITOUS>().set(1);
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    global->getConfigs().get<config::Global::IP_ARP_GRATUITOUS>().set(1);
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     std::this_thread::sleep_for(std::chrono::milliseconds(50)); // let timer begin
 
-    ArpHeader garp;
+    packet::ArpHeader garp;
     garp.setBuffer(buf);
     garp.setSenderIpAddr(ip);
     garp.setTargetIpAddr(ip);
-    garp.setSenderHwAddr(read<uint64_t, 6>(mac2));
+    garp.setSenderHwAddr(utils::read<uint64_t, 6>(mac2));
 
     arp->receiveReply(garp);
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    ASSERT_TRUE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    ASSERT_TRUE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
     EXPECT_EQ(std::memcmp(resolvedMac, mac2, 6), 0);
 }
 
 // Test: GarpBlockedByStickyArp
 TEST_F(Internal_ArpTest, GarpBlockedByStickyArp)
 {
-    global->configs.get<config::Global::IP_ARP_GRATUITOUS>().set(1);
-    global->configs.get<config::Global::IP_STICKY_ARP>().set(true);
+    global->getConfigs().get<config::Global::IP_ARP_GRATUITOUS>().set(1);
+    global->getConfigs().get<config::Global::IP_STICKY_ARP>().set(true);
 
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
-    ArpHeader garp;
+    packet::ArpHeader garp;
     garp.setBuffer(buf);
     garp.setSenderIpAddr(ip);
     garp.setTargetIpAddr(ip);
-    garp.setSenderHwAddr(read<uint64_t, 6>(mac2));
+    garp.setSenderHwAddr(utils::read<uint64_t, 6>(mac2));
 
     arp->receiveReply(garp);
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    ASSERT_TRUE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    ASSERT_TRUE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
     ASSERT_EQ(std::memcmp(resolvedMac, mac, 6), 0);
 }
 
 // Test: StickyArp_PreventsOverwrite
 TEST_F(Internal_ArpTest, StickyArp_PreventsOverwrite)
 {
-    global->configs.get<config::Global::IP_STICKY_ARP>().set(true);
-    global->configs.get<config::Global::IP_ARP_GRATUITOUS>().set(1);
+    global->getConfigs().get<config::Global::IP_STICKY_ARP>().set(true);
+    global->getConfigs().get<config::Global::IP_ARP_GRATUITOUS>().set(1);
 
     // Add initial dynamic entry
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     // Simulate GARP with different MAC
-    ArpHeader garp;
+    packet::ArpHeader garp;
     garp.setBuffer(buf);
     garp.setSenderIpAddr(ip);
     garp.setTargetIpAddr(ip);
-    garp.setSenderHwAddr(read<uint64_t, 6>(mac2));
+    garp.setSenderHwAddr(utils::read<uint64_t, 6>(mac2));
 
     arp->receiveReply(garp);
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    ASSERT_TRUE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    ASSERT_TRUE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
     ASSERT_EQ(std::memcmp(resolvedMac, mac, 6), 0); // Should not overwrite
 }
 
 // Test: StickyArp_Off_AllowsOverwrite
 TEST_F(Internal_ArpTest, StickyArp_Off_AllowsOverwrite)
 {
-    global->configs.get<config::Global::IP_STICKY_ARP>().set(false);
-    global->configs.get<config::Global::IP_ARP_GRATUITOUS>().set(1);
+    global->getConfigs().get<config::Global::IP_STICKY_ARP>().set(false);
+    global->getConfigs().get<config::Global::IP_ARP_GRATUITOUS>().set(1);
 
     // Add initial dynamic entry
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     // Simulate GARP with different MAC
-    ArpHeader garp;
+    packet::ArpHeader garp;
     garp.setBuffer(buf);
     garp.setSenderIpAddr(ip);
     garp.setTargetIpAddr(ip);
-    garp.setSenderHwAddr(read<uint64_t, 6>(mac2));
+    garp.setSenderHwAddr(utils::read<uint64_t, 6>(mac2));
 
     arp->receiveReply(garp);
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    ASSERT_TRUE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    ASSERT_TRUE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
     EXPECT_EQ(std::memcmp(resolvedMac, mac2, 6), 0); // Should overwrite
 }
 
 // Test: ProxyEntry_RepliesToRequest
 TEST_F(Internal_ArpTest, ProxyEntry_RepliesToRequest)
 {
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setTargetIpAddr(ifaceIp);
-    request.setTargetHwAddr(read<uint64_t, 6>(mac));
+    request.setTargetHwAddr(utils::read<uint64_t, 6>(mac));
     request.setSenderIpAddr(ip);
     uint8_t macAddr[6];
-    request.setSenderHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
 
-    global->configs.get<config::Global::IP_ARP_PROXY>().set(false);
+    global->getConfigs().get<config::Global::IP_ARP_PROXY>().set(false);
 
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1)
@@ -584,49 +588,49 @@ TEST_F(Internal_ArpTest, ProxyEntry_RepliesToRequest)
             for (int i = 0; i < pkt.getHeaderCount(); ++i)
             {
                 auto header = pkt.getHeaders()[i];
-                if (header.type == HeaderType::ETHERNET)
+                if (header.type == packet::HeaderType::ETHERNET)
                 {
-                    EXPECT_EQ(std::memcmp(reinterpret_cast<EthernetHeaderRaw*>(header.buffer)->destinationMac, request.raw->senderHardwareAddress, 6), 0);
+                    EXPECT_EQ(std::memcmp(reinterpret_cast<packet::EthernetHeaderRaw*>(header.buffer)->destinationMac, request.raw->senderHardwareAddress, 6), 0);
                     return;
                 }
             }
             FAIL();
         }));
 
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: NonProxyEntry_DoesNotReplyToRequest
 TEST_F(Internal_ArpTest, NonProxyEntry_DoesNotReplyToRequest)
 {
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setTargetIpAddr(ip);
-    request.setSenderHwAddr(read<uint64_t, 6>(mac));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mac));
     request.setSenderIpAddr(ifaceIp);
     uint8_t macAddr[6];
-    request.setSenderHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
 
-    global->configs.get<config::Global::IP_ARP_PROXY>().set(false);
+    global->getConfigs().get<config::Global::IP_ARP_PROXY>().set(false);
 
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0); // no reply expected
 
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: ProxyAllowed_WhenNotDisabled
 TEST_F(Internal_ArpTest, ProxyAllowed_WhenNotDisabled)
 {
-    global->configs.get<config::Global::IP_ARP_PROXY>().set(true);
+    global->getConfigs().get<config::Global::IP_ARP_PROXY>().set(true);
 
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setTargetIpAddr(ip);
     request.setSenderIpAddr(ifaceIp);
     uint8_t macAddr[6];
-    request.setSenderHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
 
     core::RibEntry<uint32_t>* entry = new core::RibEntry<uint32_t>();
     entry->prefix = 0xC0A80000;
@@ -634,56 +638,56 @@ TEST_F(Internal_ArpTest, ProxyAllowed_WhenNotDisabled)
     mockInterface->getVRF()->getRib().addRoute(entry);
     mockInterface->getVRF()->getRib().wait<uint32_t>();
 
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(1);
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: ProxyBlocked_WhenDisabled
 TEST_F(Internal_ArpTest, ProxyBlocked_WhenDisabled)
 {
-    global->configs.get<config::Global::IP_ARP_PROXY>().set(true);
+    global->getConfigs().get<config::Global::IP_ARP_PROXY>().set(true);
 
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setTargetIpAddr(ip);
     request.setSenderIpAddr(ifaceIp);
     uint8_t macAddr[6];
-    request.setSenderHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
 
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0); // blocked by config
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: UnknownIp_NoReply
 TEST_F(Internal_ArpTest, UnknownIp_NoReply)
 {
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setTargetIpAddr(ip);
     request.setSenderIpAddr(ifaceIp);
     uint8_t macAddr[6];
-    request.setSenderHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
 
-    global->configs.get<config::Global::IP_ARP_PROXY>().set(false);
+    global->getConfigs().get<config::Global::IP_ARP_PROXY>().set(false);
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0); // no reply
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: LocalIp_RepliesToRequest
 TEST_F(Internal_ArpTest, LocalIp_RepliesToRequest)
 {
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setTargetIpAddr(ifaceIp);
     uint8_t macAddr[6];
-    request.setTargetHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setTargetHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
     request.setSenderIpAddr(ip);
-    request.setSenderHwAddr(read<uint64_t, 6>(mac));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mac));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1)
@@ -691,24 +695,24 @@ TEST_F(Internal_ArpTest, LocalIp_RepliesToRequest)
             for (int i = 0; i < pkt.getHeaderCount(); ++i)
             {
                 auto header = pkt.getHeaders()[i];
-                if (header.type == HeaderType::ETHERNET)
+                if (header.type == packet::HeaderType::ETHERNET)
                 {
-                    EXPECT_EQ(std::memcmp(reinterpret_cast<EthernetHeaderRaw*>(header.buffer)->destinationMac, request.raw->senderHardwareAddress, 6), 0);
+                    EXPECT_EQ(std::memcmp(reinterpret_cast<packet::EthernetHeaderRaw*>(header.buffer)->destinationMac, request.raw->senderHardwareAddress, 6), 0);
                     return;
                 }
             }
             FAIL();
         }));
 
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: ExceedIncompleteLimit_QueuesExcess
 TEST_F(Internal_ArpTest, ExceedIncompleteLimit_QueuesExcess)
 {
     mockInterface->blockEnqueues();
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE_ENTRIES>().set(2);
-    global->configs.get<config::Global::IP_ARP_INCOMPLETE>().set(true);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE_ENTRIES>().set(2);
+    global->getConfigs().get<config::Global::IP_ARP_INCOMPLETE>().set(true);
 
     PacketBuilder pkt(mockInterface);
 
@@ -731,7 +735,7 @@ TEST_F(Internal_ArpTest, Shutdown_ClearsAllState)
 {
     mockInterface->blockEnqueues();
     PacketBuilder pkt(mockInterface);
-    arp->addStaticArpEntry(ip, read<uint64_t, 6>(mac));
+    arp->addStaticArpEntry(ip, utils::read<uint64_t, 6>(mac));
     uint8_t addr[4] = { 0xC0, 0xA8, 0x09, 0x02 };
     arp->resolveAndSend(addr, pkt); // creates incomplete
 
@@ -741,7 +745,7 @@ TEST_F(Internal_ArpTest, Shutdown_ClearsAllState)
 
     uint8_t resolvedMac[6];
     uint8_t addrIp[4];
-    write<uint32_t>(addrIp, ip);
+    utils::write<uint32_t>(addrIp, ip);
     EXPECT_FALSE(arp->getMac(resolvedMac, addrIp));
 
     EXPECT_EQ(getIncompletes(), 0u);
@@ -750,11 +754,11 @@ TEST_F(Internal_ArpTest, Shutdown_ClearsAllState)
 // Test: Reinitiation_DoesNotRestorePreviousEntries
 TEST_F(Internal_ArpTest, Reinitiation_DoesNotRestorePreviousEntries)
 {
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    ASSERT_TRUE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    ASSERT_TRUE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
 
     arp->shutdown();
 
@@ -777,9 +781,9 @@ TEST_F(Internal_ArpTest, ThreadSafety_AddRemoveConcurrent)
         threads.emplace_back([&, i] {
             uint8_t ipBytes[4] = { 192, 168, 10, (uint8_t)i };
             uint8_t macBytes[6] = { 0x10, 0x20, 0x30, 0x40, 0x50, (uint8_t)i };
-            arp->addStaticArpEntry(read<uint32_t>(ipBytes), read<uint64_t, 6>(macBytes));
+            arp->addStaticArpEntry(utils::read<uint32_t>(ipBytes), utils::read<uint64_t, 6>(macBytes));
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
-            arp->removeStaticArpEntry(read<uint32_t>(ipBytes));
+            arp->removeStaticArpEntry(utils::read<uint32_t>(ipBytes));
         });
     }
 
@@ -791,29 +795,29 @@ TEST_F(Internal_ArpTest, ThreadSafety_AddRemoveConcurrent)
 // Test: InvalidRequest_ZeroSenderIp_Ignored
 TEST_F(Internal_ArpTest, InvalidRequest_ZeroSenderIp_Ignored)
 {
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setSenderIpAddr((uint32_t)0);
     request.setTargetIpAddr(ip);
     uint8_t macAddr[6];
-    request.setSenderHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: InvalidRequest_SenderEqualsTarget_Ignored
 TEST_F(Internal_ArpTest, InvalidRequest_SenderEqualsTarget_Ignored)
 {
-    ArpHeader request;
+    packet::ArpHeader request;
     request.setBuffer(buf);
     request.setSenderIpAddr(ip);
     request.setTargetIpAddr(ip);
     uint8_t macAddr[6];
-    request.setSenderHwAddr(read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
+    request.setSenderHwAddr(utils::read<uint64_t, 6>(mockInterface->configs.getMac(macAddr)));
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
-    arp->receiveRequest(request, read<uint64_t, 6>(request.raw->senderHardwareAddress));
+    arp->receiveRequest(request, utils::read<uint64_t, 6>(request.raw->senderHardwareAddress));
 }
 
 // Test: ReplyWithInvalidMac_Ignored
@@ -821,22 +825,22 @@ TEST_F(Internal_ArpTest, ReplyWithInvalidMac_Ignored)
 {
     uint8_t invalidMac[6];
 
-    ArpHeader reply;
+    packet::ArpHeader reply;
     reply.setBuffer(buf);
     reply.setSenderIpAddr(ip);
     reply.setTargetIpAddr(ip);
-    reply.setSenderHwAddr(read<uint64_t, 6>(ETHERNET_MAC_BROADCAST));
+    reply.setSenderHwAddr(utils::read<uint64_t, 6>(ETHERNET_MAC_BROADCAST));
 
     // MAC is broadcast — invalid in reply
     uint8_t addr[4];
     arp->receiveReply(reply);
-    EXPECT_FALSE(arp->getMac(invalidMac, write<uint32_t>(addr, ip)));
+    EXPECT_FALSE(arp->getMac(invalidMac, utils::write<uint32_t>(addr, ip)));
 }
 
 // Test: ResolvedEntry_ReResolutionResetsTimer
 TEST_F(Internal_ArpTest, ResolvedEntry_ReResolutionResetsTimer)
 {
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     // Save current expiry
@@ -847,7 +851,7 @@ TEST_F(Internal_ArpTest, ResolvedEntry_ReResolutionResetsTimer)
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     // Re-add same entry (should overwrite and reset expiry)
-    addArpEntry(ip, read<uint64_t, 6>(mac));
+    addArpEntry(ip, utils::read<uint64_t, 6>(mac));
 
     entry = getArpCacheEntry(ip);
     ASSERT_NE(entry, nullptr);
@@ -859,27 +863,27 @@ TEST_F(Internal_ArpTest, ResolvedEntry_ReResolutionResetsTimer)
 // Test: UnsolicitedReply_CreatesOnlyIfGarp
 TEST_F(Internal_ArpTest, UnsolicitedReply_CreatesOnlyIfGarp)
 {
-    global->configs.get<config::Global::IP_ARP_GRATUITOUS>().set(1);
+    global->getConfigs().get<config::Global::IP_ARP_GRATUITOUS>().set(1);
 
     // Non-GARP reply
-    ArpHeader reply1;
+    packet::ArpHeader reply1;
     reply1.setBuffer(buf);
     reply1.setSenderIpAddr(ip);
     reply1.setTargetIpAddr(ip2);
-    reply1.setSenderHwAddr(read<uint64_t, 6>(mac));
+    reply1.setSenderHwAddr(utils::read<uint64_t, 6>(mac));
     arp->receiveReply(reply1);
 
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    EXPECT_FALSE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    EXPECT_FALSE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
 
     // GARP reply
-    ArpHeader reply2;
+    packet::ArpHeader reply2;
     std::memset(buf, 0, 128);
     reply2.setBuffer(buf);
     reply2.setSenderIpAddr(ip);
     reply2.setTargetIpAddr(ip); // GARP
-    reply2.setSenderHwAddr(read<uint64_t, 6>(mac));
+    reply2.setSenderHwAddr(utils::read<uint64_t, 6>(mac));
     arp->receiveReply(reply2);
 
     ASSERT_TRUE(arp->getMac(resolvedMac, addr));
@@ -891,14 +895,14 @@ TEST_F(Internal_ArpTest, ReplyIgnored_IfArpNotRunning)
 {
     arp->shutdown();
 
-    ArpHeader reply;
+    packet::ArpHeader reply;
     reply.setBuffer(buf);
     reply.setSenderIpAddr(ip);
     reply.setTargetIpAddr(ip);
-    reply.setSenderHwAddr(read<uint64_t, 6>(mac));
+    reply.setSenderHwAddr(utils::read<uint64_t, 6>(mac));
 
     EXPECT_NO_THROW(arp->receiveReply(reply));
     uint8_t resolvedMac[6];
     uint8_t addr[4];
-    EXPECT_FALSE(arp->getMac(resolvedMac, write<uint32_t>(addr, ip)));
+    EXPECT_FALSE(arp->getMac(resolvedMac, utils::write<uint32_t>(addr, ip)));
 }

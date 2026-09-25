@@ -12,7 +12,6 @@
 #define GLOBAL_H
 
 #include <string>
-#include <memory>
 #include <mutex>
 #include <shared_mutex>
 #include <atomic>
@@ -24,6 +23,8 @@
 #include "qos/egress/TxQueueManager.h"
 #include "qos/ingress/RxQueueManager.h"
 #include "cli/session/CliEngine.h"
+#include "hardware/HardwareManager.h"
+#include "utils/FileSystem.hpp"
 #include "security/keys/KeyChainManager.h"
 #include "ControlScheduler.h"
 #include "AddressFamily.hpp"
@@ -31,7 +32,8 @@
 #define DEFAULT_HOSTNAME "router"
 #define DEFAULT_VRF ""
 
-namespace config { struct GlobalRegistry; }
+namespace config { class GlobalRegistry; struct VrfRegistry; struct InterfaceRegistry; struct BgpRegistry; }
+namespace routing::bgp { class BgpProcess; }
 
 namespace interface { class Interface; }
 namespace hardware { struct HwIfaceInfo; }
@@ -54,22 +56,68 @@ namespace core
 class VirtualRouter;
 
 /**
+ * @struct GlobalProperties
+ * @brief Property object holding global properties.
+ * @ingroup Core
+ *
+ * This property object is used for setting specific options for @ref Global
+ * to use during its lifetime, it holds options like core pools, queue policies 
+ * that should probably be set somewhere else, the file system, command tree,
+ * and a couple of other options that can be played with.
+ *
+ * You can do fun things like using a derived class that always points to only
+ * one file, or adding your own pre-configuration for the global registry. This
+ * mostly gives flexability for testing.
+ *
+ * @note If you don't provide a command tree, the user interface will be disabled,
+ * you could probably still use the API if I set that up correctly. 
+ */
+struct GlobalProperties
+{
+    GlobalProperties(cli::FileSystem& fs)
+        : fileSystem(fs)
+    {}
+
+    // FileSystem
+    cli::FileSystem& fileSystem;
+    cli::StartupFiles stfs;
+
+    // Configs
+    cli::tree::CommandTree* tree = nullptr;
+    config::GlobalRegistry* registry = nullptr;
+
+    // Threading
+    size_t threadPoolCoreCount = 5;
+    size_t threadPoolCapacity = (1 << 16);
+    std::vector<int> txThreadPool = {0, 1, 2, 3};
+    std::vector<int> rxThreadPool = {4, 5, 6, 7};
+    double txQueueBias = 1.0;
+    qos::egress::CpuPolicy txQueuePolicy = qos::egress::CpuPolicy::EqualShare;
+    qos::ingress::CpuPolicy rxQueuePolicy = qos::ingress::CpuPolicy::EqualShare;
+
+    bool txQdiscBypass = false;  ///< Whether or not qdisk is bypassed in the kernel, you wont see packets in wireshark if this is disabled.
+    bool enableRouting = false;  ///< Whether routing is enabled, this is mostly for testing purposes.
+    bool enableDummies = false;  ///< Whether or not dummy interfaces can dynamically be created.
+    bool test = false;           ///< I guess this means I'm running tests, so don't worry about it.
+};
+
+/**
  * @class Global
  * @brief Central control-plane and process-wide manager for all router subsystems.
  * @ingroup CORE
  *
- * The Global class acts as the top-level orchestration object for the entire virtual
- * router system. It owns and manages all global services that must be accessible from
- * any subsystem, including:
+ * This global class is the central routing engine for the system. It owns and manages
+ * global services that must be accessible from other subsystems, including:
  *
  * - Global configuration state (AAA, IPv6 routing, NSF parameters, ARP/NDP settings)
  * - interface::Interface lifecycle management (creation, deletion, lookup)
  * - Virtual routing instances (VRFs)
  * - DHCPv4 / DHCPv6 server instances
- * - Global thread pool and timing subsystem
- * - CLI engine entry point
+ * - Thread pools and timing subsystem
+ * - CLI engine (if you didn't forget the command tree)
  * - Hardware TX/RX queue managers
  * - Authentication key-chain infrastructure
+ * - A single global BGP instance.
  *
  * ## Design Role
  * Global serves as the “system controller” of the router, analogous to the process-level
@@ -143,7 +191,7 @@ public:
      * @note The CLI engine *requires* access to Global during construction, therefore
      * this object passes a reference to itself into `CliEngine`.
      */
-    Global(cli::FileSystem& fs, const cli::StartupFiles& stfs = {}, bool enableRouting = false, bool test = false);
+    Global(GlobalProperties& props);
 
     /**
      * @brief Destructor for the Global system controller.
@@ -157,6 +205,11 @@ public:
      * Subsystems must not attempt to access Global during teardown.
      */
     ~Global();
+
+    /**
+     * TODO add doxy comment
+     */
+    void initConfigs();
 
     // Hostname Management
 
@@ -210,34 +263,31 @@ public:
      */
     bool isAAA() {return aaaEnabled.load(std::memory_order_relaxed); }
 
-    // INTERFACE MANAGEMENT
-    
     /**
-     * @brief Reconciles the live interface list with the current configuration registry.
+     * @brief Enable or disable PACKET_QDISC_BYPASS on TX sockets, process-wide.
      *
-     * Called after any change to the interface configuration table. Creates
-     * interfaces that appear in the registry but not in the live list, and
-     * removes interfaces present in the live list but absent from the registry.
-     * Each new interface is initialized with hardware metadata and assigned to
-     * the default VRF.
+     * Trades away visibility to capture tools (tcpdump/Wireshark) for lower egress
+     * overhead -- see TxQueueOpts::qdiscBypass. Recreates every interface's TX queues
+     * so the change takes effect on already-up interfaces, not just new ones.
+     *
+     * @param enable True to bypass the qdisc layer (faster, invisible to captures).
      */
-    void interfaceRefresh();
+    void setTxQdiscBypass(bool enable) { txManager.setQdiscBypass(enable); }
+
+    // INTERFACE MANAGEMENT
 
     /**
-     * @brief Create a new logical or physical interface and assign it to the default VRF.
+     * @brief Constructs the Interface for an already-created INTERFACE
+     *        registry slot and inserts it into `interfaceList`.
      *
-     * Interfaces represent IO endpoints (AF_PACKET, dummy, tunnel, VLAN interfaces, etc.)
-     * and contain protocol stacks, ARP/NDP tables, hardware state, and configuration.
+     * Called by the INTERFACE applier once the Executor (or startup-config
+     * load) has created the registry slot;
      *
-     * @param interfaceKey   Type of interface (Ethernet, Loopback, Tunnel, etc.)
-     * @param hwInfo         Low-level hardware metadata (ifindex, MAC, driver type)
-     * @param debug          Enables verbose hardware-layer logging for this interface.
-     *
-     * @return Pointer to created interface::Interface on success, or nullptr if key already exists.
-     *
-     * @thread_safety Protected internally by interfaceMutex.
+     * @param key Interface lookup key; must not already have a live instance.
+     * @param cfg Registry slot to bind the new Interface to.
+     * @return Pointer to the newly-constructed Interface, or nullptr on failure.
      */
-    interface::Interface* addInterface(interface::InterfaceKey interfaceKey, const hardware::HwIfaceInfo& hwInfo, bool debug = false);
+    interface::Interface* addInterface(interface::InterfaceKey key, config::InterfaceRegistry& cfg);
 
     /**
      * @brief Retrieve an interface by its computed key.
@@ -250,39 +300,30 @@ public:
     interface::Interface* getInterface(interface::InterfaceKey key);
 
     /**
-     * @brief Remove and destroy an interface.
+     * @brief Erases the Interface for an INTERFACE key already removed
+     *        from the registry.
      *
-     * All protocol sessions on the interface should already be shut down externally.
+     * Called by the INTERFACE applier once the registry slot is gone.
      *
      * @param key Lookup key for the interface.
-     * @return True if interface was removed, false if not found.
+     * @return True if an interface was erased, false if not found.
      */
     bool removeInterface(interface::InterfaceKey key);
 
     // ROUTING INSTANCES (VRFs)
 
     /**
-     * @brief Reconciles the live VRF list with the current configuration registry.
+     * @brief Constructs the VirtualRouter for an already-created VRF_CONFIGS
+     *        registry slot and inserts it into `routingInstances`.
      *
-     * Called after any change to the VRF configuration table. Creates VRF
-     * instances that appear in the registry but not in the live routing instance
-     * map, and removes VRFs that are no longer configured. Newly created VRFs
-     * are initialized with their configured address families.
+     * Called by the VRF_CONFIGS applier once the Executor (or startup-config
+     * load) has created the registry slot.
+     *
+     * @param name Unique VRF name; must not already have a live instance.
+     * @param cfg  Registry slot to bind the new VirtualRouter to.
+     * @return Pointer to the newly-constructed VirtualRouter.
      */
-    void routingInstanceRefresh();
-
-    /**
-     * @brief Create a new routing instance (VRF).
-     *
-     * A routing instance contains:
-     * - Its own RIB/FIB
-     * - Per-VRF routing protocols
-     * - Independent address family enablement
-     *
-     * @param name Name of the VRF (must be unique).
-     * @return Pointer to new VirtualRouter or nullptr if already exists.
-     */
-    VirtualRouter* addRoutingInstance(const std::string& name = DEFAULT_VRF);
+    VirtualRouter* addRoutingInstance(const std::string& name, config::VrfRegistry& cfg);
 
     /**
      * @brief Retrieve a routing instance by name and optionally by address family.
@@ -294,23 +335,64 @@ public:
     VirtualRouter* getRoutingInstance(const std::string& name = DEFAULT_VRF, types::AddressFamily ad = types::AddressFamily::NONE);
 
     /**
-     * @brief Remove a routing instance.
+     * @brief Erases the VirtualRouter for a VRF_CONFIGS key already removed
+     *        from the registry.
      *
-     * The default routing instance cannot be deleted.
+     * Called by the VRF_CONFIGS applier once the registry slot is gone.
      *
-     * @param name VRF name to delete.
-     * @return True on successful removal, false on failure.
+     * @param name VRF name whose runtime instance should be torn down.
+     * @return True if an instance was found and erased.
      */
     bool removeRoutingInstance(const std::string& name);
 
+    // BGP PROCESSES
+
+    /**
+     * @brief Creates and registers a BGP process for autonomous system @p as.
+     *
+     * A BGP process is per-AS and spans every VRF -- it owns the AS-wide
+     * AttributeManager flyweight store and peer-template table, and lazily
+     * creates a per-VRF BgpScope the first time that VRF gets an address
+     * family configured under this process.
+     *
+     * @param reg Registry to bind the new process to.
+     * @param as  BGP autonomous system number.
+     * @return Reference to the newly created process.
+     */
+    routing::bgp::BgpProcess* addBgp(config::BgpRegistry& reg, uint32_t as);
+
+    /**
+     * @brief Looks up an existing BGP process.
+     * @param as BGP autonomous system number.
+     * @return Pointer to the process, or `nullptr` if none is registered.
+     */
+    routing::bgp::BgpProcess* getBgp();
+
+    /**
+     * @brief Tears down and unregisters a BGP process.
+     * @param as BGP autonomous system number.
+     * @return `true` if a matching process was found and removed.
+     */
+    bool removeBgp(uint32_t as);
+
+    // DHCP
+
+    /**
+     * TODO add doxy comment
+     */
+    services::dhcp::DhcpServer* getDhcpServer();
+
+    /**
+     * TODO add doxy comment
+     */
+    services::dhcp::Dhcpv6Server* getDhcpv6Server();
+
+    cli::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties.
+    cli::StartupFiles stfs;            ///< Startup/config file paths, retained for the same reason.
+
     core::ThreadPool threadPool;       ///< Global thread pool for off-loading.
     core::TimeManager timeManager;     ///< Global time manager for time keeping.
-    ControlScheduler scheduler;  ///< Global control plane execution engine.
-
-    // DHCP SERVERS
-    
-    services::dhcp::DhcpServer* dhcpServer = nullptr;     ///< Global IPv4 DHCP Server.
-    services::dhcp::Dhcpv6Server* dhcpv6Server = nullptr; ///< Global IPv6 DHCP Server.
+    ControlScheduler scheduler;        ///< Global control plane execution engine.
 
     // AUTHENTICATION
 
@@ -337,8 +419,6 @@ private:
 
     Global& operator=(const Global&) = delete;
 
-    std::unique_ptr<config::GlobalRegistry> pConfigs; ///< Heap-allocated global config registry (decouples Global.h from GlobalRegistry.h).
-
     std::string hostname = DEFAULT_HOSTNAME;    ///< System hostname.
     std::shared_mutex hostnameMutex;            ///< Mutex protecting the hostname.
 
@@ -352,7 +432,17 @@ private:
     // Routing Instances
     std::mutex routingInstanceMutex; ///< Guards routingInstances for all CRUD operations.
     std::unordered_map<std::string, VirtualRouter> routingInstances; ///< All VRF instances. Owned by Global.
-    
+
+    // BGP Processes
+    routing::bgp::BgpProcess* bgpProcess = nullptr; ///< BGP process instances. Keyed by AS number. Owned by Global.
+
+    // DHCP SERVERS
+    services::dhcp::DhcpServer* dhcpServer = nullptr;     ///< Global IPv4 DHCP Server.
+    services::dhcp::Dhcpv6Server* dhcpv6Server = nullptr; ///< Global IPv6 DHCP Server.
+
+    config::GlobalRegistry* configs = nullptr; ///< Heap-allocated global config registry (decouples Global.h from GlobalRegistry.h).
+    bool configOwner = false; ///< Indicates whether this instance owns the configuration state.
+
 public:
     // PUBLIC SYSTEM COMPONENTS
 
@@ -360,13 +450,25 @@ public:
     bool testingMode = false;    ///< Testing mode flag.
 
     config::GlobalRegistry& getConfigs(); ///< Returns the global configuration registry.
-    config::GlobalRegistry& configs;     ///< Alias for getConfigs() — kept for call-site compatibility.
 
-    cli::CliEngine engine;            ///< Global CLI engine for user interface.
+    /**
+     * @brief Applies the startup configuration, executing each command within
+     *        the global executor (a config-loading session bound to the global
+     *        registry). No-op when no CLI engine is present.
+     *
+     * Call after construction and before any interactive session is created,
+     * so sessions bind their context to an already-loaded global config.
+     */
+    void loadStartupConfig();
 
-    qos::egress::TxQueueManager txMgr;        ///< Hardware TX queue controller.
-    qos::ingress::RxQueueManager rxMgr;        ///< Hardware RX queue controller.
+    cli::FileSystem& getFileSystem() { return fileSystem; } ///< Filesystem backend for config persistence.
+    const cli::StartupFiles& getStartupFiles() const { return stfs; } ///< Startup/config file paths.
 
+    cli::CliEngine* engine = nullptr;            ///< Global CLI engine for user interface.
+
+    hardware::HardwareManager hwManager;       ///< Physical hardware manager.
+    qos::egress::TxQueueManager txManager;      ///< Hardware TX queue controller.
+    qos::ingress::RxQueueManager rxManager;     ///< Hardware RX queue controller.
 };
 
 } // namespace core

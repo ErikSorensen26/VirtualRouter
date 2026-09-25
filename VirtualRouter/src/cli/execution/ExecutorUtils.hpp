@@ -22,15 +22,13 @@
 
 #include <type_traits>
 #include <IPAddress.h>
-#include <algorithm>
 #include "cli/session/CliUtils.h"
-#include "configs/RegistryTypes.hpp"
-#include "configs/RegistryDefaultTable.hpp"
-#include "configs/RegistryTable.hpp"
+#include "registry/config/ConfigTypes.hpp"
+#include "registry/config/ConfigDefaultTable.hpp"
+#include "registry/config/ConfigFieldResolver.hpp"
 #include "cli/modes/Context.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/session/Token.hpp"
-#include "configs/FieldAccessor.hpp"
 
 /**
  * @namespace cli::execution::utils
@@ -44,6 +42,9 @@
 namespace cli::execution::utils
 {
 
+template <typename T>
+struct IsTuple : std::bool_constant<config::hasTupleSchemaV<T>> {};
+
 /**
  * @brief True when a field's value can be written from a single token.
  *
@@ -52,16 +53,24 @@ namespace cli::execution::utils
  * value type without operator!= cannot be written at all -- several struct
  * valued fields are in that position. Testing the type here keeps those fields
  * out rather than breaking the build for the whole registry.
+ *
+ * A tuple-schema value (BgpLocalAs and friends) is excluded even though
+ * std::tuple's own operator!= satisfies the requires-clause below: it has no
+ * single-token spelling of its own (translateValue has no case for it, and
+ * never should -- TupleStaging.hpp is what fills one, member by member,
+ * across however many tokens the line actually has). Writing it here would
+ * mean genuinely translating a whole tuple from one token, which cannot
+ * succeed, rather than the field simply having nothing for this bare/gating
+ * node to do -- the same "keyword that only routed the parse" case
+ * execute()'s own fallthrough already treats as fine, not a failure.
  */
 template <typename Field>
 concept TokenWritable =
     (config::IsAtomicField<Field>
   || config::IsOptionalAtomicField<Field>
   || config::IsValueField<Field>)
+    && !IsTuple<typename Field::type>::value
     && requires (typename Field::type a) { { a != a } -> std::convertible_to<bool>; };
-
-template <typename T>
-struct IsTuple : std::false_type {};
 
 template <typename... Ts>
 struct IsTuple<std::tuple<Ts...>> : std::true_type {};
@@ -182,7 +191,7 @@ bool translateValue(T& value, const Token& token)
     }
     else if constexpr (std::is_same_v<T, std::string>)
     {
-        value = token.value; 
+        value = token.value;
         return true;
     }
     return false;
@@ -252,7 +261,7 @@ bool translateEitherArity(T& value, const Token* t1, const Token* t2)
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool handleValueReset(T field, cli::ContextBase& ctx)
+bool handleValueReset(T field, cli::Context& ctx)
 {
     if (ctx.negate)
     {
@@ -281,7 +290,7 @@ bool handleValueReset(T field, cli::ContextBase& ctx)
  */
 template <typename T>
 requires (config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>)
-void setToggleValue(T toggle, cli::ContextBase& ctx,
+void setToggleValue(T toggle, cli::Context& ctx,
                     uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
     static_assert(std::is_same_v<bool, typename T::Field::type>,
@@ -315,7 +324,7 @@ void setToggleValue(T toggle, cli::ContextBase& ctx,
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool setFieldValue(T field, cli::ContextBase& ctx, const Token* t)
+bool setFieldValue(T field, cli::Context& ctx, const Token* t)
 {
     if (handleValueReset(field, ctx))
         return true;
@@ -345,7 +354,7 @@ bool setFieldValue(T field, cli::ContextBase& ctx, const Token* t)
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-void setFieldValueWithFallback(T field, cli::ContextBase& ctx, const Token* t)
+void setFieldValueWithFallback(T field, cli::Context& ctx, const Token* t)
 {
     if (!setFieldValue(field, ctx, t))
         field.setDefault();
@@ -370,6 +379,28 @@ inline bool setValue(T& value, const Token* t)
 }
 
 /**
+ * @brief The deeper of two tokens' own nodes, for recording which one to serialize from.
+ *
+ * Mirrors TupleStaging.hpp's deepestMember for the same reason: a live field's
+ * commandIndex is walked purely upward by CommandPathIndex::buildWords, so it
+ * has to be the leaf the line actually reached ("<Ethernet>", the number, not
+ * "Ethernet", the keyword above it) or the walk starts mid-tree and misses
+ * whatever sits below the recorded node on the real path.
+ */
+inline uint32_t deeperNode(const Token* t1, const Token* t2)
+{
+    if (!t1) return t2 ? t2->node.nodeIndex() : config::NO_COMMAND_INDEX;
+    if (!t2) return t1->node.nodeIndex();
+
+    size_t depth1 = 0;
+    for (cli::tree::Command c = t1->node; c; c = c.parent()) ++depth1;
+    size_t depth2 = 0;
+    for (cli::tree::Command c = t2->node; c; c = c.parent()) ++depth2;
+
+    return (depth2 > depth1 ? t2 : t1)->node.nodeIndex();
+}
+
+/**
  * @brief Translates two tokens into a composite registry field value.
  *
  * Used for commands whose single config field requires two CLI tokens (e.g.,
@@ -385,18 +416,18 @@ inline bool setValue(T& value, const Token* t)
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool setDoubleFieldValue(T field, cli::ContextBase& ctx, const Token* t1, const Token* t2)
+bool setDoubleFieldValue(T field, cli::Context& ctx, const Token* t1, const Token* t2)
 {
     if (handleValueReset(field, ctx))
         return true;
-    
+
     using type = typename T::Field::type;
 
     type value{};
     if (!translateEitherArity(value, t1, t2))
         return false;
 
-    field.set(value, t1 ? t1->node.nodeIndex() : config::NO_COMMAND_INDEX);
+    field.set(value, deeperNode(t1, t2));
     return true;
 }
 
@@ -411,7 +442,7 @@ bool setDoubleFieldValue(T field, cli::ContextBase& ctx, const Token* t1, const 
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-void setDoubleFieldValueWithFallback(T& field, cli::ContextBase& ctx, const Token* t1, const Token* t2)
+void setDoubleFieldValueWithFallback(T& field, cli::Context& ctx, const Token* t1, const Token* t2)
 {
     if (!setDoubleFieldValue(field, ctx, t1, t2))
         field.setDefault();
@@ -472,6 +503,29 @@ template <typename T>
 struct isOptional<std::optional<T>> : std::true_type {};
 
 /**
+ * @brief The std::optional<T> a tuple member actually is, whether stored
+ * bare or wrapped in IGNOR() (OspfNeighbor::cost and friends -- the same
+ * "wrapper only changes how the entry compares" reasoning as IgnoredBool),
+ * or void when the member is neither.
+ */
+template <typename T>
+struct OptionalInside { using type = void; };
+
+template <typename T>
+struct OptionalInside<std::optional<T>> { using type = std::optional<T>; };
+
+template <typename T>
+requires config::IsIgnoreCompare<T> && isOptional<typename T::type>::value
+struct OptionalInside<T> { using type = typename T::type; };
+
+template <typename T>
+using OptionalInsideT = typename OptionalInside<T>::type;
+
+/// @brief True when T is a std::optional, bare or seen through IGNOR().
+template <typename T>
+concept IgnoredOptional = !std::is_void_v<OptionalInsideT<T>>;
+
+/**
  * @brief Matches a tuple entry against a pattern, member by member.
  *
  * Identifies which stored entry a command refers to, which is not the same as
@@ -492,9 +546,11 @@ struct isOptional<std::optional<T>> : std::true_type {};
 template <size_t I = 0, typename Tuple>
 bool compareTuple(const Tuple& lhs, const Tuple& rhs)
 {
-    if constexpr (I < std::tuple_size_v<Tuple>)
+    using TupleBase = config::TupleBaseOf<Tuple>;
+
+    if constexpr (I < std::tuple_size_v<TupleBase>)
     {
-        using Elem = std::tuple_element_t<I, Tuple>;
+        using Elem = std::tuple_element_t<I, TupleBase>;
 
         if constexpr (isOptional<Elem>::value)
         {
@@ -531,41 +587,25 @@ bool compareTuple(const Tuple& lhs, const Tuple& rhs)
  */
 template <typename T>
 requires config::IsListField<typename T::Field>
-bool setListEntry(T& field, cli::ContextBase& ctx, typename T::Field::element& tup,
+bool setListEntry(T& field, cli::Context& ctx, typename T::Field::element& tup,
                   uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
-    // The stored element, not the schema naming it: the list holds storage, and
-    // a schema-typed list would otherwise compare and insert the wrong type.
     using type = typename T::Field::element;
+
+    auto matches = [&](const type& entry) {
+        if constexpr (IsTuple<type>::value)
+            return compareTuple(entry, tup);
+        else
+            return entry == tup;
+    };
 
     if (ctx.negate || ctx.defaulted)
     {
-        field.withWrite([&](std::vector<type>& entries) -> bool {
-            std::erase_if(entries, [&](const type& entry) {
-                if constexpr (IsTuple<type>::value)
-                    return compareTuple(entry, tup);
-                else
-                    return entry == tup;
-            });
-            return true;
-        }, config::NO_COMMAND_INDEX);
+        field.eraseMatching(matches);
         return true;
     }
 
-    field.withWrite([&](std::vector<type>& list) -> bool {
-        auto it = std::find_if(list.begin(), list.end(), [&](const type& entry) {
-            if constexpr (IsTuple<type>::value)
-                return compareTuple(entry, tup);
-            else
-                return entry == tup;
-        });
-
-        if (it != list.end())
-            *it = tup;
-        else
-            list.push_back(tup);
-        return true;
-    }, cmdIdx);
+    field.addMatching(matches, tup, cmdIdx);
 
     return true;
 }
@@ -585,7 +625,7 @@ bool setListEntry(T& field, cli::ContextBase& ctx, typename T::Field::element& t
  */
 template <typename T>
 requires config::IsValueField<typename T::Field>
-bool setValueEntry(T& field, cli::ContextBase& ctx, typename T::Field::type& tup,
+bool setValueEntry(T& field, cli::Context& ctx, typename T::Field::type& tup,
                    uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
     if (ctx.negate)
@@ -611,7 +651,7 @@ bool setValueEntry(T& field, cli::ContextBase& ctx, typename T::Field::type& tup
  */
 template <typename T>
 requires config::IsOwnedListField<typename T::Field>
-void setOwnedField(T& field, cli::ContextBase& ctx, typename T::Field::key& key,
+void setOwnedField(T& field, cli::Context& ctx, typename T::Field::key& key,
                    uint32_t cmdIdx = config::NO_COMMAND_INDEX)
 {
     if (ctx.negate || ctx.defaulted)
@@ -674,7 +714,7 @@ bool resolveKey(std::span<Token*> toks, Key& key)
  *
  * A value spelled with two words binds twice: `GigabitEthernet` names the field
  * from the type node and `1` names it again from the number below. Both carry
- * the same configId and configExt, so the second is not a new command but the
+ * the same regId and regExt, so the second is not a new command but the
  * rest of this one, and @ref runEnd -- which ends a run at every bound token --
  * has to be told so.
  *
@@ -694,9 +734,169 @@ inline size_t nextSegment(std::span<Token*> toks, size_t start, size_t end)
     const tree::CommandNode& head = headTok->node.node();
     const tree::CommandNode& next = nextTok->node.node();
 
-    if (head.configId != next.configId || head.configExt != next.configExt) return end;
+    if (head.regId != next.regId || head.regExt != next.regExt) return end;
 
     return end + 1;
+}
+
+/**
+ * @brief Points a deferred token at whichever of it or its resolver is the
+ * more complete command, so only one of the two runs.
+ *
+ * A deferred word and its resolver are two halves of one command split
+ * across the line -- `area 5` (deferred, holds the key) and the `<cr>` or
+ * literal that eventually names the value (resolver). Config, enum,
+ * pattern and value are each checked independently: whichever side is the
+ * only one to carry a given one of the four contributes it, and where both
+ * sides carry the same one it has to agree or there is nothing to choose
+ * between them.
+ *
+ * @ref Token::node is a cursor into the flattened tree, so it can only
+ * ever point at one of the two existing nodes -- never a synthesis of
+ * both. The four checks below are therefore run to decide whether one
+ * side is a strict superset of the other (has everything the other has,
+ * plus at least one thing it does not), which is the only shape a single
+ * cursor can stand in for both. Any actual disagreement -- two different
+ * config fields, two different enum members, two different pattern
+ * classes, two different literal words -- refuses the merge outright
+ * rather than guessing which one the grammar meant.
+ *
+ * @return True when @p tok now stands for both, so the caller must not
+ *         also walk @p r; false when they stay two separate commands.
+ */
+inline bool mergeDeferredResolver(Token& tok, Token& r)
+{
+    const tree::CommandNode& d = tok.node.node();
+    const tree::CommandNode& rn = r.node.node();
+
+    // config: the bound field itself.
+    const bool dHasConfig = d.hasConfig();
+    const bool rHasConfig = rn.hasConfig();
+    if (dHasConfig && rHasConfig && d.regId != rn.regId) return false;
+
+    // enum: which member the field is set to, meaningless without config.
+    const bool dHasEnum = d.hasEnumChange();
+    const bool rHasEnum = rn.hasEnumChange();
+    if (dHasEnum && rHasEnum && d.regExt != rn.regExt) return false;
+
+    // pattern: the placeholder class a matched word belongs to.
+    const Pattern dPattern = tok.pattern;
+    const Pattern rPattern = r.pattern;
+    const bool dHasPattern = dPattern != P_NONE;
+    const bool rHasPattern = rPattern != P_NONE;
+    if (dHasPattern && rHasPattern && dPattern != rPattern) return false;
+
+    if (rHasConfig && !dHasConfig)
+        tok.node = r.node;
+    if (rHasEnum && !dHasEnum)
+        tok.enumIdx = r.enumIdx;
+    if (rHasPattern && !dHasPattern)
+    {
+        tok.pattern = r.pattern;
+        tok.value = r.value;
+    }
+
+    tok.nodeIdx = r.nodeIdx;
+
+    return true;
+}
+
+/**
+ * @brief Pairs every deferred token in @p tokens with its resolver, and
+ * returns the line rebuilt so each command indexes through a single token.
+ *
+ * The pre-pass @ref cli::execution::Executor::execute runs before grouping a
+ * line by scope: a deferred word (`area 5`) and the resolver that eventually
+ * names its field can appear in either order and anywhere else on the line,
+ * so both halves have to be found and merged (see @ref mergeDeferredResolver)
+ * before anything downstream can treat a token's position as meaningful.
+ *
+ * Kept here rather than as a method so @ref action::ActionRegistry::dispatch
+ * can run the same pairing over an action's own remaining tokens -- an
+ * action's Arg is resolved the same way a config field's value is, deferred
+ * words included, and duplicating this pass beside it would let the two
+ * silently drift apart.
+ */
+inline std::vector<Token*> pairDeferredTokens(std::span<Token> tokens)
+{
+    std::vector<Token*> toks;
+    toks.reserve(tokens.size());
+
+    std::vector<Token*> tail;   // deferred words that index at the end of the line
+
+    std::vector<bool> resolverClaimed(tokens.size(), false);
+
+    for (size_t i = 0; i < tokens.size(); i++)
+    {
+        Token& tok = tokens[i];
+
+        if (tok.deferred()
+            && (tok.registryFlagged() || tok.modeFlagged()
+                || tok.bitMapFlag() || tok.tupChange()))
+        {
+            toks.push_back(&tok);
+
+            const uint16_t deferKey = tok.node.node().deferKey();
+            for (size_t x = tokens.size(); x-- > 0; )
+            {
+                Token& r = tokens[x];
+
+                if (!resolverClaimed[x] && r.resolver() && r.node.node().deferKey() == deferKey)
+                {
+                    resolverClaimed[x] = true;
+                    if (!mergeDeferredResolver(tok, r)) toks.push_back(&r);
+                    break;
+                }
+            }
+            continue;
+        }
+
+        if (tok.resolver()) continue;
+
+        if (!tok.deferred())
+        {
+            toks.push_back(&tok);
+            continue;
+        }
+
+        const uint16_t deferKey = tok.node.node().deferKey();
+        for (size_t x = i + 1; x < tokens.size(); x++)
+        {
+            Token& r = tokens[x];
+            if (resolverClaimed[x] || !r.resolver() || r.node.node().deferKey() != deferKey) continue;
+
+            bool claimed = false;
+            for (size_t y = i + 1; y < x; y++)
+            {
+                if (tokens[y].deferred() && tokens[y].node.node().deferKey() == deferKey)
+                {
+                    claimed = true;
+                    break;
+                }
+            }
+            if (claimed) break;
+
+            resolverClaimed[x] = true;
+            if (!mergeDeferredResolver(tok, r))
+            {
+                // Two different fields on one word: each writes its own.
+                toks.push_back(&tok);
+                toks.push_back(&r);
+            }
+            else
+            {
+                if (!r.node.node().hasConfig()
+                    && !tok.registryFlagged() && !tok.modeFlagged()
+                    && !tok.bitMapFlag() && !tok.tupChange())
+                    tok.deferredWrite = true;
+                toks.push_back(&tok);
+            }
+            break;
+        }
+    }
+
+    toks.insert(toks.end(), tail.begin(), tail.end());
+    return toks;
 }
 
 /**
@@ -730,7 +930,7 @@ size_t nextBound(std::span<Token*> toks, size_t i, Pred head)
  * the cast and the visit are ordinary compile-time code by the time they run;
  * the runtime id never appears past this point.
  *
- * A registry with no RegistryOf specialization refuses rather than failing to
+ * A registry with no ConfigRegistryOf specialization refuses rather than failing to
  * compile. A templated registry -- PrefixListRegistry<P> is one per family --
  * has no single type for the void* to be cast back to, and it still holds an
  * id and its slots, so the alternative is a hole in a lookup the caller is
@@ -743,19 +943,19 @@ size_t nextBound(std::span<Token*> toks, size_t i, Pred head)
  * address it is handed.
  */
 template <typename ENUM, typename Fn>
-bool visitOne(cli::ContextBase& ctx, uint16_t field, Fn& fn)
+bool visitOne(cli::Context& ctx, uint16_t field, Fn& fn)
 {
-    if constexpr (config::hasRegistryV<ENUM>)
+    if constexpr (config::hasConfigRegistryV<ENUM>)
     {
         if (field >= config::registrySlotsV<ENUM>) return false;
 
         if (!ctx.ctx) return false;
 
-        if (ctx.ctxRegistry != ContextBase::NO_REGISTRY
+        if (ctx.ctxRegistry != Context::NO_REGISTRY
             && ctx.ctxRegistry != config::registryIdV<ENUM>)
             return false;
 
-        static_cast<config::RegistryOfT<ENUM>*>(ctx.ctx)->visit(field, fn);
+        static_cast<config::ConfigRegistryOfT<ENUM>*>(ctx.ctx)->visit(field, fn);
         return true;
     }
     else
@@ -768,7 +968,7 @@ bool visitOne(cli::ContextBase& ctx, uint16_t field, Fn& fn)
  * @brief Calls @p fn with the accessor for the field @p n binds.
  *
  * The registry comes from the node, not the context: ctx is a bare void* with
- * no tag, and configId already carries the id the tree bound the field
+ * no tag, and regId already carries the id the tree bound the field
  * through. Recovering the type from that id is the one thing the pointer
  * cannot do for itself -- visit already takes the field index at runtime, so
  * the registry is the only dimension left to resolve.
@@ -782,7 +982,7 @@ bool visitOne(cli::ContextBase& ctx, uint16_t field, Fn& fn)
  * usual shape, and kinds it does not handle should simply do nothing.
  */
 template <typename Fn>
-bool visitBound(cli::ContextBase& ctx, const tree::CommandNode& n, Fn&& fn)
+bool visitBound(cli::Context& ctx, const tree::CommandNode& n, Fn&& fn)
 {
     if (!n.hasConfig()) return false;
 
@@ -805,7 +1005,7 @@ bool visitBound(cli::ContextBase& ctx, const tree::CommandNode& n, Fn&& fn)
 /// @brief The mode a mode-change node enters.
 inline CliMode modeOf(const tree::CommandNode& n)
 {
-    return static_cast<CliMode>(n.configExt);
+    return static_cast<CliMode>(n.regExt);
 }
 }
 

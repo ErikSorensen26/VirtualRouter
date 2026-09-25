@@ -13,6 +13,7 @@
 #include <atomic>
 
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
 namespace routing::ospf
 {
@@ -38,8 +39,6 @@ struct OspfRouteChange;
  * ## Lifecycle & Ownership
  * One instance per @ref OspfProcess, constructed with it and living for the
  * whole process lifetime regardless of whether the router currently is an ABR.
- *
- * ## Concurrency Model
  * All methods run on the owning process's single-threaded `ProcessQueue`, so
  * touching per-area origination state from this process-scoped object is safe.
  *
@@ -48,6 +47,7 @@ struct OspfRouteChange;
 class InterOriginator
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
 
     /**

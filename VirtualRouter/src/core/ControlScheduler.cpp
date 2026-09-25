@@ -548,8 +548,6 @@ void ControlScheduler::cancelRefTimers(RefState* state) noexcept
         if (head->active.load(std::memory_order_acquire))
             cancelDelayed(head->handle);
 
-        // A fire that beat the cancel still holds its own ownership share, so
-        // dropping ours here can never free a node under it.
         dropNodeOwner(head);
         head = next;
     }
@@ -588,8 +586,6 @@ void ControlScheduler::drainProcessQueue(ProcessQueueId id, uint32_t gen) noexce
         {
             while (consumeOne(slot)) {}
 
-            // Clear the marker before we can go idle: once IDLE is published
-            // another thread may start the next drain and own the marker.
             slot.drainThreadMarker.store(nullptr, std::memory_order_relaxed);
 
             uint32_t expected = RS_RUNNING;
@@ -611,8 +607,6 @@ void ControlScheduler::drainProcessQueue(ProcessQueueId id, uint32_t gen) noexce
         defer = slot.deferDestroy.load(std::memory_order_acquire);
     }
 
-    // A task we ran called destroy on its own queue; finish the job now that
-    // the drain no longer holds the slot's access guard.
     if (defer)
         finalizeDestroy(id, gen);
 }
@@ -794,8 +788,6 @@ void ControlScheduler::finalizeDestroy(ProcessQueueId id, uint32_t gen) noexcept
         pqFreeNodes.push_back(id);
     }
 
-    // Wake waitIdle() callers so they re-check and observe the bumped
-    // generation. The empty lock pairs with the waiters' predicate check.
     {
         std::lock_guard<std::mutex> lk(slot.waitMtx);
     }

@@ -1,6 +1,7 @@
 // CliUtils.cpp
 
 #include <algorithm>
+#include <cctype>
 #include <optional>
 #include <sstream>
 #include <utility>
@@ -279,17 +280,19 @@ bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPPr
     uint32_t addrInt = 0;
     if (!parseIPv4(addr, addrInt)) return false;
     prefix.setV4(addrInt);
-    if (!extractSubnetMask(maskInt, prefix.prefixLength)) return false;
-    return true;
+    if (extractSubnetMask(maskInt, prefix.prefixLength)) return true;
+    return extractSubnetMask(~maskInt, prefix.prefixLength);
 }
 
 bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPv4Prefix& prefix)
 {
     uint32_t maskInt = 0;
     if (!parseIPv4(mask, maskInt)) return false;
-    if (!extractSubnetMask(maskInt, prefix.prefixLength)) return false;
-    if (!parseIPv4(addr, prefix.addr)) return false;
-    return true;
+    uint32_t addrInt = 0;
+    if (!parseIPv4(addr, addrInt)) return false;
+    prefix.addr = addrInt;
+    if (extractSubnetMask(maskInt, prefix.prefixLength)) return true;
+    return extractSubnetMask(~maskInt, prefix.prefixLength);
 }
 
 bool extractMacAddress(std::string_view str, types::Mac& mac)
@@ -353,6 +356,13 @@ bool isNumericRange(std::string_view p)
 {
     static const std::regex pattern(R"(<-?\d+-\-?\d+>)");
     return std::regex_match(p.begin(), p.end(), pattern);
+}
+
+bool isHexString(std::string_view s)
+{
+    if (s.size() < 3 || s[0] != '0' || (s[1] != 'x' && s[1] != 'X')) return false;
+    std::string_view digits = s.substr(2);
+    return std::all_of(digits.begin(), digits.end(), [](unsigned char c) { return std::isxdigit(c); });
 }
 
 bool isIPv4Address(std::string_view address)

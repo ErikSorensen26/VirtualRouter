@@ -283,8 +283,6 @@ ALWAYS_INLINE HOT bool IngressXdp::pollFrame(FrameView& out)
 
 void IngressXdp::waitEvent()
 {
-    // Commit any pending fill ring entries before sleeping so the kernel can
-    // refill its RX ring while we wait.
     flushReturns();
     kickIfNeeded();
 
@@ -325,8 +323,6 @@ ALWAYS_INLINE HOT void IngressXdp::returnToDevice(uint32_t index)
 
 void IngressXdp::onReturnFlush()
 {
-    // Commit everything accumulated in fqProdShadow since the last flush.
-    // Called by IngressBase::flushReturns() after the full returnToDevice batch.
     __atomic_store_n(fqProducer, fqProdShadow, __ATOMIC_RELEASE);
     if (needWakeup) xsk_kick(xskFd);
 }
@@ -335,8 +331,6 @@ void IngressXdp::onReturnFlush()
 
 void IngressXdp::stopRx()
 {
-    // Writing to evtfd wakes epoll_wait in waitEvent() so the run loop sees
-    // running == false and exits cleanly.
     if (evtfd >= 0)
     {
         uint64_t one = 1;

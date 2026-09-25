@@ -9,126 +9,119 @@
             "subcommands": [
                 {
                     "description": "Aggregate address",
-                    "name": "A.B.C.D",
+                    "name": "A.B.C.D/nn",
                     "config": "BgpAddressFamily::AGGREGATE_ADDRESS::prefix",
+                    "properties": [
+                        "recursive"
+                    ],
                     "subcommands": [
                         {
-                            "description": "Aggregate mask",
-                            "name": "A.B.C.D",
-                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::prefix",
-                            "properties": [
-                                "recursive"
-                            ],
+                            "description": "Set condition to advertise attribute",
+                            "name": "advertise-map",
                             "subcommands": [
                                 {
-                                    "description": "Set condition to advertise attribute",
-                                    "name": "advertise-map",
-                                    "subcommands": [
-                                        {
-                                            "description": "Route map to control attribute advertisement",
-                                            "name": "WORD",
-                                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::advertiseMap",
-                                            "recurse_exclude": "route-map",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Generate AS confed set path information",
-                                    "name": "as-confed-set",
-                                    "config": "BgpAddressFamily::AGGREGATE_ADDRESS::asConfedSet",
+                                    "description": "Route map to control attribute advertisement",
+                                    "name": "WORD",
+                                    "config": "BgpAddressFamily::AGGREGATE_ADDRESS::advertiseMap",
+                                    "recurse_exclude": "route-map",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<cr>"
                                         }
                                     ]
-                                },
-                                {
-                                    "description": "Generate AS set path information",
-                                    "name": "as-set",
-                                    "config": "BgpAddressFamily::AGGREGATE_ADDRESS::asSet",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Set attributes of aggregate",
-                                    "name": "attribute-map",
-                                    "subcommands": [
-                                        {
-                                            "description": "Route map for parameter control",
-                                            "name": "WORD",
-                                            "recurse_exclude": "route-map",
-                                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::attributeMap",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Set parameters of aggregate",
-                                    "name": "route-map",
-                                    "subcommands": [
-                                        {
-                                            "description": "Route map for parameter control",
-                                            "name": "WORD",
-                                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::routeMap",
-                                            "recurse_exclude": "advertise-map,attribute-map",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Filter more specific routes from updates",
-                                    "name": "summary-only",
-                                    "config": "BgpAddressFamily::AGGREGATE_ADDRESS::summaryOnly",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Conditionally filter more specific routes from updates",
-                                    "name": "suppress-map",
-                                    "subcommands": [
-                                        {
-                                            "description": "Route map for suppression",
-                                            "name": "WORD",
-                                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::suppressMap",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Generate AS confed set path information",
+                            "name": "as-confed-set",
+                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::asConfedSet",
+                            "subcommands": [
                                 {
                                     "description": "",
                                     "name": "<cr>"
                                 }
                             ]
+                        },
+                        {
+                            "description": "Generate AS set path information",
+                            "name": "as-set",
+                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::asSet",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Set attributes of aggregate",
+                            "name": "attribute-map",
+                            "subcommands": [
+                                {
+                                    "description": "Route map for parameter control",
+                                    "name": "WORD",
+                                    "recurse_exclude": "route-map",
+                                    "config": "BgpAddressFamily::AGGREGATE_ADDRESS::attributeMap",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Set parameters of aggregate",
+                            "name": "route-map",
+                            "subcommands": [
+                                {
+                                    "description": "Route map for parameter control",
+                                    "name": "WORD",
+                                    "config": "BgpAddressFamily::AGGREGATE_ADDRESS::routeMap",
+                                    "recurse_exclude": "advertise-map,attribute-map",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Filter more specific routes from updates",
+                            "name": "summary-only",
+                            "config": "BgpAddressFamily::AGGREGATE_ADDRESS::summaryOnly",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Conditionally filter more specific routes from updates",
+                            "name": "suppress-map",
+                            "subcommands": [
+                                {
+                                    "description": "Route map for suppression",
+                                    "name": "WORD",
+                                    "config": "BgpAddressFamily::AGGREGATE_ADDRESS::suppressMap",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
                         }
                     ]
                 }
@@ -561,7 +554,7 @@
                                     "description": "Dynamically split the slow peer to slow-update group",
                                     "name": "dynamic",
                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                    "enum": "SlowPeerMode::DYNAMIC",
+                                    "enum": "BgpSlowPeerMode::DYNAMIC",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -570,7 +563,7 @@
                                             "description": "Keep the slow-peer permanently in slow-update group",
                                             "name": "permanent",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -588,7 +581,7 @@
                                     "description": "Static slow-peer",
                                     "name": "static",
                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                    "enum": "SlowPeerMode::STATIC",
+                                    "enum": "BgpSlowPeerMode::STATIC",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -666,52 +659,45 @@
                     "subcommands": [
                         {
                             "description": "IP Source address",
-                            "name": "A.B.C.D",
+                            "name": "A.B.C.D/nn",
                             "config": "BgpAddressFamily::DISTANCE_RANGE::prefix",
                             "subcommands": [
                                 {
-                                    "description": "Wildcard bits",
-                                    "name": "A.B.C.D",
-                                    "config": "BgpAddressFamily::DISTANCE_RANGE::prefix",
+                                    "description": "IP Standard access list number",
+                                    "name": "<1-99>",
+                                    "config": "BgpAddressFamily::DISTANCE_RANGE::list",
                                     "subcommands": [
-                                        {
-                                            "description": "IP Standard access list number",
-                                            "name": "<1-99>",
-                                            "config": "BgpAddressFamily::DISTANCE_RANGE::list",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        },
-                                        {
-                                            "description": "IP Standard expanded access list number",
-                                            "name": "<1300-1999>",
-                                            "config": "BgpAddressFamily::DISTANCE_RANGE::list",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        },
-                                        {
-                                            "description": "Standard access-list name",
-                                            "name": "WORD",
-                                            "config": "BgpAddressFamily::DISTANCE_RANGE::list",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        },
                                         {
                                             "description": "",
                                             "name": "<cr>"
                                         }
                                     ]
+                                },
+                                {
+                                    "description": "IP Standard expanded access list number",
+                                    "name": "<1300-1999>",
+                                    "config": "BgpAddressFamily::DISTANCE_RANGE::list",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Standard access-list name",
+                                    "name": "WORD",
+                                    "config": "BgpAddressFamily::DISTANCE_RANGE::list",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
                                 }
                             ]
                         }
@@ -762,6 +748,11 @@
                     "description": "",
                     "name": "<distribute_list>",
                     "args": {
+                        "CONFIG": "PolicyDistributeList::filterList",
+                        "PREFIX_LIST_IN": "BgpAfBase::DISTRIBUTE_LIST_IN::prefixList",
+                        "PREFIX_LIST_OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::prefixList",
+                        "IN_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_IN::interface",
+                        "OUT_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_OUT::interface",
                         "IN": "BgpAfBase::DISTRIBUTE_LIST_IN::distribution",
                         "OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::distribution"
                     }
@@ -1178,6 +1169,11 @@
                                     "description": "",
                                     "name": "<distribute_list>",
                                     "args": {
+                                        "CONFIG": "PolicyDistributeList::filterList",
+                                        "PREFIX_LIST_IN": "BgpAfBase::DISTRIBUTE_LIST_IN::prefixList",
+                                        "PREFIX_LIST_OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::prefixList",
+                                        "IN_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_IN::interface",
+                                        "OUT_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_OUT::interface",
                                         "IN": "BgpAfBase::DISTRIBUTE_LIST_IN::distribution",
                                         "OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::distribution"
                                     }
@@ -1631,7 +1627,7 @@
                                             "description": "Dynamically split the slow peer to slow-update group",
                                             "name": "dynamic",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -1640,7 +1636,7 @@
                                                     "description": "Keep the slow-peer permanently in slow-update group",
                                                     "name": "permanent",
                                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                                    "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                                    "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1658,7 +1654,7 @@
                                             "description": "Static slow-peer",
                                             "name": "static",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::STATIC",
+                                            "enum": "BgpSlowPeerMode::STATIC",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -1763,6 +1759,7 @@
                 {
                     "description": "Neighbor IPv6 address",
                     "name": "X:X:X:X::X",
+                    "config": "BgpAddressFamily::NEIGHBOR",
                     "subcommands": [
                         {
                             "description": "Enable the Address Family for this Neighbor",
@@ -2121,6 +2118,11 @@
                                     "description": "",
                                     "name": "<distribute_list>",
                                     "args": {
+                                        "CONFIG": "PolicyDistributeList::filterList",
+                                        "PREFIX_LIST_IN": "BgpAfBase::DISTRIBUTE_LIST_IN::prefixList",
+                                        "PREFIX_LIST_OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::prefixList",
+                                        "IN_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_IN::interface",
+                                        "OUT_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_OUT::interface",
                                         "IN": "BgpAfBase::DISTRIBUTE_LIST_IN::distribution",
                                         "OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::distribution"
                                     }
@@ -2574,7 +2576,7 @@
                                             "description": "Dynamically split the slow peer to slow-update group",
                                             "name": "dynamic",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -2583,7 +2585,7 @@
                                                     "description": "Keep the slow-peer permanently in slow-update group",
                                                     "name": "permanent",
                                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                                    "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                                    "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2601,7 +2603,7 @@
                                             "description": "Static slow-peer",
                                             "name": "static",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::STATIC",
+                                            "enum": "BgpSlowPeerMode::STATIC",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -3179,6 +3181,11 @@
                                     "description": "",
                                     "name": "<distribute_list>",
                                     "args": {
+                                        "CONFIG": "PolicyDistributeList::filterList",
+                                        "PREFIX_LIST_IN": "BgpAfBase::DISTRIBUTE_LIST_IN::prefixList",
+                                        "PREFIX_LIST_OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::prefixList",
+                                        "IN_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_IN::interface",
+                                        "OUT_INTERFACE": "BgpAfBase::DISTRIBUTE_LIST_OUT::interface",
                                         "IN": "BgpAfBase::DISTRIBUTE_LIST_IN::distribution",
                                         "OUT": "BgpAfBase::DISTRIBUTE_LIST_OUT::distribution"
                                     }
@@ -3632,7 +3639,7 @@
                                             "description": "Dynamically split the slow peer to slow-update group",
                                             "name": "dynamic",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::DYNAMIC",
+                                            "enum": "BgpSlowPeerMode::DYNAMIC",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -3641,7 +3648,7 @@
                                                     "description": "Keep the slow-peer permanently in slow-update group",
                                                     "name": "permanent",
                                                     "config": "BgpAfBase::SLOW_PEER_MODE",
-                                                    "enum": "SlowPeerMode::DYNAMIC_PERMANENT",
+                                                    "enum": "BgpSlowPeerMode::DYNAMIC_PERMANENT",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3659,7 +3666,7 @@
                                             "description": "Static slow-peer",
                                             "name": "static",
                                             "config": "BgpAfBase::SLOW_PEER_MODE",
-                                            "enum": "SlowPeerMode::STATIC",
+                                            "enum": "BgpSlowPeerMode::STATIC",
                                             "subcommands": [
                                                 {
                                                     "description": "",

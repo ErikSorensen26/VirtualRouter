@@ -10,6 +10,8 @@
 #include "ospf/ospfv2/transmission/PacketDispatcherV2.h"
 #include "ospf/ospfv3/transmission/PacketDispatcherV3.h"
 #include "interface/Interface.h"
+#include "registry/config/router/OspfRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 
 namespace routing
 {
@@ -35,7 +37,7 @@ OspfInterface::OspfInterface(OspfProcess& proc, interface::Interface& iface, con
           auto& ifCfgs = iface.configs.getConfigs();
           if (proc.isV3)
           {
-            auto& afReg = ifCfgs.get<config::Interface::OSPFV3>().emplaceBack(proc.procId);
+            auto& afReg = *ifCfgs.get<config::Interface::OSPFV3>().emplaceBack(proc.procId);
             if (proc.af == types::AddressFamily::IPv4)
                 return afReg.get<config::OspfInterfaceAf::IPV4>().get();
             else
@@ -72,10 +74,10 @@ OspfInterface::OspfInterface(
     tmgr.startHello();
 }
 
-void OspfInterface::enqueueSyncNetworkType()
+void OspfInterface::enqueueSyncNetworkType(config::OspfNetworkType ntype)
 {
-    getScheduler().post([this] {
-        syncNetworkType();
+    getScheduler().post([this, ntype] {
+        syncNetworkType(ntype);
     });
 }
 
@@ -94,10 +96,10 @@ void OspfInterface::enqueueSyncDemandCircuit()
     });
 }
 
-void OspfInterface::enqueueSyncPassive()
+void OspfInterface::enqueueSyncPassive(bool passive)
 {
-    getScheduler().post([this] {
-        syncPassive();
+    getScheduler().post([this, passive] {
+        syncPassive(passive);
     });
 }
 
@@ -189,7 +191,7 @@ void OspfInterface::election()
     uint8_t  selfPrio = configs.get<config::OspfInterface::PRIORITY>().load();
 
     const uint32_t prevDr = dr.rid.load(std::memory_order_relaxed);
-    const uint32_t prevBdr = dr.rid.load(std::memory_order_relaxed);
+    const uint32_t prevBdr = bdr.rid.load(std::memory_order_relaxed);
     const bool wasDr  = (prevDr  == selfRid);
     const bool wasBdr = (prevBdr == selfRid);
 
@@ -240,8 +242,9 @@ void OspfInterface::election()
 
         for (const auto& c : eligible)
         {
-            if (c.claimedBdr == c.rid)
-                continue;
+            if (c.claimedDr == c.rid)
+                continue; // already claims DR
+
             if (c.claimedBdr == c.rid)
             {
                 if (!declaredBdr || best(c, *declaredBdr))
@@ -334,24 +337,20 @@ void OspfInterface::election()
     }
 }
 
-void OspfInterface::syncNetworkType()
+void OspfInterface::syncNetworkType(config::OspfNetworkType ntype)
 {
-    auto ntype = configs.get<config::OspfInterface::NETWORK>().load();
-
     syncTimers();
     isMulticast.store(
-        ntype == config::ospf::NetworkType::BROADCAST ||
-        ntype == config::ospf::NetworkType::POINT_TO_MULTIPOINT_BROADCAST ||
-        ntype == config::ospf::NetworkType::POINT_TO_POINT,
+        ntype == config::OspfNetworkType::BROADCAST ||
+        ntype == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST ||
+        ntype == config::OspfNetworkType::POINT_TO_POINT,
         std::memory_order_release
     );
     ntable.syncUnicast();
 }
 
-void OspfInterface::syncPassive()
+void OspfInterface::syncPassive(bool passive)
 {
-    bool passive = configs.get<config::OspfInterface::PASSIVE>().load();
-
     if (passive)
     {
         ntable.resetNeighbors();

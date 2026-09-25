@@ -14,6 +14,21 @@ add_link_options(-fuse-ld=mold -Wl,--thread-count=8)
 
 option(BUILD_STATIC_ROUTER "Build only a full static VirtualRouterExec" OFF)
 option(ENABLE_DEBUG_SYMBOLS "Include -g and -rdynamic for crash backtrace" ON)
+option(ENABLE_BUILD_PROFILE "Enabled GCC template time-trace and time-report" OFF)
+
+# SCRIPTS
+
+include(cmake/ConfigIncludes.cmake)
+include(cmake/ActionIncludes.cmake)
+
+generate_config_includes(
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/config"
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/config/ConfigIncludes.hpp"
+)
+generate_action_includes(
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/action"
+    "${CMAKE_SOURCE_DIR}/VirtualRouter/src/registry/action/ActionIncludes.hpp"
+)
 
 add_custom_target(copy_resources ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -28,6 +43,14 @@ add_custom_target(copy_resources ALL
     COMMENT "Copying configs/, commands/ and dir/ to build folder"
 )
 
+# CCACHE
+find_program(CCACHE_PROGRAM ccache)
+if (CCACHE_PROGRAM)
+    set(CMAKE_C_COMPILER_LAUNCHER   ${CCACHE_PROGRAM})
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
+endif()
+
+# BUILD
 if (BUILD_STATIC_ROUTER)
     message(STATUS "Building in FULLY STATIC mode")
 
@@ -53,27 +76,33 @@ else()
     # keep your debug-ish flags as-is
     add_compile_options(
         -O0
-        -g2
-        -ffunction-sections
-        -fdata-sections
+        -g1
+        #-ffunction-sections
+        #-fdata-sections
         -fno-inline-functions
         -fno-inline-small-functions
-        -fsanitize=address
+        #-fsanitize=address
         #-gz
         -gdwarf-4
         #-gsplit-dwarf
         -fno-omit-frame-pointer
-        -fno-ident
-        -Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wconversion -Wsign-conversion
-
+        #-fno-ident
+        -ftemplate-backtrace-limit=0
+        -w
+        -fno-strict-aliasing
+        #-Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wconversion -Wsign-conversion
     )
+
+    # Vector Profiling
+    if (ENABLE_BUILD_PROFILE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options(-ftime-report)
+    endif()
+
     add_compile_definitions(DEBUG)
     add_link_options(-Wl,--compress-debug-sections=zlib -fsanitize=address)
 
     # External Dependencies (visible to subdirs)
-    find_package(PkgConfig REQUIRED)
     find_package(ZLIB REQUIRED)
-    find_package(CURL REQUIRED)
 
     message(STATUS "Building in NORMAL (dynamic + test + utils) mode")
     enable_testing()

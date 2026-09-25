@@ -44,8 +44,6 @@ enum class HmacType : int
     SHA512 = 64  ///< 64-byte HMAC-SHA-512.
 };
 
-// Digest lengths in bytes. These carry the names OpenSSL used so the call sites
-// that size buffers with them did not have to change when it was dropped.
 static constexpr int MD5_DIGEST_LENGTH    = 16;
 static constexpr int SHA_DIGEST_LENGTH    = 20;
 static constexpr int SHA1_DIGEST_LENGTH   = 20;

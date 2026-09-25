@@ -1,18 +1,12 @@
 /**
  * @file OspfInterface.h
- * @brief OSPF interface: state machine, neighbor management, and flooding.
- */
-
-/**
- * @defgroup OSPF_INTERFACE OSPF Interface
- * @ingroup OSPF
- * @brief Per-interface state machine, interface manager, timers, and interface ID types.
+ * @brief Concrete OSPF interface bound to a hardware/logical interface, with DR/BDR election.
  */
 
 #ifndef OSPF_INTERFACE_H
 #define OSPF_INTERFACE_H
 
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 #include "ospf/FlagManager.hpp"
 #include "ospf/neighbor/NeighborTable.h"
 #include "ospf/interface/InterfaceTimers.h"
@@ -26,6 +20,7 @@ namespace config { struct OspfRegistry; struct OspfAreaRegistry; }
 
 namespace routing::ospf
 {
+class OspfInterface;
 class PacketDispatcher;
 class OspfProcess;
 class Topology;
@@ -36,6 +31,18 @@ struct LsaRecordRef;
 struct LsaKey;
 struct FloodInfo;
 struct LsaHeader;
+
+/**
+ * @brief Pairs IPv4 and IPv6 @ref OspfInterfaceBase pointers for a dual-stack interface binding.
+ * @ingroup OSPF
+ */
+struct Ospfv3InterfaceInstance
+{
+    OspfInterface* ipv4 = nullptr; ///< Pointer to the IPv4 OSPF interface instance.
+    OspfInterface* ipv6 = nullptr; ///< Pointer to the IPv6 OSPF interface instance.
+
+    ~Ospfv3InterfaceInstance();
+};
 
 /**
  * @brief One router's candidacy in a DR/BDR election (RFC 2328 §9.4).
@@ -58,54 +65,28 @@ struct DrCandidate
 };
 
 /**
- * @brief Represents one OSPF-enabled interface within a process and area.
+ * @brief Concrete `OspfInterfaceBase` bound to a real hardware/logical
+ *        interface, with DR/BDR election.
  * @ingroup OSPF_INTERFACE
  *
- * `OspfInterface` is the per-link protocol object. It owns:
- * - `NeighborTable` — the set of OSPF peers discovered on this segment.
- * - `InterfaceTimers` — Hello, Dead, retransmit, and pacing timer management.
- * - `InterfaceFlagManager` (×2) — per-interface event and LSA dirty flags.
- * - `PacketDispatcher*` — constructed during interface initialisation; handles
- *   version-specific packet encoding and multicast/unicast dispatch.
+ * Unlike `VirtualLink`, `OspfInterface` owns a fixed `interface::Interface`
+ * and address (`iface`, `interfaceAddress`) resolved once at construction
+ * rather than re-resolved per transmit, and it is the only subclass that
+ * runs DR/BDR election (RFC 2328 §9.4) via `dr`/`bdr`/`election()`. `dr`,
+ * `bdr`, `isDr`, `isBdr`, and `isMulticast` are `std::atomic` for the same
+ * cross-thread-read reason as the base class's atomics.
  *
- * The interface mirrors the RFC 2328 / RFC 5340 interface data structure and
- * drives the interface state machine (Down → Loopback / Waiting / P2P →
- * DROther / Backup / DR).
- *
- * ## Architectural Role
- * `OspfInterface` is the boundary between the link-layer hardware
- * (`interface::Interface`) and the OSPF protocol engine. Everything above it
- * (flooding, SPF, LSA origination) uses it as a handle for sending packets and
- * querying link parameters. Everything below it (socket, MTU, address) is
- * owned by `interface::Interface`.
- *
- * ## Lifecycle & Ownership
- * Created and stored by `InterfaceManager`. The constructor attaches the
- * interface to its area and allocates the appropriate `PacketDispatcher` (V2
- * or V3 depending on the process AF). The destructor stops all timers and
- * removes the interface from its area's interface list.
- *
- * ## Concurrency Model
- * `dr`, `bdr`, `isDr`, `isBdr`, `isVirtual`, `isMulticast`, `opaqueEnabled`,
- * and `isTransit` (on neighbors) are `std::atomic` because the data plane and
- * the SPF thread may read them concurrently with the control-plane thread that
- * updates them. All state-machine transitions go through the process scheduler.
- *
- * @warning The `area` reference must remain valid for the entire lifetime of
- * this object. `OspfInterface` must be destroyed before its owning `Area`.
- *
- * @see InterfaceManager
- * @see NeighborTable
- * @see InterfaceTimers
+ * @see OspfInterfaceBase for the shared interface contract, lifecycle, and
+ * concurrency model.
  */
 class OspfInterface : public OspfInterfaceBase
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
 
     /**
      * @brief Constructs an OSPF interface and attaches it to its area.
-     * @ingroup OSPF_INTERFACE
      *
      * Resolves the `Area` reference from the process, selects the correct
      * `PacketDispatcher` subclass (OSPFv2 or OSPFv3), and initialises cost
@@ -119,6 +100,32 @@ public:
                   const OspfInterfaceId& id);
 
     /**
+     * @brief Constructs an OSPF interface bound to an already-resolved
+     *        config registry slot.
+     *
+     * Used by @c InterfaceManager for the OSPFv3 address-family path, where
+     * the registry slot is created by the OSPFV3 applier before this
+     * constructor runs; the version-agnostic delegating constructor above
+     * resolves the slot itself instead. Public (rather than friended to
+     * just `InterfaceManager`) because it must be directly callable from
+     * `std::unordered_map::try_emplace`, whose piecewise-construction
+     * machinery constructs this object on the map's behalf, not the
+     * caller's -- a friend grant to `InterfaceManager` does not extend to it.
+     *
+     * @param proc  The OSPF process that owns this interface.
+     * @param iface The underlying hardware/logical interface.
+     * @param id    Composite key (hardware index + area) for this interface.
+     * @param cfgs  Already-resolved version-agnostic config registry slot.
+     */
+    OspfInterface(OspfProcess& proc, interface::Interface& iface,
+                  const OspfInterfaceId& id, const config::OspfGlobalInterfaceRegistry& cfgs);
+
+    /**
+     * @brief OspfInterface destructor
+     */
+    virtual ~OspfInterface() {}
+
+    /**
      * @brief Schedules `syncNetworkType()` on the process queue.
      *
      * Config-change entry point, called when the `network` type
@@ -126,8 +133,11 @@ public:
      * reconfigured.  The transition may trigger or suppress a DR/BDR
      * election and switch between multicast and unicast packet delivery,
      * all performed on the scheduler thread.
+     *
+     * @param ntype The new `NETWORK` value, passed straight through so the
+     *              scheduler-thread work doesn't need to re-read config.
      */
-    void enqueueSyncNetworkType();
+    void enqueueSyncNetworkType(config::OspfNetworkType ntype);
 
     /**
      * @brief Schedules a reconciliation of statically configured neighbors on the process queue.
@@ -156,8 +166,11 @@ public:
      * neighbors and stops the Hello timer when the interface becomes
      * passive, or restarts Hello when it becomes active, all on the
      * scheduler thread.
+     *
+     * @param passive The new `PASSIVE` value, passed straight through so
+     *                the scheduler-thread work doesn't need to re-read config.
      */
-    void enqueueSyncPassive();
+    void enqueueSyncPassive(bool passive);
 
     /**
      * @brief Schedules an LSA re-origination for this interface on the process queue.
@@ -183,7 +196,7 @@ public:
 
     // OspfInterfaceBase overrides
 
-    config::ospf::NetworkType getNetworkType() const override { return configs.get<config::OspfInterface::NETWORK>().load(); }
+    config::OspfNetworkType getNetworkType() const override { return configs.get<config::OspfInterface::NETWORK>().load(); }
     bool getPassive() const override { return configs.get<config::OspfInterface::PASSIVE>().load(); }
     uint8_t getPriority() const override { return configs.get<config::OspfInterface::PRIORITY>().load(); }
     bool getMtuIgnore() const override { return configs.get<config::OspfInterface::MTU_IGNORE>().load(); }
@@ -235,19 +248,23 @@ private:
 
     /**
      * @brief Reconciles the interface network type (broadcast, P2P, NBMA,
-     *        P2MP) with the current configuration.
+     *        P2MP) with the given value.
      *
      * May trigger a DR/BDR election or skip it depending on the new type.
+     *
+     * @param ntype The new `NETWORK` value.
      */
-    void syncNetworkType();
+    void syncNetworkType(config::OspfNetworkType ntype);
 
     /**
-     * @brief Loads the passive state for the interface.
+     * @brief Applies the passive state for the interface.
      *
-     * Reads the passive state of the interface and updates accordingly.
-     * May need to reset the neighbor if passive is enabled/disabled.
+     * Updates the interface according to the given passive state. May need
+     * to reset the neighbor if passive is enabled/disabled.
+     *
+     * @param passive The new `PASSIVE` value.
      */
-    void syncPassive();
+    void syncPassive(bool passive);
 
     /**
      * @brief Configures flood-reduction mode for the specified interface.
@@ -281,14 +298,12 @@ private:
 
 private:
 
-    OspfInterface(OspfProcess& proc, interface::Interface& iface,
-                  const OspfInterfaceId& id, const config::OspfGlobalInterfaceRegistry&);
-
     struct Private
     {
     private:
         friend class OspfInterface;
         friend class ::Internal_OspfTest;
+        friend class ::OspfBenchmarkTest;
 
         std::atomic<uint16_t> cost;            ///< Current interface cost in OSPF metric units.
 
@@ -297,6 +312,12 @@ private:
         std::atomic<bool> isBdr = false;      ///< True when this router is the BDR on this segment.
     } priv;
 };
+
+inline Ospfv3InterfaceInstance::~Ospfv3InterfaceInstance()
+{
+    if (ipv4) delete ipv4;
+    if (ipv6) delete ipv6;
+}
 } // namespace routing::ospf
 
 #endif // OSPF_INTERFACE_H

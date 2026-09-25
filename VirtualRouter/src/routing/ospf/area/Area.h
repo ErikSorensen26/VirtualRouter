@@ -22,9 +22,10 @@
 #include "OriginatorContext.h"
 #include "ospf/ospfv2/area/OpaqueOriginatorV2.h"
 
-namespace config::ospf { enum class AreaType : uint8_t; }
+namespace config { enum class OspfAreaType; }
 namespace config { struct OspfInterfaceBaseRegistry; }
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
 namespace routing::ospf
 {
@@ -132,10 +133,8 @@ CalcResults runLsaCalculations(const LsaHeader& hdr, const LsaKey& key, const Ls
  * Area sits below @ref OspfProcess (which owns all areas) and above individual
  * interfaces (@ref OspfInterfaceBase).  It is the unit of topology isolation in OSPF:
  * LSAs do not cross area boundaries except via ABR summary origination.
- *
- * ## Lifecycle & Ownership
- * Constructed and destroyed by OspfProcess.  Construction registers an aging
- * timer; destruction cancels all timers before the LSDB is torn down.
+ * Constructed and destroyed by OspfProcess; construction registers an aging
+ * timer, and destruction cancels all timers before the LSDB is torn down.
  *
  * ## Concurrency Model
  * All mutable Area state is accessed on the owning OspfProcess scheduler
@@ -152,11 +151,11 @@ CalcResults runLsaCalculations(const LsaHeader& hdr, const LsaKey& key, const Ls
 class Area
 {
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 public:
 
     /**
      * @brief Constructs an OSPF area.
-     * @ingroup OSPF_AREA
      *
      * Initializes the LSDB, SPF manager, flood manager, origination context,
      * and intra-area originator, then starts the LSA aging timer.
@@ -177,7 +176,7 @@ public:
 
     // PUBLIC GETTERS
 
-    config::ospf::AreaType getType() const { return priv.type.load(std::memory_order_relaxed); }
+    config::OspfAreaType getType() const { return priv.type.load(std::memory_order_relaxed); }
     bool isDcCompatible() const { return priv.dcCompatible.load(std::memory_order_relaxed); }
 
     // ENQUEUE
@@ -189,6 +188,17 @@ public:
      * in-flight LSA processing can complete first.
      */
     void enqueueReset();
+
+    /**
+     * @brief Schedules a reset driven by an area-type config change.
+     *
+     * Config-change entry point: called when the area's `AREA_TYPE` setting
+     * is written. Passes the new type straight through to `reset()` so the
+     * scheduler-thread work doesn't need to re-read the config.
+     *
+     * @param newType The area type just written to config.
+     */
+    void enqueueReset(config::OspfAreaType newType);
 
     /**
      * @brief Schedules `syncRangeConfig()` on the process queue.
@@ -251,7 +261,8 @@ private:
      */
     template <typename Policy>
     std::optional<Result> processLsa(IncomingLsaContext& ctx, LsaBody& body);
-/**
+
+    /**
      * @brief Processes a received (const body) LSA against the area LSDB.
      *
      * Const overload for callers that cannot give up body ownership.
@@ -362,6 +373,17 @@ private:
     void reset();
 
     /**
+     * @brief Performs a full area reset using an already-known new area type.
+     *
+     * Same as `reset()` but passes `newType` straight to `reloadType()`
+     * instead of having it re-read from config. Used by the `AREA_TYPE`
+     * config-change path.
+     *
+     * @param newType The area type to reload with.
+     */
+    void reset(config::OspfAreaType newType);
+
+    /**
      * @brief Reloads the area type from configuration and synchronizes options flags.
      *
      * Called before reset() when the area type config changes so that the
@@ -369,6 +391,21 @@ private:
      * origination all reflect the new type without destroying the Area object.
      */
     void reloadType();
+
+    /**
+     * @brief Reloads the area type using an already-known value and
+     *        synchronizes options flags. See @ref reloadType.
+     *
+     * @param newType The area type to reload with.
+     */
+    void reloadType(config::OspfAreaType newType);
+
+    /**
+     * @brief Shared body of `reset()`/`reset(AreaType)`: flushes self-originated
+     *        LSAs and resets neighbor state. Run after `reloadType()` has
+     *        already applied the (possibly unchanged) area type.
+     */
+    void resetCommon();
 
     /**
      * @brief Clears the LSDB and all runtime state without destroying the area object.
@@ -469,6 +506,7 @@ private:
     private:
         friend class Area;
         friend class ::Internal_OspfTest;
+        friend class ::OspfBenchmarkTest;
 
         Private(Area& area);
 
@@ -629,7 +667,7 @@ private:
         bool compareLsaBody(const LsaBody& a, const LsaBody& b);
 
         std::atomic<uint8_t> options; ///< Area options byte advertised in Hello and DD packets; updated atomically.
-        std::atomic<config::ospf::AreaType> type;        ///< Area type (backbone, stub, NSSA, etc.); updated via reloadType().
+        std::atomic<config::OspfAreaType> type;        ///< Area type (backbone, stub, NSSA, etc.); updated via reloadType().
         std::unordered_map<types::IPPrefix, AreaRange> ranges; ///< Active area-range entries keyed by aggregate prefix.
         std::unordered_set<types::IPPrefix> rangePrefixes;     ///< Fast-lookup set of all configured range prefixes.
         std::atomic<bool> dcCompatible{true}; ///< True while all routers in the area support Demand Circuit operation (RFC 1793).

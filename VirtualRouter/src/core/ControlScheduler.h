@@ -99,9 +99,7 @@ public:
     bool cancelDelayed(uint32_t timerId) noexcept;
 
 private:
-    // ---------------------------------------------------------------------
-    // Per-handle lifetime state
-    // ---------------------------------------------------------------------
+    // HANDLE LIFELINE STATE
 
     /**
      * @brief Node tracking an in-flight delayed timer owned by a handle.
@@ -137,23 +135,22 @@ private:
         RefTimerNode* timerHead = nullptr;            ///< Timer-node list (guarded by listLock).
     };
 
-    /** @brief Drops one ownership share of a timer node; last owner deletes. */
+    /// @brief Drops one ownership share of a timer node; last owner deletes.
     static void dropNodeOwner(RefTimerNode* node) noexcept
     {
         if (node->owners.fetch_sub(1, std::memory_order_acq_rel) == 1)
             delete node;
     }
 
-    /** @brief Task-token decrement of `pending`; wakes release() or, when the
-     * state was detached by a release() from inside this very task, deletes it. */
+    /**
+     * @brief Task-token decrement of `pending`; wakes release() or, when the
+     * state was detached by a release() from inside this very task, deletes it.
+     */
     static void releasePending(RefState* state) noexcept
     {
         if (!state)
             return;
 
-        // `detached` can only be true if release() ran earlier on this same
-        // thread (inside the task this token belongs to), so a plain pre-read
-        // is race-free.
         const bool detached = state->detached.load(std::memory_order_acquire);
         const uint32_t prev = state->pending.fetch_sub(1, std::memory_order_acq_rel);
         if (prev == 1)

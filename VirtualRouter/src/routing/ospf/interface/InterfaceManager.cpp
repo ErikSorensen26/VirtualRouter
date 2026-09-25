@@ -13,7 +13,9 @@
 #include "ospf/OspfProcess.h"
 #include "ospf/neighbor/NeighborTable.h"
 #include "interface/Interface.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include "ospf/transmission/PacketDispatcher.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -85,7 +87,7 @@ void InterfaceManager::broadcastLsu(Area& area, std::vector<std::pair<FloodInfo,
         if (iface.getDatabaseFilter())
             continue;
 
-        if (iface.getNetworkType() == config::ospf::NetworkType::BROADCAST)
+        if (iface.getNetworkType() == config::OspfNetworkType::BROADCAST)
         {
             if (iface.ntable.size() > 0)
                 iface.dispatcher.sendReliableLsu(nullptr, records);
@@ -121,8 +123,7 @@ void InterfaceManager::runDCIntegrityScan(bool enabled)
         {
             iface.floodReduction = enabled;
 
-            // Re-announce the updated DC bit to neighbors and re-originate
-            // this interface's router-LSA contribution with the new options.
+            // Re-announce the updated DC bit to neighbors and re-originate lsas.
             iface.tmgr.scheduleHello();
             iface.updateOriginations();
         }
@@ -138,6 +139,27 @@ OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& inter
     OspfInterface& ospfIface = ifaceIt.first->second;
     ospfIface.updateOriginations();
     return ospfIface;
+}
+
+OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& interface, const OspfInterfaceId& key, const config::OspfGlobalInterfaceRegistry& cfg)
+{
+    if (auto it = ospfInterfaceList.find(key); it != ospfInterfaceList.end())
+        return it->second;
+
+    auto ifaceIt = ospfInterfaceList.try_emplace(key, process, interface, key, cfg);
+    OspfInterface& ospfIface = ifaceIt.first->second;
+    ospfIface.updateOriginations();
+    return ospfIface;
+}
+
+void InterfaceManager::addInterface(interface::Interface& interface)
+{
+    interface.configs.getConfigs().get<config::Interface::OSPFV3>().emplaceBack(process.procId);
+}
+
+void InterfaceManager::removeInterface(interface::Interface& interface)
+{
+    interface.configs.getConfigs().get<config::Interface::OSPFV3>().erase(process.procId);
 }
 
 void InterfaceManager::removeInterface(const OspfInterfaceId& id)
@@ -196,17 +218,13 @@ void InterfaceManager::refreshInterfaceList()
         {
             // Use first area defined that matches.
             std::optional<uint32_t> area{std::nullopt};
-            process.configs.get<config::Ospf::NETWORKS>().withRead([&](const auto& networksList) {
-                for (const auto& networks : networksList)
+            process.configs.get<config::Ospf::NETWORKS>().readEach(
+                [&](const config::OspfNetwork& network)
                 {
-                    const auto& [prefix, a] = networks;
-                    if (prefix.contains(ip))
-                    {
-                        area = a;
-                        break;
-                    }
+                    if (network.prefix().contains(ip)) { area = network.area(); return true; }
+                    return false;
                 }
-            });
+            );
             return area;
         };
 
@@ -314,8 +332,11 @@ void InterfaceManager::syncVirtualLinks()
 
 void InterfaceManager::deactivateAll()
 {
+    std::vector<std::unordered_map<OspfInterfaceId, OspfInterface>::node_type> extracted;
     while (!ospfInterfaceList.empty())
-        ospfInterfaceList.erase(ospfInterfaceList.begin());
+        extracted.push_back(ospfInterfaceList.extract(ospfInterfaceList.begin()));
+    extracted.clear();
+
     virtualLinkList.clear();
 }
 

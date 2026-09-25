@@ -1,13 +1,14 @@
 /**
  * @file Executor.hpp
  * @brief Turns a resolved command into the config write it stands for.
+ * @ingroup CLI_PARSER
  *
  * Parsing answers "which command is this, and what are its arguments". Running
  * it is a separate question, and this is the only place that answers it: given
  * the node the parse landed on plus that command's value tokens, find what is
  * bound to the node and call it.
  *
- * Three things can be bound, and all go through the same configId. Most commands
+ * Three things can be bound, and all go through the same regId. Most commands
  * write a field. A few enter a mode, and those resolve the same binding to a
  * child registry rather than to a value -- `interface Vlan 10` looks 10 up in the
  * owned list the field names, and the instance it finds becomes the context the
@@ -26,20 +27,19 @@
 #define CLI_EXECUTOR_HPP
 
 #include <span>
+#include <cstdio>
 
 #include <algorithm>
 #include <vector>
 
+#include "cli/execution/ActionExecutor.hpp"
 #include "cli/execution/BitMapFlags.hpp"
 #include "cli/execution/ExecutorUtils.hpp"
 #include "cli/execution/TupleStaging.hpp"
 #include "cli/session/Token.hpp"
 #include "cli/modes/Context.hpp"
 #include "cli/session/TreeNavigator.hpp"
-#include "configs/RegistryTable.hpp"
 #include "cli/tree/nodes/Command.h"
-#include "configs/FieldAccessor.hpp"
-#include "configs/RegistryDefaultTable.hpp"
 
 namespace cli::execution
 {
@@ -81,7 +81,7 @@ public:
     struct Scope
     {
         void* ptr = nullptr;
-        uint16_t registry = ContextBase::NO_REGISTRY;
+        uint16_t registry = Context::NO_REGISTRY;
     };
 
     /**
@@ -119,7 +119,7 @@ public:
      * @param n Mode stack, for commands that enter or leave a mode.
      * @param c Execution context, pointing at the registry being written.
      */
-    Executor(TreeNavigator& n, ContextBase& c)
+    Executor(TreeNavigator& n, Context& c)
         : nav(n), ctx(c)
     {}
 
@@ -151,31 +151,7 @@ public:
 
         RegistryScope scope(ctx);
 
-        std::vector<Token*> toks;
-        toks.reserve(tokens.size());
-
-        for (size_t i = 0; i < tokens.size(); i++)
-        {
-            Token& tok = tokens[i];
-
-            if (tok.resolver() && !tok.hasNode()) continue;
-
-            toks.push_back(&tok);
-
-            if (!tok.deferred()) continue;
-
-            const uint16_t deferKey = tok.node.node().deferKey();
-            for (size_t x = tokens.size(); x-- > 0; )
-            {
-                Token& r = tokens[x];
-
-                if (r.resolver() && r.node.node().deferKey() == deferKey)
-                {
-                    if (!mergeDeferredResolver(tok, r)) toks.push_back(&r);
-                    break;
-                }
-            }
-        }
+        std::vector<Token*> toks = utils::pairDeferredTokens(tokens);
 
         orderByScope(toks);
 
@@ -198,6 +174,14 @@ public:
                 if (!commitStaged(staged)) return false;
 
                 i = utils::nextBound(toks, i, &Token::registryFlagged);
+                scope.arm();
+                if (!handleRegistryChange(std::span<Token*>(toks.data() + start, i - start))) return false;
+            }
+            else if (tok.deferredWrite)
+            {
+                if (!commitStaged(staged)) return false;
+
+                ++i;
                 scope.arm();
                 if (!handleRegistryChange(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
@@ -225,6 +209,16 @@ public:
                 i = utils::nextSegment(toks, start, i);
                 if (!handleValueChange(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
+            else if (tok.isAction())
+            {
+                if (!commitStaged(staged)) return false;
+
+                const tree::CommandNode& actionNode = tok.node.node();
+                std::span<Token*> actionRest(toks.data() + start, toks.size() - start);
+
+                const bool acted = execution::runAction(ctx, actionNode, actionRest);
+                return acted;
+            }
             else
             {
                 // A bare keyword: it routed the parse here but writes nothing.
@@ -232,79 +226,10 @@ public:
             }
         }
 
-        // The last block ends with the line rather than at a command, so it has
-        // no boundary of its own to commit at.
         return commitStaged(staged);
     }
 
 private:
-
-    /**
-     * @brief Points a deferred token at whichever of it or its resolver is the
-     * more complete command, so only one of the two runs.
-     *
-     * A deferred word and its resolver are two halves of one command split
-     * across the line -- `area 5` (deferred, holds the key) and the `<cr>` or
-     * literal that eventually names the value (resolver). Config, enum,
-     * pattern and value are each checked independently: whichever side is the
-     * only one to carry a given one of the four contributes it, and where both
-     * sides carry the same one it has to agree or there is nothing to choose
-     * between them.
-     *
-     * @ref Token::node is a cursor into the flattened tree, so it can only
-     * ever point at one of the two existing nodes -- never a synthesis of
-     * both. The four checks below are therefore run to decide whether one
-     * side is a strict superset of the other (has everything the other has,
-     * plus at least one thing it does not), which is the only shape a single
-     * cursor can stand in for both. Any actual disagreement -- two different
-     * config fields, two different enum members, two different pattern
-     * classes, two different literal words -- refuses the merge outright
-     * rather than guessing which one the grammar meant.
-     *
-     * @return True when @p tok now stands for both, so the caller must not
-     *         also walk @p r; false when they stay two separate commands.
-     */
-    bool mergeDeferredResolver(Token& tok, Token& r)
-    {
-        const tree::CommandNode& d = tok.node.node();
-        const tree::CommandNode& rn = r.node.node();
-
-        // config: the bound field itself.
-        const bool dHasConfig = d.hasConfig();
-        const bool rHasConfig = rn.hasConfig();
-        if (dHasConfig && rHasConfig && d.configId != rn.configId) return false;
-
-        // enum: which member the field is set to, meaningless without config.
-        const bool dHasEnum = d.hasEnumChange();
-        const bool rHasEnum = rn.hasEnumChange();
-        if (dHasEnum && rHasEnum && d.configExt != rn.configExt) return false;
-
-        // pattern: the placeholder class a matched word belongs to.
-        const Pattern dPattern = tok.pattern;
-        const Pattern rPattern = r.pattern;
-        const bool dHasPattern = dPattern != P_NONE;
-        const bool rHasPattern = rPattern != P_NONE;
-        if (dHasPattern && rHasPattern && dPattern != rPattern) return false;
-
-        // value: the literal word matched, fixed keywords included -- a bare
-        // `<cr>` carries none.
-        const bool dHasValue = tok.node.name() != "<cr>";
-        const bool rHasValue = r.node.name() != "<cr>";
-        if (dHasValue && rHasValue && tok.value != r.value) return false;
-
-        // Nothing conflicted, so whichever side uniquely supplies something
-        // wins the merge; the resolver naming any of the four is the usual
-        // case and takes the token over outright, matching what used to be
-        // an unconditional replacement here.
-        if ((rHasConfig && !dHasConfig) || (rHasEnum && !dHasEnum)
-            || (rHasPattern && !dHasPattern) || (rHasValue && !dHasValue))
-        {
-            tok.node = r.node;
-            tok.pattern = r.pattern;
-        }
-
-        return true;
-    }
 
     /**
      * @brief Writes the tuples staged so far, and empties the staging list.
@@ -359,8 +284,8 @@ private:
             Token* t = toks[i];
             if (!t) continue;
 
-            if (t->modeFlagged())          current = Block{ true, 0 };
-            else if (t->registryFlagged()) current = Block{ false, next++ };
+            if (t->modeFlagged()) current = Block{ true, 0 };
+            else if (t->registryFlagged() || t->deferredWrite) current = Block{ false, next++ };
 
             block[i] = current;
 
@@ -426,6 +351,21 @@ private:
                     TreeNavigator::registryIdOf<std::remove_reference_t<decltype(entered)>>(),
                     retTo.ptr, retTo.registry);
             }
+            else if constexpr (config::IsOptionalRefContainer<Visited>)
+            {
+                if (ctx.negate || ctx.defaulted)
+                {
+                    field.reset();
+                    ok = true;
+                    return;
+                }
+
+                auto& entered = field.get();
+                ok = nav.changeMode(
+                    utils::modeOf(bound), static_cast<void*>(&entered),
+                    TreeNavigator::registryIdOf<std::remove_reference_t<decltype(entered)>>(),
+                    retTo.ptr, retTo.registry);
+            }
             else if constexpr (requires { typename Visited::Field; })
             {
                 using Field = typename Visited::Field;
@@ -437,7 +377,14 @@ private:
                     Key key{};
                     if (!utils::resolveKey<Key>(toks, key) && !std::ranges::range<Key>) return;
 
-                    auto& entered = field.emplaceBack(key, binding->node.nodeIndex());
+                    if (ctx.negate || ctx.defaulted)
+                    {
+                        field.erase(key);
+                        ok = true;
+                        return;
+                    }
+
+                    auto& entered = *field.emplaceBack(key, binding->nodeIdx);
                     ok = nav.changeMode(
                         utils::modeOf(bound), static_cast<void*>(&entered),
                         TreeNavigator::registryIdOf<std::remove_reference_t<decltype(entered)>>(),
@@ -445,7 +392,6 @@ private:
                 }
             }
         });
-
         return ok;
     }
 
@@ -464,7 +410,12 @@ private:
      */
     bool handleModeExit(Token* t)
     {
-        if (t && t->node.name() != "end") return nav.popMode();
+        if (t && t->node.name() != "end")
+        {
+            const bool popped = nav.popMode();
+            if (!popped) Token* one[1] = {t};
+            return popped;
+        }
 
         while (isConfigurationMode(nav.getMode()) && nav.popMode()) {}
 
@@ -476,7 +427,7 @@ private:
      *
      * A rescope is confined to the command that asked for it, so it cannot be
      * left to the next line to undo: an early return out of the run loop is a
-     * normal outcome, and the session would go on writing to a sub-registry it
+     * normal outcome, and the session would go on writing to a config registry it
      * never entered.
      *
      * Armed rather than always-on, because a mode change moves the very same
@@ -486,7 +437,7 @@ private:
     class RegistryScope
     {
     public:
-        explicit RegistryScope(ContextBase& c)
+        explicit RegistryScope(Context& c)
             : ctx(c), entry(c.ctx), entryReg(c.ctxRegistry) {}
 
         ~RegistryScope() { if (armed) ctx.rescope(entry, entryReg); }
@@ -524,7 +475,7 @@ private:
         RegistryScope& operator=(const RegistryScope&) = delete;
 
     private:
-        ContextBase& ctx;
+        Context& ctx;
         void* entry;
         uint16_t entryReg;
         bool armed = false;
@@ -560,6 +511,20 @@ private:
                              TreeNavigator::registryIdOf<std::remove_reference_t<decltype(moved)>>());
                 ok = true;
             }
+            else if constexpr (config::IsOptionalRefContainer<Visited>)
+            {
+                if (ctx.negate || ctx.defaulted)
+                {
+                    field.reset();
+                    ok = true;
+                    return;
+                }
+
+                auto& moved = field.get();
+                ctx.rescope(static_cast<void*>(&moved),
+                             TreeNavigator::registryIdOf<std::remove_reference_t<decltype(moved)>>());
+                ok = true;
+            }
             else if constexpr (requires { typename Visited::Field; })
             {
                 using Field = typename Visited::Field;
@@ -569,11 +534,24 @@ private:
                     using Key = typename Field::key;
 
                     Key key{};
-                    if (!utils::resolveKey<Key>(toks, key)
-                        && !std::is_default_constructible_v<Key>)
-                        return;
+                    bool resolved = utils::resolveKey<Key>(toks, key);
+                    if (!resolved)
+                    {
+                        bool spelled = false;
+                        for (const Token* t : toks)
+                            if (t && t->pattern != P_NONE) { spelled = true; break; }
+                        if (spelled || !std::is_default_constructible_v<Key>) return;
+                    }
 
-                    auto& moved = field.emplaceBack(key, binding->node.nodeIndex());
+                    if (ctx.negate || ctx.defaulted)
+                    {
+                        field.erase(key);
+                        ok = true;
+                        return;
+                    }
+
+                    auto* movedPtr = field.emplaceBack(key, binding->nodeIdx);
+                    auto& moved = *movedPtr;
                     ctx.rescope(static_cast<void*>(&moved),
                                  TreeNavigator::registryIdOf<std::remove_reference_t<decltype(moved)>>());
                     ok = true;
@@ -625,7 +603,7 @@ private:
 
         const tree::CommandNode& bound = value.node.node();
 
-        bool ok = false;
+        bool ok = !ctx.negate && !ctx.defaulted;
         utils::visitBound(ctx, bound, [&](auto&& accessor)
         {
             using Visited = std::remove_cvref_t<decltype(accessor)>;
@@ -639,11 +617,11 @@ private:
 
                     if constexpr (std::is_enum_v<Value>)
                     {
-                        if (bound.hasEnumChange())
+                        if (value.enumChange())
                         {
                             if (!utils::handleValueReset(accessor, ctx))
-                                accessor.set(static_cast<Value>(bound.configExt),
-                                             value.node.nodeIndex());
+                                accessor.set(static_cast<Value>(value.enumIdx),
+                                             value.nodeIdx);
                             ok = true;
                         }
                         else
@@ -653,7 +631,7 @@ private:
                     }
                     else if constexpr (std::is_same_v<bool, Value>)
                     {
-                        utils::setToggleValue(accessor, ctx, value.node.nodeIndex());
+                        utils::setToggleValue(accessor, ctx, value.nodeIdx);
                         ok = true;
                     }
                     else if constexpr (utils::DoubleValued<Value>)
@@ -678,8 +656,13 @@ private:
                         built = utils::setTupleElement(entry, &value);
 
                     if (built)
-                        ok = utils::setListEntry(accessor, ctx, entry,
-                                                 value.node.nodeIndex());
+                        ok = utils::setListEntry(accessor, ctx, entry, utils::deeperNode(&value, extra));
+                }
+                else if constexpr (config::IsValueField<Field> && utils::IsTuple<typename Field::type>::value)
+                {
+                    using Node = typename Field::type;
+                    Node staging = accessor.hasValue() ? accessor.load() : Node{};
+                    ok = utils::setValueEntry(accessor, ctx, staging, value.nodeIdx);
                 }
             }
         });
@@ -688,7 +671,7 @@ private:
     }
 
     TreeNavigator& nav;
-    ContextBase& ctx;
+    Context& ctx;
 };
 }
 

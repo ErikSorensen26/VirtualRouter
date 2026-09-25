@@ -16,8 +16,6 @@ std::optional<uint64_t> portPlaceholderBase(std::string_view pattern)
     uint64_t first = 0;
     auto [ptr, ec] = std::from_chars(body.data(), body.data() + body.size(), first);
 
-    // A lone number is a placeholder; "<1-99>" is already a range and any
-    // leftover characters mean this is some other pattern entirely.
     if (ec != std::errc{} || ptr != body.data() + body.size())
         return std::nullopt;
 

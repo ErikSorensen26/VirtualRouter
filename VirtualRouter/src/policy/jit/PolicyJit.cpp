@@ -115,9 +115,7 @@ struct LoadKey
     }
 };
 
-// ---------------------------------------------------------------------------
-// x86-64 opcode constants
-// ---------------------------------------------------------------------------
+// X86-64 OPCODE CONSTANTS
 
 static constexpr uint8_t REX_W  = 0x48; // 64-bit operand size
 static constexpr uint8_t REX_WB = 0x49; // 64-bit + REX.B (r/m extends to r8-r15)
@@ -236,9 +234,11 @@ public:
         spillBytes = ((spillIdx * 8 + 8 + 15) & ~15);
     }
 
-    // Only push callee-saved registers (r12-r15) for slots that actually use them.
-    // Slots 0-3 → r8-r11 (caller-saved): no saves needed.
-    // Slots 4-7 → r12-r15 (callee-saved): save only those allocated.
+    /**
+     * Only push callee-saved registers (r12-r15) for slots that actually use them.
+     * Slots 0-3 → r8-r11 (caller-saved): no saves needed.
+     * Slots 4-7 → r12-r15 (callee-saved): save only those allocated.
+     */
     void emitPrologue()
     {
         const int nc = std::max(0, std::min(nSlots, MAX_REGS) - 4);
@@ -385,8 +385,10 @@ public:
         buf.u32(0); // patched by emitSharedEpilogues
     }
 
-    // Emit one PERMIT and one DENY epilogue block at the current position, then
-    // patch every outstanding jmp-to-epilogue fixup to point at the right one.
+    /**
+     * Emit one PERMIT and one DENY epilogue block at the current position, then
+     * patch every outstanding jmp-to-epilogue fixup to point at the right one.
+     */
     void emitSharedEpilogues()
     {
         size_t permitPos = buf.pos();
@@ -403,9 +405,11 @@ public:
             buf.patch32le(fix, static_cast<int32_t>(denyPos - (fix + 4)));
     }
 
-    // Load field at (off, sz) into rcx, then emit the 256-entry byte action
-    // table lookup.  No jumps inside the sequence scan at all.
-    // Requires allocSlots(1) + emitPrologue() to have been called already.
+    /**
+     * Load field at (off, sz) into rcx, then emit the 256-entry byte action
+     * table lookup.  No jumps inside the sequence scan at all.
+     * Requires allocSlots(1) + emitPrologue() to have been called already.
+     */
     void emitJumpTable(uint16_t off, Size sz, Action defaultAction,
                        const std::vector<Sequence>& seqs)
     {
@@ -584,9 +588,7 @@ private:
 
 #elif _ARM_
 
-// ---------------------------------------------------------------------------
-// AArch64 instruction constants
-// ---------------------------------------------------------------------------
+// AARCH64 INSTRUCTION CONSTANTS
 
 // B.cond condition codes (bits[3:0] of the B.cond encoding)
 static constexpr uint8_t COND_EQ = 0x00; // Equal (Z=1)
@@ -911,12 +913,12 @@ private:
 
 #endif
 
-// ---------------------------------------------------------------------------
-// Policy compiler
-// ---------------------------------------------------------------------------
+// POLICY COMPILER
 
-// Returns true when every sequence has exactly one EQ predicate on the same
-// (offset, size) field and every value fits in a byte (table stays ≤ 256 B).
+/**
+ * Returns true when every sequence has exactly one EQ predicate on the same
+ * (offset, size) field and every value fits in a byte (table stays ≤ 256 B).
+ */
 static bool isJumpTablePolicy(const Policy& policy)
 {
     if (policy.sequences.empty()) return false;
@@ -973,10 +975,8 @@ static bool isJumpTablePolicy(const Policy& policy)
     }
 #endif
 
-    // --- linear path with inter-sequence load reuse + shared epilogues ---
+    // linear path with inter-sequence load reuse + shared epilogues ---
 
-    // Pre-pass: assign a persistent register slot to every unique (offset, size)
-    // pair.  Use a sorted vector instead of std::map to avoid pointer-chasing.
     std::vector<std::pair<LoadKey, int>> loadVec;
     loadVec.reserve(32);
     auto findSlot = [&](LoadKey k) -> int {
@@ -995,10 +995,6 @@ static bool isJumpTablePolicy(const Policy& policy)
     em.allocSlots(static_cast<int>(loadVec.size()));
     em.emitPrologue();
 
-    // Lazy inter-sequence reuse: load each field on first use, then leave it
-    // in its register for all subsequent sequences.  Fields that are never
-    // reached (e.g. seq[3]'s field when most packets match seq[0]) are never
-    // loaded, unlike the aggressive up-front hoisting approach.
     std::vector<bool> loaded(loadVec.size(), false);
 
     for (const Sequence& seq : policy.sequences)

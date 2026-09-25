@@ -20,10 +20,6 @@ IngressBase::IngressBase(interface::Interface& iface, const qos::ingress::RxQueu
 
 IngressBase::~IngressBase()
 {
-    // stop() must be called before delete — stopRx() is pure virtual and
-    // cannot be dispatched once the derived-class vtable has been replaced.
-    // RxQueueManager::stopAndDelete always calls stop() first; this is a
-    // safety net in case it wasn't, to at least avoid a dangling thread.
     running.store(false, std::memory_order_release);
     if (ingressThread.joinable())
         ingressThread.join();
@@ -31,6 +27,9 @@ IngressBase::~IngressBase()
 
 void IngressBase::start()
 {
+    if (ingressThread.joinable())
+        return;
+
     running.store(true, std::memory_order_release);
     ingressThread = std::thread([this] {
         utils::RCU::registerThread();

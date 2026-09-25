@@ -1,6 +1,7 @@
 /**
  * @file CliUtils.h
  * @brief CLI input validation and network address extraction utilities.
+ * @ingroup CLI_RUNTIME
  */
 
 #ifndef CLI_UTILS_H
@@ -44,8 +45,7 @@ requires std::is_unsigned_v<T> && (sizeof(T) <= 8)
 bool stouint(T& val, std::string_view sv)
 {
     auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), val);
-    if (ec == std::errc{}) return true;
-    return false;
+    return ec == std::errc{} && ptr == sv.data() + sv.size();
 }
 
 /**
@@ -62,8 +62,7 @@ requires std::is_unsigned_v<T> && (sizeof(T) <= 8)
 bool stouint(T& val, const char* sv, size_t siz)
 {
     auto [ptr, ec] = std::from_chars(sv, sv + siz, val);
-    if (ec == std::errc{}) return true;
-    return false;
+    return ec == std::errc{} && ptr == sv + siz;
 }
 
 /**
@@ -80,8 +79,7 @@ requires std::is_unsigned_v<T> && (sizeof(T) <= 8)
 bool stouint(T& val, const char* sv1, const char* sv2)
 {
     auto [ptr, ec] = std::from_chars(sv1, sv2, val);
-    if (ec == std::errc{}) return true;
-    return false;
+    return ec == std::errc{} && ptr == sv2;
 }
 
 /**
@@ -97,7 +95,7 @@ requires std::is_floating_point_v<T>
 bool stofloat(T& val, std::string_view sv)
 {
     auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), val);
-    return ec == std::errc{};
+    return ec == std::errc{} && ptr == sv.data() + sv.size();
 }
 
 /**
@@ -113,7 +111,7 @@ requires std::is_integral_v<T>
 bool stoint(T& val, std::string_view sv)
 {
     auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), val);
-    return ec == std::errc{};
+    return ec == std::errc{} && ptr == sv.data() + sv.size();
 }
 
 
@@ -258,6 +256,9 @@ bool matchNumericRange(std::string_view input, std::string_view pattern);
 
 /// @brief Returns true if `p` matches the `<lo-hi>` numeric range pattern syntax.
 bool isNumericRange(std::string_view p);
+
+/// @brief Returns true if `s` is a non-empty, even-length string of hex digits.
+bool isHexString(std::string_view s);
 
 /// @brief Returns true if `address` is a valid dot-decimal IPv4 address.
 bool isIPv4Address(std::string_view address);

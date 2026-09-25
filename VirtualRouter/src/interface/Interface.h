@@ -22,10 +22,10 @@
 
 #include "infrastructure/Arp.h"
 #include "infrastructure/Ndp.h"
-#include "configs/InterfaceConfigs.h"
-#include "utils/Mock.hpp"
+#include "interface/configs/InterfaceConfigs.h"
 
 namespace core { class VirtualRouter; }
+namespace config { struct InterfaceRegistry; }
 namespace processing { class PacketBuilder; }
 namespace qos::egress { class TxDistributor; }
 namespace hardware { struct HwIfaceInfo; }
@@ -39,21 +39,18 @@ namespace interface
 {
 class MockInterface;
 enum class StateChange : uint8_t;
-enum class IPv4Event : uint8_t;
-enum class IPv6Event : uint8_t;
+enum class IPEvent : uint8_t;
 
 
 /**
  * @struct InterfaceCreation
- * @brief Construction parameters for Interface objects.
+ * @brief Construction parameters for Interface objects binding to an
+ *        already-created INTERFACE registry slot.
  *
- * Contains initialization data that determines:
- * - Interface type (Ethernet, loopback, virtual, etc.)
- * - Interface ID and VRF assignment
- * - Low-level hardware metadata
- * - Whether debugging output is enabled
- *
- * This is a pure data structure; ownership remains with the caller.
+ * Used by Global::createInterface(), which is called by the INTERFACE
+ * applier once the Executor has created the registry slot; the Interface
+ * (and InterfaceConfigs) bind to that pre-built registry rather than
+ * creating their own.
  */
 struct InterfaceCreation
 {
@@ -61,6 +58,7 @@ struct InterfaceCreation
     float interfaceId;              ///< ID of interface (user input).
     core::VirtualRouter& vrf;             ///< VRF that the interface will be initialized in.
     const hardware::HwIfaceInfo& info;        ///< Hardware information of the NIC.
+    config::InterfaceRegistry& cfg;       ///< Registry slot already created for this interface.
     bool debug = false;             ///< Debug mode for testing.
 };
 
@@ -98,25 +96,10 @@ struct InterfaceCreation
  * **No global locks are taken inside the interface** except when notifying
  * routing protocols through the VRF (EIGRP refresh).
  *
- * ## Packet Processing Pipeline
- * Ingress path:
- * ```
- * NIC → RxQueue → processIngress() → inspect() → decapsulate() → processPacket()
- * ```
- *
- * Egress path:
- * ```
- * enqueuePacket() → encapsulate() → qos::TxDistributor → NIC driver
- * ```
- *
- * ## State Machine
- * StateChange:
- * - INITIATE: Bring-up sequence (ARP/NDP/DHCP start)
- * - SHUTDOWN: Tear-down sequence (ARP/NDP/DHCP stop)
- * - IPCHANGE: React to change in IPv4/IPv6 address
- * - IPREMOVAL: React to address deletion
- *
- * These state transitions propagate into the control plane, especially EIGRP.
+ * Packet I/O runs through the hardware queues via processIngress() /
+ * enqueuePacket(), and StateChange transitions (INITIATE, SHUTDOWN, IPCHANGE,
+ * IPREMOVAL) propagate into the control plane, especially EIGRP. See
+ * docs/architecture/ARCHITECTURE.md for the full ingress/egress pipeline.
  *
  * ## Ownership
  * Interface owns:
@@ -158,7 +141,7 @@ public:
     Interface(const InterfaceCreation& cfgs);
 
     /**
-     * @brief Destructor.
+     * @brief Tears down the interface's protocol handlers, HW queues, and VRF membership.
      *
      * Performs full cleanup of:
      * - All dynamic protocol handlers (ARP, NDP, DHCP)
@@ -181,6 +164,18 @@ public:
      */
     void cleanupInterface();
 
+    /**
+     * @brief Drains ARP/NDP-queued PacketBuilders.
+     *
+     * Must run before `tx` is deleted, since a queued PacketBuilder's
+     * `cancelFrame()` releases its frame back through `tx`. Called by
+     * `~Interface()`; mock/test subclasses that delete `tx` themselves in
+     * their own destructor body must call this first (their destructor body
+     * runs before the base `~Interface()` body that normally does this).
+     * Safe to call multiple times.
+     */
+    void drainQueuedPackets();
+
     // IP MANAGEMENT
 
     /**
@@ -194,7 +189,7 @@ public:
      * @param prefix    IPv4 address and prefix length to assign.
      * @param secondary Set the IP as a secondary address.
      */
-    MOCK bool setIPv4(types::IPv4Prefix prefix, bool secondary = false);
+    MOCK bool setIPv4(const types::IPv4Prefix prefix, bool secondary = false);
     /**
      * @brief Assign an IPv6 address to the interface.
      *
@@ -275,11 +270,6 @@ public:
      * @param shut True = shutdown, False = enable.
      */
     MOCK void shutdown(bool shut);
-
-    /**
-     * @brief Syncs and executes full administrative shutdown or bring-up of the interface.
-     */
-    MOCK void syncShutdown();
 
     /**
      * @brief Resets infrastructure protocols and IPs
@@ -365,7 +355,7 @@ public:
     core::ProcessQueue& getScheduler() { return scheduler; }
 
     std::atomic<bool> shutdownFlag = true; ///< Administrative shutdown flag.
-    std::atomic<bool> carrierFlag = true; ///< Physical carrier status flag.
+    std::atomic<bool> carrierFlag = false; ///< Physical carrier status flag.
 
     InterfaceConfigs configs; ///< IP addressing and protocol configuration.
 
@@ -374,7 +364,7 @@ public:
 
     // DHCP CLIENT STATE
 
-    services::dhcp::DhcpClient* dhcp = nullptr; ///< DHCPv4 client instance.
+    //services::dhcp::DhcpClient* dhcp = nullptr; ///< DHCPv4 client instance.
     //services::dhcp::Dhcpv6Client* dhcpv6 = nullptr; ///< DHCPv6 client instance.
 
     // RUNNING MANAGEMENT
@@ -393,7 +383,7 @@ public:
      */
     MOCK void startThreads();
 
-    qos::egress::TxDistributor* tx;      ///< Egress object for packet sending.
+    qos::egress::TxDistributor* tx = nullptr; ///< Egress object for packet sending.
 
     // INGRESS
 
@@ -410,82 +400,35 @@ public:
     std::atomic<uint64_t> rxFrames{0}; ///< Total frames delivered by the ingress ring.
 
 private:
-    // ROUTE MANAGEMENT
-
-    /**
-     * @brief Installs the CONNECTED route for one assigned address into the VRF RIB.
-     *
-     * The prefix is masked to network form before insertion, and the route is
-     * added with admin distance 0, metric 0, and this interface as its only
-     * next hop. Called on every successful address assignment.
-     *
-     * @param network Address and prefix length that was just assigned.
-     * @tparam Prefix types::IPv4Prefix or types::IPv6Prefix.
-     */
-    template <types::IsIPPrefix Prefix>
-    void applyConnectedRoute(Prefix network);
-
-    /**
-     * @brief Reinstalls the CONNECTED routes for every address of one family.
-     *
-     * Covers the primary and all secondary addresses. Used on bring-up and on
-     * VRF reassignment, where the RIB is rebuilt from current configuration.
-     *
-     * @tparam Prefix types::IPv4Prefix or types::IPv6Prefix.
-     */
-    template <types::IsIPPrefix Prefix>
-    void applyAllConnectedRoutes();
-
-    /** @brief Reinstalls the CONNECTED routes for both address families. */
-    void applyAllConnectedRoutes();
-
-    /**
-     * @brief Withdraws the CONNECTED route for one address from the VRF RIB.
-     *
-     * @param network Address and prefix length being removed.
-     * @tparam Prefix types::IPv4Prefix or types::IPv6Prefix.
-     */
-    template <types::IsIPPrefix Prefix>
-    void removeConnectedRoute(Prefix network);
-
-    /**
-     * @brief Withdraws the CONNECTED routes for every address of one family.
-     *
-     * @tparam AddrType types::IPv4Prefix or types::IPv6Prefix.
-     */
-    template <types::IsIPPrefix AddrType>
-    void removeAllConnectedRoutes();
-
-    /** @brief Withdraws the CONNECTED routes for both address families. */
-    void removeAllConnectedRoutes();
-
     // STATE MANAGEMENT
 
     /**
-     * @brief Internal state machine transition for IPv4.
+     * @brief Internal state machine transition for IP.
      */
-    void stateChangeV4(IPv4Event state, types::IPv4Prefix addr);
+    void stateChange(IPEvent state, const types::IPPrefix& addr);
 
     /**
-     * @brief Internal state machine transition for IPv6.
+     * @brief Internal state machine transition for IP.
      */
-    void stateChangeV6(IPv6Event state, types::IPv6Prefix addr);
+    void stateChange(StateChange state);
+
+    /**
+     * @brief Replays address announcements suppressed while the interface was down.
+     *
+     * `setIPv4`/`setIPv6` only broadcast gratuitous ARP or kick off NDP DAD when the
+     * interface is administratively up at the moment the address is configured; while
+     * shut down, ARP is not "running" and `Ndp::duplicateAddressDetection` bails out on
+     * `shutdownFlag`. Addresses configured during that window would otherwise sit
+     * unannounced/tentative forever, since bring-up alone never revisits them. Called
+     * from `shutdown(false)` to replay gratuitous ARP for the configured IPv4 addresses
+     * and restart DAD for any IPv6 address still tentative.
+     */
+    void reannounceAddresses();
 
     bool debug; ///< Debug flag for verbose logging.
 
     std::atomic<bool> threadsRunning; ///< True when Rx/Tx threads and protocol modules are active.
 };
-
-template <>
-void Interface::removeAllConnectedRoutes<types::IPv4Prefix>();
-template <>
-void Interface::removeAllConnectedRoutes<types::IPv6Prefix>();
-
-template <>
-void Interface::applyAllConnectedRoutes<types::IPv4Prefix>();
-template <>
-void Interface::applyAllConnectedRoutes<types::IPv6Prefix>();
-
 } // namespace interface
 
 #endif // INTERFACE_H

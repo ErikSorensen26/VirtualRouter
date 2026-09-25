@@ -9,6 +9,7 @@
 #include "ospf/area/Area.h"
 #include "ospf/OspfProcess.h"
 #include "interface/Interface.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -44,8 +45,6 @@ void IntraOriginatorV3::updateInterface(uint32_t ifaceId)
 {
     addRouterLsa(ifaceId, false);
 
-    // Refresh the Link LSA for this specific interface (virtual links have
-    // no Link-LSA; see fullRefresh()).
     auto& ifmgr = context.getIfaceMgr();
     ifmgr.forEach([&](OspfInterfaceId id, const OspfInterfaceBase& iface) {
         if (id.area == context.area.areaId && id.interfaceId == ifaceId && !iface.isVirtualLink())
@@ -298,7 +297,7 @@ void IntraOriginatorV3::addRouterPrefixLsaImpl(std::vector<std::pair<LsaKey, std
 
             auto& config = ifaceMgr.getGlobalInterfaceConfigs(*iface);
 
-            bool isP2MP = config.get<config::OspfGlobalInterface::BASE>().get().get<config::OspfInterface::NETWORK>().load() == config::ospf::NetworkType::POINT_TO_MULTIPOINT;
+            bool isP2MP = config.get<config::OspfGlobalInterface::BASE>().get().get<config::OspfInterface::NETWORK>().load() == config::OspfNetworkType::POINT_TO_MULTIPOINT;
 
             uint16_t cost = iface->getCost();
 

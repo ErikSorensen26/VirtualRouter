@@ -12,6 +12,10 @@
 #ifndef OSPF_H
 #define OSPF_H
 
+#include <array>
+#include <memory>
+#include <vector>
+
 #include <ControlScheduler.h>
 
 #include "ospf/interface/InterfaceManager.h"
@@ -22,9 +26,9 @@
 #include "ospf/asbr/ExternalOriginator.h"
 #include "ospf/abr/InterRouteManager.h"
 #include "ospf/asbr/ExternalRouteManager.h"
-#include "configs/registry/router/OspfRegistry.h"
 
 namespace core { class VirtualRouter; }
+namespace config { struct OspfRegistry; }
 
 /**
  * @namespace routing::ospf
@@ -54,23 +58,12 @@ struct RouteManagerUtility;
  * Owned by the VirtualRouter.  Each OspfProcess pointer is non-owning; the
  * actual OspfProcess objects are created and destroyed by the router framework.
  */
-struct OspfV3Instance
+struct Ospfv3Instance
 {
-    /**
-     * @brief Constructs an OspfV3Instance with the given address-family configuration reference.
-     *
-     * The `ipv4` and `ipv6` process pointers are left null and must be assigned
-     * after the OspfProcess objects are created by the router framework.
-     *
-     * @param cfgs Shared OSPFv3 address-family configuration reference.
-     */
-    OspfV3Instance(config::OspfRegistry& cfgs)
-        : configs(cfgs) {}
-
     OspfProcess* ipv4 = nullptr; ///< OSPFv3 process handling the IPv4 address family.
     OspfProcess* ipv6 = nullptr; ///< OSPFv3 process handling the IPv6 address family.
 
-    config::OspfRegistry& configs; ///< Shared AF-level configuration reference.
+    ~Ospfv3Instance();
 };
 
 /**
@@ -121,6 +114,7 @@ struct OspfV3Instance
 class OspfProcess
 {
     friend ::Internal_OspfTest;
+    friend ::OspfBenchmarkTest;
 public:
 
     /**
@@ -131,12 +125,13 @@ public:
      * events on the owning VRF so the process automatically brings interfaces
      * in and out of OSPF as the hardware state changes.
      *
+     * @param reg   Config registry holding state for the ospf process.
      * @param isV3  True if this process runs OSPFv3 packet encoding (RFC 5340).
      * @param procId Process identifier (shown in show commands and used as config key).
      * @param af    Address family this process services (IPv4 or IPv6).
      * @param vrf   Owning VirtualRouter; must outlive this process.
      */
-    OspfProcess(bool isV3, uint16_t procId, types::AddressFamily af, core::VirtualRouter& vrf);
+    OspfProcess(config::OspfRegistry& reg, bool isV3, uint16_t procId, types::AddressFamily af, core::VirtualRouter* vrf);
 
     /**
      * @brief Destroys the OSPF process.
@@ -204,6 +199,40 @@ public:
     bool isASBR() const; ///< Returns true if this process is currently acting as an ASBR.
     bool isABR() const;  ///< Returns true if this process is currently acting as an ABR.
     uint32_t getRouterId() const;
+
+    InterfaceManager& getIfaceMgr() { return ifaceMgr; } ///< Accessor for config appliers (e.g. InterfaceRegistry) that live outside routing::ospf.
+
+    /**
+     * @brief Entry point for an OSPF packet received on one of this VRF's interfaces.
+     *
+     * Called from the hardware RX path, which sits outside the OSPF subsystem
+     * tree and must not reach into `OspfInterfaceBase`/`PacketDispatcher` directly
+     * or touch neighbor/LSDB state itself. Posts the actual handling onto this
+     * process's own scheduler so state is only ever touched from its control
+     * thread. A no-op if this process has no interface matching
+     * `(ospfIfaceId, areaId)` - OSPF carries no process ID on the wire, so the
+     * caller offers the packet to every process on the VRF and at most one claims it.
+     *
+     * @param ospfIfaceId  `OspfInterfaceId::interfaceId` to match: the interface's
+     *                     primary IPv4 address for classic OSPFv2, or its hardware
+     *                     `InterfaceKey::getId()` for OSPFv3 (see
+     *                     `InterfaceManager::refreshInterfaceList`, which builds the
+     *                     same key the same way when it discovers an interface).
+     * @param areaId       Area ID carried in the OSPF common header.
+     * @param packetCopy   Owned copy of the packet region from the start of the IP
+     *                     payload through the end of the OSPF packet - the original
+     *                     RX buffer is transient and reused as soon as the caller
+     *                     returns.
+     * @param ospfOffset   Byte offset of the OSPF header within `*packetCopy`.
+     * @param trailSize    Size of the payload following the fixed OSPF header.
+     * @param neighborIp   Source IP address the packet arrived from, network-order
+     *                     bytes (first 4 valid for OSPFv2/IPv4, all 16 for OSPFv3/IPv6).
+     * @param multicast    True if the packet was sent to an OSPF multicast group.
+     */
+    void handleIncomingPacket(uint32_t ospfIfaceId, uint32_t areaId,
+                               std::shared_ptr<std::vector<uint8_t>> packetCopy,
+                               size_t ospfOffset, size_t trailSize,
+                               std::array<uint8_t, 16> neighborIp, bool multicast);
 
     const bool isV3; ///< True when this process uses OSPFv3 packet encoding (RFC 5340).
     const bool afCapable = false;
@@ -389,6 +418,12 @@ void OspfProcess::forEachOriginCtx(Fn&& fn) const
 {
     for (const auto& [id, area] : priv.areas)
         fn(id, area.originContext);
+}
+
+inline Ospfv3Instance::~Ospfv3Instance()
+{
+    if (ipv4) delete ipv4;
+    if (ipv6) delete ipv6;
 }
 } // namespace routing
 

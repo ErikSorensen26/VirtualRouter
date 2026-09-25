@@ -23,8 +23,6 @@ void PacketDispatcherV3::transmit(processing::PacketBuilder& pkt, const types::I
     types::IPAddress destination;
     if (!dest)
     {
-        // Virtual links never send multicast (getIsMulticast() == false), so
-        // this branch is only reached for OspfInterface.
         if (static_cast<OspfInterface&>(iface).getIsDr())
             destination = types::IPAddress(OSPFV3_ALL_SPF_ROUTERS, types::AddressFamily::IPv6);
         else

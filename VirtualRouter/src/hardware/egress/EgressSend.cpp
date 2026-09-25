@@ -58,6 +58,7 @@ EgressSend::EgressSend(interface::Interface& iface, const qos::egress::TxQueueOp
     }
 
 #ifdef PACKET_QDISC_BYPASS
+    if (opts.qdiscBypass)
     {
         int one = 1;
         ::setsockopt(sockFd, SOL_PACKET, PACKET_QDISC_BYPASS, &one, sizeof(one));

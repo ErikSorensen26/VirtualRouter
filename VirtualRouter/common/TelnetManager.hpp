@@ -17,16 +17,6 @@
 #include <vector>
 #include <sstream>
 
-//std::vector<std::string> operator/(const std::string& s, char delimiter) {
-    //std::vector<std::string> lines;
-    //std::istringstream stream(s);
-    //std::string line;
-    //while (std::getline(stream, line, delimiter)) {
-        //lines.push_back(line);
-    //}
-    //return lines;
-//}
-
 class TelnetClient {
 public:
     TelnetClient() : sockfd(-1), telnetSession(nullptr) {}
@@ -85,8 +75,6 @@ public:
         // Optionally force processing.
         telnet_recv(telnetSession, "", 0);
 
-        // Harvest output until we have been idle for idleTimeout,
-        // but ensure at least minWaitTime has passed.
         return readOutput(idleTimeout, maxWaitTime, minWaitTime);
     }
 
@@ -135,8 +123,6 @@ private:
         }
     }
 
-    // Read output from the socket until no new data is received for idleTimeout,
-    // but ensure at least minWaitTime has passed (or maxWaitTime is reached).
     std::string readOutput(std::chrono::milliseconds idleTimeout,
                              std::chrono::milliseconds maxWaitTime,
                              std::chrono::milliseconds minWaitTime) {

@@ -5,22 +5,22 @@
 
 #include "CliEngine.h"
 #include "CliSession.h"
-#include "hardware/HardwareManager.h"
+#include "ConfigLoader.h"
+#include "registry/serializer/CommandPath.hpp"
 
 namespace cli
 {
-CliEngine::CliEngine(core::Global& global, const StartupFiles& stfs, FileSystem& fs, bool test)
-    : Configs(fs), global(global),
-      commandTree(COMMAND_TREE, COMMAND_TREE_BIN)
+CliEngine::CliEngine(core::Global& global, const StartupFiles& stfs, tree::CommandTree& tree)
+    : global(global), commandTree(tree)
 {
     commandTree.applyPortCounts(tree::CommandTree::readPortCounts(stfs.hwConfigFile));
+}
 
-    // Set debug mode based on the input parameter
-    global.addRoutingInstance(DEFAULT_VRF);
-    if (!test) {
-        initConfigs(stfs);
-        recoverState(); //TODO
-    }
+config::serializer::CommandPathIndex& CliEngine::getCommandPathIndex()
+{
+    if (!pathIndex)
+        pathIndex = std::make_unique<config::serializer::CommandPathIndex>(commandTree);
+    return *pathIndex;
 }
 
 CliEngine::~CliEngine() 
@@ -53,22 +53,10 @@ void CliEngine::clearSessions()
     sessions.clear();
 }
 
-void CliEngine::recoverState() 
+void CliEngine::recoverState()
 {
-    /*// Retrieve the list of saved commands from the JSON recovery system
-    std::vector<std::string> savedCommands = recoverConfigs();
-	CliSession recoverSession(*this);
-
-    // Set initial mode for command recovery
-    recoverSession.changeModeConfig(new cli::GlobalContext(*recoverSession.modeConfig.modeConfig, global, *global.getRoutingInstance(DEFAULT_VRF)));
-    recoverSession.changeMode(CliMode::GlobalConfiguration, true);
-
-    // Execute each saved command to restore the terminal's state
-    for (std::string& command : savedCommands) {
-        recoverSession.initializeProcessingState();
-        recoverSession.executeCommand(command);  // Execute the command
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));  // Add a delay for stability
-    }*/
+    ConfigLoader loader(*this);
+    loader.load();
 }
 
 bool CliEngine::isNumeric(const std::string &input)

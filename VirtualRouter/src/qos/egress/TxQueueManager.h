@@ -128,7 +128,21 @@ public:
      */
     void setCpuPolicy(CpuPolicy p);
 
+    /**
+     * @brief Sets the CPU core processing bias compared to rx.
+     */
     void setTxCoreBias(double bias);
+
+    /**
+     * @brief Sets the process-wide default for TxQueueOpts::qdiscBypass.
+     *
+     * Applied to every queue's opts as they're (re)created, unless an interface's
+     * policy.defaultQueueOpts already opts in explicitly. See TxQueueOpts::qdiscBypass
+     * for the tradeoff: faster egress vs. invisible to tcpdump/Wireshark.
+     *
+     * @param enable True to bypass the qdisc layer on TX sockets by default.
+     */
+    void setQdiscBypass(bool enable);
 
     /**
      * @brief Starts TX queues for an interface.
@@ -173,9 +187,6 @@ private:
         TxIfacePolicy         policy;
         int                   hwTxQueues = 0;
 
-        // Fixed-capacity array of queue pointers.  Allocated once in
-        // addInterface with size == hardware maxTx; never reallocated so the
-        // raw pointer handed to TxDistributor remains stable.
         std::unique_ptr<QueueState*[]> queues;
         uint32_t queueCap    = 0; // allocated capacity
         uint32_t queueAmount = 0; // active queues [0, queueCap)
@@ -185,6 +196,7 @@ private:
     std::vector<int>     cores;
     CpuPolicy            cpuPolicy  = CpuPolicy::EqualShare;
     double               txCoreBias = 0.5;
+    bool                 qdiscBypassDefault = false;
 
     std::unordered_map<interface::Interface*, IfState> ifs;
 

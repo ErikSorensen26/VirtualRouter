@@ -2,7 +2,9 @@
 
 #include <Global.h>
 #include <VirtualRouter.h>
-#include "configs/registry/global/GlobalRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
+#include "registry/config/interface/ArpRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include <ByteUtils.hpp>
 
 #include "Arp.h"
@@ -10,14 +12,13 @@
 #include "packet/headers/ArpHeader.hpp"
 #include "processing/PacketBuilder.hpp"
 #include "Ethernet.h"
-#include "configs/FieldAccessor.hpp"
 
 // TODO: Have the ability to insert entries when shutdown
 
 namespace infrastructure
 {
 // Constructor: Initiates the ARP object with the given interface
-Arp::Arp(interface::Interface& interface) 
+Arp::Arp(interface::Interface& interface)
     : iface(interface),
       configs([&interface]() -> config::ArpRegistry& {
           return interface.configs.getConfigs().get<config::Interface::ARP>().get();
@@ -43,16 +44,13 @@ void Arp::refresh()
 
 void Arp::initiateArp()
 {
-    iface.getVRF()->getConfigs().get<config::Vrf::ARP_STATIC_ENTRY>().withRead(
-        [&](const auto& entries) {
-            interface::InterfaceKey localKey = iface.configs.key;
-            for (const auto& entry : entries)
-            {
-                const auto& key = config::StaticArpEntry::key(entry);
-                if (localKey == key.value_or(localKey))
-                    addStaticArpEntry(config::StaticArpEntry::address(entry),
-                                      config::StaticArpEntry::mac(entry));
-            }
+    interface::InterfaceKey localKey = iface.configs.key;
+    iface.getVRF()->getConfigs().get<config::Vrf::ARP_STATIC_ENTRY>().readEach(
+        [&](const config::VrfStaticArpEntry& entry)
+        {
+            const auto& key = entry.key();
+            if (localKey == key.value_or(localKey))
+                addStaticArpEntry(entry.address(), entry.mac());
         }
     );
     running.store(true, std::memory_order_release);

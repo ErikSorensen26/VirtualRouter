@@ -6,6 +6,7 @@
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
 #include "eigrp/EigrpTypes.hpp"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/Interface.h"
 
 namespace routing::eigrp
@@ -21,8 +22,6 @@ void ReliableTransport::handleIncoming(const uint8_t* ipStart, const packet::Eig
         return; // Version not valid
 
     RTPInfo hdrInfo(eigrpPacket, neighborIp);
-    // A malformed TLV stream leaves opts holding a partial list; drop the packet
-    // rather than act on whatever parsed before the bad TLV.
     if (!parseEigrpOptions(eigrpPacket.getTrail().data(), eigrpPacket.getTrail().size(), hdrInfo.opts))
         return;
 

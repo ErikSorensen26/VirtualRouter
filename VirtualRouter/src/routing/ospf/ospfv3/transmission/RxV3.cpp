@@ -16,6 +16,10 @@
 #include "ospf/ospfv2/database/OpaqueLsaV2.hpp"
 #include "ospf/ospfv3/database/IntraAreaPrefixLsa.hpp"
 #include "ospf/transmission/OspfFletcher.hpp"
+#include "packet/headers/IpHeaders.hpp"
+#include "security/Checksums.h"
+#include <cstring>
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -29,14 +33,14 @@ static bool verifyOspfFletcher(const uint8_t* lsa, uint16_t len)
     return check.finalize() == utils::read<uint16_t>(lsa + 16);
 }
 
-void PacketDispatcherV3::handleIncoming(const packet::Ospfv3Header& ospfHeader, const uint8_t* neighborIp, bool multicast)
+void PacketDispatcherV3::handleIncoming(const packet::Ospfv3Header& ospfHeader, const uint8_t* neighborIp, bool multicast, const uint8_t* ipHeader)
 {
     types::IPAddress neigIp(neighborIp, iface.area.process.af);
     uint32_t rid = ospfHeader.getRouterID();
 
     // Check if
     auto ntype = iface.getNetworkType();
-    if (multicast && (ntype == config::ospf::NetworkType::NON_BROADCAST || ntype == config::ospf::NetworkType::POINT_TO_MULTIPOINT))
+    if (multicast && (ntype == config::OspfNetworkType::NON_BROADCAST || ntype == config::OspfNetworkType::POINT_TO_MULTIPOINT))
         return;
 
     // Check passive
@@ -59,12 +63,29 @@ void PacketDispatcherV3::handleIncoming(const packet::Ospfv3Header& ospfHeader, 
     info.neighbor = getNTable().lookup(rid);
 
     {
-        // Process Checksum
-        ChecksumFletcher check;
-        check.addBytes(ospfHeader.buffer, 12); // Up to checksum field
-        check.addBytes(ospfHeader.buffer + 14, ospfHeader.getPacketLen() - 14); // To end of header
-        uint16_t checksum = check.finalize();
-        if (checksum != ospfHeader.getChecksum())
+        uint16_t received = ospfHeader.getChecksum();
+        uint16_t size = ospfHeader.getPacketLen();
+        uint8_t ipVersion = static_cast<uint8_t>(ipHeader[0] >> 4);
+
+        uint8_t pseudoHeader[40];
+        if (ipVersion == 4)
+        {
+            std::memcpy(pseudoHeader, ipHeader + 12, 8); // source + destination
+            pseudoHeader[8] = 0x00;
+            pseudoHeader[9] = IP_OSPF;
+            utils::write<uint16_t>(pseudoHeader + 10, size);
+            security::checksum::calculateChecksum(ospfHeader.buffer, size, 12, 2, pseudoHeader, 12);
+        }
+        else
+        {
+            std::memcpy(pseudoHeader, ipHeader + 8, 32); // source + destination
+            utils::write<uint32_t>(pseudoHeader + 32, static_cast<uint32_t>(size));
+            std::memset(pseudoHeader + 36, 0, 3);
+            pseudoHeader[39] = IP_OSPF;
+            security::checksum::calculateChecksum(ospfHeader.buffer, size, 12, 2, pseudoHeader, 40);
+        }
+
+        if (ospfHeader.getChecksum() != received)
             return; // Invalid checksum
     }
     // RFC 5340 §4.4.1: discard packets sourced by this router itself
@@ -123,7 +144,7 @@ void PacketDispatcherV3::processHello(PacketDispatcher::HeaderInfo& info, bool u
     }
 
     auto ntype = iface.getNetworkType();
-    bool multiAccess = ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST;
+    bool multiAccess = ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST;
 
     // Create neighbor if first Hello from this router
     if (!info.neighbor)
@@ -145,7 +166,7 @@ void PacketDispatcherV3::processHello(PacketDispatcher::HeaderInfo& info, bool u
         return;
     }
 
-    if (ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         uint8_t* neighborList = info.payload + packet::Ospfv3HelloHeader::fixedSize;
         size_t listSize = info.payloadSize - packet::Ospfv3HelloHeader::fixedSize;
@@ -312,8 +333,6 @@ void PacketDispatcherV3::processDBD(PacketDispatcher::HeaderInfo& info)
 
         bool peerHasMore = hdr.getFlagM();
 
-        // Slave must ack every Master DBD, including the final empty one.
-        // Master only needs to reply while it still has more to describe.
         if (info.neighbor->getRole() == Neighbor::Role::SLAVE || info.neighbor->currentDbd.has_value())
             sendDbd(*info.neighbor);
 
@@ -558,8 +577,6 @@ std::optional<LsaBody> PacketDispatcherV3::buildLsaBody(uint16_t type, const uin
             return ExternalLsaV3::build(buf, len);
         default:
         {
-            // RFC 5340: if U-bit (bit 15) is set, store and flood as unknown
-            // using the scope indicated by bits 14-13. Otherwise discard.
             if (type & 0x8000)
             {
                 // Store as raw opaque payload — reuse OpaqueLsaV2 for unknown V3 LSAs

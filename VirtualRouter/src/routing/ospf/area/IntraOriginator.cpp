@@ -4,14 +4,12 @@
 #include <VirtualRouter.h>
 #include "IntraOriginator.h"
 #include "Area.h"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 #include "interface/Interface.h"
 #include "ospf/OspfProcess.h"
 #include "ospf/interface/OspfInterfaceBase.h"
 #include "ospf/neighbor/Neighbor.h"
-#include "interface/Interface.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "configs/registry/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -54,7 +52,7 @@ void IntraOriginator::addRouterLink(LsaBody& router, const OspfInterfaceBase& if
 
     const NeighborTable& ntable = context.getIfaceMgr().getNTable(iface);
 
-    if (ntype == config::ospf::NetworkType::POINT_TO_POINT)
+    if (ntype == config::OspfNetworkType::POINT_TO_POINT)
     {
         ntable.forEach([this, &iface, &router, prefixSuppression](uint32_t, const Neighbor& nbr) {
             if (nbr.getState() != Neighbor::State::FULL)
@@ -67,7 +65,7 @@ void IntraOriginator::addRouterLink(LsaBody& router, const OspfInterfaceBase& if
         return;
     }
 
-    if (ntype == config::ospf::NetworkType::POINT_TO_MULTIPOINT)
+    if (ntype == config::OspfNetworkType::POINT_TO_MULTIPOINT)
     {
         ntable.forEach([this, &iface, &router, prefixSuppression](uint32_t, const Neighbor& nbr) {
             if (nbr.getState() != Neighbor::State::FULL)
@@ -79,8 +77,8 @@ void IntraOriginator::addRouterLink(LsaBody& router, const OspfInterfaceBase& if
         });
     }
 
-    if (ntype == config::ospf::NetworkType::BROADCAST ||
-        ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::BROADCAST ||
+        ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         bool isDr = concreteIface.getIsDr();
         bool haveDr = isDr;

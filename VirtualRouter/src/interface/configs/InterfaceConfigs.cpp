@@ -4,33 +4,30 @@
 
 #include <Global.h>
 #include <VirtualRouter.h>
-#include "configs/registry/global/GlobalRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
 #include <ControlScheduler.h>
 
 #include "InterfaceConfigs.h"
 #include "hardware/HardwareManager.h"
 #include "eigrp/core/Eigrp.h"
 #include "interface/Interface.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 
 namespace interface
 {
 
 //ADD LOCK FREE VECTOR
 
-InterfaceConfigs::InterfaceConfigs(interface::Interface& iface, InterfaceType type, float id, const hardware::HwIfaceInfo& info)
+InterfaceConfigs::InterfaceConfigs(interface::Interface& iface, InterfaceType type, float id, const hardware::HwIfaceInfo& info, config::InterfaceRegistry& cfg)
   : id(id),
     interfaceType(type),
     key(type, id),
     hwInfo(info),
     ipv6(iface.getVRF()->getGlobal().timeManager),
-    configs([&iface, type, id]() -> config::InterfaceRegistry& {
-        interface::InterfaceKey key(type, id);
-        auto* vrf = iface.getVRF();
-        auto interfaceList = vrf->getGlobalConfigs().get<config::Global::INTERFACE>();
-        return interfaceList.emplaceBack(key);
-    }()),
+    configs(cfg),
     macAddress(hwInfo.mac)
 {
+    configs.context().set(&iface);
     syncMac();
     syncPrimaryIP();
     syncSecondaryIP();
@@ -292,6 +289,31 @@ bool InterfaceConfigs::IPv4State::comparePrimaryPrefix(types::IPv4Prefix prefix)
 {
     return address.load(std::memory_order_relaxed) == prefix.addr &&
            mask.load(std::memory_order_relaxed) == prefix.prefixLength;
+}
+
+bool InterfaceConfigs::IPv4State::compareSecondaryAddress(const uint8_t* ip)
+{
+    std::lock_guard<std::mutex> lock(ipMutex);
+    uint32_t ipAddr = utils::read<uint32_t>(ip);
+    for (const auto& addr : secondary)
+        if (addr.addr == ipAddr) return true;
+    return false;
+}
+
+bool InterfaceConfigs::IPv4State::compareSecondaryAddress(types::IPv4Address ip)
+{
+    std::lock_guard<std::mutex> lock(ipMutex);
+    for (const auto& addr : secondary)
+        if (addr.addr == ip) return true;
+    return false;
+}
+
+bool InterfaceConfigs::IPv4State::compareSecondaryAddress(types::IPv4Prefix prefix)
+{
+    std::lock_guard<std::mutex> lock(ipMutex);
+    for (const auto& addr : secondary)
+        if (addr == prefix) return true;
+    return false;
 }
 
 // IPV6

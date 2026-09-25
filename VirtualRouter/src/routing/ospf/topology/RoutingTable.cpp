@@ -7,7 +7,8 @@
 
 #include "RoutingTable.h"
 #include "ospf/OspfProcess.h"
-#include "routing/RoutingTable.hpp"
+#include "routing/RoutingTable.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {

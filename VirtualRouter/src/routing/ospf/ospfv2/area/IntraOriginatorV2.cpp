@@ -10,6 +10,7 @@
 #include "ospf/area/Area.h"
 #include "ospf/OspfProcess.h"
 #include "interface/Interface.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -190,8 +191,6 @@ void IntraOriginatorV2::addStubLink(LsaBody& router, const OspfInterfaceBase& ba
 
 void IntraOriginatorV2::addVirtualLink(LsaBody& router, const OspfInterfaceBase& iface, const Neighbor& vNbr)
 {
-    // RFC 2328 Appendix A.4.3: Link Data for a virtual link is this router's
-    // own IP interface address on the transit area, not the area ID.
     std::get<RouterLsaV2>(router).links.push_back(RouterLinkV2{
         .linkId = vNbr.routerID,
         .linkData = iface.getTransmitAddress().v4(),

@@ -1270,37 +1270,26 @@
                         {
                             "support":false,
                             "description": "IP address",
-                            "name": "A.B.C.D",
+                            "name": "A.B.C.D/nn",
                             "config": "Interface::IP_ADDRESS",
                             "subcommands": [
                                 {
-                                    "support":false,
-                                    "description": "IP subnet mask",
-                                    "name": "A.B.C.D",
+                                    "description": "Make this IP address a secondary address",
+                                    "name": "secondary",
                                     "subcommands": [
                                         {
-                                            "description": "Make this IP address a secondary address",
-                                            "name": "secondary",
+                                            "description": "Assign the secondary address to a VRF table",
+                                            "name": "vrf",
                                             "subcommands": [
                                                 {
-                                                    "description": "Assign the secondary address to a VRF table",
-                                                    "name": "vrf",
+                                                    "description": "VRF table name",
+                                                    "name": "WORD",
                                                     "subcommands": [
                                                         {
-                                                            "description": "VRF table name",
-                                                            "name": "WORD",
-                                                            "subcommands": [
-                                                                {
-                                                                    "description": "",
-                                                                    "name": "<cr>"
-                                                                }
-                                                            ]
+                                                            "description": "",
+                                                            "name": "<cr>"
                                                         }
                                                     ]
-                                                },
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
                                                 }
                                             ]
                                         },
@@ -1309,6 +1298,10 @@
                                             "name": "<cr>"
                                         }
                                     ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
                                 }
                             ]
                         },
@@ -3607,16 +3600,6 @@
                             ],
                             "subcommands": [
                                 {
-                                    "description": "Encryption type (0 for not yet encrypted, 7 for proprietary)",
-                                    "name": "<0-7>",
-                                    "subcommands": [
-                                        {
-                                            "description": "The OSPF password (key) (maximum 8 characters)",
-                                            "name": "LINE"
-                                        }
-                                    ]
-                                },
-                                {
                                     "description": "The OSPF password (key) (maximum 8 characters)",
                                     "name": "LINE"
                                 }
@@ -3817,16 +3800,6 @@
                                             "description": "Use MD5 algorithm",
                                             "name": "md5",
                                             "subcommands": [
-                                                {
-                                                    "description": "Encryption type (0 for not yet encrypted, 7 for proprietary)",
-                                                    "name": "<0-7>",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "The OSPF password (key) (maximum 16 characters)",
-                                                            "name": "LINE"
-                                                        }
-                                                    ]
-                                                },
                                                 {
                                                     "description": "The OSPF password (key) (maximum 16 characters)",
                                                     "name": "LINE"

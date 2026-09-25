@@ -1,6 +1,7 @@
 /**
  * @file MD5.hpp
  * @brief MD5 block function for use with security::hmac::hmac.
+ * @ingroup SECURITY
  */
 
 #ifndef HMAC_MD5_HPP
@@ -119,8 +120,6 @@ struct Md5
     {
         const uint64_t bits = total * 8;
 
-        // The 0x80 terminator always fits; the length needs the last 8 bytes,
-        // so a block with no room for it is flushed first.
         buf[used++] = 0x80;
         if (used > BLOCK - 8)
         {

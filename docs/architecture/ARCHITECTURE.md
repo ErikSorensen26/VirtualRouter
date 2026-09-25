@@ -74,8 +74,10 @@ immediately visible design violation — the directory boundary makes it auditab
 ```
 VirtualRouter/src/
 │
-├── core/                       VirtualRouter, RoutingTable
-│   └── routing/                RIB, FIB, RouteWatcher, RibBucket
+├── core/                       VirtualRouter, ControlScheduler, ThreadPool, TimeManager
+│   └── routing/                RoutingTable, RouteWatcher
+│       ├── rib/                Rib, RibBucket, RibEntry, RouteSource
+│       └── fib/                Fib (RCU-protected)
 │
 ├── routing/
 │   ├── bgp/                    RFC 4271 BGP
@@ -103,19 +105,33 @@ VirtualRouter/src/
 │   ├── tree/                   CommandTree, Storage, TreeParser (flattener)
 │   │   └── nodes/              CommandNode, ModeEntry, FileHeader
 │   ├── modes/                  Mode enum, path/prompt table, ContextBase
-│   ├── session/                CliSession, TreeNavigator, TraversalContext
+│   ├── session/                CliSession, CliEngine, ConfigLoader, TreeNavigator, TraversalContext
 │   ├── execution/              Executor, field dispatch, tuple staging
 │   └── terminal/               Console, ConsoleController, FrameBuffer
 │
-├── configs/
-│   ├── RegistryTypes.hpp       Field types and concepts
-│   ├── SubRegistry.hpp         Hierarchical registry with masking
+├── registry/
+│   ├── RegistryTypes.hpp       Field types and concepts (shared by config and action)
 │   ├── FieldAccessor.hpp       Typed accessors with live notification
-│   └── registry/
-│       ├── global/             GlobalRegistry, VrfRegistry
-│       ├── interface/          InterfaceRegistry, ArpRegistry, NdpRegistry
-│       ├── policy/             RouteMapRegistry, AccessListRegistry, PrefixListRegistry
-│       └── router/             BgpRegistry, OspfRegistry, EigrpRegistry, etc.
+│   ├── TupleSchema.hpp         Tuple-member schema, shared by config tuples and action Args
+│   ├── config/
+│   │   ├── SubRegistry.hpp             Hierarchical registry with masking
+│   │   ├── ConfigBuilder.hpp           Field macros (ATOMIC_FIELD, OWNED_LIST_FIELD, ...)
+│   │   ├── ConfigTable.hpp             CONFIG_ID_LIST — registry identity only, no concrete headers
+│   │   ├── ConfigFieldResolver.hpp     Field-name/type resolution — pulls every registry header
+│   │   ├── ConfigFieldHash.{h,cpp}     REGISTRY_FIELD_HASH_VALUE as a linked constant, not a template
+│   │   ├── global/                     GlobalRegistry, VrfRegistry
+│   │   ├── interface/                  InterfaceRegistry, ArpRegistry, NdpRegistry
+│   │   ├── policy/                     RouteMapRegistry, AccessListRegistry, PrefixListRegistry
+│   │   └── router/                     BgpRegistry, OspfRegistry, EigrpRegistry, etc.
+│   ├── action/
+│   │   ├── ActionBuilder.hpp   Action macros (SIMPLE_ACTION, COMPLEX_ACTION, TRAVERSAL_ACTION)
+│   │   ├── ActionRegistry.hpp  ActionRegistry<ENUM, T, Entries...>, dispatch/rescope
+│   │   ├── ActionTable.hpp     ACTION_REGISTRY_LIST — action-registry identity and lookup
+│   │   └── global/             PrivilegedActions (show running-config, write)
+│   └── serializer/
+│       ├── ConfigSerializer.hpp    Chain/anchor mechanism, pattern-driven formatting
+│       ├── RunningConfig.{h,cpp}   renderRunningConfig — walks a registry via the config table
+│       └── CommandPath.hpp, ConfigWriter.hpp
 │
 ├── policy/                     Policy runtime engine (JIT — in design)
 ├── transport/tcp/              Tcp, TcpEngine, Connection, TxBuffer, Listener
@@ -144,16 +160,18 @@ VirtualRouter/src/
                                    │ ApplyFn callbacks on field change
 ┌──────────────────────────────────▼───────────────────────────────────────────┐
 │                        Global System Controller                               │
-│  ControlScheduler  ·  ThreadPool  ·  TimeManager  ·  Interface registry      │
+│  ControlScheduler · ThreadPool · TimeManager · Interface registry            │
+│  BgpProcess (per AS, spans VRFs) — owns one BgpScope per (AS, VRF)           │
 └──────────────────────────────────┬───────────────────────────────────────────┘
-                                   │ creates / owns VRFs
+                                   │ creates / owns VRFs; VRF's BgpScope
+                                   │ reached via Global::getBgp(), not owned here
 ┌──────────────────────────────────▼───────────────────────────────────────────┐
 │                         VirtualRouter  (= VRF)                                │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌──────────────────┐    │
-│  │ BgpProcess  │  │ OspfProcess │  │    Eigrp    │  │  RoutingTable    │    │
-│  │  (per AS)   │  │ (per procId)│  │  (per AS)   │  │  (RIB + FIB)    │    │
-│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘  └────────┬─────────┘    │
-│         └────────────────┴─────────────────┴──────────────────┘             │
+│  ┌─────────────┐  ┌─────────────┐  ┌───────────────────┐  ┌───────────────┐ │
+│  │ OspfProcess │  │    Eigrp    │  │  BgpScope (VRF's   │  │ RoutingTable  │ │
+│  │ (per procId)│  │  (per AS)   │  │  slice, in Global) │  │  (RIB + FIB)  │ │
+│  └──────┬──────┘  └──────┬──────┘  └─────────┬──────────┘  └───────┬───────┘ │
+│         └────────────────┴───────────────────┴──────────────────────┘        │
 │                            route install / withdraw                           │
 └──────────────────────────────────┬───────────────────────────────────────────┘
                                    │ FIB lookup (RCU, lock-free)
@@ -181,11 +199,20 @@ VirtualRouter/src/
 
 `Global` is the process-level. It owns everything that exists
 independently of how many VRFs are running: the hardware interface registry,
-`ControlScheduler`, `ThreadPool`, `TimeManager`, the CLI engine, and TX/RX
-queue managers. It has to be separate from `VirtualRouter` because these
-resources must exist before the first VRF is created and survive after the last
-one is destroyed — you can't tear down the thread pool while a VRF is still
-draining its queues.
+`ControlScheduler`, `ThreadPool`, `TimeManager`, the CLI engine, TX/RX
+queue managers, and the single process-wide `BgpProcess`. It has to be separate
+from `VirtualRouter` because these resources must exist before the first VRF is
+created and survive after the last one is destroyed — you can't tear down the
+thread pool while a VRF is still draining its queues.
+
+`BgpProcess` belongs here rather than on `VirtualRouter` because a BGP AS is
+not VRF-scoped — one AS can run sessions across several VRFs, and the shared
+per-AS state (`AttributeManager`, `PeerTemplateTable`) is process-wide, exactly
+like the AS-independent resources listed above. This makes BGP's ownership the
+one exception to "protocol instances live inside the VRF that owns them" — see
+[VirtualRouter](#2-virtualrouter--the-vrf-boundary) and
+[BGP](#4-bgp) for how VRF-scoped BGP state (`BgpScope`) is reached from a
+`BgpProcess` rather than owned by the VRF directly.
 
 #### Design Decision
 
@@ -226,15 +253,28 @@ can appear in VRF B's FIB.
 
 #### Design Decision
 
-`VirtualRouter` fully owns all protocol instances. Destroying one destroys all
-its protocols in a well-defined order with no external coordination needed.
+`VirtualRouter` fully owns its OSPF and EIGRP protocol instances. Destroying
+one destroys all of them in a well-defined order with no external coordination
+needed.
+
+BGP is the one exception: `VirtualRouter` holds no BGP object at all. A BGP AS
+is process-wide (see [Global System Controller](#1-global-system-controller)),
+so the VRF-scoped slice of its state — `BgpScope` — lives inside the
+process-wide `BgpProcess`, keyed by VRF name, and is reached via
+`Global::getBgp()` rather than through a member on `VirtualRouter`. Section 4
+covers `BgpScope` in full. This keeps the exception contained to lookup: a VRF
+still never leaks routes across the boundary, because `BgpScope` writes into
+*this* VRF's `RoutingTable` the same way OSPF and EIGRP do — only the object's
+storage location differs.
 
 Rejected alternative: Globally owned protocol instances referenced by VRFs.
 This approach requires the caller to know which protocols exist in a VRF at
 teardown time and call teardown on each individually. Adding a new protocol
 would silently break VRF teardown for anyone who didn't update the teardown
 code — and the bug would only show up under specific timing as a use-after-free.
-Full VRF ownership means `~VirtualRouter()` gets it right automatically.
+Full VRF ownership means `~VirtualRouter()` gets it right automatically for
+OSPF and EIGRP; BGP's teardown is instead the responsibility of `BgpProcess`,
+which removes a VRF's `BgpScope` when the VRF goes away.
 
 **Router ID calculation** (`calculateRID`): Scans all interfaces for the highest
 IPv4 address on a loopback, then falls back to the highest Ethernet IPv4 if no
@@ -243,14 +283,19 @@ on stable topologies without requiring manual configuration.
 
 #### Invariants
 
-- No protocol state exists outside a `VirtualRouter`. Code that reaches for
-  protocol state without going through the VRF boundary is either wrong or a
-  design violation.
-- Destroying a `VirtualRouter` is sufficient and complete teardown. Callers don't
-  need to know which protocols were running or in what order to stop them.
+- No OSPF or EIGRP state exists outside a `VirtualRouter`. Code that reaches for
+  that protocol state without going through the VRF boundary is either wrong or
+  a design violation. BGP is the documented exception: its VRF-scoped state
+  (`BgpScope`) is reached through `Global::getBgp()`, not a `VirtualRouter`
+  member — see [Global System Controller](#1-global-system-controller) and
+  [BGP](#4-bgp).
+- Destroying a `VirtualRouter` is sufficient and complete teardown for OSPF and
+  EIGRP. Callers don't need to know which protocols were running or in what
+  order to stop them. BGP teardown for a VRF is `BgpProcess`'s responsibility,
+  triggered by the VRF's destruction rather than performed by it directly.
 - Adding a second VRF requires instantiating a second `VirtualRouter` — no other
-  code changes. Any design where this statement is false has leaked global
-  protocol state somewhere.
+  code changes for OSPF or EIGRP. Any design where this statement is false for
+  those two protocols has leaked global protocol state somewhere.
 
 ---
 
@@ -347,6 +392,37 @@ or EIGRP.
 
 #### Design Decision
 
+**`BgpScope` is the runtime unit for one (AS, VRF) pair.** A BGP AS is
+process-wide — one AS can run sessions across several VRFs — so the AS-wide
+state (`AttributeManager`, `PeerTemplateTable`) lives once in `BgpProcess`,
+owned by `Global`. Everything that *is* VRF-scoped — the `NeighborTable`, the
+per-AFI `AddressFamilyVariant` map, the live `Session` map, and a dedicated
+`ProcessQueue scheduler` — is owned instead by a `BgpScope`, one per (AS, VRF)
+pair, held in `BgpProcess::scopes` and keyed by VRF name. `BgpScope` also owns
+a port-179 TCP `Listener` and registers the same three `noexcept` TCP callbacks
+described under [TCP Transport Layer](#14-tcp-transport-layer), posting
+through its own scheduler rather than a shared one.
+
+`BgpScope` is created lazily — the first time an address family is enabled for
+an AS in a given VRF — and erased once that VRF's last address family is
+disabled. This means a VRF that never configures BGP costs nothing, and a
+VRF's BGP teardown is driven by `BgpProcess`, not by `VirtualRouter` directly
+(see [VirtualRouter](#2-virtualrouter--the-vrf-boundary)).
+
+Giving each `BgpScope` its own `ProcessQueue` rather than sharing one scheduler
+per AS keeps the single-threaded-protocol-state invariant
+(see [ControlScheduler & ProcessQueue](#7-controlscheduler--processqueue))
+at VRF granularity: convergence in one VRF never contends with, or waits
+behind, FSM work for the same AS in a different VRF.
+
+Rejected alternative: One `ProcessQueue` per `BgpProcess`, shared by every VRF
+running that AS. A single scheduler would serialize FSM and RIB work across
+VRFs that have nothing to do with each other — a slow best-path recompute in
+VRF A would delay session keepalives in VRF B, purely because they share an AS
+number. Per-scope scheduling makes VRF isolation (see
+[VRF isolation is a first-class constraint](#design-philosophy)) hold for BGP's
+timing behavior, not just its data.
+
 **Session and address family are fully decoupled.** The session drives the FSM
 and delivers parsed messages. Address family instances (`AddressFamilyInstance<N>`)
 consume those messages independently through their own pipeline.
@@ -397,10 +473,13 @@ a `uint32_t pathId`. `RouteBase` RAII handles retain/release automatically.
   directly sets a session to ESTABLISHED or IDLE bypasses the RFC-mandated
   validation in OPEN_RECEIVED and will produce sessions with incorrect negotiated
   state.
-- All BGP state mutations happen on the BGP ProcessQueue. Any external thread
-  that touches BGP data structures directly is introducing a race with the
-  ProcessQueue consumer and needs locks on everything it touches — which breaks
-  the design invariant that protocol code is lock-free.
+- All BGP state mutations happen on the owning `BgpScope`'s ProcessQueue. Any
+  external thread that touches BGP data structures directly is introducing a
+  race with that scope's ProcessQueue consumer and needs locks on everything it
+  touches — which breaks the design invariant that protocol code is lock-free.
+  Because scheduling is per-scope, this also means code must post to the
+  correct VRF's scope — posting a VRF A event to VRF B's scope is a
+  correctness bug, not just a threading one.
 - No `RouteBase` outlives its referenced attribute set in AttributeManager. If
   a route is destroyed without releasing its pathId, the attribute set leaks. If
   a route holds a stale pathId after the attribute set is freed, it's a
@@ -757,6 +836,22 @@ changes via `set()` or `unset()`, the registered `ApplyFn` fires immediately.
 Structural changes to `OwnedListField<T, K, H>` fire applier `H`. The CLI layer
 writes to the registry; it never calls protocol code directly.
 
+**Validation** (`ContextProvider` + `ValidateFn`): A field can also carry a
+`ValidateFn<T>`, the same shape as `ApplyFn` but returning `bool`. It runs
+synchronously inside `set()`, before the value is committed and before the
+applier fires. Returning `false` rejects the write outright — the field's
+state and value are left unchanged, and `set()` reports failure to the caller.
+Like appliers, a validator only runs once its `SubRegistry` has a bound
+`ContextProvider`; an unbound field accepts any value of the right type, same
+as one with no applier. This is the mechanism behind CLI-level rejections that
+the type system can't express on its own — a range check or a policy
+constraint that depends on other configured state, not just the field's type.
+
+Rejected alternative: Validating in the CLI layer, ahead of the registry
+write. That would duplicate the constraint at every call site that could write
+the field — CLI, config-file load, and any future config API — instead of
+once, on the field itself, enforced no matter which path reaches it.
+
 **Field access:**
 ```cpp
 // Optional field:
@@ -787,10 +882,137 @@ applier already wired in.
 - The ApplyFn fires exactly when the effective value changes — neither more nor
   less. Protocol code that depends on notifications to react to config changes
   can't miss one or receive a spurious one.
+- A ValidateFn runs, and can reject, before any state changes. A field's value
+  and FieldState are unmodified after a rejected `set()`, and the ApplyFn does
+  not fire — callers can rely on failure meaning nothing happened.
+
+**Registry identity is split from field resolution for compile time.**
+`CONFIG_ID_LIST` — the canonical list of registry enums — lives in
+`ConfigTable.hpp` alone, expressed only in terms each registry's forward
+declaration (`enum class Bgp;`) can answer: a type's position in the list, and
+whether a given `ENUM` is a registered registry at all. Everything that needs
+a registry's *real* fields — `ENUM::COUNT`, a field's concrete type, the
+per-field name hash table, `findField`/`visitField`/`resolveEnumAt` — lives
+instead in `ConfigFieldResolver.hpp`, which pulls every concrete registry header
+through `ConfigIncludes.hpp` to get them. That pull is expensive: several
+seconds and several hundred MB of compiler memory from cold, paid by every
+translation unit that includes it. A caller that only needs a registry's
+identity — `TreeNavigator.hpp` matching a wrapper's `ENUM` back to its slot,
+say — includes `ConfigTable.hpp` alone and never pays for the concrete headers.
+
+> **Decision: `REGISTRY_FIELD_HASH` as a linked constant, not a header-visible `constexpr`**
+>
+> Constraint: `REGISTRY_FIELD_HASH` folds every registry's field-name hashes into one value used as a stale-cache check against the flattened grammar's header. Computing it needs `ConfigFieldResolver.hpp`'s full field-visitor machinery, so any header that exposed it as `constexpr` would force every includer to pay that header's full cost just to read a stale-cache guard value.
+>
+> Mechanism: `ConfigFieldHash.h` declares `REGISTRY_FIELD_HASH_VALUE` as an ordinary `extern const uint32_t`. `ConfigFieldHash.cpp` — the one translation unit that includes `ConfigFieldResolver.hpp` for this purpose — initializes it once from the same `constexpr` expression `ConfigFieldResolver.hpp` always used, and every other caller links against the symbol.
+>
+> Trade-offs: The value is no longer usable in a `constexpr` context from the lightweight header — no caller needs that today. Reversing this means folding the declaration back into `ConfigFieldResolver.hpp` and accepting its cost at every include site again.
+
+**Registry instantiation is per-file, one translation unit per concrete
+registry.** Each registry (`GlobalRegistry.cpp`, `BgpRegistry.cpp`, ...) is
+its own compile unit rather than being instantiated wherever it's used, so a
+change to one registry's fields recompiles that file and whatever directly
+includes its header — not every translation unit that touches the config
+system. This is the same discipline as the extern-template pattern used
+elsewhere in the registry: declare, instantiate once, link.
+
+#### ConfigLoader
+
+Startup configuration is applied through the same executor an interactive
+operator drives, not a separate parse path. `ConfigLoader` owns a dedicated,
+non-interactive `CliSession` created before any real session exists; that
+session's executor context is bound to `Global`'s config registry at
+construction, so every line it executes — including mode transitions like
+`interface` and `router` — writes into the live running configuration exactly
+as if typed at a terminal. This means there is exactly one code path that
+turns command text into config state; a startup-file parser that duplicated
+the executor's logic would drift from it the first time either one changed
+without the other.
+
+Loading stops at the first line the executor refuses, unless the caller uses
+the `*Collecting` variants, which keep going and report every failing line —
+used by tests that load a large config and want the full list of rejections
+rather than the first one.
 
 ---
 
-### 10. Policy Engine
+### 10. Action Registry
+
+#### Purpose
+
+Not every CLI command sets a config field. `show running-config`, `write
+memory`, and `write erase` run an action against live system state — reading
+the registry to render text, writing a file, clearing one — and have no
+config field to write at all. The Configuration Registry's dispatch
+(`configId` → typed field accessor) has no way to express "run this code,"
+so a parallel mechanism is needed for grammar nodes that name a behavior
+instead of a value.
+
+It can't be folded into the Configuration Registry because the two resolve
+to fundamentally different things at the end of a command line: a field
+accessor that a value is written into, or a function that runs. Sharing one
+dispatch table would mean every `configId` lookup site guards against the
+other kind, when today no grammar node is ever both.
+
+#### Design Decision
+
+**Same macro discipline as the config registry, mirrored on purpose.**
+`ActionBuilder.hpp` defines `SIMPLE_ACTION`, `COMPLEX_ACTION`, and
+`TRAVERSAL_ACTION`, and `DEFINE_ACTION_REGISTRY` — the action equivalents of
+`ConfigBuilder.hpp`'s field macros and `DEFINE_CONFIG_REGISTRY`. An action
+registry is one `ACTION_LIST(X)` macro expanded through different `X`s to
+produce an enum, a name-hash table, and an `ActionRegistry<ENUM, T,
+Entries...>` — the same one-list-many-expansions shape the config registry
+uses, so anyone who already knows how a config registry is declared can read
+an action registry without learning a second pattern.
+
+A `SIMPLE_ACTION` takes no argument off the command line (`show
+running-config`). A `COMPLEX_ACTION` fills one `Arg` — a plain value or a
+tuple-schema struct, resolved the same `TupleSchemaFor` way a config tuple
+field is — from tokens on the same line. A `TRAVERSAL_ACTION` additionally
+receives the remaining token span and a target registry to dispatch into,
+for an action that partially consumes a line and hands the rest to another
+lookup.
+
+Rejected alternative: extending `configId` with a "this is an action, not a
+field" bit and one shared dispatch site. This was rejected before
+implementation — the two resolve to different things at the leaf (a typed
+accessor vs. a function pointer with an unrelated signature per kind), so a
+shared table only relocates the branch rather than removing it, and does so
+at the one site every field write already goes through.
+
+**Actions run against the CLI's own context type**, not a bespoke one.
+`PrivilegedActions` runs against `cli::Context` directly — `terminal` reaches
+the session's console for output, `terminal.engine.global` reaches the live
+`GlobalRegistry` the serializer walks. An action never needs a context richer
+than what the executor already carries.
+
+**No cross-registry slot table.** The Configuration Registry packs a
+registry id and a field index into one `configId` because a field is
+addressed into a shared table and read later, from anywhere. An action is
+resolved and dispatched in the same step (`ActionRegistry::dispatch`), so
+`ActionTable.hpp`'s `RegistryIdList` only needs to answer "which registry,
+which entry" for one lookup — there's no packed id format to keep in sync
+with a serializer, because actions are never serialized back to text.
+
+#### Invariants
+
+- An action registry's handler set is exhaustive over its enum, enforced by
+  `DEFINE_ACTION_REGISTRY` requiring one function per entry at compile time.
+  A grammar node naming an action with no matching entry is a build-time
+  mismatch the flattener catches, not a runtime dispatch failure.
+- An action never writes through a `FieldAccessor`. Code that needs to both
+  read/write config state and perform a side effect (print, write a file)
+  does the side effect in the action handler and reaches config state through
+  the same registry accessors protocol code uses — it does not get a third,
+  action-specific write path into the registry.
+- `COMPLEX_ACTION`/`TRAVERSAL_ACTION` argument-filling follows the same
+  all-or-nothing rule as config tuple staging: a member named on the line but
+  untranslatable fails the whole `Arg`, mirroring `fillTuple`.
+
+---
+
+### 11. Policy Engine
 
 #### Purpose
 
@@ -846,7 +1068,7 @@ how compiled sets are referenced from the protocol path — are in active design
 
 ---
 
-### 11. CLI Grammar Tree
+### 12. CLI Grammar Tree
 
 #### Purpose
 
@@ -908,7 +1130,7 @@ the grammar changes far more often than the code that walks it.
 >
 > Constraint: A flattened cache that no longer matches its inputs is read as valid and produces a silently wrong grammar — the edit simply does not appear, which reads as the grammar being wrong rather than the cache being stale. This affects the CLI Grammar Tree and the Configuration Registry, since a registry change shifts the ids that `configId` encodes.
 >
-> Mechanism: The header carries a format version, a registry signature, and an FNV-1a hash over every grammar file's relative path and contents. On open, any mismatch discards the mapping and rebuilds from source. The hash covers names as well as bytes, so an addition, removal, rename, or edit all change it. A zero hash means the sources could not be read and is treated as a non-match rather than as a particular value.
+> Mechanism: The header carries a format version, a registry signature, and an XXH3-64 hash over every grammar file's relative path and contents, XOR-folded to 32 bits so both halves of the digest contribute rather than truncated. On open, any mismatch discards the mapping and rebuilds from source. The hash covers names as well as bytes, so an addition, removal, rename, or edit all change it. A zero hash means the sources could not be read and is treated as a non-match rather than as a particular value.
 >
 > Trade-offs: Startup hashes every grammar file, which is one sequential read of a directory that is small and in page cache. Reversing this means grammar edits again require deleting the cache by hand, and the failure mode returns to a silently stale tree. Removing it would touch `FileHeader`, `TreeParser`, and `CommandTree`'s two-path constructor.
 
@@ -937,14 +1159,16 @@ exist.
 
 ---
 
-### 12. CLI Runtime
+### 13. CLI Runtime
 
 #### Purpose
 
 The CLI runtime turns a line of operator input into configuration writes. It
 tokenizes the line, walks it through the grammar tree one word at a time,
 resolves tab-completion and `?` help against the same walk, tracks the mode
-stack, and dispatches the matched command to the registry field it names.
+stack, and dispatches the matched command to the registry field it names — or,
+for a node that names an action rather than a field, to the
+[Action Registry](#10-action-registry) instead.
 
 It is separate from the Configuration Registry because the two answer different
 questions: the registry stores values and fires callbacks; the runtime decides
@@ -1090,7 +1314,7 @@ column, so there is one place stating which modes `end` unwinds.
 
 ---
 
-### 13. TCP Transport Layer
+### 14. TCP Transport Layer
 
 #### Purpose
 
@@ -1120,27 +1344,29 @@ nothing to enumerate.
 >
 > Trade-offs: The caller must know the message size before reserving. BGP message sizes are bounded by `kMaxMessageLen`, so this isn't a practical constraint.
 
-**Callback integration:** BGP registers three `noexcept` static callbacks with
-the TCP engine. Each callback receives a `ConnCallbackCtx` with a `void* user`
-pointing to the `BgpProcess`, enqueues an FSM event onto the BGP ProcessQueue,
-and returns. The TCP thread never calls into BGP directly.
+**Callback integration:** Each `BgpScope` registers three `noexcept` static
+callbacks with the TCP engine. Each callback receives a `ConnCallbackCtx` with
+a `void* user` pointing to that `BgpScope`, enqueues an FSM event onto the
+scope's own `ProcessQueue` (see [BGP](#4-bgp)), and returns. The TCP thread
+never calls into BGP directly.
 
 #### Invariants
 
 - All TCP connections in a VRF are closed when the VRF's `TCP::Tcp` is destroyed.
   Any connection that outlives its VRF holds a reference to destroyed state.
-- BGP processes in different VRFs share no sockets. A misconfigured BGP process
-  in VRF A can't accidentally send to a neighbor that belongs to VRF B.
+- `BgpScope`s in different VRFs share no sockets, even when they belong to the
+  same AS and therefore the same `BgpProcess`. A misconfigured session in VRF A
+  can't accidentally send to a neighbor that belongs to VRF B.
 - TCP callbacks never execute BGP state machine logic directly. A TCP callback
   that calls BGP code is running on the TCP thread and creates a race with the
-  BGP ProcessQueue consumer.
+  owning `BgpScope`'s ProcessQueue consumer.
 - `TxBuffer` spans are committed or discarded before the next `reserveSpan`. A
   pending span that's abandoned leaves the buffer in an inconsistent state and
   corrupts all subsequent writes.
 
 ---
 
-### 14. Packet Processing Pipeline
+### 15. Packet Processing Pipeline
 
 #### Purpose
 
@@ -1185,7 +1411,7 @@ ingress backend delivered the frame.
 
 ---
 
-### 15. Hardware I/O — Ingress & Egress
+### 16. Hardware I/O — Ingress & Egress
 
 #### Purpose
 
@@ -1247,7 +1473,7 @@ socket call, incurring one syscall and one kernel copy per frame. Used when
 
 ---
 
-### 16. Infrastructure — ARP & NDP
+### 17. Infrastructure — ARP & NDP
 
 #### Purpose
 
@@ -1300,7 +1526,7 @@ Duplicate Address Detection for link-local address assignment.
 
 ---
 
-### 17. Interface Layer
+### 18. Interface Layer
 
 #### Purpose
 
@@ -1357,7 +1583,7 @@ event bus — `setVRF` doesn't need to know which protocols are active.
 
 ---
 
-### 18. QoS
+### 19. QoS
 
 #### Purpose
 

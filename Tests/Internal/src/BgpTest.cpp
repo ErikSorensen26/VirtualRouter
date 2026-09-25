@@ -1,4 +1,4 @@
-// Internal_BgpTest.cpp
+// BgpTest.cpp
 
 #include <gtest/gtest.h>
 #include <cstdint>
@@ -10,12 +10,13 @@
 
 #include <VirtualRouter.h>
 #include <Global.h>
-#include <MockFileSystem.hpp>
 #include <IPAddress.h>
 #include <interface/configs/InterfaceType.hpp>
 
+#include "registry/config/global/GlobalRegistry.h"
 #include "bgp/BgpProcess.h"
-#include "bgp/af/ProcessAccessor.h"
+#include "bgp/BgpScope.h"
+#include "bgp/af/ScopeAccessor.h"
 #include "bgp/BgpTypes.hpp"
 #include "bgp/session/Session.h"
 #include "bgp/session/Fsm.h"
@@ -26,7 +27,6 @@
 #include "bgp/decision/BestPath.h"
 #include "bgp/decision/DecisionEngine.hpp"
 #include "bgp/rib/RibTypes.hpp"
-#include "bgp/rib/LocRib.hpp"
 #include "bgp/attributes/AttributeManager.hpp"
 #include "bgp/attributes/AttributeTypes.hpp"
 #include "bgp/transport/BgpTx.h"
@@ -39,16 +39,17 @@
 #include "bgp/af/Nlri.hpp"
 #include "packet/headers/BgpHeader.hpp"
 #include "packet/headers/embedded/bgp/BgpOpenHeader.hpp"
-#include "configs/registry/router/BgpRegistry.h"
+#include "registry/config/router/BgpRegistry.h"
 #include "tcp/Tcp.h"
 #include "tcp/Connection.h"
 #include "tcp/rx/RxConsumer.h"
-#include "MockTcpEngine.hpp"
 
-using namespace routing::bgp;
-using namespace transport::tcp;
-using namespace std::chrono_literals;
+#include "mocks/MockTcpEngine.hpp"
+#include "mocks/MockFileSystem.hpp"
+
 using routing::ExampleNlri;
+using std::chrono_literals::operator""ms;
+using std::chrono_literals::operator""s;
 
 class Internal_BgpTest : public ::testing::Test
 {
@@ -57,17 +58,27 @@ protected:
     core::Global* global = nullptr;
     core::VirtualRouter* vrf = nullptr;
 
-    BgpProcess* proc = nullptr;
+    // Process-level BGP config registry backing `proc`; must outlive it.
+    config::BgpRegistry bgpRegistry;
+    routing::bgp::BgpProcess* proc = nullptr;
+
     static constexpr uint32_t kLocalAs = 65001;
 
     void SetUp() override
     {
         utils::RCU::registerThread();
-        global = new core::Global(fs, {}, false, true);
-        vrf = global->getRoutingInstance("", types::AddressFamily::IPv4);
-        vrf->getTcp().swapEngineForTesting(new MockTcpEngine(*vrf));
 
-        proc = new BgpProcess(kLocalAs, vrf);
+        core::GlobalProperties props(fs);
+        props.enableDummies = true;
+        props.enableRouting = false;
+        props.threadPoolCapacity = (1 << 8);
+
+        global = new core::Global(props);
+        vrf = global->getRoutingInstance("", types::AddressFamily::IPv4);
+        vrf->getTcp().swapEngineForTesting(new transport::tcp::MockTcpEngine(*vrf));
+
+        bgpRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x01010101); // 1.1.1.1
+        proc = new routing::bgp::BgpProcess(bgpRegistry, kLocalAs, *global);
     }
 
     void TearDown() override
@@ -75,6 +86,27 @@ protected:
         delete proc;
         delete global;
         utils::RCU::unregisterThread();
+    }
+
+    static routing::bgp::BgpScope& scopeOf(routing::bgp::BgpProcess& p)
+    {
+        if (auto it = p.scopes.find(DEFAULT_VRF); it != p.scopes.end())
+            return it->second;
+
+        auto* afVrf = p.configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
+        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<config::BgpAfVrf::IPV4_UNICAST>().get();
+        p.enqueueAddressFamily({BGP_AFI_IPV4, BGP_SAFI_UNICAST}, &afCfg, DEFAULT_VRF);
+        routing::bgp::ScopeAccessor::getScheduler(p.scopes.at(DEFAULT_VRF)).waitIdle();
+        return p.scopes.at(DEFAULT_VRF);
+    }
+
+    // Default-VRF scope for `proc`; use in place of the old routing::bgp::ScopeAccessor::X(scope()) calls.
+    routing::bgp::BgpScope& scope() { return scopeOf(*proc); }
+
+    static config::BgpAddressFamilyRegistry& afConfigsOn(routing::bgp::BgpProcess& p)
+    {
+        auto* afVrf = p.configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
+        return afVrf->get<config::BgpAfVrf::IPV4_UNICAST>().get();
     }
 
     // HELPERS
@@ -91,55 +123,89 @@ protected:
         return types::IPv4Prefix(hostOrderAddr, len, true);
     }
 
-    // Builds an InboundRoute<IPv4Prefix> bound to the process attribute manager.
-    InboundRoute<types::IPv4Prefix> makeInboundRoute(const types::IPv4Prefix& nlri,
-                                                      const Attributes& attrs,
-                                                      const Path& path,
-                                                      NeighborAf* nbr = nullptr)
+    // Builds an routing::bgp::InboundRoute<IPv4Prefix> bound to the process attribute manager.
+    routing::bgp::InboundRoute<types::IPv4Prefix> makeInboundRoute(const types::IPv4Prefix& nlri,
+                                                      const routing::bgp::Attributes& attrs,
+                                                      const routing::bgp::Path& path,
+                                                      routing::bgp::NeighborAf* nbr = nullptr)
     {
-        uint32_t pid = ProcessAccessor::getAttrMgr(*proc).acquire(attrs, path);
-        InboundRoute<types::IPv4Prefix> route(ProcessAccessor::getAttrMgr(*proc), pid, nlri, nbr);
+        uint32_t pid = routing::bgp::ScopeAccessor::getAttrMgr(scope()).acquire(attrs, path);
+        routing::bgp::InboundRoute<types::IPv4Prefix> route(routing::bgp::ScopeAccessor::getAttrMgr(scope()), pid, nlri, nbr);
         return route;
     }
 
-    static Path makePath(const types::IPAddress& nextHop, AfiSafi af = {BGP_AFI_IPV4, BGP_SAFI_UNICAST})
+    static routing::bgp::Path makePath(const types::IPAddress& nextHop, routing::bgp::AfiSafi af = {BGP_AFI_IPV4, BGP_SAFI_UNICAST})
     {
-        Path p;
+        routing::bgp::Path p;
         p.family = af;
         p.nextHop = nextHop;
         return p;
     }
 
-    // Wrappers around private BgpProcess/Neighbor/NeighborAf members.
-    // (Friendship does not extend to TEST_F-generated subclasses, so tests
-    // must go through these fixture methods instead of touching privates directly.)
-
-    template <AfiSafi AF>
-    AddressFamily<AF>& enableAf()
+    template <routing::bgp::AfiSafi AF>
+    typename routing::bgp::AddressFamily<AF>::type& enableAfOn(routing::bgp::BgpProcess& p)
     {
-        return const_cast<AddressFamily<AF>&>(proc->enableAddressFamily<AF>());
+        routing::bgp::BgpScope& s = scopeOf(p);
+        if (auto* existing = s.findAddressFamily<AF>())
+            return const_cast<typename routing::bgp::AddressFamily<AF>::type&>(*existing);
+
+        auto* afVrf = p.configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
+        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<config::BgpAfVrf::IPV4_UNICAST>().get();
+        s.enableAddressFamily(AF, afCfg);
+        return const_cast<typename routing::bgp::AddressFamily<AF>::type&>(*s.findAddressFamily<AF>());
     }
 
-    void startPassive(Neighbor& nbr) { startPassiveOn(*proc, nbr); }
-    static void startPassiveOn(BgpProcess& p, Neighbor& nbr) { p.startPassiveSession(nbr); }
+    template <routing::bgp::AfiSafi AF>
+    typename routing::bgp::AddressFamily<AF>::type& enableAf() { return enableAfOn<AF>(*proc); }
 
-    Session* findSession(const types::IPAddress& addr) { return findSessionOn(*proc, addr); }
-    static Session* findSessionOn(BgpProcess& p, const types::IPAddress& addr) { return p.findSession(addr); }
+    static routing::bgp::Neighbor* createNeighborOn(routing::bgp::BgpProcess& p, const types::IPAddress& addr)
+    {
+        auto* cfg = p.configs.get<config::Bgp::NEIGHBOR>().emplaceBack(addr);
+        if (!cfg) return nullptr;
+        routing::bgp::BgpScope& s = scopeOf(p);
+        routing::bgp::ScopeAccessor::getScheduler(s).waitIdle();
+        routing::bgp::NeighborTable& ntable = routing::bgp::ScopeAccessor::getNtable(s);
+        if (routing::bgp::Neighbor* existing = ntable.lookup(addr))
+            return existing;
+        return ntable.createNeighbor(*cfg, addr);
+    }
+    routing::bgp::Neighbor* createNeighbor(const types::IPAddress& addr) { return createNeighborOn(*proc, addr); }
 
-    void addAfNeighbor(Neighbor& nbr, AfiSafi& afi)
+    void startPassive(routing::bgp::Neighbor& nbr) { startPassiveOn(*proc, nbr); }
+    static void startPassiveOn(routing::bgp::BgpProcess& p, routing::bgp::Neighbor& nbr) { scopeOf(p).startPassiveSession(nbr); }
+
+    routing::bgp::Session* findSession(const types::IPAddress& addr) { return findSessionOn(*proc, addr); }
+    static routing::bgp::Session* findSessionOn(routing::bgp::BgpProcess& p, const types::IPAddress& addr) { return scopeOf(p).findSession(addr); }
+
+    void addAfNeighbor(routing::bgp::Neighbor& nbr, routing::bgp::AfiSafi& afi)
     {
         // The process AF must exist before a per-neighbor AF can reference it.
-        if (afi == ExampleNlri::afi && !proc->findAddressFamily(afi))
-            proc->enableAddressFamily<ExampleNlri::afi>();
+        if (afi == ExampleNlri::afi && !scope().findAddressFamily(afi))
+            enableAf<ExampleNlri::afi>();
         nbr.addAfNeighbor(afi);
     }
-    void delAfNeighbor(Neighbor& nbr, AfiSafi& afi) { nbr.delAfNeighbor(afi); }
-    void buildAttributeRanges(Neighbor& nbr) { nbr.buildAttributeRanges(); }
-    static uint32_t getRid(const Neighbor& nbr) { return nbr.rid; }
-    static bool isDynamic(const Neighbor& nbr) { return nbr.dynamic; }
-    static NeighborAfConfigs& getAfConfigs(NeighborAf& nbrAf) { return nbrAf.configs; }
-    static PeerTemplateTable& getPeerTemplates(NeighborTable& ntable) { return ntable.peerTemplates; }
-    static NeighborConfigs& getMutableConfigs(Neighbor& nbr) { return nbr.configs; }
+    void delAfNeighbor(routing::bgp::Neighbor& nbr, routing::bgp::AfiSafi& afi) { nbr.delAfNeighbor(afi); }
+    void buildAttributeRanges(routing::bgp::Neighbor& nbr) { nbr.buildAttributeRanges(); }
+    static uint32_t getRid(const routing::bgp::Neighbor& nbr) { return nbr.rid; }
+    static bool isDynamic(const routing::bgp::Neighbor& nbr) { return nbr.getDynamic() != nullptr; }
+    static routing::bgp::NeighborAfConfigs& getAfConfigs(routing::bgp::NeighborAf& nbrAf) { return nbrAf.configs; }
+    static routing::bgp::PeerTemplateTable& getPeerTemplates(routing::bgp::NeighborTable& ntable) { return ntable.peerTemplates; }
+    static routing::bgp::NeighborConfigs& getMutableConfigs(routing::bgp::Neighbor& nbr) { return nbr.configs; }
+
+    // Creates a peer group backed by a real registry slot on `p`.
+    static routing::bgp::PeerGroup& createPeerGroupOn(routing::bgp::BgpProcess& p, const std::string& name)
+    {
+        auto* cfg = p.configs.get<config::Bgp::PEER_GROUP>().emplaceBack(name);
+        return getPeerTemplates(routing::bgp::ScopeAccessor::getNtable(scopeOf(p))).createPeerGroup(*cfg, name);
+    }
+    routing::bgp::PeerGroup& createPeerGroup(const std::string& name) { return createPeerGroupOn(*proc, name); }
+
+    static routing::bgp::PeerSessionTemplate& createPeerSessionTemplateOn(routing::bgp::BgpProcess& p, const std::string& name)
+    {
+        auto* cfg = p.configs.get<config::Bgp::TEMPLATE_PEER_SESSION>().emplaceBack(name);
+        return getPeerTemplates(routing::bgp::ScopeAccessor::getNtable(scopeOf(p))).createPeerSessionTemplate(*cfg, name);
+    }
+    routing::bgp::PeerSessionTemplate& createPeerSessionTemplate(const std::string& name) { return createPeerSessionTemplateOn(*proc, name); }
 };
 
 namespace
@@ -149,7 +215,7 @@ struct RecvSink
     std::vector<uint8_t> bytes;
 };
 
-void recvAppend(RecvCallbackCtx& ctx) noexcept
+void recvAppend(transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
     auto* sink = static_cast<RecvSink*>(ctx.user);
     auto span = ctx.consumer.get();
@@ -160,11 +226,11 @@ void recvAppend(RecvCallbackCtx& ctx) noexcept
 struct AcceptedSink
 {
     RecvSink* sink = nullptr;
-    std::optional<Connection>* connOut = nullptr;
+    std::optional<transport::tcp::Connection>* connOut = nullptr;
     bool got = false;
 };
 
-void onAcceptCapture(AcceptCallbackCtx& ctx) noexcept
+void onAcceptCapture(transport::tcp::AcceptCallbackCtx& ctx) noexcept
 {
     auto* a = static_cast<AcceptedSink*>(ctx.user);
     a->got = true;
@@ -175,43 +241,41 @@ void onAcceptCapture(AcceptCallbackCtx& ctx) noexcept
 // Pair of real loopback TCP connections (A = active/connect side, B = accepted side).
 struct TcpLoopbackPair
 {
-    Tcp& tcpA;
-    Tcp& tcpB;
+    transport::tcp::Tcp& tcpA;
+    transport::tcp::Tcp& tcpB;
 
     RecvSink sinkA;
     RecvSink sinkB;
 
-    Listener listener;
-    Connection connA;
-    std::optional<Connection> connB;
+    transport::tcp::Listener listener;
+    transport::tcp::Connection connA;
+    std::optional<transport::tcp::Connection> connB;
 
     AcceptedSink acceptedB;
 
-    TcpLoopbackPair(core::VirtualRouter& v, Tcp& a, Tcp& b, uint16_t port)
+    TcpLoopbackPair(core::VirtualRouter& v, transport::tcp::Tcp& a, transport::tcp::Tcp& b, uint16_t port)
         : tcpA(mocked(v, a)), tcpB(mocked(v, b)),
           listener(std::move([&]() {
-              ListenOptions opt;
+              transport::tcp::ListenOptions opt;
               opt.recvCallback = &recvAppend;
               opt.recvUser = &sinkB;
               opt.onAccept = &onAcceptCapture;
               opt.onAcceptUser = &acceptedB;
-              return tcpB.listen(TcpEndpoint{mkLoopback(), port}, opt);
+              return tcpB.listen(transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }())),
           connA(std::move([&]() {
-              ConnectOptions opt;
+              transport::tcp::ConnectOptions opt;
               opt.recvCallback = &recvAppend;
               opt.recvUser = &sinkA;
-              return tcpA.connect(TcpEndpoint{mkLoopback(), 0}, TcpEndpoint{mkLoopback(), port}, opt);
+              return tcpA.connect(transport::tcp::TcpEndpoint{mkLoopback(), 0}, transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }()))
     {
         acceptedB.connOut = &connB;
     }
 
-    // Installs a mock-backed engine so wire-format tests don't depend on real
-    // OS socket timing; returns the same Tcp& so it can sit in an init-list.
-    static Tcp& mocked(core::VirtualRouter& v, Tcp& t)
+    static transport::tcp::Tcp& mocked(core::VirtualRouter& v, transport::tcp::Tcp& t)
     {
-        auto* m = new MockTcpEngine(v);
+        auto* m = new transport::tcp::MockTcpEngine(v);
         t.swapEngineForTesting(m);
         return t;
     }
@@ -223,8 +287,6 @@ struct TcpLoopbackPair
         return a;
     }
 
-    // Pumps both stacks until the accept side has captured its Connection,
-    // or the iteration budget is exhausted.
     bool pumpUntilAccepted(int maxIters = 200)
     {
         for (int i = 0; i < maxIters; ++i)
@@ -248,17 +310,17 @@ struct TcpLoopbackPair
 
 TEST_F(Internal_BgpTest, AttrMgr_AcquireRetainRelease_RefCounting)
 {
-    AttributeManager mgr;
+    routing::bgp::AttributeManager mgr;
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A000001));
+    routing::bgp::Path path = makePath(mkV4(0x0A000001));
 
     uint32_t id = mgr.acquire(attrs, path);
 
-    // RouteBase ctor retains (refcount 2: acquire + retain).
+    // routing::bgp::RouteBase ctor retains (refcount 2: acquire + retain).
     {
-        InboundRoute<types::IPv4Prefix> route(mgr, id, {});
+        routing::bgp::InboundRoute<types::IPv4Prefix> route(mgr, id, {});
         route.nlri = mkPrefix(0x0A000000, 24);
 
         ASSERT_TRUE(mgr.getAttributes(id).origin.has_value());
@@ -266,7 +328,7 @@ TEST_F(Internal_BgpTest, AttrMgr_AcquireRetainRelease_RefCounting)
         EXPECT_EQ(mgr.getPath(id).nextHop, path.nextHop);
 
         // Moving transfers the retained ref without changing the count.
-        InboundRoute<types::IPv4Prefix> moved(std::move(route));
+        routing::bgp::InboundRoute<types::IPv4Prefix> moved(std::move(route));
         EXPECT_EQ(moved.nlri.prefixLength, 24);
     }
     // route destroyed -> released back to refcount 1 (still held by our own acquire).
@@ -275,31 +337,29 @@ TEST_F(Internal_BgpTest, AttrMgr_AcquireRetainRelease_RefCounting)
 
 TEST_F(Internal_BgpTest, AttrMgr_Retain_IncrementsRefcount)
 {
-    AttributeManager mgr;
-    Attributes attrs;
-    Path path = makePath(mkV4(0x0A000001));
+    routing::bgp::AttributeManager mgr;
+    routing::bgp::Attributes attrs;
+    routing::bgp::Path path = makePath(mkV4(0x0A000001));
 
     uint32_t id = mgr.acquire(attrs, path);
     EXPECT_TRUE(mgr.retain(id));
 
     mgr.release(id);
     mgr.release(id);
-    // Should still be retrievable here is not guaranteed after final release;
-    // just verify no crash on balanced acquire/retain/release pairs.
     SUCCEED();
 }
 
 TEST_F(Internal_BgpTest, AttrMgr_Get_ReturnsPathAttribute)
 {
-    AttributeManager mgr;
-    Attributes attrs;
+    routing::bgp::AttributeManager mgr;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_EGP;
     attrs.localPref = 200;
-    Path path = makePath(mkV4(0x0A000001));
+    routing::bgp::Path path = makePath(mkV4(0x0A000001));
 
     uint32_t id = mgr.acquire(attrs, path);
 
-    PathAttribute pa = mgr.get(id);
+    routing::bgp::PathAttribute pa = mgr.get(id);
     ASSERT_TRUE(pa.attrs.origin.has_value());
     EXPECT_EQ(pa.attrs.origin.value(), BGP_ORIGIN_EGP);
     EXPECT_EQ(pa.attrs.localPref, 200u);
@@ -310,11 +370,11 @@ TEST_F(Internal_BgpTest, AttrMgr_Get_ReturnsPathAttribute)
 
 TEST_F(Internal_BgpTest, AttrMgr_Clear_ResetsPools)
 {
-    AttributeManager mgr;
+    routing::bgp::AttributeManager mgr;
     mgr.reserve(8);
 
-    Attributes attrs;
-    Path path = makePath(mkV4(0x0A000001));
+    routing::bgp::Attributes attrs;
+    routing::bgp::Path path = makePath(mkV4(0x0A000001));
     uint32_t id1 = mgr.acquire(attrs, path);
     uint32_t id2 = mgr.acquire(attrs, makePath(mkV4(0x0A000002)));
     EXPECT_NE(id1, id2);
@@ -328,20 +388,20 @@ TEST_F(Internal_BgpTest, AttrMgr_Clear_ResetsPools)
 
 TEST_F(Internal_BgpTest, InboundRoute_CopyAndMove_RetainAndRelease)
 {
-    AttributeManager& mgr = ProcessAccessor::getAttrMgr(*proc);
-    Attributes attrs;
+    routing::bgp::AttributeManager& mgr = routing::bgp::ScopeAccessor::getAttrMgr(scope());
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A000001));
+    routing::bgp::Path path = makePath(mkV4(0x0A000001));
     uint32_t id = mgr.acquire(attrs, path);
 
     {
-        InboundRoute<types::IPv4Prefix> a(mgr, id, {});
+        routing::bgp::InboundRoute<types::IPv4Prefix> a(mgr, id, {});
         a.nlri = mkPrefix(0x0A000000, 24);
 
-        InboundRoute<types::IPv4Prefix> b(std::move(a));
+        routing::bgp::InboundRoute<types::IPv4Prefix> b(std::move(a));
         EXPECT_EQ(b.nlri.prefixLength, 24);
 
-        InboundRoute<types::IPv4Prefix> c(mgr, id, {});
+        routing::bgp::InboundRoute<types::IPv4Prefix> c(mgr, id, {});
         c.nlri = mkPrefix(0x0B000000, 16);
         // b and c both alive, each retaining id.
         EXPECT_EQ(mgr.get(id).attrs.origin, BGP_ORIGIN_IGP);
@@ -351,12 +411,12 @@ TEST_F(Internal_BgpTest, InboundRoute_CopyAndMove_RetainAndRelease)
 
 TEST_F(Internal_BgpTest, InboundRouteBase_LocallyOriginated)
 {
-    AttributeManager& mgr = ProcessAccessor::getAttrMgr(*proc);
-    Attributes attrs;
-    Path path = makePath(mkV4(0x0A000001));
+    routing::bgp::AttributeManager& mgr = routing::bgp::ScopeAccessor::getAttrMgr(scope());
+    routing::bgp::Attributes attrs;
+    routing::bgp::Path path = makePath(mkV4(0x0A000001));
     uint32_t id = mgr.acquire(attrs, path);
 
-    InboundRoute<types::IPv4Prefix> local(mgr, id, {});
+    routing::bgp::InboundRoute<types::IPv4Prefix> local(mgr, id, {});
     EXPECT_TRUE(local.locallyOriginated());
     EXPECT_EQ(local.weigth, 32768);
 
@@ -365,8 +425,8 @@ TEST_F(Internal_BgpTest, InboundRouteBase_LocallyOriginated)
 
 TEST_F(Internal_BgpTest, AsPathLength_AsSequenceCountsPerAsn)
 {
-    Attributes attrs;
-    AsPathSegment seg;
+    routing::bgp::Attributes attrs;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65001, 65002, 65003};
     attrs.asPath.push_back(seg);
@@ -376,13 +436,13 @@ TEST_F(Internal_BgpTest, AsPathLength_AsSequenceCountsPerAsn)
 
 TEST_F(Internal_BgpTest, AsPathLength_AsSetCountsAsOne)
 {
-    Attributes attrs;
-    AsPathSegment seq;
+    routing::bgp::Attributes attrs;
+    routing::bgp::AsPathSegment seq;
     seq.segmentType = BGP_AS_SEQUENCE;
     seq.asns = {65001, 65002};
     attrs.asPath.push_back(seq);
 
-    AsPathSegment set;
+    routing::bgp::AsPathSegment set;
     set.segmentType = BGP_AS_SET;
     set.asns = {65003, 65004, 65005};
     attrs.asPath.push_back(set);
@@ -393,18 +453,18 @@ TEST_F(Internal_BgpTest, AsPathLength_AsSetCountsAsOne)
 
 TEST_F(Internal_BgpTest, AsPathLength_ConfedSegmentsExcluded)
 {
-    Attributes attrs;
-    AsPathSegment confSeq;
+    routing::bgp::Attributes attrs;
+    routing::bgp::AsPathSegment confSeq;
     confSeq.segmentType = BGP_AS_CONFED_SEQUENCE;
     confSeq.asns = {65010, 65011};
     attrs.asPath.push_back(confSeq);
 
-    AsPathSegment confSet;
+    routing::bgp::AsPathSegment confSet;
     confSet.segmentType = BGP_AS_CONFED_SET;
     confSet.asns = {65012};
     attrs.asPath.push_back(confSet);
 
-    AsPathSegment seq;
+    routing::bgp::AsPathSegment seq;
     seq.segmentType = BGP_AS_SEQUENCE;
     seq.asns = {65001};
     attrs.asPath.push_back(seq);
@@ -414,19 +474,19 @@ TEST_F(Internal_BgpTest, AsPathLength_ConfedSegmentsExcluded)
 
 TEST_F(Internal_BgpTest, AsPathLength_MixedSegments)
 {
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
 
-    AsPathSegment confSeq;
+    routing::bgp::AsPathSegment confSeq;
     confSeq.segmentType = BGP_AS_CONFED_SEQUENCE;
     confSeq.asns = {65010, 65011, 65012};
     attrs.asPath.push_back(confSeq);
 
-    AsPathSegment seq;
+    routing::bgp::AsPathSegment seq;
     seq.segmentType = BGP_AS_SEQUENCE;
     seq.asns = {65001, 65002};
     attrs.asPath.push_back(seq);
 
-    AsPathSegment set;
+    routing::bgp::AsPathSegment set;
     set.segmentType = BGP_AS_SET;
     set.asns = {65003, 65004};
     attrs.asPath.push_back(set);
@@ -437,14 +497,14 @@ TEST_F(Internal_BgpTest, AsPathLength_MixedSegments)
 
 TEST_F(Internal_BgpTest, FirstAs_ReturnsFirstAsSequenceAsn)
 {
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
 
-    AsPathSegment confSeq;
+    routing::bgp::AsPathSegment confSeq;
     confSeq.segmentType = BGP_AS_CONFED_SEQUENCE;
     confSeq.asns = {65099};
     attrs.asPath.push_back(confSeq);
 
-    AsPathSegment seq;
+    routing::bgp::AsPathSegment seq;
     seq.segmentType = BGP_AS_SEQUENCE;
     seq.asns = {65001, 65002};
     attrs.asPath.push_back(seq);
@@ -454,23 +514,23 @@ TEST_F(Internal_BgpTest, FirstAs_ReturnsFirstAsSequenceAsn)
 
 TEST_F(Internal_BgpTest, FirstAs_EmptyPathReturnsZero)
 {
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     EXPECT_EQ(attrs.firstAs(), 0u);
 }
 
 TEST_F(Internal_BgpTest, PerPeerInTable_InsertLookupRemove)
 {
-    PerPeerInTable<types::IPv4Prefix> table;
-    AttributeManager& mgr = ProcessAccessor::getAttrMgr(*proc);
+    routing::bgp::PerPeerInTable<types::IPv4Prefix> table;
+    routing::bgp::AttributeManager& mgr = routing::bgp::ScopeAccessor::getAttrMgr(scope());
 
     types::IPv4Prefix prefix = mkPrefix(0x0A000000, 24);
-    NlriPath<types::IPv4Prefix> key{prefix, 0};
+    routing::bgp::NlriPath<types::IPv4Prefix> key{prefix, 0};
 
-    Attributes attrs;
-    Path path = makePath(mkV4(0x0A000001));
+    routing::bgp::Attributes attrs;
+    routing::bgp::Path path = makePath(mkV4(0x0A000001));
     uint32_t id = mgr.acquire(attrs, path);
 
-    InboundRoute<types::IPv4Prefix> route(mgr, id, {});
+    routing::bgp::InboundRoute<types::IPv4Prefix> route(mgr, id, {});
     route.nlri = prefix;
 
     auto [it, inserted] = table.emplace(key, std::move(route));
@@ -488,23 +548,23 @@ TEST_F(Internal_BgpTest, PerPeerInTable_InsertLookupRemove)
 
 TEST_F(Internal_BgpTest, PerPeerInTable_MultiplePeersSamePrefix)
 {
-    AttributeManager& mgr = ProcessAccessor::getAttrMgr(*proc);
+    routing::bgp::AttributeManager& mgr = routing::bgp::ScopeAccessor::getAttrMgr(scope());
     types::IPv4Prefix prefix = mkPrefix(0xAC100000, 16);
 
-    PerPeerInTable<types::IPv4Prefix> peerA, peerB;
+    routing::bgp::PerPeerInTable<types::IPv4Prefix> peerA, peerB;
 
-    Attributes attrsA; attrsA.localPref = 100;
-    Attributes attrsB; attrsB.localPref = 200;
+    routing::bgp::Attributes attrsA; attrsA.localPref = 100;
+    routing::bgp::Attributes attrsB; attrsB.localPref = 200;
 
     uint32_t idA = mgr.acquire(attrsA, makePath(mkV4(0x0A000001)));
     uint32_t idB = mgr.acquire(attrsB, makePath(mkV4(0x0B000001)));
 
-    InboundRoute<types::IPv4Prefix> routeA(mgr, idA, {});
+    routing::bgp::InboundRoute<types::IPv4Prefix> routeA(mgr, idA, {});
     routeA.nlri = prefix;
-    InboundRoute<types::IPv4Prefix> routeB(mgr, idB, {});
+    routing::bgp::InboundRoute<types::IPv4Prefix> routeB(mgr, idB, {});
     routeB.nlri = prefix;
 
-    NlriPath<types::IPv4Prefix> key{prefix, 0};
+    routing::bgp::NlriPath<types::IPv4Prefix> key{prefix, 0};
     peerA.emplace(key, std::move(routeA));
     peerB.emplace(key, std::move(routeB));
 
@@ -521,24 +581,22 @@ TEST_F(Internal_BgpTest, NlriPath_EqualityAndHash)
     types::IPv4Prefix p2 = mkPrefix(0x0A000000, 24);
     types::IPv4Prefix p3 = mkPrefix(0x0B000000, 24);
 
-    NlriPath<types::IPv4Prefix> a{p1, 0};
-    NlriPath<types::IPv4Prefix> b{p2, 0};
-    NlriPath<types::IPv4Prefix> c{p3, 0};
-    NlriPath<types::IPv4Prefix> d{p1, 5}; // different pathId
+    routing::bgp::NlriPath<types::IPv4Prefix> a{p1, 0};
+    routing::bgp::NlriPath<types::IPv4Prefix> b{p2, 0};
+    routing::bgp::NlriPath<types::IPv4Prefix> c{p3, 0};
+    routing::bgp::NlriPath<types::IPv4Prefix> d{p1, 5}; // different pathId
 
     EXPECT_TRUE(a == b);
     EXPECT_FALSE(a == c);
     EXPECT_FALSE(a == d);
 
-    NlriPathHash<types::IPv4Prefix> hasher;
+    routing::bgp::NlriPathHash<types::IPv4Prefix> hasher;
     EXPECT_EQ(hasher(a), hasher(b));
 }
 
 TEST_F(Internal_BgpTest, ExtendedCommunity_PackedAsUint64)
 {
-    Attributes attrs;
-    // Type=0x00 (two-octet AS specific, transitive), subtype=0x02 (route-target),
-    // AS=65001, local admin=100 packed per RFC 4360.
+    routing::bgp::Attributes attrs;
     uint64_t ec = (uint64_t(0x00) << 56) | (uint64_t(0x02) << 48) |
                   (uint64_t(65001) << 16) | uint64_t(100);
     attrs.extendedCommunities.push_back(ec);
@@ -549,7 +607,7 @@ TEST_F(Internal_BgpTest, ExtendedCommunity_PackedAsUint64)
 
 TEST_F(Internal_BgpTest, LargeCommunity_PackedAsTriplet)
 {
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.largeCommunities.push_back({65001, 1, 2});
 
     EXPECT_EQ(attrs.largeCommunities.size(), 1u);
@@ -560,9 +618,7 @@ TEST_F(Internal_BgpTest, LargeCommunity_PackedAsTriplet)
 
 namespace
 {
-// Drains all bytes currently queued in `from`'s TX buffer onto the wire and
-// pumps both TCP stacks until they land in the peer's RecvSink.
-void flushAndPump(TcpLoopbackPair& pair, Connection& from)
+void flushAndPump(TcpLoopbackPair& pair, transport::tcp::Connection& from)
 {
     from.flush();
     pair.pump(20);
@@ -571,17 +627,17 @@ void flushAndPump(TcpLoopbackPair& pair, Connection& from)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildOpen_TwoByteAs_RoundTripFields)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17900);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A000002);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
     sess.initialize();
 
-    BgpTx::buildOpen(pair.connA, sess);
+    routing::bgp::BgpTx::buildOpen(pair.connA, sess);
     flushAndPump(pair, pair.connA);
 
     ASSERT_GE(pair.sinkB.bytes.size(), packet::BgpHeader::fixedSize + packet::BgpOpenHeader::fixedSize);
@@ -612,28 +668,29 @@ TEST_F(Internal_BgpTest, BgpTx_BuildOpen_TwoByteAs_RoundTripFields)
 TEST_F(Internal_BgpTest, BgpTx_BuildOpen_FourByteAs_UsesAsTrans)
 {
     // Construct a second process with an AS number above the 2-byte range.
-    BgpProcess proc2(400000, vrf);
+    config::BgpRegistry proc2Registry;
+    routing::bgp::BgpProcess proc2(proc2Registry, 400000, *global);
 
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17901);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A000003);
-    Neighbor* nbr = ProcessAccessor::getNtable(proc2).createNeighbor(peerAddr);
-    Session sess(*nbr, proc2);
+    routing::bgp::Neighbor* nbr = createNeighborOn(proc2, peerAddr);
+    routing::bgp::Session sess(*nbr, scopeOf(proc2));
     sess.initialize();
 
-    BgpTx::buildOpen(pair.connA, sess);
+    routing::bgp::BgpTx::buildOpen(pair.connA, sess);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
     const uint8_t* open = buf + packet::BgpHeader::fixedSize;
 
     uint16_t asField = utils::read<uint16_t>(open + 1);
-    EXPECT_EQ(asField, kAsTrans);
+    EXPECT_EQ(asField, routing::bgp::kAsTrans);
 
-    // Capabilities must include the 32-bit ASN capability carrying the real AS.
+    // routing::bgp::Capabilities must include the 32-bit ASN capability carrying the real AS.
     uint8_t parmLen = open[9];
     ASSERT_GT(parmLen, 0u);
 
@@ -668,17 +725,17 @@ TEST_F(Internal_BgpTest, BgpTx_BuildOpen_FourByteAs_UsesAsTrans)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildOpen_CapabilitiesIncludeRouteRefreshAndExtMsg)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17902);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A000004);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
     sess.initialize();
 
-    BgpTx::buildOpen(pair.connA, sess);
+    routing::bgp::BgpTx::buildOpen(pair.connA, sess);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
@@ -714,21 +771,21 @@ TEST_F(Internal_BgpTest, BgpTx_BuildOpen_CapabilitiesIncludeRouteRefreshAndExtMs
 
 TEST_F(Internal_BgpTest, BgpTx_BuildOpen_MultiprotocolCapability_AfterEnableAf)
 {
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
     types::IPAddress peerAddr = mkV4(0x0A000005);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
     addAfNeighbor(*nbr, afiSafi);
     enableAf<ExampleNlri::afi>();
 
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17903);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
-    Session sess(*nbr, *proc);
+    routing::bgp::Session sess(*nbr, scope());
     sess.initialize();
-    BgpTx::buildOpen(pair.connA, sess);
+    routing::bgp::BgpTx::buildOpen(pair.connA, sess);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
@@ -765,12 +822,12 @@ TEST_F(Internal_BgpTest, BgpTx_BuildOpen_MultiprotocolCapability_AfterEnableAf)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildKeepalive_Fixed19Bytes)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17904);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
-    BgpTx::buildKeepalive(pair.connA);
+    routing::bgp::BgpTx::buildKeepalive(pair.connA);
     flushAndPump(pair, pair.connA);
 
     ASSERT_EQ(pair.sinkB.bytes.size(), packet::BgpHeader::fixedSize);
@@ -783,14 +840,14 @@ TEST_F(Internal_BgpTest, BgpTx_BuildKeepalive_Fixed19Bytes)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildNotification_NoDataPayload)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17905);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
-    Notification n;
+    routing::bgp::Notification n;
     n.code = BGP_NOTIFICATION_HOLD_TIMER_EXPIRED; // already packed: code=4, subcode=0
-    BgpTx::buildNotification(pair.connA, n);
+    routing::bgp::BgpTx::buildNotification(pair.connA, n);
     flushAndPump(pair, pair.connA);
 
     ASSERT_EQ(pair.sinkB.bytes.size(), packet::BgpHeader::fixedSize + 2u);
@@ -806,15 +863,15 @@ TEST_F(Internal_BgpTest, BgpTx_BuildNotification_NoDataPayload)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildNotification_WithDataPayload)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17906);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
-    Notification n;
+    routing::bgp::Notification n;
     n.code = BGP_NOTIFICATION_OPEN_BAD_PEER_AS; // already packed: code=2, subcode=2
     n.data = {0x12, 0x34, 0x56, 0x78};
-    BgpTx::buildNotification(pair.connA, n);
+    routing::bgp::BgpTx::buildNotification(pair.connA, n);
     flushAndPump(pair, pair.connA);
 
     ASSERT_EQ(pair.sinkB.bytes.size(), packet::BgpHeader::fixedSize + 2u + n.data.size());
@@ -830,13 +887,13 @@ TEST_F(Internal_BgpTest, BgpTx_BuildNotification_WithDataPayload)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildNotification_ZeroCodeIsNoOp)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17907);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
-    Notification n; // code == 0
-    BgpTx::buildNotification(pair.connA, n);
+    routing::bgp::Notification n; // code == 0
+    routing::bgp::BgpTx::buildNotification(pair.connA, n);
     flushAndPump(pair, pair.connA);
 
     EXPECT_TRUE(pair.sinkB.bytes.empty());
@@ -844,19 +901,19 @@ TEST_F(Internal_BgpTest, BgpTx_BuildNotification_ZeroCodeIsNoOp)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_WithdrawnOnly_LegacyIPv4)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17908);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A000006);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
-    BuildUpdate<types::IPv4Prefix> upd;
+    routing::bgp::BuildUpdate<types::IPv4Prefix> upd;
     upd.withdrawn.push_back({mkPrefix(0xC0A80000, 24), 0}); // 192.168.0.0/24
 
-    BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
+    routing::bgp::BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
     flushAndPump(pair, pair.connA);
 
     ASSERT_GE(pair.sinkB.bytes.size(), packet::BgpHeader::fixedSize + 2u);
@@ -872,25 +929,23 @@ TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_WithdrawnOnly_LegacyIPv4)
     EXPECT_EQ(body[4], 168);
     EXPECT_EQ(body[5], 0);
 
-    // Total path attribute length field follows immediately, must be 0
-    // (no announcements -> no attributes).
     uint16_t attrLen = utils::read<uint16_t>(body + 2 + withdrawnLen);
     EXPECT_EQ(attrLen, 0u);
 }
 
 TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_FullAttributeSet_LegacyIPv4)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17909);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A000007);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
-    BuildUpdate<types::IPv4Prefix> upd;
-    BuildUpdate<types::IPv4Prefix>::Announcement ann;
+    routing::bgp::BuildUpdate<types::IPv4Prefix> upd;
+    routing::bgp::BuildUpdate<types::IPv4Prefix>::Announcement ann;
 
     ann.attrs.attrs.origin = BGP_ORIGIN_IGP;
     ann.attrs.attrs.asPath.push_back({BGP_AS_SEQUENCE, {65010, 65020}});
@@ -903,7 +958,7 @@ TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_FullAttributeSet_LegacyIPv4)
     ann.nlri.push_back({mkPrefix(0xC0A80100, 24), 0}); // 192.168.1.0/24
     upd.announcements.push_back(ann);
 
-    BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
+    routing::bgp::BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
@@ -975,17 +1030,17 @@ TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_FullAttributeSet_LegacyIPv4)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_AsSetAndConfedSegments)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17910);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A000008);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
-    BuildUpdate<types::IPv4Prefix> upd;
-    BuildUpdate<types::IPv4Prefix>::Announcement ann;
+    routing::bgp::BuildUpdate<types::IPv4Prefix> upd;
+    routing::bgp::BuildUpdate<types::IPv4Prefix>::Announcement ann;
     ann.attrs.attrs.origin = BGP_ORIGIN_INCOMPLETE;
     ann.attrs.attrs.asPath.push_back({BGP_AS_CONFED_SEQUENCE, {64512}});
     ann.attrs.attrs.asPath.push_back({BGP_AS_SEQUENCE, {65010}});
@@ -995,7 +1050,7 @@ TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_AsSetAndConfedSegments)
     ann.nlri.push_back({mkPrefix(0x0A0A0A00, 24), 0});
     upd.announcements.push_back(ann);
 
-    BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
+    routing::bgp::BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
@@ -1034,26 +1089,26 @@ TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_AsSetAndConfedSegments)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_AggregatorTwoByteAs)
 {
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17911);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A000009);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
-    BuildUpdate<types::IPv4Prefix> upd;
-    BuildUpdate<types::IPv4Prefix>::Announcement ann;
+    routing::bgp::BuildUpdate<types::IPv4Prefix> upd;
+    routing::bgp::BuildUpdate<types::IPv4Prefix>::Announcement ann;
     ann.attrs.attrs.origin = BGP_ORIGIN_IGP;
     ann.attrs.attrs.asPath.push_back({BGP_AS_SEQUENCE, {65010}});
-    ann.attrs.attrs.asAggregator = Aggregator{65010, mkV4(0x0A0000FE)};
+    ann.attrs.attrs.asAggregator = routing::bgp::Aggregator{65010, mkV4(0x0A0000FE)};
     ann.attrs.path.family = {BGP_AFI_IPV4, BGP_SAFI_UNICAST};
     ann.attrs.path.nextHop = mkV4(0x0A0000FE);
     ann.nlri.push_back({mkPrefix(0x0B0B0B00, 24), 0});
     upd.announcements.push_back(ann);
 
-    BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
+    routing::bgp::BgpTx::buildUpdate<ExampleNlri>(pair.connA, sess, upd);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
@@ -1090,10 +1145,10 @@ TEST_F(Internal_BgpTest, BgpTx_BuildUpdate_AggregatorTwoByteAs)
 TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_DecodesWithdrawnAndAnnounced)
 {
     types::IPAddress peerAddr = mkV4(0x0A00000A);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
-    IncomingUpdate uinfo;
+    routing::bgp::IncomingUpdate uinfo;
     uinfo.afi = {BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
     // Withdrawn: 192.168.2.0/24 -> [24][192][168][2]
@@ -1104,9 +1159,9 @@ TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_DecodesWithdrawnAndAnnounced)
     std::vector<uint8_t> announced = {16, 10, 20};
     uinfo.nlriData = std::span<uint8_t>(announced.data(), announced.size());
 
-    ParsedUpdate<types::IPv4Prefix> parsed;
-    Notification notif;
-    bool ok = BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
+    routing::bgp::ParsedUpdate<types::IPv4Prefix> parsed;
+    routing::bgp::Notification notif;
+    bool ok = routing::bgp::BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
 
     ASSERT_TRUE(ok);
     ASSERT_EQ(parsed.withdrawn.size(), 1u);
@@ -1120,26 +1175,26 @@ TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_DecodesWithdrawnAndAnnounced)
 
 TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_AddPathDecodesPathId)
 {
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
     types::IPAddress peerAddr = mkV4(0x0A00000B);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
     // Manually mark add-path as negotiated for this AFI/SAFI.
     sess.getNegotiated().addpath = true;
     sess.getNegotiated().addPathFamilies.push_back({afiSafi, BGP_ADD_PATH_BOTH});
 
-    IncomingUpdate uinfo;
+    routing::bgp::IncomingUpdate uinfo;
     uinfo.afi = afiSafi;
 
     // Announced with path-id=7: [00 00 00 07][24][192][168][3]
     std::vector<uint8_t> announced = {0, 0, 0, 7, 24, 192, 168, 3};
     uinfo.nlriData = std::span<uint8_t>(announced.data(), announced.size());
 
-    ParsedUpdate<types::IPv4Prefix> parsed;
-    Notification notif;
-    bool ok = BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
+    routing::bgp::ParsedUpdate<types::IPv4Prefix> parsed;
+    routing::bgp::Notification notif;
+    bool ok = routing::bgp::BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
 
     ASSERT_TRUE(ok);
     ASSERT_EQ(parsed.announcements.size(), 1u);
@@ -1151,19 +1206,19 @@ TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_AddPathDecodesPathId)
 TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_MalformedWithdrawnTruncated)
 {
     types::IPAddress peerAddr = mkV4(0x0A00000C);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
-    IncomingUpdate uinfo;
+    routing::bgp::IncomingUpdate uinfo;
     uinfo.afi = {BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
     // Claims a /24 (needs 3 address bytes) but only provides 1.
     std::vector<uint8_t> withdrawn = {24, 192};
     uinfo.withdrawnData = std::span<uint8_t>(withdrawn.data(), withdrawn.size());
 
-    ParsedUpdate<types::IPv4Prefix> parsed;
-    Notification notif;
-    bool ok = BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
+    routing::bgp::ParsedUpdate<types::IPv4Prefix> parsed;
+    routing::bgp::Notification notif;
+    bool ok = routing::bgp::BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
 
     EXPECT_FALSE(ok);
     EXPECT_EQ(notif.code, BGP_NOTIFICATION_UPDATE_MALFORMED_ATTR_LIST);
@@ -1171,25 +1226,25 @@ TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_MalformedWithdrawnTruncated)
 
 TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_AddPathTruncatedPathId)
 {
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
     types::IPAddress peerAddr = mkV4(0x0A00000D);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
     sess.getNegotiated().addpath = true;
     sess.getNegotiated().addPathFamilies.push_back({afiSafi, BGP_ADD_PATH_BOTH});
 
-    IncomingUpdate uinfo;
+    routing::bgp::IncomingUpdate uinfo;
     uinfo.afi = afiSafi;
 
     // Only 3 bytes total -- not enough for a 4-byte path-id.
     std::vector<uint8_t> announced = {0, 0, 0};
     uinfo.nlriData = std::span<uint8_t>(announced.data(), announced.size());
 
-    ParsedUpdate<types::IPv4Prefix> parsed;
-    Notification notif;
-    bool ok = BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
+    routing::bgp::ParsedUpdate<types::IPv4Prefix> parsed;
+    routing::bgp::Notification notif;
+    bool ok = routing::bgp::BgpRx::processUpdate<ExampleNlri>(sess, uinfo, parsed, notif);
 
     EXPECT_FALSE(ok);
     EXPECT_EQ(notif.code, BGP_NOTIFICATION_UPDATE_MALFORMED_ATTR_LIST);
@@ -1197,18 +1252,18 @@ TEST_F(Internal_BgpTest, BgpRx_ProcessUpdate_AddPathTruncatedPathId)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_BasicNormal)
 {
-    AfiSafi afiSafi{BGP_AFI_IPV6, BGP_SAFI_UNICAST};
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV6, BGP_SAFI_UNICAST};
 
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17912);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A00000E);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-    Session sess(*nbr, *proc);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+    routing::bgp::Session sess(*nbr, scope());
 
-    BgpTx::buildRouteRefresh(pair.connA, sess, afiSafi, RouteRefreshReason::Normal);
+    routing::bgp::BgpTx::buildRouteRefresh(pair.connA, sess, afiSafi, routing::bgp::RouteRefreshReason::Normal);
     flushAndPump(pair, pair.connA);
 
     ASSERT_EQ(pair.sinkB.bytes.size(), packet::BgpHeader::fixedSize + 4u);
@@ -1223,22 +1278,22 @@ TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_BasicNormal)
 
 TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_BorrDowngradedWithoutEnhancedRR)
 {
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17913);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A00000F);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
     addAfNeighbor(*nbr, afiSafi);
-    Session sess(*nbr, *proc);
+    routing::bgp::Session sess(*nbr, scope());
 
     // enhancedRR not negotiated -> BORR/EORR must be downgraded to Normal.
     ASSERT_FALSE(sess.getNegotiated().enhancedRR);
 
-    BgpTx::buildRouteRefresh(pair.connA, sess, afiSafi, RouteRefreshReason::Borr);
+    routing::bgp::BgpTx::buildRouteRefresh(pair.connA, sess, afiSafi, routing::bgp::RouteRefreshReason::Borr);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
@@ -1248,21 +1303,21 @@ TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_BorrDowngradedWithoutEnhancedRR
 
 TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_EorrWithEnhancedRR)
 {
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
-    Tcp tcpA(*vrf);
-    Tcp tcpB(*vrf);
+    transport::tcp::Tcp tcpA(*vrf);
+    transport::tcp::Tcp tcpB(*vrf);
     TcpLoopbackPair pair(*vrf, tcpA, tcpB, 17914);
     ASSERT_TRUE(pair.pumpUntilAccepted());
 
     types::IPAddress peerAddr = mkV4(0x0A140001);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
     addAfNeighbor(*nbr, afiSafi);
-    Session sess(*nbr, *proc);
+    routing::bgp::Session sess(*nbr, scope());
 
     sess.getNegotiated().enhancedRR = true;
 
-    BgpTx::buildRouteRefresh(pair.connA, sess, afiSafi, RouteRefreshReason::Eorr);
+    routing::bgp::BgpTx::buildRouteRefresh(pair.connA, sess, afiSafi, routing::bgp::RouteRefreshReason::Eorr);
     flushAndPump(pair, pair.connA);
 
     const uint8_t* buf = pair.sinkB.bytes.data();
@@ -1275,56 +1330,62 @@ TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_EorrWithEnhancedRR)
 // once negotiated by both peers.
 TEST_F(Internal_BgpTest, BgpTx_ExtendedMessage_NegotiatedLargeUpdateAccepted)
 {
+    GTEST_SKIP();    
 }
 
 // Message length above kMaxMessageLen without extended-message negotiated
 // must be rejected (NOTIFICATION).
 TEST_F(Internal_BgpTest, BgpRx_ExtendedMessage_NotNegotiated_OversizeRejected)
 {
+    GTEST_SKIP();    
 }
 
 // RFC 5549: MP_REACH_NLRI carrying an IPv4 NLRI with an IPv6 (extended)
 // next hop, encode/decode round trip.
 TEST_F(Internal_BgpTest, BgpTx_ExtendedNextHop_Ipv6NextHopForIpv4Nlri)
 {
+    GTEST_SKIP();    
 }
 
 // RFC 8950: link-local IPv6 next hop encoded alongside global next hop in
 // MP_REACH_NLRI, encode/decode round trip.
 TEST_F(Internal_BgpTest, BgpTx_MpReach_LinkLocalNextHopEncoding)
 {
+    GTEST_SKIP();
 }
 
 // ROUTE-REFRESH ORF entries: add/remove, permit/deny prefix-list entries
-// encode/decode round trip (BgpTx::buildRouteRefresh / BgpRx processing).
+// encode/decode round trip (routing::bgp::BgpTx::buildRouteRefresh / routing::bgp::BgpRx processing).
 TEST_F(Internal_BgpTest, BgpTx_BuildRouteRefresh_OrfPrefixListAddRemoveEntries)
 {
+    GTEST_SKIP();
 }
 
 TEST_F(Internal_BgpTest, BgpRx_ProcessRouteRefresh_OrfPrefixListPermitDeny)
 {
+    GTEST_SKIP();
 }
 
 namespace
 {
 // Default igpCost equal on both sides so step 8 doesn't interfere with
-// earlier-step tests (InboundRouteBase defaults igpCost to "unreachable").
+// earlier-step tests (routing::bgp::InboundRouteBase defaults igpCost to "unreachable").
 constexpr uint64_t kEqualIgpCost = 100;
 } // namespace
 
 TEST_F(Internal_BgpTest, BestPath_Step1_WeightHigherWins)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1337,23 +1398,23 @@ TEST_F(Internal_BgpTest, BestPath_Step1_WeightHigherWins)
 
 TEST_F(Internal_BgpTest, BestPath_Step2_LocalPrefHigherWins)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    Attributes attrsLow;
+    routing::bgp::Attributes attrsLow;
     attrsLow.origin = BGP_ORIGIN_IGP;
     attrsLow.localPref = 50;
 
-    Attributes attrsHigh;
+    routing::bgp::Attributes attrsHigh;
     attrsHigh.origin = BGP_ORIGIN_IGP;
     attrsHigh.localPref = 200;
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsHigh, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLow, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsHigh, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLow, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1363,25 +1424,23 @@ TEST_F(Internal_BgpTest, BestPath_Step2_LocalPrefHigherWins)
 
 TEST_F(Internal_BgpTest, BestPath_Step3_LocallyOriginatedPreferred)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
-    Neighbor* peer = ProcessAccessor::getNtable(*proc).createNeighbor(nbrB);
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::Neighbor* peer = createNeighbor(nbrB);
     addAfNeighbor(*peer, afiSafi);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
     // Locally-originated: sourceNeighbor == nullptr (weight defaults to 32768).
-    InboundRoute<types::IPv4Prefix> local = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, nullptr);
+    routing::bgp::InboundRoute<types::IPv4Prefix> local = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, nullptr);
 
-    // Received: give it the same weight as the local route so step 1 doesn't
-    // already decide the outcome, isolating step 3.
-    InboundRoute<types::IPv4Prefix> received = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, &peer->getAfNeighbor(afiSafi));
+    routing::bgp::InboundRoute<types::IPv4Prefix> received = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, &peer->getAfNeighbor(afiSafi));
     received.weigth = local.weigth;
     local.igpCost = kEqualIgpCost;
     received.igpCost = kEqualIgpCost;
@@ -1392,23 +1451,23 @@ TEST_F(Internal_BgpTest, BestPath_Step3_LocallyOriginatedPreferred)
 
 TEST_F(Internal_BgpTest, BestPath_Step4_ShorterAsPathWins)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    Attributes attrsShort;
+    routing::bgp::Attributes attrsShort;
     attrsShort.origin = BGP_ORIGIN_IGP;
     attrsShort.asPath.push_back({BGP_AS_SEQUENCE, {65010}});
 
-    Attributes attrsLong;
+    routing::bgp::Attributes attrsLong;
     attrsLong.origin = BGP_ORIGIN_IGP;
     attrsLong.asPath.push_back({BGP_AS_SEQUENCE, {65010, 65020, 65030}});
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsShort, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLong, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsShort, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLong, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1418,27 +1477,27 @@ TEST_F(Internal_BgpTest, BestPath_Step4_ShorterAsPathWins)
 
 TEST_F(Internal_BgpTest, BestPath_Step4_AsSetCountsAsOne)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
     // AS_SET with 3 members counts as length 1.
-    Attributes attrsSet;
+    routing::bgp::Attributes attrsSet;
     attrsSet.origin = BGP_ORIGIN_IGP;
     attrsSet.asPath.push_back({BGP_AS_SET, {65010, 65020, 65030}});
 
     // AS_SEQUENCE with 2 members counts as length 2.
-    Attributes attrsSeq;
+    routing::bgp::Attributes attrsSeq;
     attrsSeq.origin = BGP_ORIGIN_IGP;
     attrsSeq.asPath.push_back({BGP_AS_SEQUENCE, {65010, 65020}});
 
     ASSERT_LT(attrsSet.asPathLength(), attrsSeq.asPathLength());
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsSet, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsSeq, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsSet, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsSeq, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1448,30 +1507,29 @@ TEST_F(Internal_BgpTest, BestPath_Step4_AsSetCountsAsOne)
 
 TEST_F(Internal_BgpTest, BestPath_Step4_ConfedSegmentsExcluded)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    // CONFED_SEQUENCE entries don't count toward AS_PATH length, so this
-    // path's effective length is 1 (just the AS_SEQUENCE).
-    Attributes attrsWithConfed;
+    // CONFED_SEQUENCE entries don't count toward AS_PATH length.
+    routing::bgp::Attributes attrsWithConfed;
     attrsWithConfed.origin = BGP_ORIGIN_IGP;
     attrsWithConfed.asPath.push_back({BGP_AS_CONFED_SEQUENCE, {64512, 64513, 64514}});
     attrsWithConfed.asPath.push_back({BGP_AS_SEQUENCE, {65010}});
 
     // Plain AS_SEQUENCE of length 2 -- longer than the effective length above.
-    Attributes attrsPlain;
+    routing::bgp::Attributes attrsPlain;
     attrsPlain.origin = BGP_ORIGIN_IGP;
     attrsPlain.asPath.push_back({BGP_AS_SEQUENCE, {65010, 65020}});
 
     ASSERT_EQ(attrsWithConfed.asPathLength(), 1u);
     ASSERT_EQ(attrsPlain.asPathLength(), 2u);
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsWithConfed, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsPlain, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsWithConfed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsPlain, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1481,24 +1539,24 @@ TEST_F(Internal_BgpTest, BestPath_Step4_ConfedSegmentsExcluded)
 
 TEST_F(Internal_BgpTest, BestPath_Step5_OriginIgpBeatsEgpBeatsIncomplete)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    Attributes attrsIgp;
+    routing::bgp::Attributes attrsIgp;
     attrsIgp.origin = BGP_ORIGIN_IGP;
-    Attributes attrsEgp;
+    routing::bgp::Attributes attrsEgp;
     attrsEgp.origin = BGP_ORIGIN_EGP;
-    Attributes attrsIncomplete;
+    routing::bgp::Attributes attrsIncomplete;
     attrsIncomplete.origin = BGP_ORIGIN_INCOMPLETE;
 
     // IGP beats EGP
     {
-        InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsIgp, path);
-        InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsEgp, path);
+        routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsIgp, path);
+        routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsEgp, path);
         lhs.igpCost = kEqualIgpCost;
         rhs.igpCost = kEqualIgpCost;
         EXPECT_TRUE(cmp.better(lhs, nbrA, rhs, nbrB));
@@ -1507,8 +1565,8 @@ TEST_F(Internal_BgpTest, BestPath_Step5_OriginIgpBeatsEgpBeatsIncomplete)
 
     // EGP beats INCOMPLETE
     {
-        InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsEgp, path);
-        InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsIncomplete, path);
+        routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsEgp, path);
+        routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsIncomplete, path);
         lhs.igpCost = kEqualIgpCost;
         rhs.igpCost = kEqualIgpCost;
         EXPECT_TRUE(cmp.better(lhs, nbrA, rhs, nbrB));
@@ -1518,23 +1576,23 @@ TEST_F(Internal_BgpTest, BestPath_Step5_OriginIgpBeatsEgpBeatsIncomplete)
 
 TEST_F(Internal_BgpTest, BestPath_Step6_LowerMedWins_SameNeighborAs)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    Attributes attrsLowMed;
+    routing::bgp::Attributes attrsLowMed;
     attrsLowMed.origin = BGP_ORIGIN_IGP;
     attrsLowMed.med = 10;
 
-    Attributes attrsHighMed;
+    routing::bgp::Attributes attrsHighMed;
     attrsHighMed.origin = BGP_ORIGIN_IGP;
     attrsHighMed.med = 100;
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLowMed, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsHighMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLowMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsHighMed, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1548,25 +1606,23 @@ TEST_F(Internal_BgpTest, BestPath_Step6_LowerMedWins_SameNeighborAs)
 
 TEST_F(Internal_BgpTest, BestPath_Step6_MedMissingAsWorstFalse_TreatsMissingAsZero)
 {
-    // medMissingAsWorst = false (default): a missing MED is treated as 0,
-    // i.e. it is the *best* possible MED, so the route without MED wins.
-    BestPathComparator cmp(*proc, BestPathConfig{.medMissingAsWorst = false});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{.medMissingAsWorst = false});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    Attributes attrsNoMed;
+    routing::bgp::Attributes attrsNoMed;
     attrsNoMed.origin = BGP_ORIGIN_IGP;
     // med left empty
 
-    Attributes attrsWithMed;
+    routing::bgp::Attributes attrsWithMed;
     attrsWithMed.origin = BGP_ORIGIN_IGP;
     attrsWithMed.med = 5;
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsNoMed, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsWithMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsNoMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsWithMed, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
     lhs.peerAs = 65010;
@@ -1579,25 +1635,23 @@ TEST_F(Internal_BgpTest, BestPath_Step6_MedMissingAsWorstFalse_TreatsMissingAsZe
 
 TEST_F(Internal_BgpTest, BestPath_Step6_MedMissingAsWorstTrue_TreatsMissingAsInfinity)
 {
-    // medMissingAsWorst = true: a missing MED is treated as the worst possible
-    // value, so the route *with* an explicit MED now wins.
-    BestPathComparator cmp(*proc, BestPathConfig{.medMissingAsWorst = true});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{.medMissingAsWorst = true});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    Attributes attrsNoMed;
+    routing::bgp::Attributes attrsNoMed;
     attrsNoMed.origin = BGP_ORIGIN_IGP;
     // med left empty
 
-    Attributes attrsWithMed;
+    routing::bgp::Attributes attrsWithMed;
     attrsWithMed.origin = BGP_ORIGIN_IGP;
     attrsWithMed.med = 5;
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsWithMed, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsNoMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsWithMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsNoMed, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
     lhs.peerAs = 65010;
@@ -1610,23 +1664,23 @@ TEST_F(Internal_BgpTest, BestPath_Step6_MedMissingAsWorstTrue_TreatsMissingAsInf
 
 TEST_F(Internal_BgpTest, BestPath_Step6_DifferentPeerAs_MedNotComparedByDefault)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    Attributes attrsLowMed;
+    routing::bgp::Attributes attrsLowMed;
     attrsLowMed.origin = BGP_ORIGIN_IGP;
     attrsLowMed.med = 10;
 
-    Attributes attrsHighMed;
+    routing::bgp::Attributes attrsHighMed;
     attrsHighMed.origin = BGP_ORIGIN_IGP;
     attrsHighMed.med = 100;
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLowMed, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsHighMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsLowMed, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrsHighMed, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1639,17 +1693,17 @@ TEST_F(Internal_BgpTest, BestPath_Step6_DifferentPeerAs_MedNotComparedByDefault)
 
 TEST_F(Internal_BgpTest, BestPath_Step7_EbgpPreferredOverIbgp)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1664,17 +1718,17 @@ TEST_F(Internal_BgpTest, BestPath_Step7_EbgpPreferredOverIbgp)
 
 TEST_F(Internal_BgpTest, BestPath_Step7_ConfedEbgpTreatedAsExternal)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1692,17 +1746,17 @@ TEST_F(Internal_BgpTest, BestPath_Step7_ConfedEbgpTreatedAsExternal)
 
 TEST_F(Internal_BgpTest, BestPath_Step8_LowerIgpMetricWins)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
 
     lhs.igpCost = 5;
     rhs.igpCost = 50;
@@ -1713,17 +1767,17 @@ TEST_F(Internal_BgpTest, BestPath_Step8_LowerIgpMetricWins)
 
 TEST_F(Internal_BgpTest, BestPath_Step8_IgnoreIgpMetric_SkipsStep)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{.ignoreIgpMetric = true});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{.ignoreIgpMetric = true});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
 
     lhs.igpCost = 50;
     rhs.igpCost = 5;
@@ -1733,17 +1787,17 @@ TEST_F(Internal_BgpTest, BestPath_Step8_IgnoreIgpMetric_SkipsStep)
 
 TEST_F(Internal_BgpTest, BestPath_Step9_OldestRouteWins)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrA = mkV4(0x0A000001);
     types::IPAddress nbrB = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1757,44 +1811,40 @@ TEST_F(Internal_BgpTest, BestPath_Step9_OldestRouteWins)
 
 TEST_F(Internal_BgpTest, BestPath_Step9_CompareRouterId_SkipsOldestRouteStep)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{.compareRouterId = true});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{.compareRouterId = true});
 
     types::IPAddress nbrLow = mkV4(0x0A000001);
     types::IPAddress nbrHigh = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, nullptr);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, nullptr);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, nullptr);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path, nullptr);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
-    // Make rhs "older" than lhs -- with compareRouterId=true this must NOT
-    // matter, since the oldest-route step is bypassed.
     lhs.receivedTime = std::chrono::steady_clock::now();
     rhs.receivedTime = std::chrono::steady_clock::now() - std::chrono::seconds(60);
 
-    // Both router IDs equal (proc->getRouterId()) -> final tiebreak by
-    // neighbor address: lower address wins.
     EXPECT_TRUE(cmp.better(lhs, nbrLow, rhs, nbrHigh));
     EXPECT_FALSE(cmp.better(rhs, nbrHigh, lhs, nbrLow));
 }
 
 TEST_F(Internal_BgpTest, BestPath_Step10_LowestNeighborAddressWins)
 {
-    BestPathComparator cmp(*proc, BestPathConfig{});
+    routing::bgp::BestPathComparator cmp(scope(), routing::bgp::BestPathConfig{});
 
     types::IPAddress nbrLow = mkV4(0x0A000001);
     types::IPAddress nbrHigh = mkV4(0x0A000002);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    Path path = makePath(mkV4(0x0A0000FE));
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE));
 
-    InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
-    InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> lhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
+    routing::bgp::InboundRoute<types::IPv4Prefix> rhs = makeInboundRoute(mkPrefix(0xC0A80000, 24), attrs, path);
     lhs.igpCost = kEqualIgpCost;
     rhs.igpCost = kEqualIgpCost;
 
@@ -1811,100 +1861,93 @@ TEST_F(Internal_BgpTest, NeighborTable_CreateNeighbor_LookupByAddress)
 {
     types::IPAddress nbrAddr = mkV4(0x0A000001);
 
-    Neighbor* created = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* created = createNeighbor(nbrAddr);
     ASSERT_NE(created, nullptr);
 
-    Neighbor* found = ProcessAccessor::getNtable(*proc).lookup(nbrAddr);
+    routing::bgp::Neighbor* found = routing::bgp::ScopeAccessor::getNtable(scope()).lookup(nbrAddr);
     EXPECT_EQ(found, created);
 
     // Creating again returns the same instance.
-    Neighbor* again = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* again = createNeighbor(nbrAddr);
     EXPECT_EQ(again, created);
 
     types::IPAddress other = mkV4(0x0A000002);
-    EXPECT_EQ(ProcessAccessor::getNtable(*proc).lookup(other), nullptr);
+    EXPECT_EQ(routing::bgp::ScopeAccessor::getNtable(scope()).lookup(other), nullptr);
 }
 
 TEST_F(Internal_BgpTest, NeighborTable_ActivateDeactivatePeer_LookupByRouterId)
 {
     types::IPAddress nbrAddr = mkV4(0x0A000001);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
     constexpr uint32_t kPeerRid = 0x0A000001;
-    Session sess(*nbr, *proc);
+    routing::bgp::Session sess(*nbr, scope());
     sess.setPeerRid(kPeerRid);
 
     // Before activation, lookup by router-ID fails.
-    EXPECT_EQ(ProcessAccessor::getNtable(*proc).lookup(kPeerRid), nullptr);
+    EXPECT_EQ(routing::bgp::ScopeAccessor::getNtable(scope()).lookup(kPeerRid), nullptr);
 
-    EXPECT_TRUE(ProcessAccessor::getNtable(*proc).activatePeer(kPeerRid, sess));
+    EXPECT_TRUE(routing::bgp::ScopeAccessor::getNtable(scope()).activatePeer(kPeerRid, sess));
     EXPECT_EQ(getRid(*nbr), kPeerRid);
 
-    Neighbor* byRid = ProcessAccessor::getNtable(*proc).lookup(kPeerRid);
+    routing::bgp::Neighbor* byRid = routing::bgp::ScopeAccessor::getNtable(scope()).lookup(kPeerRid);
     EXPECT_EQ(byRid, nbr);
 
     // Deactivating clears the router-ID index and resets nbr->rid.
-    EXPECT_TRUE(ProcessAccessor::getNtable(*proc).deactivatePeer(sess));
+    EXPECT_TRUE(routing::bgp::ScopeAccessor::getNtable(scope()).deactivatePeer(sess));
     EXPECT_EQ(getRid(*nbr), 0u);
-    EXPECT_EQ(ProcessAccessor::getNtable(*proc).lookup(kPeerRid), nullptr);
+    EXPECT_EQ(routing::bgp::ScopeAccessor::getNtable(scope()).lookup(kPeerRid), nullptr);
 
     // Deactivating a session with no active router-ID index entry fails.
-    EXPECT_FALSE(ProcessAccessor::getNtable(*proc).deactivatePeer(sess));
+    EXPECT_FALSE(routing::bgp::ScopeAccessor::getNtable(scope()).deactivatePeer(sess));
 }
 
 TEST_F(Internal_BgpTest, NeighborTable_CreateDynamicNeighbor_InheritsPeerGroupConfig)
 {
-    PeerGroup& pg = getPeerTemplates(ProcessAccessor::getNtable(*proc)).createPeerGroup("DYNPEERS");
+    routing::bgp::PeerGroup& pg = createPeerGroup("DYNPEERS");
 
     // Configure REMOTE_AS on the peer-group's session registry.
     pg.getSessionConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65099);
 
     types::IPAddress dynAddr = mkV4(0x0A000010);
-    Neighbor* dyn = ProcessAccessor::getNtable(*proc).createDynamicNeighbor(dynAddr, "DYNPEERS");
+    routing::bgp::Neighbor* dyn = routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(dynAddr, "DYNPEERS");
     ASSERT_NE(dyn, nullptr);
-    EXPECT_EQ(dyn->getConfigs().getPeerGroup(), &pg);
+    EXPECT_EQ(dyn->getConfigs().getPeerGroup(), nullptr);
+    EXPECT_EQ(dyn->getConfigs().getDynamicGroup(), &pg);
 
-    // REMOTE_AS is inherited from the peer group via setMask()/load() fallthrough.
     auto remAs = dyn->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
     ASSERT_TRUE(remAs.hasValue());
     EXPECT_EQ(remAs.load(), 65099u);
 
-    Neighbor* again = ProcessAccessor::getNtable(*proc).createDynamicNeighbor(dynAddr, "DYNPEERS");
+    routing::bgp::Neighbor* again = routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(dynAddr, "DYNPEERS");
     EXPECT_EQ(again, dyn);
 
-    // A statically-configured neighbor at the same address cannot be re-created
-    // as dynamic: createNeighbor() first makes it non-dynamic.
     types::IPAddress staticAddr = mkV4(0x0A000020);
-    Neighbor* stat = ProcessAccessor::getNtable(*proc).createNeighbor(staticAddr);
+    routing::bgp::Neighbor* stat = createNeighbor(staticAddr);
     ASSERT_NE(stat, nullptr);
     EXPECT_FALSE(isDynamic(*stat));
-    EXPECT_EQ(ProcessAccessor::getNtable(*proc).createDynamicNeighbor(staticAddr, "DYNPEERS"), nullptr);
+    EXPECT_EQ(routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(staticAddr, "DYNPEERS"), nullptr);
 }
 
-TEST_F(Internal_BgpTest, NeighborTable_PeerGroupNotFound_DynamicNeighborHasNoInheritance)
+TEST_F(Internal_BgpTest, NeighborTable_PeerGroupNotFound_DynamicNeighborRejected)
 {
     types::IPAddress dynAddr = mkV4(0x0A000011);
-    Neighbor* dyn = ProcessAccessor::getNtable(*proc).createDynamicNeighbor(dynAddr, "NOSUCHGROUP");
-    ASSERT_NE(dyn, nullptr);
-    EXPECT_TRUE(isDynamic(*dyn));
-    EXPECT_EQ(dyn->getConfigs().getPeerGroup(), nullptr);
-
-    // No peer group, so REMOTE_AS is unset.
-    auto remAs = dyn->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
-    EXPECT_FALSE(remAs.hasValue());
+    routing::bgp::Neighbor* dyn = routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(dynAddr, "NOSUCHGROUP");
+    EXPECT_EQ(dyn, nullptr);
+    EXPECT_EQ(routing::bgp::ScopeAccessor::getNtable(scope()).lookup(dynAddr), nullptr);
 }
 
 TEST_F(Internal_BgpTest, Neighbor_AddDelGetAfNeighbor)
 {
     types::IPAddress nbrAddr = mkV4(0x0A000001);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
     addAfNeighbor(*nbr, afiSafi);
-    NeighborAf& af = nbr->getAfNeighbor(afiSafi);
+    routing::bgp::NeighborAf& af = nbr->getAfNeighbor(afiSafi);
     EXPECT_EQ(af.family.afi, BGP_AFI_IPV4);
     EXPECT_EQ(af.family.safi, BGP_SAFI_UNICAST);
     EXPECT_EQ(&af.getParent(), nbr);
@@ -1915,14 +1958,14 @@ TEST_F(Internal_BgpTest, Neighbor_AddDelGetAfNeighbor)
 
     delAfNeighbor(*nbr, afiSafi);
     addAfNeighbor(*nbr, afiSafi);
-    NeighborAf& af2 = nbr->getAfNeighbor(afiSafi);
+    routing::bgp::NeighborAf& af2 = nbr->getAfNeighbor(afiSafi);
     EXPECT_NE(&af2, &af);
 }
 
 TEST_F(Internal_BgpTest, Neighbor_IsEbgp_DifferentAsWithoutConfederation)
 {
     types::IPAddress nbrAddr = mkV4(0x0A000001);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
     // No REMOTE_AS configured -> isEbgp()/isConfedEbgp() both false.
@@ -1931,13 +1974,13 @@ TEST_F(Internal_BgpTest, Neighbor_IsEbgp_DifferentAsWithoutConfederation)
 
     // REMOTE_AS == local AS -> iBGP, not eBGP.
     nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(kLocalAs);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     EXPECT_FALSE(nbr->isEbgp());
     EXPECT_FALSE(nbr->isConfedEbgp());
 
     // REMOTE_AS != local AS, not in confederation peer list -> eBGP.
     nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65099);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     EXPECT_TRUE(nbr->isEbgp());
     EXPECT_FALSE(nbr->isConfedEbgp());
 }
@@ -1945,19 +1988,15 @@ TEST_F(Internal_BgpTest, Neighbor_IsEbgp_DifferentAsWithoutConfederation)
 TEST_F(Internal_BgpTest, Neighbor_IsConfedEbgp_RemoteAsInConfederationPeers)
 {
     types::IPAddress nbrAddr = mkV4(0x0A000002);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
     constexpr uint32_t kConfedMemberAs = 65050;
     nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(kConfedMemberAs);
 
     // Add kConfedMemberAs to BGP_CONFEDERATION_PEERS.
-    ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_CONFEDERATION_PEERS>().withWrite(
-        [&](std::vector<uint32_t>& peers) {
-            peers.push_back(kConfedMemberAs);
-            return true;
-        });
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CONFEDERATION_PEERS>().add(kConfedMemberAs);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     // REMOTE_AS is a confederation member (and != local AS) -> confed-eBGP, not plain eBGP.
     EXPECT_FALSE(nbr->isEbgp());
@@ -1967,20 +2006,12 @@ TEST_F(Internal_BgpTest, Neighbor_IsConfedEbgp_RemoteAsInConfederationPeers)
 TEST_F(Internal_BgpTest, Neighbor_BuildAttributeRanges_DiscardAndWithdraw)
 {
     types::IPAddress nbrAddr = mkV4(0x0A000003);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_DISCARD>().withWrite(
-        [](std::vector<std::tuple<uint8_t, uint8_t>>& ranges) {
-            ranges.push_back({10, 12});   // discard
-            return true;
-        });
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().withWrite(
-        [](std::vector<std::tuple<uint8_t, uint8_t>>& ranges) {
-            ranges.push_back({200, 201}); // treat-as-withdraw
-            return true;
-        });
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_DISCARD>().add(config::BgpPathAttribute{10, 12, true});   // discard
+    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().add(config::BgpPathAttribute{200, 201, true}); // treat-as-withdraw
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     buildAttributeRanges(*nbr);
     const auto& ranges = nbr->getAttrRanges();
@@ -2000,17 +2031,11 @@ TEST_F(Internal_BgpTest, Neighbor_BuildAttributeRanges_DiscardAndWithdraw)
     EXPECT_FALSE(ranges.withdraw.test(10));
 
     // Re-building after clearing the list resets both bitsets.
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_DISCARD>().withWrite(
-        [](std::vector<std::tuple<uint8_t, uint8_t>>& ranges) {
-            ranges.clear();
-            return true;
-        });
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().withWrite(
-        [](std::vector<std::tuple<uint8_t, uint8_t>>& ranges) {
-            ranges.clear();
-            return true;
-        });
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_DISCARD>().eraseMatching(
+        [](const config::BgpPathAttribute&) { return true; });
+    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().eraseMatching(
+        [](const config::BgpPathAttribute&) { return true; });
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     buildAttributeRanges(*nbr);
     const auto& cleared = nbr->getAttrRanges();
     for (uint16_t i = 10; i <= 12; ++i)
@@ -2021,11 +2046,11 @@ TEST_F(Internal_BgpTest, Neighbor_BuildAttributeRanges_DiscardAndWithdraw)
 
 TEST_F(Internal_BgpTest, PeerGroup_SessionConfigInheritance_NeighborOverridesGroup)
 {
-    PeerGroup& pg = getPeerTemplates(ProcessAccessor::getNtable(*proc)).createPeerGroup("GRP1");
+    routing::bgp::PeerGroup& pg = createPeerGroup("GRP1");
     pg.getSessionConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65111);
 
     types::IPAddress nbrAddr = mkV4(0x0A000004);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
     ASSERT_TRUE(getMutableConfigs(*nbr).setPeerGroup(&pg));
@@ -2053,21 +2078,19 @@ TEST_F(Internal_BgpTest, PeerGroup_SessionConfigInheritance_NeighborOverridesGro
 
 TEST_F(Internal_BgpTest, PeerGroup_AfConfig_PeerOwnedFieldsReadFromGroup)
 {
-    PeerGroup& pg = getPeerTemplates(ProcessAccessor::getNtable(*proc)).createPeerGroup("GRP2");
-    AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    routing::bgp::PeerGroup& pg = createPeerGroup("GRP2");
+    routing::bgp::AfiSafi afiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
-    // NEXT_HOP_SELF is in peerOwnedTable, so it is always sourced from the
-    // group's AF config once a peer group is attached.
     config::BgpNeighborRegistry* groupAf = pg.getAfConfigs(afiSafi);
     ASSERT_NE(groupAf, nullptr);
     groupAf->get<config::BgpNeighbor::NEXT_HOP_SELF>().set(true);
 
     types::IPAddress nbrAddr = mkV4(0x0A000005);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
     addAfNeighbor(*nbr, afiSafi);
 
-    NeighborAf& af = nbr->getAfNeighbor(afiSafi);
+    routing::bgp::NeighborAf& af = nbr->getAfNeighbor(afiSafi);
     ASSERT_TRUE(getAfConfigs(af).setPeerGroup(&pg));
 
     EXPECT_TRUE(getAfConfigs(af).get<config::BgpNeighbor::NEXT_HOP_SELF>().load());
@@ -2079,18 +2102,16 @@ TEST_F(Internal_BgpTest, PeerGroup_AfConfig_PeerOwnedFieldsReadFromGroup)
 
 TEST_F(Internal_BgpTest, PeerSessionTemplate_InheritancePrecedence_OverPeerGroup)
 {
-    PeerGroup& pg = getPeerTemplates(ProcessAccessor::getNtable(*proc)).createPeerGroup("GRP3");
+    routing::bgp::PeerGroup& pg = createPeerGroup("GRP3");
     pg.getSessionConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65300);
 
-    PeerSessionTemplate& tmpl = getPeerTemplates(ProcessAccessor::getNtable(*proc)).createPeerSessionTemplate("SESSTMPL");
+    routing::bgp::PeerSessionTemplate& tmpl = createPeerSessionTemplate("SESSTMPL");
     tmpl.getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65400);
 
     types::IPAddress nbrAddr = mkV4(0x0A000006);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(nbrAddr);
+    routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
-    // setPeerGroup then setPeerSessionTemplate should fail (mutually exclusive),
-    // per NeighborConfigs::setPeerSessionTemplate's "peerGroup already set" guard.
     ASSERT_TRUE(getMutableConfigs(*nbr).setPeerGroup(&pg));
     EXPECT_FALSE(getMutableConfigs(*nbr).setPeerSessionTemplate(&tmpl));
 
@@ -2119,27 +2140,27 @@ bool waitForBgp(std::function<bool()> cond, std::chrono::milliseconds timeout = 
 
 TEST_F(Internal_BgpTest, Collision_ShouldKeep_EqualRouterIds_AlwaysFalse)
 {
-    EXPECT_FALSE(CollisionDetector::shouldKeep(true, 100, 100));
-    EXPECT_FALSE(CollisionDetector::shouldKeep(false, 100, 100));
+    EXPECT_FALSE(routing::bgp::CollisionDetector::shouldKeep(true, 100, 100));
+    EXPECT_FALSE(routing::bgp::CollisionDetector::shouldKeep(false, 100, 100));
 }
 
 TEST_F(Internal_BgpTest, Collision_ShouldKeep_LocalRidHigher_KeepsOutgoingOnly)
 {
     // localRid > peerRid: keep the connection iff it is the outgoing one.
-    EXPECT_TRUE(CollisionDetector::shouldKeep(true, 200, 100));
-    EXPECT_FALSE(CollisionDetector::shouldKeep(false, 200, 100));
+    EXPECT_TRUE(routing::bgp::CollisionDetector::shouldKeep(true, 200, 100));
+    EXPECT_FALSE(routing::bgp::CollisionDetector::shouldKeep(false, 200, 100));
 }
 
 TEST_F(Internal_BgpTest, Collision_ShouldKeep_LocalRidLower_KeepsIncomingOnly)
 {
     // localRid < peerRid: keep the connection iff it is the incoming one.
-    EXPECT_FALSE(CollisionDetector::shouldKeep(true, 100, 200));
-    EXPECT_TRUE(CollisionDetector::shouldKeep(false, 100, 200));
+    EXPECT_FALSE(routing::bgp::CollisionDetector::shouldKeep(true, 100, 200));
+    EXPECT_TRUE(routing::bgp::CollisionDetector::shouldKeep(false, 100, 200));
 }
 
 TEST_F(Internal_BgpTest, Collision_NotificationCode_IsCeaseCollisionResolution)
 {
-    EXPECT_EQ(CollisionDetector::collisionNotificationCode(),
+    EXPECT_EQ(routing::bgp::CollisionDetector::collisionNotificationCode(),
               static_cast<uint16_t>(BGP_NOTIFICATION_CEASE_COLLISION_RESOLUTION));
 }
 
@@ -2148,59 +2169,59 @@ TEST_F(Internal_BgpTest, Collision_NotificationCode_IsCeaseCollisionResolution)
 TEST_F(Internal_BgpTest, Fsm_IdleToActive_OnManualStartPassiveTcp)
 {
     types::IPAddress peer = mkV4(0x0A000002); // 10.0.0.2
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    Session* session = findSession(peer);
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
-    EXPECT_EQ(session->getFsmState(), FsmState::ACTIVE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::ACTIVE);
     EXPECT_FALSE(session->established());
 }
 
 TEST_F(Internal_BgpTest, Fsm_ActiveToOpenSent_OnTcpCrAcked)
 {
     types::IPAddress peer = mkV4(0x0A000003);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    Session* session = findSession(peer);
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
-    ASSERT_EQ(session->getFsmState(), FsmState::ACTIVE);
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ACTIVE);
 
     // TCP_CR_ACKED from ACTIVE -> sendOpen() (no-op, no primaryConn) -> OPEN_SENT.
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::OPEN_SENT);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
 }
 
 TEST_F(Internal_BgpTest, Fsm_OpenSentToOpenConfirm_NegotiatesHoldAndKeepaliveFromPeerOffer)
 {
     types::IPAddress peer = mkV4(0x0A000004);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::OPEN_SENT);
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
 
     session->holdTime = 90;
     session->setPeerRid(0x01020304);
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::OPEN_CONFIRMED);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_CONFIRMED);
     EXPECT_EQ(session->holdTime, 90);
     EXPECT_EQ(session->keepaliveInterval, 60);
     EXPECT_EQ(session->getPeerRid(), 0x01020304u);
@@ -2209,23 +2230,23 @@ TEST_F(Internal_BgpTest, Fsm_OpenSentToOpenConfirm_NegotiatesHoldAndKeepaliveFro
 TEST_F(Internal_BgpTest, Fsm_OpenSentToOpenConfirm_KeepaliveDerivedFromHoldThirdWhenSmaller)
 {
     types::IPAddress peer = mkV4(0x0A000005);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::OPEN_SENT);
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
 
     session->holdTime = 30;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::OPEN_CONFIRMED);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_CONFIRMED);
     EXPECT_EQ(session->holdTime, 30);
     EXPECT_EQ(session->keepaliveInterval, 10);
 }
@@ -2233,25 +2254,23 @@ TEST_F(Internal_BgpTest, Fsm_OpenSentToOpenConfirm_KeepaliveDerivedFromHoldThird
 TEST_F(Internal_BgpTest, Fsm_OpenSentToOpenConfirm_ZeroHoldTimeDisablesTimers)
 {
     types::IPAddress peer = mkV4(0x0A000006);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::OPEN_SENT);
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
 
-    // Peer offers hold=0 (no timeout) -> negotiated min(0,180)=0 -> kaInterval=0,
-    // hold/keepalive timers stopped rather than started.
     session->holdTime = 0;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::OPEN_CONFIRMED);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_CONFIRMED);
     EXPECT_EQ(session->holdTime, 0);
     EXPECT_EQ(session->keepaliveInterval, 0);
 }
@@ -2259,7 +2278,7 @@ TEST_F(Internal_BgpTest, Fsm_OpenSentToOpenConfirm_ZeroHoldTimeDisablesTimers)
 TEST_F(Internal_BgpTest, Fsm_OpenSent_PeerHoldBelowMinimumHoldtime_RejectsToIdle)
 {
     types::IPAddress peer = mkV4(0x0A000007);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     // Configure MINIMUM_HOLDTIME on this neighbor's base transport config.
@@ -2267,76 +2286,74 @@ TEST_F(Internal_BgpTest, Fsm_OpenSent_PeerHoldBelowMinimumHoldtime_RejectsToIdle
     baseCfg.get<config::BgpTransportBase::MINIMUM_HOLDTIME>().set(60);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::OPEN_SENT);
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
 
     // Peer offers hold=30, below the configured MINIMUM_HOLDTIME=60 -> rejected.
     session->holdTime = 30;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
 }
 
 TEST_F(Internal_BgpTest, Fsm_OpenConfirmToEstablished_OnKeepaliveMsg)
 {
     types::IPAddress peer = mkV4(0x0A000008);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::OPEN_CONFIRMED);
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_CONFIRMED);
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
     EXPECT_TRUE(session->established());
 }
 
 TEST_F(Internal_BgpTest, Fsm_Established_HoldTimerExpiry_TearsDownToIdle)
 {
     types::IPAddress peer = mkV4(0x0A000009);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // HOLD_TIMER_EXPIRES -> resetToIdle(true, HOLD_TIMER_EXPIRED) -> sendNotification
-    // (no-op without primaryConn), closeAllConnections (no-op), transitionTo(IDLE).
-    session->postEvent(FsmEvent::HOLD_TIMER_EXPIRES);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::HOLD_TIMER_EXPIRES);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
     EXPECT_FALSE(session->established());
     EXPECT_EQ(session->getTimers().connectionRetryCount, 0u);
 }
@@ -2344,318 +2361,316 @@ TEST_F(Internal_BgpTest, Fsm_Established_HoldTimerExpiry_TearsDownToIdle)
 TEST_F(Internal_BgpTest, Fsm_Established_KeepaliveTimerExpiry_SendsKeepaliveAndRestarts)
 {
     types::IPAddress peer = mkV4(0x0A00000A);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // KEEPALIVE_TIMER_EXPIRES -> sendKeepalive() (no-op) + restartKeepaliveTimer();
-    // stays ESTABLISHED.
-    session->postEvent(FsmEvent::KEEPALIVE_TIMER_EXPIRES);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_TIMER_EXPIRES);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 }
 
 TEST_F(Internal_BgpTest, Fsm_Established_KeepaliveOrUpdateMsg_RestartsHoldTimerAndStaysUp)
 {
     types::IPAddress peer = mkV4(0x0A00000B);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    session->postEvent(FsmEvent::UPDATE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    EXPECT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::UPDATE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    EXPECT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 }
 
 TEST_F(Internal_BgpTest, Fsm_Established_MaxPrefixReached_TearsDownToIdle)
 {
     types::IPAddress peer = mkV4(0x0A00000C);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
     // MAX_PREFIX_REACHED -> resetToIdle(true, CEASE_MAX_PREFIXES) -> IDLE.
-    session->postEvent(FsmEvent::MAX_PREFIX_REACHED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::MAX_PREFIX_REACHED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
     EXPECT_FALSE(session->established());
 }
 
 TEST_F(Internal_BgpTest, Fsm_ManualStop_FromEstablished_ReturnsToIdle)
 {
     types::IPAddress peer = mkV4(0x0A00000D);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
     // MANUAL_STOP -> resetToIdle(true, CEASE_ADMIN_SHUT) -> IDLE.
-    session->postEvent(FsmEvent::MANUAL_STOP);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::MANUAL_STOP);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
 }
 
 TEST_F(Internal_BgpTest, Fsm_ManualStop_FromActive_ReturnsToIdleAndResetsRetryCount)
 {
     types::IPAddress peer = mkV4(0x0A00000E);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
-    ASSERT_EQ(session->getFsmState(), FsmState::ACTIVE);
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ACTIVE);
 
-    session->postEvent(FsmEvent::MANUAL_STOP);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::MANUAL_STOP);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
     EXPECT_EQ(session->getTimers().connectionRetryCount, 0u);
 }
 
 TEST_F(Internal_BgpTest, Session_ResolveCollision_OpenConfirm_LocalRidHigher_KeepsOutgoingSession)
 {
+    config::BgpRegistry ridRegistry;
+    ridRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x0A0000FF); // 10.0.0.255
+    routing::bgp::BgpProcess ridProc(ridRegistry, kLocalAs, *global);
+
     types::IPAddress peer = mkV4(0x0A00000F);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighborOn(ridProc, peer);
     ASSERT_NE(nbr, nullptr);
 
-    startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    startPassiveOn(ridProc, *nbr);
+    routing::bgp::ScopeAccessor::getScheduler(scopeOf(ridProc)).waitIdle();
+    routing::bgp::Session* session = findSessionOn(ridProc, peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scopeOf(ridProc)).waitIdle();
 
     session->holdTime = 90;
-    session->setPeerRid(100); // < proc->getRouterId() == 65001
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::OPEN_CONFIRMED);
+    session->setPeerRid(100); // < ridProc.getRouterId() == 0x0A0000FF
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scopeOf(ridProc)).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_CONFIRMED);
 
     EXPECT_FALSE(session->isOutgoing());
-    EXPECT_FALSE(CollisionDetector::shouldKeep(session->isOutgoing(), proc->getRouterId(), session->getPeerRid()));
+    EXPECT_FALSE(routing::bgp::CollisionDetector::shouldKeep(session->isOutgoing(), ridProc.getRouterId(), session->getPeerRid()));
 
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scopeOf(ridProc)).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
 }
 
 TEST_F(Internal_BgpTest, Session_ResolveCollision_EqualRouterIds_AlwaysTearsDown)
 {
     types::IPAddress peer = mkV4(0x0A000010);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
     // Equal to the local router-id (AS 65001, no BGP_ROUTER_ID configured).
     session->setPeerRid(proc->getRouterId());
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::OPEN_CONFIRMED);
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::OPEN_CONFIRMED);
 
-    EXPECT_FALSE(CollisionDetector::shouldKeep(session->isOutgoing(), proc->getRouterId(), session->getPeerRid()));
+    EXPECT_FALSE(routing::bgp::CollisionDetector::shouldKeep(session->isOutgoing(), proc->getRouterId(), session->getPeerRid()));
 
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
 }
 
 TEST_F(Internal_BgpTest, SessionTimers_HoldTimerExpiry_PostsHoldTimerExpiresEvent)
 {
     types::IPAddress peer = mkV4(0x0A000011);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
     session->getTimers().startHoldTimer(std::chrono::seconds(1));
 
     bool reachedIdle = waitForBgp([&]() {
-        ProcessAccessor::getScheduler(*proc).waitIdle();
-        return session->getFsmState() == FsmState::IDLE;
+        routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+        return session->getFsmState() == routing::bgp::FsmState::IDLE;
     }, 3000ms);
 
     EXPECT_TRUE(reachedIdle);
-    EXPECT_EQ(session->getFsmState(), FsmState::IDLE);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::IDLE);
 }
 
 TEST_F(Internal_BgpTest, SessionTimers_CancelAll_PreventsHoldTimerFromFiring)
 {
     types::IPAddress peer = mkV4(0x0A000012);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // Start a longer hold timer, then immediately cancel everything. The
-    // session should remain ESTABLISHED (no HOLD_TIMER_EXPIRES is posted).
     session->getTimers().startHoldTimer(std::chrono::seconds(0));
     session->getTimers().cancelAll();
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     // Give any (cancelled) timer callback a chance to fire and be dropped.
     std::this_thread::sleep_for(50ms);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 }
 
 TEST_F(Internal_BgpTest, SessionTimers_KeepaliveTimerExpiry_KeepsSessionEstablished)
 {
     types::IPAddress peer = mkV4(0x0A000013);
-    Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peer);
+    routing::bgp::Neighbor* nbr = createNeighbor(peer);
     ASSERT_NE(nbr, nullptr);
 
     startPassive(*nbr);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    Session* session = findSession(peer);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    routing::bgp::Session* session = findSession(peer);
     ASSERT_NE(session, nullptr);
 
-    session->postEvent(FsmEvent::TCP_CR_ACKED);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     session->holdTime = 90;
-    session->postEvent(FsmEvent::BGP_OPEN);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    session->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    session->postEvent(FsmEvent::KEEPALIVE_MSG);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
-    ASSERT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    session->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+    ASSERT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
-    // Near-zero keepalive timer fires KEEPALIVE_TIMER_EXPIRES repeatedly via
-    // its self-restart; session must stay ESTABLISHED throughout.
     session->getTimers().startKeepaliveTimer(std::chrono::seconds(0));
 
     std::this_thread::sleep_for(50ms);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ(session->getFsmState(), FsmState::ESTABLISHED);
+    EXPECT_EQ(session->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 
     // Clean up so the self-restarting timer doesn't keep firing into teardown.
     session->getTimers().cancelAll();
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 }
 
 namespace
 {
 struct SessionLoopbackPair
 {
-    Tcp& tcpA;
-    Tcp& tcpB;
+    transport::tcp::Tcp& tcpA;
+    transport::tcp::Tcp& tcpB;
 
-    Listener listener;
-    Connection connA;
-    std::optional<Connection> connB;
+    transport::tcp::Listener listener;
+    transport::tcp::Connection connA;
+    std::optional<transport::tcp::Connection> connB;
 
     struct AcceptedConn
     {
-        std::optional<Connection>* out = nullptr;
+        std::optional<transport::tcp::Connection>* out = nullptr;
         bool got = false;
     };
     AcceptedConn acceptedB;
@@ -2667,37 +2682,34 @@ struct SessionLoopbackPair
         return a;
     }
 
-    static void onAccept(AcceptCallbackCtx& ctx) noexcept
+    static void onAccept(transport::tcp::AcceptCallbackCtx& ctx) noexcept
     {
         auto* a = static_cast<AcceptedConn*>(ctx.user);
         a->got = true;
         if (a->out) a->out->emplace(std::move(ctx.newConn));
     }
 
-    SessionLoopbackPair(Tcp& a, Tcp& b, uint16_t port, Session& sessionA, Session& sessionB)
+    SessionLoopbackPair(transport::tcp::Tcp& a, transport::tcp::Tcp& b, uint16_t port, routing::bgp::Session& sessionA, routing::bgp::Session& sessionB)
         : tcpA(a), tcpB(b),
           listener(std::move([&]() {
-              ListenOptions opt;
-              opt.recvCallback = &Session::onReceiveCallback;
+              transport::tcp::ListenOptions opt;
+              opt.recvCallback = &routing::bgp::Session::onReceiveCallback;
               opt.recvUser = &sessionB;
               opt.onAccept = &onAccept;
               opt.onAcceptUser = &acceptedB;
-              return tcpB.listen(TcpEndpoint{mkLoopback(), port}, opt);
+              return tcpB.listen(transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }())),
           connA(std::move([&]() {
-              ConnectOptions opt;
-              opt.recvCallback = &Session::onReceiveCallback;
+              transport::tcp::ConnectOptions opt;
+              opt.recvCallback = &routing::bgp::Session::onReceiveCallback;
               opt.recvUser = &sessionA;
-              return tcpA.connect(TcpEndpoint{mkLoopback(), 0}, TcpEndpoint{mkLoopback(), port}, opt);
+              return tcpA.connect(transport::tcp::TcpEndpoint{mkLoopback(), 0}, transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }()))
     {
-        // acceptedB is declared after connB, so its default member initializer
-        // (out = nullptr) runs after the listener above captured &acceptedB;
-        // wire the pointer here once every member is fully constructed.
         acceptedB.out = &connB;
     }
 
-    // Pumps both stacks until the accept side has captured its Connection.
+    // Pumps both stacks until the accept side has captured its transport::tcp::Connection.
     bool pumpUntilAccepted(int maxIters = 200)
     {
         for (int i = 0; i < maxIters; ++i)
@@ -2723,98 +2735,100 @@ struct SessionLoopbackPair
 TEST_F(Internal_BgpTest, SessionEstablishment_RealLoopback_BothReachEstablishedWithRealOpenWrite)
 {
     cli::MockFileSystem fsB;
-    core::Global globalB(fsB, {}, false, true);
-    core::VirtualRouter* vrfB = globalB.getRoutingInstance("default", types::AddressFamily::IPv4);
-    vrfB->getTcp().swapEngineForTesting(new MockTcpEngine(*vrfB));
-    BgpProcess procB(65002, vrfB);
+    core::GlobalProperties props(fsB);
+    props.enableDummies = true;
+    props.enableRouting = false;
+    props.threadPoolCapacity = (1 << 8);
+    core::Global globalB(props);
+    core::VirtualRouter* vrfB = globalB.getRoutingInstance("", types::AddressFamily::IPv4);
+    vrfB->getTcp().swapEngineForTesting(new transport::tcp::MockTcpEngine(*vrfB));
+    config::BgpRegistry procBRegistry;
+    procBRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x02020202); // 2.2.2.2
+    routing::bgp::BgpProcess procB(procBRegistry, 65002, globalB);
 
     types::IPAddress addrA = mkV4(0x7F000001); // 127.0.0.1, used for both neighbor addrs
     types::IPAddress addrB = mkV4(0x7F000001);
 
-    Neighbor* nbrA = ProcessAccessor::getNtable(*proc).createNeighbor(addrB);
-    Neighbor* nbrB = ProcessAccessor::getNtable(procB).createNeighbor(addrA);
+    routing::bgp::Neighbor* nbrA = createNeighbor(addrB);
+    routing::bgp::Neighbor* nbrB = createNeighborOn(procB, addrA);
     ASSERT_NE(nbrA, nullptr);
     ASSERT_NE(nbrB, nullptr);
 
     startPassive(*nbrA);
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     startPassiveOn(procB, *nbrB);
-    ProcessAccessor::getScheduler(procB).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scopeOf(procB)).waitIdle();
 
-    Session* sessionA = findSession(addrB);
-    Session* sessionB = findSessionOn(procB, addrA);
+    routing::bgp::Session* sessionA = findSession(addrB);
+    routing::bgp::Session* sessionB = findSessionOn(procB, addrA);
     ASSERT_NE(sessionA, nullptr);
     ASSERT_NE(sessionB, nullptr);
-    ASSERT_EQ(sessionA->getFsmState(), FsmState::ACTIVE);
-    ASSERT_EQ(sessionB->getFsmState(), FsmState::ACTIVE);
+    ASSERT_EQ(sessionA->getFsmState(), routing::bgp::FsmState::ACTIVE);
+    ASSERT_EQ(sessionB->getFsmState(), routing::bgp::FsmState::ACTIVE);
 
-    // Mock-backed Connection pair on an arbitrary high port (not 179).
+    // Mock-backed transport::tcp::Connection pair on an arbitrary high port (not 179).
     SessionLoopbackPair pair(vrf->getTcp(), vrfB->getTcp(), 17900, *sessionA, *sessionB);
     ASSERT_TRUE(pair.pumpUntilAccepted());
     ASSERT_TRUE(pair.connB.has_value());
 
-    // Hand each end to its session: ACTIVE + TCP_CONNECTION_CONFIRMED ->
-    // sendOpen() (now a REAL write since primaryConn is set) -> OPEN_SENT.
     sessionA->acceptConnection(std::move(pair.connA));
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     sessionB->acceptConnection(std::move(*pair.connB));
-    ProcessAccessor::getScheduler(procB).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scopeOf(procB)).waitIdle();
 
-    EXPECT_EQ(sessionA->getFsmState(), FsmState::OPEN_SENT);
-    EXPECT_EQ(sessionB->getFsmState(), FsmState::OPEN_SENT);
+    EXPECT_EQ(sessionA->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
+    EXPECT_EQ(sessionB->getFsmState(), routing::bgp::FsmState::OPEN_SENT);
     EXPECT_NE(sessionA->getPrimaryConnection(), nullptr);
     EXPECT_NE(sessionB->getPrimaryConnection(), nullptr);
 
     for (int i = 0; i < 30; ++i)
     {
         vrf->getTcp().pump(1);
-        ProcessAccessor::getScheduler(*proc).waitIdle();
-        ProcessAccessor::getScheduler(procB).waitIdle();
+        routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+        routing::bgp::ScopeAccessor::getScheduler(scopeOf(procB)).waitIdle();
         vrfB->getTcp().pump(1);
-        ProcessAccessor::getScheduler(*proc).waitIdle();
-        ProcessAccessor::getScheduler(procB).waitIdle();
-        if (sessionA->getFsmState() == FsmState::ESTABLISHED &&
-            sessionB->getFsmState() == FsmState::ESTABLISHED)
+        routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+        routing::bgp::ScopeAccessor::getScheduler(scopeOf(procB)).waitIdle();
+        if (sessionA->getFsmState() == routing::bgp::FsmState::ESTABLISHED &&
+            sessionB->getFsmState() == routing::bgp::FsmState::ESTABLISHED)
             break;
     }
 
-    EXPECT_EQ(sessionA->getFsmState(), FsmState::ESTABLISHED);
-    EXPECT_EQ(sessionB->getFsmState(), FsmState::ESTABLISHED);
+    EXPECT_EQ(sessionA->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
+    EXPECT_EQ(sessionB->getFsmState(), routing::bgp::FsmState::ESTABLISHED);
 }
 
 TEST_F(Internal_BgpTest, SessionEstablishment_EbgpDetection_DifferentAsNumbers)
 {
     cli::MockFileSystem fsB;
-    core::Global globalB(fsB, {}, false, true);
-    core::VirtualRouter* vrfB = globalB.getRoutingInstance("default", types::AddressFamily::IPv4);
-    vrfB->getTcp().swapEngineForTesting(new MockTcpEngine(*vrfB));
-    BgpProcess procB(65002, vrfB);
+    core::GlobalProperties props(fsB);
+    props.enableDummies = true;
+    props.enableRouting = false;
+    props.threadPoolCapacity = (1 << 8);
+    core::Global globalB(props);
+    core::VirtualRouter* vrfB = globalB.getRoutingInstance("", types::AddressFamily::IPv4);
+    vrfB->getTcp().swapEngineForTesting(new transport::tcp::MockTcpEngine(*vrfB));
+    config::BgpRegistry procBRegistry;
+    routing::bgp::BgpProcess procB(procBRegistry, 65002, globalB);
 
     types::IPAddress addrB = mkV4(0x7F000001);
-    Neighbor* nbrA = ProcessAccessor::getNtable(*proc).createNeighbor(addrB);
+    routing::bgp::Neighbor* nbrA = createNeighbor(addrB);
     ASSERT_NE(nbrA, nullptr);
 
     EXPECT_FALSE(nbrA->isConfedEbgp());
     (void)nbrA->isEbgp();
 }
 
-// RFC 8277 multi-session: per-AFI child Sessions under MultiSession
-// negotiate independently when TRANSPORT_MULTI_SESSION is enabled.
 TEST_F(Internal_BgpTest, MultiSession_PerAfiChildSessionsNegotiateIndependently)
 {
     GTEST_SKIP();    
 }
 
-// Once BgpRx::processOpen's inverted verifyConnection() check is fixed,
-// two real TCP-loopback sessions should reach ESTABLISHED with correct
-// negotiated capabilities (AS4/AS_TRANS, MP-BGP AFI/SAFI intersection).
 TEST_F(Internal_BgpTest, SessionEstablishment_RealTcpLoopback_ReachesEstablished)
 {
     GTEST_SKIP();    
 }
 
-// HOLD timer expiry on one side of a real established session tears down
-// with NOTIFICATION on the other side.
 TEST_F(Internal_BgpTest, SessionEstablishment_HoldTimerExpiry_TearsDownPeer)
 {
     GTEST_SKIP();    
@@ -2826,7 +2840,7 @@ struct UpdateBuilder
 {
     std::vector<uint8_t> nlriBytes;
     std::vector<uint8_t> withdrawnBytes;
-    IncomingUpdate uinfo;
+    routing::bgp::IncomingUpdate uinfo;
 
     void addAnnouncement(const types::IPv4Prefix& p)
     {
@@ -2842,9 +2856,7 @@ struct UpdateBuilder
         ExampleNlri::encodeNlri(withdrawnBytes.data() + off, p);
     }
 
-    // Must be called after all addAnnouncement/addWithdrawn calls, since it
-    // captures pointers into nlriBytes/withdrawnBytes.
-    IncomingUpdate& finalize(const Attributes& attrs, const Path& path)
+    routing::bgp::IncomingUpdate& finalize(const routing::bgp::Attributes& attrs, const routing::bgp::Path& path)
     {
         uinfo.attrs = attrs;
         uinfo.path = path;
@@ -2859,7 +2871,7 @@ struct UpdateBuilder
 class Internal_BgpPolicyTest : public Internal_BgpTest
 {
 protected:
-    static constexpr AfiSafi kAfiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
+    static constexpr routing::bgp::AfiSafi kAfiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST};
 
     void TearDown() override
     {
@@ -2883,45 +2895,43 @@ protected:
 
     struct PeerFixture
     {
-        Neighbor* nbr;
-        Session* session;
+        routing::bgp::Neighbor* nbr;
+        routing::bgp::Session* session;
     };
 
     PeerFixture makePeer(const types::IPAddress& peerAddr, uint32_t peerRid, uint32_t remoteAs)
     {
         enableAf<ExampleNlri::afi>();
 
-        Neighbor* nbr = ProcessAccessor::getNtable(*proc).createNeighbor(peerAddr);
-        addAfNeighbor(*nbr, const_cast<AfiSafi&>(kAfiSafi));
+        routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
+        addAfNeighbor(*nbr, const_cast<routing::bgp::AfiSafi&>(kAfiSafi));
         nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(remoteAs);
 
-        auto session = std::make_unique<Session>(*nbr, *proc);
+        auto session = std::make_unique<routing::bgp::Session>(*nbr, scope());
         session->getNegotiated().activeFamilies.insert(kAfiSafi);
         session->setPeerRid(peerRid);
 
-        Session* sptr = session.get();
+        routing::bgp::Session* sptr = session.get();
         ownedSessions.push_back(std::move(session));
 
-        sptr->postEvent(FsmEvent::MANUAL_START_PASSIVE_TCP);
-        ProcessAccessor::getScheduler(*proc).waitIdle(); // IDLE -> ACTIVE
+        sptr->postEvent(routing::bgp::FsmEvent::MANUAL_START_PASSIVE_TCP);
+        routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle(); // IDLE -> ACTIVE
 
-        sptr->postEvent(FsmEvent::TCP_CR_ACKED);
-        ProcessAccessor::getScheduler(*proc).waitIdle(); // ACTIVE -> OPEN_SENT
+        sptr->postEvent(routing::bgp::FsmEvent::TCP_CR_ACKED);
+        routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle(); // ACTIVE -> OPEN_SENT
 
-        sptr->postEvent(FsmEvent::BGP_OPEN);
-        ProcessAccessor::getScheduler(*proc).waitIdle(); // OPEN_SENT -> OPEN_CONFIRMED
+        sptr->postEvent(routing::bgp::FsmEvent::BGP_OPEN);
+        routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle(); // OPEN_SENT -> OPEN_CONFIRMED
 
-        sptr->postEvent(FsmEvent::KEEPALIVE_MSG);
-        ProcessAccessor::getScheduler(*proc).waitIdle(); // OPEN_CONFIRMED -> ESTABLISHED
-                                               // (triggers onSessionEstablished:
-                                               //  activatePeer, nbr->rid, nbr->session)
+        sptr->postEvent(routing::bgp::FsmEvent::KEEPALIVE_MSG);
+        routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle(); // OPEN_CONFIRMED -> ESTABLISHED
 
         return PeerFixture{nbr, sptr};
     }
 
-    std::recursive_mutex& getSchedulerLock() { return ProcessAccessor::getScheduler(*proc).getLock(); }
+    std::recursive_mutex& getSchedulerLock() { return routing::bgp::ScopeAccessor::getScheduler(scope()).getLock(); }
 
-    std::vector<std::unique_ptr<Session>> ownedSessions;
+    std::vector<std::unique_ptr<routing::bgp::Session>> ownedSessions;
 
     // Returns true if prefix is present in the global RIB (accepted + installed).
     bool isInstalled(uint32_t hostAddr, uint8_t length)
@@ -2934,7 +2944,7 @@ protected:
 
     config::BgpAddressFamilyRegistry& afConfigs()
     {
-        return ProcessAccessor::getConfigs(*proc).get<config::Bgp::ADDRESS_FAMILIES>().emplaceBack(kAfiSafi.flatten());
+        return afConfigsOn(*proc);
     }
 };
 
@@ -2945,20 +2955,20 @@ TEST_F(Internal_BgpPolicyTest, Ingress_AsPathLoop_OwnAsInPath_Rejected)
 
     auto peer = makePeer(mkV4(0x0A000002), 0x01010101, 65099);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, kLocalAs, 65050}; // contains our own AS (65001)
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000100, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000100, 24));
@@ -2971,20 +2981,20 @@ TEST_F(Internal_BgpPolicyTest, Ingress_AsPathNoLoop_Accepted)
 
     auto peer = makePeer(mkV4(0x0A000003), 0x01010102, 65099);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, 65050}; // no own AS
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000200, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_TRUE(isInstalled(0xC0000200, 24));
@@ -2996,30 +3006,26 @@ TEST_F(Internal_BgpPolicyTest, Ingress_ConfedLoop_OwnAsInConfedSequence_Rejected
     installConnectedNextHop(0x0A000000, 24);
 
     constexpr uint32_t kConfedMemberAs = 65050;
-    ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_CONFEDERATION_IDENTIFIER>().set(65000);
-    ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_CONFEDERATION_PEERS>().withWrite(
-        [&](std::vector<uint32_t>& peers) {
-            peers.push_back(kConfedMemberAs);
-            return true;
-        });
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CONFEDERATION_IDENTIFIER>().set(65000);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CONFEDERATION_PEERS>().add(kConfedMemberAs);
 
     // Local AS (kLocalAs=65001) acts as the confed member; confedId=65000 != kLocalAs.
     auto peer = makePeer(mkV4(0x0A000004), 0x01010103, kConfedMemberAs);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment confSeq;
+    routing::bgp::AsPathSegment confSeq;
     confSeq.segmentType = BGP_AS_CONFED_SEQUENCE;
     confSeq.asns = {kConfedMemberAs, kLocalAs}; // our own AS appears in a CONFED_SEQUENCE
     attrs.asPath = {confSeq};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000300, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000300, 24));
@@ -3033,21 +3039,21 @@ TEST_F(Internal_BgpPolicyTest, Ingress_RrLoop_OwnOriginatorId_Rejected)
     // iBGP peer: REMOTE_AS == kLocalAs.
     auto peer = makePeer(mkV4(0x0A000006), 0x01010104, kLocalAs);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65050};
     attrs.asPath = {seg};
     attrs.originatorId = proc->getRouterId();
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000400, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000400, 24));
@@ -3059,25 +3065,25 @@ TEST_F(Internal_BgpPolicyTest, Ingress_RrLoop_OwnClusterIdInClusterList_Rejected
     installConnectedNextHop(0x0A000000, 24);
 
     constexpr uint32_t kClusterId = 0x0000C0DE;
-    ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_CLUSTER_ID>().set(kClusterId);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CLUSTER_ID>().set(kClusterId);
 
     auto peer = makePeer(mkV4(0x0A000007), 0x01010105, kLocalAs); // iBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65050};
     attrs.asPath = {seg};
     attrs.clusterList = {kClusterId};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000500, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000500, 24));
@@ -3089,50 +3095,49 @@ TEST_F(Internal_BgpPolicyTest, Ingress_RrLoopCheck_SkippedForEbgpPeer)
 
     auto peer = makePeer(mkV4(0x0A000008), 0x01010106, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
     attrs.originatorId = proc->getRouterId(); // would be an RR loop if this were iBGP
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000600, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_TRUE(isInstalled(0xC0000600, 24));
 }
 
-// BGP_ENFORCE_FIRST_AS (eBGP only, default true): peer's first AS_PATH ASN must
-// equal the neighbor's configured REMOTE_AS, otherwise the route is rejected.
+// BGP_ENFORCE_FIRST_AS (eBGP only, default true)
 TEST_F(Internal_BgpPolicyTest, Ingress_EnforceFirstAs_Mismatch_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    ASSERT_TRUE(ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_ENFORCE_FIRST_AS>().load());
+    ASSERT_TRUE(routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_ENFORCE_FIRST_AS>().load());
 
     auto peer = makePeer(mkV4(0x0A000009), 0x01010107, 65099); // eBGP, REMOTE_AS=65099
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65111, 65050}; // first AS (65111) != REMOTE_AS (65099)
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000700, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000700, 24));
@@ -3145,20 +3150,20 @@ TEST_F(Internal_BgpPolicyTest, Ingress_EnforceFirstAs_Match_Accepted)
 
     auto peer = makePeer(mkV4(0x0A00000A), 0x01010108, 65099); // eBGP, REMOTE_AS=65099
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, 65050}; // first AS matches REMOTE_AS
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000800, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_TRUE(isInstalled(0xC0000800, 24));
@@ -3169,24 +3174,24 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaxAsLimit_Exceeded_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_MAX_AS_LIMIT>().set(3);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_MAX_AS_LIMIT>().set(3);
 
     auto peer = makePeer(mkV4(0x0A00000B), 0x01010109, 65099);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, 65050, 65051, 65052}; // 4 hops > limit of 3
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000900, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000900, 24));
@@ -3197,25 +3202,25 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaxCommunityLimit_Exceeded_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_MAX_COMMUNITY_LIMIT>().set(2);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_MAX_COMMUNITY_LIMIT>().set(2);
 
     auto peer = makePeer(mkV4(0x0A00000C), 0x0101010A, 65099);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
     attrs.communities = {1, 2, 3}; // 3 > limit of 2
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000A00, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000A00, 24));
@@ -3226,25 +3231,25 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaxExtCommunityLimit_Exceeded_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    ProcessAccessor::getConfigs(*proc).get<config::Bgp::BGP_MAX_EXT_COMMUNITY_LIMIT>().set(1);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_MAX_EXT_COMMUNITY_LIMIT>().set(1);
 
     auto peer = makePeer(mkV4(0x0A00000D), 0x0101010B, 65099);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
     attrs.extendedCommunities = {0x0002000000000064ULL, 0x00020000000000C8ULL}; // 2 > limit of 1
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000B00, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000B00, 24));
@@ -3258,20 +3263,20 @@ TEST_F(Internal_BgpPolicyTest, Ingress_AllowAsIn_OwnAsWithinOccurrences_Accepted
     getAfConfigs(peer.nbr->getAfNeighbor(kAfiSafi)).get<config::BgpNeighbor::ALLOWAS_IN>().set(true);
     // ALLOWAS_IN_OCCURANCES left unset -> defaults to 1 occurrence allowed.
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, kLocalAs}; // our own AS appears exactly once
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000C00, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_TRUE(isInstalled(0xC0000C00, 24));
@@ -3286,20 +3291,20 @@ TEST_F(Internal_BgpPolicyTest, Ingress_AllowAsIn_OwnAsExceedsOccurrences_Rejecte
     nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN>().set(true);
     nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN_OCCURANCES>().set(1);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, kLocalAs, 65050, kLocalAs}; // our own AS appears twice
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000D00, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000D00, 24));
@@ -3313,20 +3318,20 @@ TEST_F(Internal_BgpPolicyTest, Ingress_AllowAsInNotSet_OwnAsOnce_Rejected)
     auto peer = makePeer(mkV4(0x0A000010), 0x0101010E, 65099);
     // ALLOWAS_IN left at default (false).
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, kLocalAs};
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000E00, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000E00, 24));
@@ -3340,26 +3345,24 @@ TEST_F(Internal_BgpPolicyTest, Ingress_LocalAsLoop_ConfiguredLocalAsInPath_Rejec
 
     auto peer = makePeer(mkV4(0x0A000011), 0x0101010F, 65099);
     auto& sessCfg = peer.nbr->getConfigs();
-    config::BgpLocalAs::Tuple la;
+    config::BgpLocalAs la;
     std::get<0>(la) = kLocalAsOverride;
-    types::EnumBitMap<config::bgp::BgpLocalAsProps>& props = std::get<1>(la);
-    props.set(config::bgp::BgpLocalAsProps::DUAL_AS);
     sessCfg.getConfigs().get<config::BgpNeighborSession::LOCAL_AS>().set(la);
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099, kLocalAsOverride}; // contains the configured LOCAL_AS value
     attrs.asPath = {seg};
 
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0000F00, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0000F00, 24));
@@ -3374,20 +3377,20 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaximumPrefix_LimitReached_PostsMaxPrefix
     nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX>().set(2);
     nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX_WARNING_ONLY>().set(false);
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Attributes attrs;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     // First two prefixes: under/at threshold but below the hard limit's pre-check.
     {
         UpdateBuilder ub;
         ub.addAnnouncement(mkPrefix(0xC0010000, 24));
-        Notification err;
+        routing::bgp::Notification err;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
     }
     EXPECT_TRUE(isInstalled(0xC0010000, 24));
@@ -3395,13 +3398,13 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaximumPrefix_LimitReached_PostsMaxPrefix
     {
         UpdateBuilder ub;
         ub.addAnnouncement(mkPrefix(0xC0020000, 24));
-        Notification err;
+        routing::bgp::Notification err;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
     }
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     EXPECT_TRUE(waitForBgp([&] {
-        return peer.session->getFsmState() == FsmState::IDLE;
+        return peer.session->getFsmState() == routing::bgp::FsmState::IDLE;
     }));
 }
 
@@ -3414,23 +3417,23 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaximumPrefix_WarningOnly_DoesNotTearDown
     nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX>().set(1);
     nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX_WARNING_ONLY>().set(true);
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Attributes attrs;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0030000, 24));
-    Notification err;
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     EXPECT_TRUE(isInstalled(0xC0030000, 24));
-    EXPECT_NE(peer.session->getFsmState(), FsmState::IDLE);
+    EXPECT_NE(peer.session->getFsmState(), routing::bgp::FsmState::IDLE);
 }
 
 TEST_F(Internal_BgpPolicyTest, Update_SinglePrefixAnnouncement_InstalledWithEbgpDistance)
@@ -3439,19 +3442,19 @@ TEST_F(Internal_BgpPolicyTest, Update_SinglePrefixAnnouncement_InstalledWithEbgp
 
     auto peer = makePeer(mkV4(0x0A000020), 0x02000001, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0100000, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     ASSERT_TRUE(isInstalled(0xC0100000, 24));
@@ -3468,19 +3471,19 @@ TEST_F(Internal_BgpPolicyTest, Update_IbgpPeer_InstalledWithInternalDistance)
 
     auto peer = makePeer(mkV4(0x0A000021), 0x02000002, kLocalAs); // iBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65050};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0110000, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     ASSERT_TRUE(isInstalled(0xC0110000, 24));
@@ -3495,30 +3498,26 @@ TEST_F(Internal_BgpPolicyTest, Update_DistanceRange_OverridesDefaultDistance)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
 
     // Override admin distance to 50 for 192.18.0.0/24.
-    afConfigs().get<config::BgpAddressFamily::DISTANCE_RANGE>().withWrite(
-        [&](auto& ranges)
-        {
-            ranges.emplace_back(uint8_t{50}, types::IPPrefix(0xC0120000u, 24, true), std::string{});
-            return true;
-        });
+    afConfigs().get<config::BgpAddressFamily::DISTANCE_RANGE>().add(
+        config::BgpDistanceRange{uint8_t{50}, types::IPPrefix(0xC0120000u, 24, true), std::string{}});
 
     auto peer = makePeer(mkV4(0x0A000022), 0x02000003, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0120000, 24));
 
-    Notification err;
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     ASSERT_TRUE(isInstalled(0xC0120000, 24));
@@ -3536,20 +3535,20 @@ TEST_F(Internal_BgpPolicyTest, Update_Withdraw_RemovesRouteFromGlobalRib)
 
     auto peer = makePeer(mkV4(0x0A000023), 0x02000004, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
 
     {
         UpdateBuilder ub;
         ub.addAnnouncement(mkPrefix(0xC0130000, 24));
-        Notification err;
+        routing::bgp::Notification err;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
     }
     ASSERT_TRUE(isInstalled(0xC0130000, 24));
@@ -3557,8 +3556,8 @@ TEST_F(Internal_BgpPolicyTest, Update_Withdraw_RemovesRouteFromGlobalRib)
     {
         UpdateBuilder ub;
         ub.addWithdrawn(mkPrefix(0xC0130000, 24));
-        Notification err;
-        Attributes emptyAttrs;
+        routing::bgp::Notification err;
+        routing::bgp::Attributes emptyAttrs;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(emptyAttrs, path), err)); }
     }
 
@@ -3572,35 +3571,35 @@ TEST_F(Internal_BgpPolicyTest, BestPath_TwoPeers_HigherLocalPrefWins)
     auto peerLow = makePeer(mkV4(0x0A000030), 0x02000010, 65099);
     auto peerHigh = makePeer(mkV4(0x0A000031), 0x02000011, 65098);
 
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
 
-    Attributes lowAttrs;
+    routing::bgp::Attributes lowAttrs;
     lowAttrs.origin = BGP_ORIGIN_IGP;
     seg.asns = {65099};
     lowAttrs.asPath = {seg};
     lowAttrs.localPref = 100;
-    Path lowPath = makePath(mkV4(0x0A000040));
+    routing::bgp::Path lowPath = makePath(mkV4(0x0A000040));
 
-    Attributes highAttrs;
+    routing::bgp::Attributes highAttrs;
     highAttrs.origin = BGP_ORIGIN_IGP;
     seg.asns = {65098};
     highAttrs.asPath = {seg};
     highAttrs.localPref = 200;
-    Path highPath = makePath(mkV4(0x0A000041));
+    routing::bgp::Path highPath = makePath(mkV4(0x0A000041));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
 
     {
         UpdateBuilder ub;
         ub.addAnnouncement(mkPrefix(0xC0140000, 24));
-        Notification err;
+        routing::bgp::Notification err;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peerLow.session, ub.finalize(lowAttrs, lowPath), err)); }
     }
     {
         UpdateBuilder ub;
         ub.addAnnouncement(mkPrefix(0xC0140000, 24));
-        Notification err;
+        routing::bgp::Notification err;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peerHigh.session, ub.finalize(highAttrs, highPath), err)); }
     }
 
@@ -3621,35 +3620,35 @@ TEST_F(Internal_BgpPolicyTest, BestPath_WithdrawBestPath_PromotesRemainingPath)
     auto peerLow = makePeer(mkV4(0x0A000032), 0x02000012, 65099);
     auto peerHigh = makePeer(mkV4(0x0A000033), 0x02000013, 65098);
 
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
 
-    Attributes lowAttrs;
+    routing::bgp::Attributes lowAttrs;
     lowAttrs.origin = BGP_ORIGIN_IGP;
     seg.asns = {65099};
     lowAttrs.asPath = {seg};
     lowAttrs.localPref = 100;
-    Path lowPath = makePath(mkV4(0x0A000042));
+    routing::bgp::Path lowPath = makePath(mkV4(0x0A000042));
 
-    Attributes highAttrs;
+    routing::bgp::Attributes highAttrs;
     highAttrs.origin = BGP_ORIGIN_IGP;
     seg.asns = {65098};
     highAttrs.asPath = {seg};
     highAttrs.localPref = 200;
-    Path highPath = makePath(mkV4(0x0A000043));
+    routing::bgp::Path highPath = makePath(mkV4(0x0A000043));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
 
     {
         UpdateBuilder ub;
         ub.addAnnouncement(mkPrefix(0xC0150000, 24));
-        Notification err;
+        routing::bgp::Notification err;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peerLow.session, ub.finalize(lowAttrs, lowPath), err)); }
     }
     {
         UpdateBuilder ub;
         ub.addAnnouncement(mkPrefix(0xC0150000, 24));
-        Notification err;
+        routing::bgp::Notification err;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peerHigh.session, ub.finalize(highAttrs, highPath), err)); }
     }
     ASSERT_TRUE(isInstalled(0xC0150000, 24));
@@ -3658,8 +3657,8 @@ TEST_F(Internal_BgpPolicyTest, BestPath_WithdrawBestPath_PromotesRemainingPath)
     {
         UpdateBuilder ub;
         ub.addWithdrawn(mkPrefix(0xC0150000, 24));
-        Notification err;
-        Attributes emptyAttrs;
+        routing::bgp::Notification err;
+        routing::bgp::Attributes emptyAttrs;
         { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peerHigh.session, ub.finalize(emptyAttrs, highPath), err)); }
     }
 
@@ -3679,20 +3678,20 @@ TEST_F(Internal_BgpPolicyTest, Update_Med_SetsRouteMetric)
 
     auto peer = makePeer(mkV4(0x0A000034), 0x02000014, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
     attrs.med = 777;
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0160000, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     ASSERT_TRUE(isInstalled(0xC0160000, 24));
@@ -3708,23 +3707,23 @@ TEST_F(Internal_BgpPolicyTest, RecursiveHost_DefaultEnabled_InstallsRouteOverHos
     // /32 connected "next hop" route.
     installConnectedNextHop(0x0A0000FE, 32);
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
     ASSERT_TRUE(afConfigs().get<config::BgpAddressFamily::BGP_RECURSIVE_HOST>().load());
 
     auto peer = makePeer(mkV4(0x0A000035), 0x02000015, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A0000FE)); // next hop == the /32 connected route
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE)); // next hop == the /32 connected route
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0170000, 24));
 
-    Notification err;
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_TRUE(isInstalled(0xC0170000, 24));
@@ -3734,23 +3733,23 @@ TEST_F(Internal_BgpPolicyTest, RecursiveHost_Disabled_SkipsInstallOverHostNextHo
 {
     installConnectedNextHop(0x0A0000FE, 32);
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
     afConfigs().get<config::BgpAddressFamily::BGP_RECURSIVE_HOST>().set(false);
 
     auto peer = makePeer(mkV4(0x0A000036), 0x02000016, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A0000FE)); // next hop only resolvable via the /32
+    routing::bgp::Path path = makePath(mkV4(0x0A0000FE)); // next hop only resolvable via the /32
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0180000, 24));
 
-    Notification err;
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC0180000, 24));
@@ -3762,19 +3761,19 @@ TEST_F(Internal_BgpPolicyTest, InvalidatePeer_RemovesRoutesFromGlobalRib)
 
     auto peer = makePeer(mkV4(0x0A000037), 0x02000017, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC0190000, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
     ASSERT_TRUE(isInstalled(0xC0190000, 24));
 
@@ -3793,22 +3792,20 @@ TEST_F(Internal_BgpPolicyTest, SoftReconfig_SoftClearInbound_ReappliesIngressPol
     nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN>().set(true);
     nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN_OCCURANCES>().set(0);
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
-    // Own AS (kLocalAs) appears once: with ALLOWAS_IN_OCCURANCES=0, ownAsCount(1)
-    // > maxOccurrences(0) -> rejected.
     seg.asns = {65099, kLocalAs};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC01A0000, 24));
 
-    Notification err;
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_FALSE(isInstalled(0xC01A0000, 24));
@@ -3826,20 +3823,20 @@ TEST_F(Internal_BgpPolicyTest, RecomputeNlri_BatchUpdate_BothIndependentPrefixes
 
     auto peer = makePeer(mkV4(0x0A000039), 0x02000019, 65099); // eBGP
 
-    Attributes attrs;
+    routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
-    AsPathSegment seg;
+    routing::bgp::AsPathSegment seg;
     seg.segmentType = BGP_AS_SEQUENCE;
     seg.asns = {65099};
     attrs.asPath = {seg};
-    Path path = makePath(mkV4(0x0A000005));
+    routing::bgp::Path path = makePath(mkV4(0x0A000005));
 
     UpdateBuilder ub;
     ub.addAnnouncement(mkPrefix(0xC01B0000, 24));
     ub.addAnnouncement(mkPrefix(0xC01C0000, 24));
 
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
-    Notification err;
+    auto& af = enableAf<ExampleNlri::afi>();
+    routing::bgp::Notification err;
     { std::lock_guard lock(getSchedulerLock()); ASSERT_TRUE(af.onUpdateFromPeer(*peer.session, ub.finalize(attrs, path), err)); }
 
     EXPECT_TRUE(isInstalled(0xC01B0000, 24));
@@ -3848,17 +3845,13 @@ TEST_F(Internal_BgpPolicyTest, RecomputeNlri_BatchUpdate_BothIndependentPrefixes
 
 TEST_F(Internal_BgpPolicyTest, FINDING_NetworkCommand_PostConstructionConfigHasNoEffect)
 {
-    AddressFamily<ExampleNlri::afi>& af = enableAf<ExampleNlri::afi>();
+    auto& af = enableAf<ExampleNlri::afi>();
 
     // Configure NETWORK for a prefix AFTER the AF instance already exists.
-    afConfigs().get<config::BgpAddressFamily::NETWORK>().withWrite(
-        [&](auto& networks)
-        {
-            networks.emplace_back(types::IPPrefix(0xC01D0000u, 24, true), false, std::string{});
-            return true;
-        });
+    afConfigs().get<config::BgpAddressFamily::NETWORK>().add(
+        config::BgpNetwork{types::IPPrefix(0xC01D0000u, 24, true), false, std::string{}});
 
-    ProcessAccessor::getScheduler(*proc).waitIdle();
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     EXPECT_FALSE(isInstalled(0xC01D0000, 24));
 }
@@ -3887,7 +3880,7 @@ TEST_F(Internal_BgpPolicyTest, RecomputeAdjRibOut_NeighborAfNotActivated_Withdra
 }
 
 // Proper repro for the syncNetworkRoutes() constructor-only gap
-// (AddressFamilyInstance.h ~line 2735): once syncNetworkRoutes is wired up
+// (routing::bgp::AddressFamilyInstance.h ~line 2735): once syncNetworkRoutes is wired up
 // to fire on NETWORK config changes (not just construction), configuring
 // NETWORK after AF construction must inject a locally-originated route.
 // This is the "fixed" counterpart to

@@ -191,9 +191,6 @@ public:
             {
                 te->epoch.store(globalEpoch.load(std::memory_order_acquire),
                                 std::memory_order_relaxed);
-                // Store->load barrier: the epoch publish must be visible before
-                // any data read inside the critical section, so synchronize()
-                // either sees this reader or the reader sees the unlink.
                 std::atomic_thread_fence(std::memory_order_seq_cst);
             }
         }
@@ -295,8 +292,6 @@ public:
             const DeleterFn fn = e.deleter;
             void* const ctx = e.context;
 
-            // Recycle the slot before invoking so producers regain space even
-            // if the deleter is slow.
             e.seq.store(pos + RETIRE_Q_SIZE, std::memory_order_release);
             ++pos;
             retireTail.store(pos, std::memory_order_release);

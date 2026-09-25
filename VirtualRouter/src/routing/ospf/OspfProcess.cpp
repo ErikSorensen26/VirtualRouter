@@ -2,85 +2,83 @@
 
 #include <Global.h>
 #include <VirtualRouter.h>
-#include "configs/registry/global/GlobalRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
 #include <ControlScheduler.h>
 #include <RCU.hpp>
 
 #include "OspfProcess.h"
 #include "area/Area.h"
 #include "area/IntraOriginator.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
+#include "interface/OspfInterface.h"
+#include "interface/OspfInterfaceBase.h"
+#include "ospfv2/transmission/PacketDispatcherV2.h"
+#include "ospfv3/transmission/PacketDispatcherV3.h"
+#include "packet/headers/Ospfv2Header.hpp"
+#include "packet/headers/Ospfv3Header.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
-OspfProcess::OspfProcess(bool isV3, uint16_t procId, types::AddressFamily af, core::VirtualRouter& vrf)
+OspfProcess::OspfProcess(config::OspfRegistry& reg, bool isV3, uint16_t procId, types::AddressFamily af, core::VirtualRouter* vrf)
     : isV3(isV3),
       procId(procId),
       af(af),
-      routingInstance(vrf),
+      routingInstance(*vrf),
       rib(*this),
-      scheduler(vrf.getControlScheduler().create()),
+      scheduler(vrf->getControlScheduler().create()),
       interOriginator(*this),
       externalOriginator(*this),
       externalRouteManager(*this),
       ifaceMgr(*this),
-      configs([af, isV3, &vrf, procId]() -> config::OspfRegistry& {
-          if (isV3)
-          {
-              auto& base = vrf.getGlobal().getConfigs().get<config::Global::ROUTER_OSPFV3_DEFAULT>().emplaceBack(procId);
-              auto& v3Reg = vrf.getConfigs().get<config::Vrf::ROUTER_OSPFV3>().emplaceBack(procId);
-              config::OspfRegistry& afCfgs = [&]() -> config::OspfRegistry& {
-                  if (af == types::AddressFamily::IPv4)
-                      return v3Reg.get<config::Ospfv3AddressFamily::IPV4>().get();
-                  else
-                      return v3Reg.get<config::Ospfv3AddressFamily::IPV6>().get();
-              }();
-
-              afCfgs.setMask(&base);
-              return afCfgs;
-          }
-          else
-          {
-              // OSPFv2 types::AddressFamily
-              if (af == types::AddressFamily::IPv4)
-                  return vrf.getConfigs().get<config::Vrf::ROUTER_OSPF>().emplaceBack(procId);
-              else
-                  return vrf.getConfigs().get<config::Vrf::IPV6_ROUTER_OSPF>().emplaceBack(procId);
-          }
-      }()),
+      configs(reg),
       priv(*this)
 {
     configs.context().set(this);
     calculateRID();
 
     // Subscribe to interface lifecycle events so the interface list stays
-    auto& ifMgr = vrf.getInterfaceManager();
-
-    auto postRefresh = [](void* ctx, interface::Interface&) {
-        auto* p = static_cast<OspfProcess*>(ctx);
-        p->scheduler.post([p]{ p->ifaceMgr.refreshInterfaceList(); });
-    };
-
-    priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, this, postRefresh);
-    priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  this, postRefresh);
+    auto& ifMgr = vrf->getInterfaceManager();
 
     if (!isV3)
     {
-        auto postRefreshV4 = [](void* ctx, interface::Interface&, types::IPv4Prefix&) {
+        auto postRefresh = [](void* ctx, interface::Interface&) {
             auto* p = static_cast<OspfProcess*>(ctx);
             p->scheduler.post([p]{ p->ifaceMgr.refreshInterfaceList(); });
         };
-        priv.ipReadyId = ifMgr.subscribe(interface::IPv4Event::IPV4_READY, this, postRefreshV4);
-        priv.ipDelId   = ifMgr.subscribe(interface::IPv4Event::IPV4_DEL,   this, postRefreshV4);
+        priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, this, postRefresh);
+        priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  this, postRefresh);
+
+        auto postRefreshV4 = [](void* ctx, interface::Interface&, const types::IPPrefix&) {
+            auto* p = static_cast<OspfProcess*>(ctx);
+            p->scheduler.post([p]{ p->ifaceMgr.refreshInterfaceList(); });
+        };
+        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV4_READY, this, postRefreshV4);
+        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV4_DEL,   this, postRefreshV4);
     }
     else
     {
-        auto postRefreshV6 = [](void* ctx, interface::Interface&, types::IPv6Prefix&) {
+        auto onIfUp = [](void* ctx, interface::Interface& iface) {
             auto* p = static_cast<OspfProcess*>(ctx);
-            p->scheduler.post([p]{ p->ifaceMgr.refreshInterfaceList(); });
+            p->scheduler.post([p, &iface]{ p->ifaceMgr.addInterface(iface); });
         };
-        priv.ipReadyId = ifMgr.subscribe(interface::IPv6Event::IPV6_LL_READY, this, postRefreshV6);
-        priv.ipDelId   = ifMgr.subscribe(interface::IPv6Event::IPV6_LL_DEL,   this, postRefreshV6);
+        auto onIfDown = [](void* ctx, interface::Interface& iface) {
+            auto* p = static_cast<OspfProcess*>(ctx);
+            p->scheduler.post([p, &iface]{ p->ifaceMgr.removeInterface(iface); });
+        };
+        priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, this, onIfUp);
+        priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  this, onIfDown);
+
+        auto onIpReadyV6 = [](void* ctx, interface::Interface& iface, const types::IPPrefix&) {
+            auto* p = static_cast<OspfProcess*>(ctx);
+            p->scheduler.post([p, &iface]{ p->ifaceMgr.addInterface(iface); });
+        };
+        auto onIpDelV6 = [](void* ctx, interface::Interface& iface, const types::IPPrefix&) {
+            auto* p = static_cast<OspfProcess*>(ctx);
+            p->scheduler.post([p, &iface]{ p->ifaceMgr.removeInterface(iface); });
+        };
+        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV6_LL_READY, this, onIpReadyV6);
+        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV6_LL_DEL,   this, onIpDelV6);
     }
 }
 
@@ -96,21 +94,20 @@ OspfProcess::~OspfProcess()
     ifMgr.unsubscribe(interface::InterfaceManager::StateEventMgr::Id{priv.ifDownId});
     if (!isV3)
     {
-        ifMgr.unsubscribe(interface::InterfaceManager::IPv4EventMgr::Id{priv.ipReadyId});
-        ifMgr.unsubscribe(interface::InterfaceManager::IPv4EventMgr::Id{priv.ipDelId});
+        ifMgr.unsubscribe(interface::InterfaceManager::IPEventMgr::Id{priv.ipReadyId});
+        ifMgr.unsubscribe(interface::InterfaceManager::IPEventMgr::Id{priv.ipDelId});
     }
     else
     {
-        ifMgr.unsubscribe(interface::InterfaceManager::IPv6EventMgr::Id{priv.ipReadyId});
-        ifMgr.unsubscribe(interface::InterfaceManager::IPv6EventMgr::Id{priv.ipDelId});
+        ifMgr.unsubscribe(interface::InterfaceManager::IPEventMgr::Id{priv.ipReadyId});
+        ifMgr.unsubscribe(interface::InterfaceManager::IPEventMgr::Id{priv.ipDelId});
     }
 
     // Areas outlive this body but their timers touch state deactivateAll() tears down, so cancel them (Area::scheduler refs aren't reached by scheduler.release()) now.
     for (auto& [id, area] : priv.areas)
     {
         area.originContext.cancelAllTimers();
-        // cancel() misses already-fired timers mid-execution; drain them before teardown.
-        area.scheduler.waitIdle();
+        area.scheduler.release();
     }
 
     scheduler.release();
@@ -250,5 +247,42 @@ uint32_t OspfProcess::getRouterId() const
     const auto id = configs.get<config::Ospf::ROUTER_ID>();
     if (id.hasValue()) return id.load();
     return priv.rid.load(std::memory_order_relaxed);
+}
+
+void OspfProcess::handleIncomingPacket(uint32_t ospfIfaceId, uint32_t areaId,
+                                        std::shared_ptr<std::vector<uint8_t>> packetCopy,
+                                        size_t ospfOffset, size_t trailSize,
+                                        std::array<uint8_t, 16> neighborIp, bool multicast)
+{
+    scheduler.post([this, ospfIfaceId, areaId, packetCopy = std::move(packetCopy), ospfOffset, trailSize, neighborIp, multicast]
+    {
+        OspfInterfaceBase* target = nullptr;
+        ifaceMgr.forEach([&](const OspfInterfaceId& id, OspfInterfaceBase& iface) -> bool {
+            if (id.interfaceId == ospfIfaceId && id.area == areaId)
+            {
+                target = &iface;
+                return true;
+            }
+            return false;
+        });
+        if (!target) return; // not ours: no matching interface on this process
+
+        uint8_t* buf = packetCopy->data();
+
+        if (isV3)
+        {
+            packet::Ospfv3Header hdr;
+            hdr.setBuffer(buf + ospfOffset);
+            if (trailSize != 0) hdr.setTrail(buf + ospfOffset + packet::Ospfv3Header::fixedSize, trailSize);
+            static_cast<PacketDispatcherV3&>(target->dispatcher).handleIncoming(hdr, neighborIp.data(), multicast, buf);
+        }
+        else
+        {
+            packet::Ospfv2Header hdr;
+            hdr.setBuffer(buf + ospfOffset);
+            if (trailSize != 0) hdr.setTrail(buf + ospfOffset + packet::Ospfv2Header::fixedSize, trailSize);
+            static_cast<PacketDispatcherV2&>(target->dispatcher).handleIncoming(hdr, neighborIp.data(), multicast);
+        }
+    });
 }
 } // namespace routing

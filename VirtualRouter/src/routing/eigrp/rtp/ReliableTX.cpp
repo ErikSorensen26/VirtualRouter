@@ -5,6 +5,7 @@
 #include "eigrp/interface/EigrpInterface.h"
 #include "EigrpPacketBuilder.h"
 #include "eigrp/core/Eigrp.h"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 
 #include "infrastructure/IPPacket.h"
 #include "processing/PacketBuilder.hpp"

@@ -2,9 +2,8 @@
 
 #include "CommandTree.h"
 #include "nodes/FileHeader.hpp"
-#include "configs/RegistryTable.hpp"
+#include "registry/config/ConfigFieldHash.h"
 #include <Json.hpp>
-#include <filesystem>
 #include <fstream>
 #include <cstdio>
 
@@ -24,7 +23,6 @@ CommandTree::CommandTree(Storage storage)
 
 CommandTree::CommandTree(const std::string& sourcePath, const std::string& binaryPath)
 {
-
     const uint32_t sources = parser::hashDir(sourcePath);
 
     auto discard = [this]
@@ -66,10 +64,10 @@ PortCounts CommandTree::readPortCounts(const std::string& hwConfigPath)
     PortCounts counts;
     try
     {
-        utils::json::JsonNode dom = utils::json::load(hwConfigPath);
+        ::utils::json::JsonNode dom = ::utils::json::load(hwConfigPath);
         if (!dom.isObject() || !dom.contains("Interface")) return counts;
 
-        utils::json::JsonNode interfaces = dom["Interface"];
+        ::utils::json::JsonNode interfaces = dom["Interface"];
         if (!interfaces.isObject()) return counts;
 
         for (const auto& entry : interfaces)
@@ -145,7 +143,7 @@ void CommandTree::bindBase()
 
     // Registry ids are list positions, so a file written against a different
     // registry list would decode its ids as the wrong registries entirely.
-    if (header->registryHash != config::REGISTRY_FIELD_HASH)
+    if (header->registryHash != config::REGISTRY_FIELD_HASH_VALUE)
         throw std::runtime_error("cli::tree::CommandTree: registry list changed since this file was written");
 
     // [FileHeader][ModeEntryNode[]][CommandNode[]][StrRef[]][blob]
@@ -253,8 +251,6 @@ const CommandNode& CommandTree::nodeAt(uint32_t idx) const
 
 uint32_t CommandTree::childIndex(const CommandNode& parent, uint32_t ordinal) const
 {
-    // Children sit in one contiguous block, so an unchecked ordinal would read
-    // a real but unrelated node rather than fail.
     if (ordinal >= parent.subcmdSiz)
         throw std::runtime_error("cli::tree::CommandTree: subcommand index out of range");
     return parent.subcmdOff + ordinal;

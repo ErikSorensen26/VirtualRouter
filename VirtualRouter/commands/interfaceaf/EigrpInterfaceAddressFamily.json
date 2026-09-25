@@ -49,25 +49,8 @@
                             "description": "HMAC-SHA-256 Authentication",
                             "name": "hmac-sha-256",
                             "config": "EigrpInterface::AUTHENTICATION_MODE",
-                            "enum": "AuthType::SHA256",
+                            "enum": "EigrpAuthType::SHA256",
                             "subcommands": [
-                                {
-                                    "description": "Encryption type (0 to disable encryption, 7 for proprietary)",
-                                    "name": "<0-7>",
-                                    "subcommands": [
-                                        {
-                                            "description": "password",
-                                            "name": "LINE",
-                                            "config": "EigrpInterface::AUTHENTICATION_KEYCHAIN",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
                                 {
                                     "description": "password",
                                     "name": "LINE",
@@ -85,7 +68,7 @@
                             "description": "Keyed message digest",
                             "name": "md5",
                             "config": "EigrpInterface::AUTHENTICATION_MODE",
-                            "enum": "AuthType::MD5",
+                            "enum": "EigrpAuthType::MD5",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -132,7 +115,7 @@
                 {
                     "description": "Percentage of change",
                     "name": "<1-100>",
-                    "config": "EigrpInterface::DAMPENING_CHANGE",
+                    "config": "EigrpInterface::DAMPENING_CHANGE_PERCENT",
                     "subcommands": [
                         {
                             "description": "",
@@ -153,7 +136,7 @@
                 {
                     "description": "Time in seconds",
                     "name": "<1-65535>",
-                    "config": "EigrpInterface::DAMPENING_INTERVAL",
+                    "config": "EigrpInterface::DAMPENING_INTERVAL_TIME",
                     "subcommands": [
                         {
                             "description": "",
@@ -263,41 +246,6 @@
             "description": "Perform addresss ummarization",
             "name": "summary-address",
             "subcommands": [
-                {
-                    "description": "Summary network address",
-                    "name": "A.B.C.D",
-                    "config": "EigrpInterface::SUMMARY_ADDRESS::prefix",
-                    "subcommands": [
-                        {
-                            "description": "Summary network mask",
-                            "name": "A.B.C.D",
-                            "config": "EigrpInterface::SUMMARY_ADDRESS::prefix",
-                            "subcommands": [
-                                {
-                                    "description": "Allow dynamic prefixes based on the leak-map",
-                                    "name": "leak-map",
-                                    "subcommands": [
-                                        {
-                                            "description": "leak-map name",
-                                            "name": "WORD",
-                                            "config": "EigrpInterface::SUMMARY_ADDRESS::leakMap",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "",
-                                    "name": "<cr>"
-                                }
-                            ]
-                        }
-                    ]
-                },
                 {
                     "description": "Summary <network>/<length>, e.g. 192.168.0.0/16",
                     "name": "A.B.C.D/nn",

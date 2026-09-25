@@ -7,7 +7,7 @@
 #define OSPF_VIRTUAL_LINK_H
 
 #include "OspfInterfaceBase.h"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 #include "ospf/topology/TopologyTypes.hpp"
 
 namespace routing::ospf
@@ -57,7 +57,7 @@ public:
 
     // OspfInterfaceBase overrides
 
-    config::ospf::NetworkType getNetworkType() const override { return config::ospf::NetworkType::POINT_TO_POINT; }
+    config::OspfNetworkType getNetworkType() const override { return config::OspfNetworkType::POINT_TO_POINT; }
     bool getPassive() const override { return false; }
     uint8_t getPriority() const override { return 0; }
     bool getMtuIgnore() const override { return true; }

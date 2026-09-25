@@ -89,7 +89,6 @@ static bool getDestinationMac(uint64_t& outMac, interface::Interface* iface, con
 void reserveIpv4(processing::PacketBuilder& packetInfo)
 {
     // Decide layer 2 encapsulation based on interface configs
-    // DEFAULT -> Ethernet
     ethernet::reserve(packetInfo);
 
     size_t ipSize = packet::IPv4Header::fixedSize;
@@ -248,7 +247,6 @@ void buildIpv6(
 void reserveIpv6(processing::PacketBuilder& packetInfo)
 {
     // Decide layer 2 encapsulation based on interface configs
-    // DEFAULT -> Ethernet
     ethernet::reserve(packetInfo);
 
     size_t ipSize = packet::IPv6Header::fixedSize;

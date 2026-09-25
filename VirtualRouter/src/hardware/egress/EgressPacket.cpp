@@ -3,9 +3,13 @@
 #include <arpa/inet.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/ioctl.h>
+#include <linux/if.h>
 #include <fcntl.h>
 #include <unistd.h>
 #include <cstring>
+#include <cstdio>
+#include <cerrno>
 #include <stdexcept>
 #include <iostream>
 
@@ -94,8 +98,18 @@ void EgressPacket::setupSocket()
     if (::setsockopt(fd, SOL_PACKET, PACKET_VERSION, &ver, sizeof(ver)) != 0)
         throw std::runtime_error("setsockopt PACKET_VERSION v2 failed");
 
+    // PACKET_QDISC_BYPASS routes transmits through dev_direct_xmit() instead of
+    // dev_queue_xmit(), which skips the ptype_all tap that AF_PACKET capture sockets
+    // (tcpdump/Wireshark) rely on. The driver still transmits and /proc/net/dev
+    // counters still increment, so the packet genuinely leaves the box -- it's just
+    // invisible to any capture, which made this very hard to diagnose. Off by
+    // default (see TxQueueOpts::qdiscBypass); only opt in when the extra throughput
+    // is worth losing capture visibility.
     int one = 1;
-    (void)::setsockopt(fd, SOL_PACKET, PACKET_QDISC_BYPASS, &one, sizeof(one));
+#ifdef PACKET_QDISC_BYPASS
+    if (opts.qdiscBypass)
+        ::setsockopt(fd, SOL_PACKET, PACKET_QDISC_BYPASS, &one, sizeof(one));
+#endif
     (void)::setsockopt(fd, SOL_PACKET, PACKET_TX_HAS_OFF, &one, sizeof(one));
 
     set_nonblock(fd);
@@ -252,7 +266,26 @@ void EgressPacket::kickKernelCached()
     {
         int err = errno;
         if (err != EAGAIN && err != EWOULDBLOCK && err != EINTR)
-            fprintf(stderr, "kick failed: %s\n", strerror(errno));
+        {
+            fprintf(stderr, "kick failed on %s: %s\n", opts.ifname.c_str(), strerror(errno));
+            reclaimStuckAfterFailedKick();
+        }
+    }
+}
+
+void EgressPacket::reclaimStuckAfterFailedKick()
+{
+    for (uint32_t idx = 0; idx < frameCount; ++idx)
+    {
+        auto* h = reinterpret_cast<tpacket2_hdr*>(frameBase + size_t(idx) * req.tp_frame_size);
+
+        if (h->tp_padding[0] == 2
+            && __atomic_load_n(&h->tp_status, __ATOMIC_ACQUIRE) == TP_STATUS_SEND_REQUEST)
+        {
+            h->tp_padding[0] = 0;
+            __atomic_store_n(&h->tp_status, TP_STATUS_AVAILABLE, __ATOMIC_RELEASE);
+            pushFree(idx);
+        }
     }
 }
 

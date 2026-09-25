@@ -19,13 +19,13 @@
                             "description": "Enable authentication",
                             "name": "authentication",
                             "config": "OspfArea::AUTHENTICATION_TYPE",
-                            "enum": "AuthType::SIMPLE",
+                            "enum": "OspfAuthType::SIMPLE",
                             "subcommands": [
                                 {
                                     "description": "Use message-digest authentication",
                                     "name": "message-digest",
                                     "config": "OspfArea::AUTHENTICATION_TYPE",
-                                    "enum": "AuthType::CRYPTO",
+                                    "enum": "OspfAuthType::CRYPTO",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -106,436 +106,7 @@
                             "description": "Specify a NSSA area",
                             "name": "nssa",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::NSSA",
-                            "properties": [
-                                "recursive"
-                            ],
-                            "subcommands": [
-                                {
-                                    "description": "Originate Type 7 default into NSSA area",
-                                    "name": "default-information-originate",
-                                    "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
-                                    "properties": [
-                                        "recursive"
-                                    ],
-                                    "subcommands": [
-                                        {
-                                            "description": "OSPF default metric",
-                                            "name": "metric",
-                                            "subcommands": [
-                                                {
-                                                    "description": "OSPF metric",
-                                                    "name": "<0-16777214>",
-                                                    "config": "OspfArea::NSSA_DEFAULT_METRIC",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "",
-                                                            "name": "<cr>"
-                                                        }
-                                                    ]
-                                                }
-                                            ]
-                                        },
-                                        {
-                                            "description": "OSPF metric type for default routes",
-                                            "name": "metric-type",
-                                            "subcommands": [
-                                                {
-                                                    "description": "OSPF Link State Type",
-                                                    "name": "<1-2>",
-                                                    "config": "OspfArea::NSSA_DEFAULT_METRIC_TYPE",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "",
-                                                            "name": "<cr>"
-                                                        }
-                                                    ]
-                                                }
-                                            ]
-                                        },
-                                        {
-                                            "description": "Limit default advertisement to this NSSA area",
-                                            "name": "nssa-only",
-                                            "config": "OspfArea::NSSA_DEFAULT_ONLY",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "No redistribution into this NSSA area",
-                                    "name": "no-redistribution",
-                                    "config": "OspfArea::NSSA_NO_REDISTRIBUTION",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Do not send summary LSA into NSSA",
-                                    "name": "no-summary",
-                                    "config": "OspfArea::NO_SUMMARY",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Translate LSA",
-                                    "name": "translate",
-                                    "subcommands": [
-                                        {
-                                            "description": "From Type 7 to Type 5",
-                                            "name": "type7",
-                                            "properties": [
-                                                "recursive"
-                                            ],
-                                            "subcommands": [
-                                                {
-                                                    "description": "Always translate LSAs on this ASBR",
-                                                    "name": "always",
-                                                    "config": "OspfArea::NSSA_ALWAYS_TRANSLATE",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "",
-                                                            "name": "<cr>"
-                                                        }
-                                                    ]
-                                                },
-                                                {
-                                                    "description": "Suppress forwarding address in translated LSAs",
-                                                    "name": "suppress-fa",
-                                                    "config": "OspfArea::NSSA_SUPPRESS_FA",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "",
-                                                            "name": "<cr>"
-                                                        }
-                                                    ]
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "",
-                                    "name": "<cr>"
-                                }
-                            ]
-                        },
-                        {
-                            "description": "Summarize routes matching address/mask (border routers only)",
-                            "name": "range",
-                            "subcommands": [
-                                {
-                                    "description": "IP address to match",
-                                    "name": "A.B.C.D",
-                                    "config": "OspfArea::RANGE::prefix",
-                                    "subcommands": [
-                                        {
-                                            "description": "IP mask for address",
-                                            "name": "A.B.C.D",
-                                            "config": "OspfArea::RANGE::prefix",
-                                            "subcommands": [
-                                                {
-                                                    "description": "User specified metric for this range",
-                                                    "name": "cost",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "Advertised metric for this range",
-                                                            "name": "<0-16777214>",
-                                                            "config": "OspfArea::RANGE::cost",
-                                                            "subcommands": [
-                                                                {
-                                                                    "description": "",
-                                                                    "name": "<cr>"
-                                                                }
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
-                                                {
-                                                    "description": "DoNotAdvertise this range",
-                                                    "name": "not-advertise",
-                                                    "config": "OspfArea::RANGE::nonAdvertise",
-                                                    "properties": [
-                                                        "negate"
-                                                    ],
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "User specified metric for this range",
-                                                            "name": "cost",
-                                                            "subcommands": [
-                                                                {
-                                                                    "description": "Advertised metric for this range",
-                                                                    "name": "<0-16777214>",
-                                                                    "config": "OspfArea::RANGE::cost",
-                                                                    "subcommands": [
-                                                                        {
-                                                                            "description": "",
-                                                                            "name": "<cr>"
-                                                                        }
-                                                                    ]
-                                                                }
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "description": "Define a sham link and its parameters",
-                            "name": "sham-link",
-                            "subcommands": [
-                                {
-                                    "description": "IP addr associated with sham-link source",
-                                    "name": "A.B.C.D",
-                                    "subcommands": [
-                                        {
-                                            "description": "IP addr associated with sham-link destination",
-                                            "name": "A.B.C.D",
-                                            "subcommands": [
-                                                {
-                                                    "description": "Associate a cost with the sham-link",
-                                                    "name": "cost",
-                                                    "properties": [
-                                                        "negate"
-                                                    ],
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "Cost of the sham-link",
-                                                            "name": "<1-65535>",
-                                                            "subcommands": [
-                                                                {
-                                                                    "description": "TTL security check",
-                                                                    "name": "ttl-security",
-                                                                    "subcommands": [
-                                                                        {
-                                                                            "description": "IP hops",
-                                                                            "name": "hops",
-                                                                            "properties": [
-                                                                                "negate"
-                                                                            ],
-                                                                            "subcommands": [
-                                                                                {
-                                                                                    "description": "maximum number of hops allowed",
-                                                                                    "name": "<1-254>",
-                                                                                    "subcommands": [
-                                                                                        {
-                                                                                            "description": "",
-                                                                                            "name": "<cr>"
-                                                                                        }
-                                                                                    ]
-                                                                                }
-                                                                            ]
-                                                                        }
-                                                                    ]
-                                                                },
-                                                                {
-                                                                    "description": "",
-                                                                    "name": "<cr>"
-                                                                }
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
-                                                {
-                                                    "description": "TTL security check",
-                                                    "name": "ttl-security",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "IP hops",
-                                                            "name": "hops",
-                                                            "properties": [
-                                                                "negate"
-                                                            ],
-                                                            "subcommands": [
-                                                                {
-                                                                    "description": "maximum number of hops allowed",
-                                                                    "name": "<1-254>",
-                                                                    "subcommands": [
-                                                                        {
-                                                                            "description": "Associate a cost with the sham-link",
-                                                                            "name": "cost",
-                                                                            "properties": [
-                                                                                "negate"
-                                                                            ],
-                                                                            "subcommands": [
-                                                                                {
-                                                                                    "description": "Cost of the sham-link",
-                                                                                    "name": "<1-65535>",
-                                                                                    "subcommands": [
-                                                                                        {
-                                                                                            "description": "",
-                                                                                            "name": "<cr>"
-                                                                                        }
-                                                                                    ]
-                                                                                }
-                                                                            ]
-                                                                        },
-                                                                        {
-                                                                            "description": "",
-                                                                            "name": "<cr>"
-                                                                        }
-                                                                    ]
-                                                                }
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "description": "Specify a stub area",
-                            "name": "stub",
-                            "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::STUB",
-                            "properties": [
-                                "recursive"
-                            ],
-                            "subcommands": [
-                                {
-                                    "description": "Do not send summary LSA into stub area",
-                                    "name": "no-summary",
-                                    "config": "OspfArea::NO_SUMMARY",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "",
-                                    "name": "<cr>"
-                                }
-                            ]
-                        }
-                    ]
-                },
-                {
-                    "description": "OSPF area ID in IP address format",
-                    "name": "A.B.C.D",
-                    "properties": [
-                        "negate"
-                    ],
-                    "subcommands": [
-                        {
-                            "description": "Enable authentication",
-                            "name": "authentication",
-                            "config": "OspfArea::AUTHENTICATION_TYPE",
-                            "enum": "AuthType::SIMPLE",
-                            "subcommands": [
-                                {
-                                    "description": "Use message-digest authentication",
-                                    "name": "message-digest",
-                                    "config": "OspfArea::AUTHENTICATION_TYPE",
-                                    "enum": "AuthType::CRYPTO",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "",
-                                    "name": "<cr>"
-                                }
-                            ]
-                        },
-                        {
-                            "description": "Set the summary default-cost of a NSSA/stub area",
-                            "name": "default-cost",
-                            "properties": [
-                                "negate_all"
-                            ],
-                            "subcommands": [
-                                {
-                                    "description": "Stub's advertised external route metric",
-                                    "name": "<0-16777214>",
-                                    "config": "OspfArea::DEFAULT_COST",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "description": "Filter networks between OSPF areas",
-                            "name": "filter-list",
-                            "subcommands": [
-                                {
-                                    "description": "Filter prefixes between OSPF areas",
-                                    "name": "prefix",
-                                    "subcommands": [
-                                        {
-                                            "description": "Name of an IP prefix-list",
-                                            "name": "WORD",
-                                            "deferred": "FL",
-                                            "subcommands": [
-                                                {
-                                                    "description": "Filter networks sent to this area",
-                                                    "name": "in",
-                                                    "config": "OspfArea::FILTER_LIST_IN",
-                                                    "resolver": "FL",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "",
-                                                            "name": "<cr>"
-                                                        }
-                                                    ]
-                                                },
-                                                {
-                                                    "description": "Filter networks sent from this area",
-                                                    "name": "out",
-                                                    "config": "OspfArea::FILTER_LIST_OUT",
-                                                    "resolver": "FL",
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "",
-                                                            "name": "<cr>"
-                                                        }
-                                                    ]
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            "description": "Specify a NSSA area",
-                            "name": "nssa",
-                            "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::NSSA",
+                            "enum": "OspfAreaType::NSSA",
                             "properties": [
                                 "recursive"
                             ],
@@ -677,13 +248,33 @@
                             "subcommands": [
                                 {
                                     "description": "IP address to match",
-                                    "name": "A.B.C.D",
+                                    "name": "A.B.C.D/nn",
                                     "config": "OspfArea::RANGE::prefix",
                                     "subcommands": [
                                         {
-                                            "description": "IP mask for address",
-                                            "name": "A.B.C.D",
-                                            "config": "OspfArea::RANGE::prefix",
+                                            "description": "User specified metric for this range",
+                                            "name": "cost",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Advertised metric for this range",
+                                                    "name": "<0-16777214>",
+                                                    "config": "OspfArea::RANGE::cost",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "DoNotAdvertise this range",
+                                            "name": "not-advertise",
+                                            "config": "OspfArea::RANGE::notAdvertise",
+                                            "properties": [
+                                                "negate"
+                                            ],
                                             "subcommands": [
                                                 {
                                                     "description": "User specified metric for this range",
@@ -701,39 +292,12 @@
                                                             ]
                                                         }
                                                     ]
-                                                },
-                                                {
-                                                    "description": "DoNotAdvertise this range",
-                                                    "name": "not-advertise",
-                                                    "config": "OspfArea::RANGE::nonAdvertise",
-                                                    "properties": [
-                                                        "negate"
-                                                    ],
-                                                    "subcommands": [
-                                                        {
-                                                            "description": "User specified metric for this range",
-                                                            "name": "cost",
-                                                            "subcommands": [
-                                                                {
-                                                                    "description": "Advertised metric for this range",
-                                                                    "name": "<0-16777214>",
-                                                                    "config": "OspfArea::RANGE::cost",
-                                                                    "subcommands": [
-                                                                        {
-                                                                            "description": "",
-                                                                            "name": "<cr>"
-                                                                        }
-                                                                    ]
-                                                                }
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
                                                 }
                                             ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
                                         }
                                     ]
                                 }
@@ -853,7 +417,452 @@
                             "description": "Specify a stub area",
                             "name": "stub",
                             "config": "OspfArea::AREA_TYPE",
-                            "enum": "AreaType::STUB",
+                            "enum": "OspfAreaType::STUB",
+                            "properties": [
+                                "recursive"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Do not send domain specific capabilities into stub area",
+                                    "name": "no-ext-capability",
+                                    "config": "OspfArea::NO_EXT",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Do not send summary LSA into stub area",
+                                    "name": "no-summary",
+                                    "config": "OspfArea::NO_SUMMARY",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF area ID in IP address format",
+                    "name": "A.B.C.D",
+                    "config": "Ospf::AREA_CONFIGS",
+                    "properties": [
+                        "negate"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "Enable authentication",
+                            "name": "authentication",
+                            "config": "OspfArea::AUTHENTICATION_TYPE",
+                            "enum": "OspfAuthType::SIMPLE",
+                            "subcommands": [
+                                {
+                                    "description": "Use message-digest authentication",
+                                    "name": "message-digest",
+                                    "config": "OspfArea::AUTHENTICATION_TYPE",
+                                    "enum": "OspfAuthType::CRYPTO",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Set the summary default-cost of a NSSA/stub area",
+                            "name": "default-cost",
+                            "properties": [
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Stub's advertised external route metric",
+                                    "name": "<0-16777214>",
+                                    "config": "OspfArea::DEFAULT_COST",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Filter networks between OSPF areas",
+                            "name": "filter-list",
+                            "subcommands": [
+                                {
+                                    "description": "Filter prefixes between OSPF areas",
+                                    "name": "prefix",
+                                    "subcommands": [
+                                        {
+                                            "description": "Name of an IP prefix-list",
+                                            "name": "WORD",
+                                            "deferred": "FL",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Filter networks sent to this area",
+                                                    "name": "in",
+                                                    "config": "OspfArea::FILTER_LIST_IN",
+                                                    "resolver": "FL",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Filter networks sent from this area",
+                                                    "name": "out",
+                                                    "config": "OspfArea::FILTER_LIST_OUT",
+                                                    "resolver": "FL",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Specify a NSSA area",
+                            "name": "nssa",
+                            "config": "OspfArea::AREA_TYPE",
+                            "enum": "OspfAreaType::NSSA",
+                            "properties": [
+                                "recursive"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Originate Type 7 default into NSSA area",
+                                    "name": "default-information-originate",
+                                    "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
+                                    "properties": [
+                                        "recursive"
+                                    ],
+                                    "subcommands": [
+                                        {
+                                            "description": "OSPF default metric",
+                                            "name": "metric",
+                                            "subcommands": [
+                                                {
+                                                    "description": "OSPF metric",
+                                                    "name": "<0-16777214>",
+                                                    "config": "OspfArea::NSSA_DEFAULT_METRIC",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "OSPF metric type for default routes",
+                                            "name": "metric-type",
+                                            "subcommands": [
+                                                {
+                                                    "description": "OSPF Link State Type",
+                                                    "name": "<1-2>",
+                                                    "config": "OspfArea::NSSA_DEFAULT_METRIC_TYPE",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Limit default advertisement to this NSSA area",
+                                            "name": "nssa-only",
+                                            "config": "OspfArea::NSSA_DEFAULT_ONLY",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Do not send domain specific capabilities into NSSA",
+                                    "name": "no-ext-capability",
+                                    "config": "OspfArea::NO_EXT",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "No redistribution into this NSSA area",
+                                    "name": "no-redistribution",
+                                    "config": "OspfArea::NSSA_NO_REDISTRIBUTION",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Do not send summary LSA into NSSA",
+                                    "name": "no-summary",
+                                    "config": "OspfArea::NO_SUMMARY",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Translate LSA",
+                                    "name": "translate",
+                                    "subcommands": [
+                                        {
+                                            "description": "From Type 7 to Type 5",
+                                            "name": "type7",
+                                            "properties": [
+                                                "recursive"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "Always translate LSAs on this ASBR",
+                                                    "name": "always",
+                                                    "config": "OspfArea::NSSA_ALWAYS_TRANSLATE",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Suppress forwarding address in translated LSAs",
+                                                    "name": "suppress-fa",
+                                                    "config": "OspfArea::NSSA_SUPPRESS_FA",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Summarize routes matching address/mask (border routers only)",
+                            "name": "range",
+                            "subcommands": [
+                                {
+                                    "description": "IP address to match",
+                                    "name": "A.B.C.D/nn",
+                                    "config": "OspfArea::RANGE::prefix",
+                                    "subcommands": [
+                                        {
+                                            "description": "User specified metric for this range",
+                                            "name": "cost",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Advertised metric for this range",
+                                                    "name": "<0-16777214>",
+                                                    "config": "OspfArea::RANGE::cost",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "DoNotAdvertise this range",
+                                            "name": "not-advertise",
+                                            "config": "OspfArea::RANGE::notAdvertise",
+                                            "properties": [
+                                                "negate"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "User specified metric for this range",
+                                                    "name": "cost",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Advertised metric for this range",
+                                                            "name": "<0-16777214>",
+                                                            "config": "OspfArea::RANGE::cost",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Define a sham link and its parameters",
+                            "name": "sham-link",
+                            "subcommands": [
+                                {
+                                    "description": "IP addr associated with sham-link source",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "IP addr associated with sham-link destination",
+                                            "name": "A.B.C.D",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Associate a cost with the sham-link",
+                                                    "name": "cost",
+                                                    "properties": [
+                                                        "negate"
+                                                    ],
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Cost of the sham-link",
+                                                            "name": "<1-65535>",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "TTL security check",
+                                                                    "name": "ttl-security",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "IP hops",
+                                                                            "name": "hops",
+                                                                            "properties": [
+                                                                                "negate"
+                                                                            ],
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "maximum number of hops allowed",
+                                                                                    "name": "<1-254>",
+                                                                                    "subcommands": [
+                                                                                        {
+                                                                                            "description": "",
+                                                                                            "name": "<cr>"
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "TTL security check",
+                                                    "name": "ttl-security",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "IP hops",
+                                                            "name": "hops",
+                                                            "properties": [
+                                                                "negate"
+                                                            ],
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "maximum number of hops allowed",
+                                                                    "name": "<1-254>",
+                                                                    "subcommands": [
+                                                                        {
+                                                                            "description": "Associate a cost with the sham-link",
+                                                                            "name": "cost",
+                                                                            "properties": [
+                                                                                "negate"
+                                                                            ],
+                                                                            "subcommands": [
+                                                                                {
+                                                                                    "description": "Cost of the sham-link",
+                                                                                    "name": "<1-65535>",
+                                                                                    "subcommands": [
+                                                                                        {
+                                                                                            "description": "",
+                                                                                            "name": "<cr>"
+                                                                                        }
+                                                                                    ]
+                                                                                }
+                                                                            ]
+                                                                        },
+                                                                        {
+                                                                            "description": "",
+                                                                            "name": "<cr>"
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Specify a stub area",
+                            "name": "stub",
+                            "config": "OspfArea::AREA_TYPE",
+                            "enum": "OspfAreaType::STUB",
                             "properties": [
                                 "recursive"
                             ],
@@ -1232,8 +1241,7 @@
                     "description": "",
                     "name": "<distribute_list>",
                     "args": {
-                        "CONFIG_IN": "Ospf::DISTRIBUTE_LIST_IN::filterList",
-                        "CONFIG_OUT": "Ospf::DISTRIBUTE_LIST_OUT::filterList",
+                        "CONFIG": "PolicyDistributeList::filterList",
                         "PREFIX_LIST_IN": "Ospf::DISTRIBUTE_LIST_IN::prefixList",
                         "PREFIX_LIST_OUT": "Ospf::DISTRIBUTE_LIST_OUT::prefixList",
                         "IN_INTERFACE": "Ospf::DISTRIBUTE_LIST_IN::interface",
@@ -1250,9 +1258,8 @@
                             "description": "",
                             "name": "<route_map>",
                             "args": {
-                                "CONFIG_IN": "Ospf::DISTRIBUTE_LIST_IN::filterList",
-                                "CONFIG_OUT": "Ospf::DISTRIBUTE_LIST_OUT::filterList",
-                                "ENUM": "DistributeListType::ROUTE_MAP",
+                                "CONFIG": "PolicyDistributeList::filterList",
+                                "ENUM": "PolicyDistributeListType::ROUTE_MAP",
                                 "IN_INTERFACE": "Ospf::DISTRIBUTE_LIST_IN::interface",
                                 "OUT_INTERFACE": "Ospf::DISTRIBUTE_LIST_OUT::interface",
                                 "IN": "Ospf::DISTRIBUTE_LIST_IN::distribution",
@@ -1926,39 +1933,32 @@
             "subcommands": [
                 {
                     "description": "Network number",
-                    "name": "A.B.C.D",
+                    "name": "A.B.C.D/nn",
                     "config": "Ospf::NETWORKS::prefix",
                     "subcommands": [
                         {
-                            "description": "OSPF wild card bits",
-                            "name": "A.B.C.D",
-                            "config": "Ospf::NETWORKS::prefix",
+                            "description": "Set the OSPF area ID",
+                            "name": "area",
                             "subcommands": [
                                 {
-                                    "description": "Set the OSPF area ID",
-                                    "name": "area",
+                                    "description": "OSPF area ID as a decimal value",
+                                    "name": "<0-4294967295>",
+                                    "config": "Ospf::NETWORKS::area",
                                     "subcommands": [
                                         {
-                                            "description": "OSPF area ID as a decimal value",
-                                            "name": "<0-4294967295>",
-                                            "config": "Ospf::NETWORKS::area",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        },
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "OSPF area ID in IP address format",
+                                    "name": "A.B.C.D",
+                                    "config": "Ospf::NETWORKS::area",
+                                    "subcommands": [
                                         {
-                                            "description": "OSPF area ID in IP address format",
-                                            "name": "A.B.C.D",
-                                            "config": "Ospf::NETWORKS::area",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
+                                            "description": "",
+                                            "name": "<cr>"
                                         }
                                     ]
                                 }
@@ -2458,63 +2458,56 @@
             "subcommands": [
                 {
                     "description": "IP summary address",
-                    "name": "A.B.C.D",
+                    "name": "A.B.C.D/nn",
                     "config": "Ospf::SUMMARY_ADDRESS::prefix",
+                    "properties": [
+                        "recursive"
+                    ],
                     "subcommands": [
                         {
-                            "description": "Summary mask",
-                            "name": "A.B.C.D",
-                            "config": "Ospf::SUMMARY_ADDRESS::prefix",
+                            "description": "Do not advertise or translate",
+                            "name": "not-advertise",
+                            "config": "Ospf::SUMMARY_ADDRESS::notAdvertise",
                             "properties": [
-                                "recursive"
+                                "recurse_hide",
+                                "recurse_exclude_all"
                             ],
                             "subcommands": [
-                                {
-                                    "description": "Do not advertise or translate",
-                                    "name": "not-advertise",
-                                    "config": "Ospf::SUMMARY_ADDRESS::notAdvertise",
-                                    "properties": [
-                                        "recurse_hide",
-                                        "recurse_exclude_all"
-                                    ],
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Limit summary to NSSA areas",
-                                    "name": "nssa-only",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
-                                },
-                                {
-                                    "description": "Set tag",
-                                    "name": "tag",
-                                    "subcommands": [
-                                        {
-                                            "description": "32-bit tag value",
-                                            "name": "<0-4294967295>",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
                                 {
                                     "description": "",
                                     "name": "<cr>"
                                 }
                             ]
+                        },
+                        {
+                            "description": "Limit summary to NSSA areas",
+                            "name": "nssa-only",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Set tag",
+                            "name": "tag",
+                            "subcommands": [
+                                {
+                                    "description": "32-bit tag value",
+                                    "name": "<0-4294967295>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
                         }
                     ]
                 }

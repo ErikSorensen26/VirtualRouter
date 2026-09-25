@@ -17,13 +17,21 @@
 #include <mutex>
 #include <atomic>
 #include <string>
+#include <unistd.h>
 
-#include "interface/Interface.h"
-#include "hardware/ingress/Ingress.h"
+#include "hardware/ingress/IngressBase.h"
 #include "RxQueueOpts.hpp"
+
+namespace interface { class Interface; }
 
 namespace qos::ingress
 {
+/**
+ * @enum CpuPolicy
+ * @brief CPU allocation policy for RX queue distribution across cores.
+ * @ingroup QOS_INGRESS
+ */
+enum class CpuPolicy { EqualShare, Weighted };
 
 /**
  * @brief Manages RX queue lifecycle and distribution across CPU cores.
@@ -60,13 +68,6 @@ public:
         int weight = 1;              ///< Weight for weighted CPU allocation.
         RxQueueOpts defaultQueueOpts{}; ///< Default options per queue.
     };
-
-    /**
-     * @enum CpuPolicy
-     * @brief CPU allocation policy for RX queue distribution across cores.
-     * @ingroup QOS_INGRESS
-     */
-    enum class CpuPolicy { EqualShare, Weighted };
 
     /**
      * @brief Constructs the RX queue manager.
@@ -167,7 +168,8 @@ private:
 
     std::unordered_map<interface::Interface*, IfState> ifs;
     std::mutex mu;
-    std::atomic<uint32_t> fanoutSeed = 0xCAFE;
+    // Seeded from the PID (mixed with a fixed constant).
+    std::atomic<uint32_t> fanoutSeed = 0xCAFEu ^ (static_cast<uint32_t>(::getpid()) * 2654435761u);
 
     void reoptimize();
     HwQueueCaps getHwRxQueues(const std::string& ifnames);

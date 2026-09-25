@@ -5,7 +5,8 @@
 #include "TimerManager.h"
 #include "eigrp/core/Eigrp.h"
 #include "DualEngine.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {
@@ -15,6 +16,9 @@ TimerManager::TimerManager(Eigrp& process, core::ProcessQueue& scheduler)
 
 void TimerManager::startSIATimer(OutgoingQuery& query, Neighbor& neighbor)
 {
+    if (process.getConfigs().get<config::Eigrp::ACTIVE_DISABLED>().load())
+        return;
+
     auto siaTimeField = process.getConfigs().get<config::Eigrp::ACTIVE_TIME>();
     uint16_t siaTime = siaTimeField.hasValue() ? siaTimeField.load() : 90;
     auto expirationTime = std::chrono::steady_clock::now() + std::chrono::seconds(siaTime);

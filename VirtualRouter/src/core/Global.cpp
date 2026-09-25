@@ -5,44 +5,56 @@
 #include <mutex>
 
 #include "Global.h"
-#include "configs/registry/global/GlobalRegistry.h"
-#include "configs/registry/global/VrfRegistry.h"
-#include "configs/registry/interface/InterfaceRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
+#include "registry/config/global/VrfRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 #include "VirtualRouter.h"
 #include "interface/Interface.h"
 #include "hardware/HardwareManager.h"
-#include "configs/FieldAccessor.hpp"
+#include "registry/FieldAccessor.hpp"
+#include "bgp/BgpProcess.h"
 
 namespace core
 {
-
 config::GlobalRegistry& Global::getConfigs()
 {
-    return *pConfigs;
+    return *configs;
 }
 
-Global::Global(cli::FileSystem& fs, const cli::StartupFiles& stfs, bool enableRouting, bool test)
-    : routingEnabled(enableRouting),
-      pConfigs(std::make_unique<config::GlobalRegistry>()),
-      configs(*pConfigs),
-      threadPool(/*std::thread::hardware_concurrency()*/5),
+void Global::loadStartupConfig()
+{
+    if (engine)
+        engine->recoverState();
+}
+
+Global::Global(GlobalProperties& props)
+    : fileSystem(props.fileSystem),
+      stfs(props.stfs),
+      threadPool(props.threadPoolCoreCount, props.threadPoolCapacity),
       timeManager(threadPool),
       scheduler(threadPool, timeManager),
-      engine(*this, stfs, fs, test)
+      configs(props.registry ? props.registry : new config::GlobalRegistry()),
+      routingEnabled(props.enableRouting),
+      engine(props.tree ? new cli::CliEngine(*this, props.stfs, *props.tree) : nullptr)
 {
-    txMgr.setCorePool({0, 1, 2, 3});
-    txMgr.setCpuPolicy(qos::egress::CpuPolicy::EqualShare);
-    txMgr.setTxCoreBias(1.0);
+    configOwner = (props.registry == nullptr);
 
-    rxMgr.setCorePool({4, 5, 6, 7});
-    rxMgr.setCpuPolicy(qos::ingress::RxQueueManager::CpuPolicy::EqualShare);
+    initConfigs();
 
-    setHostname(DEFAULT_HOSTNAME);
+    configs->context().set(this);
+    configs->get<config::Global::HOSTNAME>().set(DEFAULT_HOSTNAME);
 
-    // Load VRFs out of global configs
-    routingInstanceRefresh();
-    // Load Interfaces out of global scope and assign correct VRFs
-    interfaceRefresh();
+    hwManager.addHardware(props.stfs.hwConfigFile, props.fileSystem, props.enableDummies);
+
+    txManager.setCorePool(props.txThreadPool);
+    txManager.setCpuPolicy(props.txQueuePolicy);
+    txManager.setTxCoreBias(props.txQueueBias);
+    txManager.setQdiscBypass(props.txQdiscBypass);
+
+    rxManager.setCorePool(props.rxThreadPool);
+    rxManager.setCpuPolicy(props.rxQueuePolicy);
+
+    configs->get<config::Global::VRF_CONFIGS>().emplaceBack(DEFAULT_VRF);
 }
 
 Global::~Global()
@@ -51,7 +63,28 @@ Global::~Global()
         delete dhcpServer;
     if (dhcpv6Server)
         delete dhcpv6Server;
+    if (bgpProcess)
+        delete bgpProcess;
+    if (engine)
+        delete engine;
+    for (auto& it : routingInstances)
+        it.second.stopRoutingProtocols();
+    interfaceList.clear();
     routingInstances.clear();
+    if (configOwner)
+    {
+        delete configs;
+        configs = nullptr;
+    }
+}
+
+void Global::initConfigs()
+{
+    if (configs) return;
+
+    // TODO apply configs here
+    configOwner = true;
+    configs = new config::GlobalRegistry();
 }
 
 void Global::setHostname(const std::string& name)
@@ -66,53 +99,42 @@ std::string Global::getHostname()
 
 void Global::reset()
 {
+    if (bgpProcess)
+    {
+        delete bgpProcess;
+        bgpProcess = nullptr;
+    }
+    for (auto& it : routingInstances)
+        it.second.stopRoutingProtocols();
+    interfaceList.clear();
+    routingInstances.clear();
+
+    if (configOwner)
+    {
+        delete configs;
+        configs = nullptr;
+        initConfigs();
+        configs->context().set(this);
+    }
+
+    configs->get<config::Global::VRF_CONFIGS>().clear();
+    configs->get<config::Global::VRF_CONFIGS>().emplaceBack(DEFAULT_VRF);
     setHostname(DEFAULT_HOSTNAME);
     setIPv6UnicastRouting(false);
     setAAA(false);
-    addRoutingInstance();
 }
       
 // Interfaces
-void Global::interfaceRefresh()
+
+interface::Interface* Global::addInterface(interface::InterfaceKey key, config::InterfaceRegistry& cfg)
 {
-    {
-        std::lock_guard<std::mutex> lock(interfaceMutex);
-        auto interfaceCfgs = getConfigs().get<config::Global::INTERFACE>();
-        
-        // Erase
-        for (auto it = interfaceList.begin(); it != interfaceList.end();)
-        {
-            if (interfaceCfgs.find(it->first) == interfaceCfgs.end())
-                it = interfaceList.erase(it);
-            else
-                ++it;
-        }
-
-        for (auto& [id, cfg] : interfaceCfgs)
-        {
-            if (!interfaceList.contains(id))
-            {
-                auto [type, key] = id.decode();
-                const hardware::HwIfaceInfo* info = engine.hwManager.getHwInfo(id);
-                if (!info) continue;
-
-                std::string ifaceVrf = cfg->get<config::Interface::VRF_FORWARDING>().load();
-
-                interface::InterfaceCreation iface = {type, key, *getRoutingInstance(ifaceVrf), *info};
-                interfaceList.emplace(id, iface);
-            }
-        }
-    }
-}
-
-interface::Interface* Global::addInterface(interface::InterfaceKey key, const hardware::HwIfaceInfo& hwInfo, bool debug)
-{
-    if (interfaceList.find(key) != interfaceList.end())
+    const hardware::HwIfaceInfo* info = hwManager.getHwInfo(key);
+    if (!info)
         return nullptr;
     auto [type, id] = key.decode();
-    interface::InterfaceCreation iface = {type, id, *getRoutingInstance(DEFAULT_VRF), hwInfo, debug};
-    interfaceList.emplace(key, iface);
-    return &interfaceList.at(key);
+    interface::InterfaceCreation iface = {type, id, *getRoutingInstance(DEFAULT_VRF), *info, cfg};
+    auto [it, ok] = interfaceList.try_emplace(key, iface);
+    return ok ? &it->second : nullptr;
 }
 
 interface::Interface* Global::getInterface(interface::InterfaceKey key)
@@ -125,70 +147,63 @@ interface::Interface* Global::getInterface(interface::InterfaceKey key)
 
 bool Global::removeInterface(interface::InterfaceKey key)
 {
-    std::lock_guard<std::mutex> lock(interfaceMutex);
-    if (auto it = interfaceList.find(key); it != interfaceList.end())
-    {
-        interfaceList.erase(key);
-        return true;
-    }
-    return false;
+    return interfaceList.erase(key) != 0;
 }
 
-void Global::routingInstanceRefresh()
+VirtualRouter* Global::addRoutingInstance(const std::string& name, config::VrfRegistry& cfg)
 {
-    {
-        std::lock_guard<std::mutex> lock(routingInstanceMutex);
-        auto vrfConfigs = getConfigs().get<config::Global::VRF_CONFIGS>();
-
-        // Erase
-        for (auto it = routingInstances.begin(); it != routingInstances.end();)
-        {
-            if (vrfConfigs.find(it->first) == vrfConfigs.end())
-                it = routingInstances.erase(it);
-            else
-                ++it;
-        }
-
-        for (const auto& [name, _] : vrfConfigs)
-        {
-            if (!routingInstances.contains(name))
-                routingInstances.try_emplace(name, *this, name);
-        }
-    }
-}
-
-VirtualRouter* Global::addRoutingInstance(const std::string& name)
-{
-    std::lock_guard<std::mutex> lock(routingInstanceMutex);
-    if (routingInstances.find(name) != routingInstances.end())
-        return nullptr;
-    routingInstances.try_emplace(name, *this, name);
-    return &routingInstances.at(name);
+    auto [it, ok] = routingInstances.try_emplace(name, *this, name, cfg);
+    return ok ? &it->second : nullptr;
 }
 
 VirtualRouter* Global::getRoutingInstance(const std::string& name, types::AddressFamily ad)
 {
     std::lock_guard<std::mutex> lock(routingInstanceMutex);
-    if (routingInstances.find(name) != routingInstances.end() && 
-        ad != types::AddressFamily::NONE 
-        ? routingInstances.at(name).enabledAddressFamilies.count(ad)
-        : true)
-    {
-        return &routingInstances.at(name);
-    }
-    return nullptr;
+    auto it = routingInstances.find(name);
+    if (it == routingInstances.end())
+        return nullptr;
+    if (ad != types::AddressFamily::NONE && !it->second.enabledAddressFamilies.count(ad))
+        return nullptr;
+    return &it->second;
 }
 
 bool Global::removeRoutingInstance(const std::string& name)
 {
-    if (name == DEFAULT_VRF) return false; // Can't delete the default instance
-    std::lock_guard<std::mutex> lock(routingInstanceMutex);
-    if (routingInstances.find(name) != routingInstances.end())
+    if (name == DEFAULT_VRF) return false;
+    return routingInstances.erase(name) != 0;
+}
+
+routing::bgp::BgpProcess* Global::addBgp(config::BgpRegistry& reg, uint32_t as)
+{
+    if (auto bgp = bgpProcess; bgp)
+        return nullptr;
+    bgpProcess = new routing::bgp::BgpProcess(reg, as, *this);
+    return bgpProcess;
+}
+
+routing::bgp::BgpProcess* Global::getBgp()
+{
+    return bgpProcess;
+}
+
+services::dhcp::DhcpServer* Global::getDhcpServer()
+{
+    return dhcpServer;
+}
+
+services::dhcp::Dhcpv6Server* Global::getDhcpv6Server()
+{
+    return dhcpv6Server;
+}
+
+bool Global::removeBgp(uint32_t as)
+{
+    if (bgpProcess && bgpProcess->asNumber == as)
     {
-        routingInstances.erase(name);
+        delete bgpProcess;
+        bgpProcess = nullptr;
         return true;
     }
     return false;
 }
-
 } // namespace core

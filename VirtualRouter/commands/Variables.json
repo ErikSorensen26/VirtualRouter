@@ -304,11 +304,10 @@
             "description": "",
             "name": "<access_list>",
             "args": {
-                "CONFIG_IN": "$CONFIG_IN",
-                "CONFIG_OUT": "$CONFIG_OUT",
+                "CONFIG": "$CONFIG",
                 "IN_INTERFACE": "$IN_INTERFACE",
                 "OUT_INTERFACE": "$OUT_INTERFACE",
-                "ENUM": "DistributeListType::ACL",
+                "ENUM": "PolicyDistributeListType::ACL",
                 "IN": "$IN",
                 "OUT": "$OUT"
             }
@@ -317,11 +316,10 @@
             "description": "",
             "name": "<access_list_extended>",
             "args": {
-                "CONFIG_IN": "$CONFIG_IN",
-                "CONFIG_OUT": "$CONFIG_OUT",
+                "CONFIG": "$CONFIG",
                 "IN_INTERFACE": "$IN_INTERFACE",
                 "OUT_INTERFACE": "$OUT_INTERFACE",
-                "ENUM": "DistributeListType::ACL",
+                "ENUM": "PolicyDistributeListType::ACL",
                 "IN": "$IN",
                 "OUT": "$OUT"
             }
@@ -330,11 +328,10 @@
             "description": "",
             "name": "<access_list_named>",
             "args": {
-                "CONFIG_IN": "$CONFIG_IN",
-                "CONFIG_OUT": "$CONFIG_OUT",
+                "CONFIG": "$CONFIG",
                 "IN_INTERFACE": "$IN_INTERFACE",
                 "OUT_INTERFACE": "$OUT_INTERFACE",
-                "ENUM": "DistributeListType::ACL",
+                "ENUM": "PolicyDistributeListType::ACL",
                 "IN": "$IN",
                 "OUT": "$OUT"
             }
@@ -347,11 +344,10 @@
                     "description": "",
                     "name": "<prefix_list>",
                     "args": {
-                        "CONFIG_IN": "$CONFIG_IN",
-                        "CONFIG_OUT": "$CONFIG_OUT",
+                        "CONFIG": "$CONFIG",
                         "IN_INTERFACE": "$IN_INTERFACE",
                         "OUT_INTERFACE": "$OUT_INTERFACE",
-                        "ENUM": "DistributeListType::GATEWAY",
+                        "ENUM": "PolicyDistributeListType::GATEWAY",
                         "IN": "$IN",
                         "OUT": "$OUT"
                     }
@@ -365,6 +361,7 @@
                 {
                     "description": "Name of an IP prefix-list",
                     "name": "WORD",
+                    "config": "PolicyDistributeList::prefixList",
                     "subcommands": [
                         {
                             "description": "Filtering incoming updates based on gateway",
@@ -374,11 +371,10 @@
                                     "description": "",
                                     "name": "<prefix_list>",
                                     "args": {
-                                        "CONFIG_IN": "$CONFIG_IN",
-                                        "CONFIG_OUT": "$CONFIG_OUT",
+                                        "CONFIG": "$CONFIG",
                                         "IN_INTERFACE": "$IN_INTERFACE",
                                         "OUT_INTERFACE": "$OUT_INTERFACE",
-                                        "ENUM": "DistributeListType::PREFIX_GATEWAY",
+                                        "ENUM": "PolicyDistributeListType::PREFIX_GATEWAY",
                                         "IN": "$IN",
                                         "OUT": "$OUT"
                                     }
@@ -389,10 +385,7 @@
                             "description": "Filter incoming routing updates",
                             "name": "in",
                             "config": "$IN",
-                            "enum": "DistributeListType::PREFIX",
-                            "args": {
-                                "CONFIG": "$PREFIX_LIST_IN"
-                            },
+                            "enum": "PolicyDistributeListType::PREFIX",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -417,10 +410,7 @@
                             "description": "Filter outgoing routing updates",
                             "name": "out",
                             "config": "$OUT",
-                            "enum": "DistributeListType::PREFIX",
-                            "args": {
-                                "CONFIG": "$PREFIX_LIST_OUT"
-                            },
+                            "enum": "PolicyDistributeListType::PREFIX",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -450,15 +440,13 @@
         {
             "description": "IP access list number",
             "name": "<1-199>",
+            "config": "$CONFIG",
             "subcommands": [
                 {
                     "description": "Filter incoming routing updates",
                     "name": "in",
                     "config": "$IN",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_IN"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -484,9 +472,6 @@
                     "name": "out",
                     "config": "$OUT",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_OUT"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -514,15 +499,13 @@
         {
             "description": "IP expanded access list number",
             "name": "<1300-2699>",
+            "config": "$CONFIG",
             "subcommands": [
                 {
                     "description": "Filter incoming routing updates",
                     "name": "in",
                     "config": "$IN",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_IN"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -548,9 +531,6 @@
                     "name": "out",
                     "config": "$OUT",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_OUT"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -578,15 +558,13 @@
         {
             "description": "Access-list name",
             "name": "WORD",
+            "config": "$CONFIG",
             "subcommands": [
                 {
                     "description": "Filter incoming routing updates",
                     "name": "in",
                     "config": "$IN",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_IN"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -612,9 +590,6 @@
                     "name": "out",
                     "config": "$OUT",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_OUT"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -642,15 +617,13 @@
         {
             "description": "Prefix-list name",
             "name": "WORD",
+            "config": "$CONFIG",
             "subcommands": [
                 {
                     "description": "Filter incoming routing updates",
                     "name": "in",
                     "config": "$IN",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_IN"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -676,9 +649,6 @@
                     "name": "out",
                     "config": "$OUT",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_OUT"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -706,15 +676,13 @@
         {
             "description": "route-map name",
             "name": "WORD",
+            "config": "$CONFIG",
             "subcommands": [
                 {
                     "description": "Filter incoming service updates",
                     "name": "in",
                     "config": "$IN",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_IN"
-                    },
                     "subcommands": [
                         {
                             "description": "",
@@ -740,9 +708,6 @@
                     "name": "out",
                     "config": "$OUT",
                     "enum": "$ENUM",
-                    "args": {
-                        "CONFIG": "$CONFIG_OUT"
-                    },
                     "subcommands": [
                         {
                             "description": "",

@@ -1,6 +1,7 @@
 /**
  * @file BitMapFlags.hpp
  * @brief Applies a command's flag list to one EnumBitMap field.
+ * @ingroup CLI_PARSER
  *
  * An enum-valued field takes one member and keeps it, so each token can be
  * written as it is parsed. A bitmap field cannot work that way: `eigrp stub
@@ -42,10 +43,10 @@ namespace cli::execution
  */
 inline size_t bitMapRunEnd(std::span<Token*> toks, size_t i)
 {
-    const uint32_t field = toks[i]->node.node().configId;
+    const uint32_t field = toks[i]->node.node().regId;
 
     for (++i; i < toks.size(); ++i)
-        if (toks[i] && (!toks[i]->bitMapFlag() || toks[i]->node.node().configId != field)) break;
+        if (toks[i] && (!toks[i]->bitMapFlag() || toks[i]->node.node().regId != field)) break;
 
     return i;
 }
@@ -62,7 +63,7 @@ inline size_t bitMapRunEnd(std::span<Token*> toks, size_t i)
  * would name a node that cannot reproduce the rest of them.
  */
 template <typename Accessor>
-bool applyBitMapFlags(Accessor accessor, cli::ContextBase& ctx, std::span<Token*> toks)
+bool applyBitMapFlags(Accessor accessor, cli::Context& ctx, std::span<Token*> toks)
 {
     using Value = std::remove_cvref_t<typename Accessor::Field::type>;
 
@@ -72,7 +73,7 @@ bool applyBitMapFlags(Accessor accessor, cli::ContextBase& ctx, std::span<Token*
 
         Value bits;
         for (Token* t : toks)
-            bits.set(static_cast<typename Value::Enum>(t->node.node().configExt));
+            bits.set(static_cast<typename Value::Enum>(t->node.node().regExt));
 
         accessor.set(bits, toks.empty() ? config::NO_COMMAND_INDEX
                                         : toks.front()->node.nodeIndex());

@@ -2,6 +2,8 @@
 
 #include <pthread.h>
 #include <sched.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include "BaseQueue.h"
 #include <RCU.hpp>
@@ -32,6 +34,9 @@ void BaseQueue::enqueue(hardware::PacketSlot* pkt)
 
 void BaseQueue::start()
 {
+    if (runThread.joinable())
+        return;
+
     running.store(true, std::memory_order_release);
     runThread = std::thread([this] {
         const int cpuId = out.getCpuId();
@@ -73,8 +78,6 @@ void BaseQueue::runLoop()
         }
         if (sent) out.flush();
 
-        wakeSignal.store(0, std::memory_order_release);
-
         sent = false;
         while ((pkt = tryDequeue()) != nullptr)
         {
@@ -85,9 +88,13 @@ void BaseQueue::runLoop()
         }
         if (sent) out.flush();
 
-        uint32_t expected = 0;
-        if (wakeSignal.compare_exchange_strong(expected, 0, std::memory_order_acquire))
-            futex_wait(&wakeSignal, 0);
+        if (wakeSignal.exchange(0, std::memory_order_acq_rel) != 0)
+            continue; // something signalled during/after our drain - go around again
+
+        if (!running.load(std::memory_order_acquire))
+            break;
+
+        futex_wait(&wakeSignal, 0);
     }
 
     bool sent = false;

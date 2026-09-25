@@ -19,7 +19,7 @@
 
 inline constexpr uint8_t ETHERNET_MAC_BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}; ///< Broadcast MAC address (FF:FF:FF:FF:FF:FF).
 inline constexpr uint8_t ETHERNET_MAC_SOURCE[6] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};    ///< Placeholder source MAC address (00:00:00:00:00:00).
-                                                                                                                   ///
+
 namespace packet
 {
 /**

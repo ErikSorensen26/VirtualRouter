@@ -1,4 +1,8 @@
-// Token.hpp
+/**
+ * @file Token.hpp
+ * @brief A resolved CLI input token and its placeholder classification.
+ * @ingroup CLI_RUNTIME
+ */
 
 #ifndef TOKEN_HPP
 #define TOKEN_HPP
@@ -16,6 +20,7 @@ namespace utils
 
 /**
  * @brief Pattern category assigned to a token matched against a variable placeholder.
+ * @ingroup CLI_RUNTIME
  *
  * Set on a @ref Token when the parser resolves a user-typed value against a
  * named placeholder in the command tree (e.g. `A.B.C.D`, `LINE`, `<0-255>`).
@@ -26,6 +31,7 @@ enum Pattern : uint8_t
 {
     P_WORD,          ///< Matches the `WORD` placeholder (hostname, name, identifier).
     P_LINE,          ///< Matches the `LINE` placeholder; value contains the full remainder of the input.
+    P_HEX,           ///< Matches the 'Hex-String' placehodler; value must be hex.
     P_IPV4,          ///< Matches the `A.B.C.D` placeholder.
     P_IPV6,          ///< Matches the `X:X:X:X::X` placeholder.
     P_IPV6PFX,       ///< Matches the `X:X:X:X::X/<0-128>` placeholder.
@@ -51,6 +57,7 @@ inline Pattern matchVolatilePattern(std::string_view p)
 {
     if (p == "LINE")               return P_LINE;
     if (p == "WORD")               return P_WORD;
+    if (p == "Hex-string")         return P_HEX;
     if (p == "A.B.C.D")            return P_IPV4;
     if (p == "X:X:X:X::X")         return P_IPV6;
     if (p == "X:X:X:X::X/<0-128>") return P_IPV6PFX;
@@ -62,6 +69,7 @@ inline Pattern matchVolatilePattern(std::string_view p)
 
 /**
  * @brief A single resolved token produced by @ref CliSession::parseInput.
+ * @ingroup CLI_RUNTIME
  *
  * `value` holds the canonical form: for keyword tokens it is the exact name
  * from the command tree (always lower-case); for pattern tokens it is the raw
@@ -86,7 +94,8 @@ inline Pattern matchVolatilePattern(std::string_view p)
 struct Token
 {
     Token(std::string_view token, tree::Command& n)
-        : value(token), node(n), pattern(matchVolatilePattern(n.name()))
+        : value(token), node(n), pattern(matchVolatilePattern(n.name())),
+          enumIdx(n.enumIdx()), nodeIdx(n.nodeIndex())
     {}
 
     /**
@@ -98,20 +107,32 @@ struct Token
         : value(token)
     {}
 
-    std::string_view  value;
+    std::string_view value;
     tree::Command node;
-    Pattern           pattern = P_NONE;
+    Pattern pattern = P_NONE;
+    uint32_t enumIdx;
+    uint32_t nodeIdx;
+    uint32_t resolvedRegId = tree::CommandNode::REGISTRY_NONE;
+    bool deferredWrite = false;
 
     bool isLine()     const { return pattern == P_LINE; }
-
-    // node() resolves against the tree without checking it is there, so an
-    // unresolved token has to be turned away here rather than inside it.
     bool hasNode()    const { return node.valid() && node.node().hasConfig(); }
+    bool isAction()   const { return node.valid() && node.node().hasAction(); }
     bool modeChange() const { return node.valid() && node.node().hasModeChange(); }
     bool tupChange()  const { return node.valid() && node.node().hasTuple(); }
-    bool enumChange() const { return node.valid() && node.node().hasEnumChange(); }
     bool deferred()   const { return node.valid() && node.node().hasDeferred(); }
     bool resolver()   const { return node.valid() && node.node().hasResolver(); }
+    bool enumChange() const { return node.valid() && enumIdx != tree::CommandNode::REGISTRY_EXT_NONE; }
+    bool ambiguousTuple() const { return node.valid() && node.node().hasAmbiguousTuple(); }
+
+    /// @brief regId to write into: the resolved override for an ambiguous tuple write, else the node's own.
+    uint32_t effectiveRegId() const
+    {
+        return ambiguousTuple() ? resolvedRegId : node.node().regId;
+    }
+
+    /// @brief Tuple member index to write into.
+    uint16_t effectiveTupleMember() const { return node.node().tupleMember(); }
 
     /// @brief An enum member that sets one bit of a bitmap field, not a value.
     bool bitMapFlag() const { return enumChange() && node.node().hasEnumBitMap(); }

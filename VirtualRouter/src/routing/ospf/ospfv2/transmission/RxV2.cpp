@@ -17,6 +17,7 @@
 
 #include "security/Encryption.hpp"
 #include "ospf/transmission/OspfFletcher.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -62,21 +63,28 @@ void PacketDispatcherV2::handleIncoming(const packet::Ospfv2Header& ospfHeader, 
 
     switch (authType)
     {
-        case config::ospf::AuthType::CRYPTO:
+        case config::OspfAuthType::CRYPTO:
             if (!processOspfCryptoAuthentication(info, ospfHeader))
                 return;
             break; // Break to skip checksum (crypto covers checkum).
-        case config::ospf::AuthType::SIMPLE:
+        case config::OspfAuthType::SIMPLE:
             if (!processOspfSimpleAuthentication(ospfHeader))
                 return;
             // Simple still requires checksum so no break.
         default:
         {
-            // Process Checksum
-            ChecksumFletcher check;
-            check.addBytes(ospfHeader.buffer, 12); // Up to checksum field
-            check.addBytes(ospfHeader.buffer + 14, ospfHeader.getPacketLen() - 14); // To end of header
-            uint16_t checksum = check.finalize();
+            uint32_t sum = 0;
+            auto addRange = [&sum](const uint8_t* p, size_t n) {
+                size_t i = 0;
+                for (; i + 1 < n; i += 2) sum += (static_cast<uint32_t>(p[i]) << 8) | p[i + 1];
+                if (i < n) sum += static_cast<uint32_t>(p[i]) << 8;
+            };
+            addRange(ospfHeader.buffer, 12); // version..areaID
+            sum += 0;                        // checksum field, treated as zero (no-op, kept for clarity)
+            addRange(ospfHeader.buffer + 14, 2); // authType
+            addRange(ospfHeader.buffer + 24, ospfHeader.getTrail().size()); // full trailing region (body + LLS), past the 8-byte auth field
+            while (sum >> 16) sum = (sum & 0xFFFF) + (sum >> 16);
+            uint16_t checksum = static_cast<uint16_t>(~sum);
             if (checksum != ospfHeader.getChecksum())
                 return; // Invalid checksum
         }
@@ -134,7 +142,7 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
     }
 
     auto ntype = iface.getNetworkType();
-    bool multiAccess = ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST;
+    bool multiAccess = ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST;
 
     if (multiAccess)
     {
@@ -166,7 +174,7 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
         return;
     }
 
-    if (ntype == config::ospf::NetworkType::BROADCAST || ntype == config::ospf::NetworkType::NON_BROADCAST)
+    if (ntype == config::OspfNetworkType::BROADCAST || ntype == config::OspfNetworkType::NON_BROADCAST)
     {
         uint8_t* neighborList = info.payload + packet::Ospfv2HelloHeader::fixedSize;
         size_t listSize = info.payloadSize - packet::Ospfv2HelloHeader::fixedSize;
@@ -515,7 +523,7 @@ void PacketDispatcherV2::processLLSDataBlock(PacketDispatcher::HeaderInfo& info)
     if (llsLen < 4 || info.offset + llsLen > info.packetSize)
         return;
 
-    bool authEnabled = info.authType == static_cast<uint8_t>(config::ospf::AuthType::CRYPTO) &&
+    bool authEnabled = info.authType == static_cast<uint8_t>(config::OspfAuthType::CRYPTO) &&
         getAuthKey().has_value() && getAuthKeyId().has_value();
 
     uint32_t extension{0};
@@ -596,7 +604,7 @@ bool PacketDispatcherV2::processOspfSimpleAuthentication(const packet::Ospfv2Hea
 {
     auto secretVal = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>();
     if (!secretVal.hasValue()) return true; // Auth not fully enabled.
-    if (hdr.getAuthType() != static_cast<uint16_t>(config::ospf::AuthType::SIMPLE))
+    if (hdr.getAuthType() != static_cast<uint16_t>(config::OspfAuthType::SIMPLE))
         return false;
     uint8_t secret[8] = {};
     utils::write<uint64_t>(secret, secretVal.load());
@@ -611,7 +619,7 @@ bool PacketDispatcherV2::processOspfCryptoAuthentication(HeaderInfo& info, const
         return true; // Auth not fully enabled
     if (info.packetSize < hdr.getPacketLen() + 16)
         return false; // No size for proper auth.
-    if (hdr.getAuthType() != static_cast<uint16_t>(config::ospf::AuthType::CRYPTO))
+    if (hdr.getAuthType() != static_cast<uint16_t>(config::OspfAuthType::CRYPTO))
         return false;
     uint8_t* auth = hdr.getAuthentication();
     if (auth[2] != id.value())

@@ -6,10 +6,14 @@
         {
             "description": "Enter Address Family command mode",
             "name": "address-family",
+            "config": "Bgp::AF_VRF",
+            "deferred": "VRF",
             "subcommands": [
                 {
                     "description": "Address family",
                     "name": "ipv4",
+                    "config": "BgpAfVrf::IPV4_UNICAST",
+                    "mode": "(config-router-af)#/bgp-ipv4",
                     "subcommands": [
                         {
                             "description": "Address Family modifier",
@@ -32,6 +36,7 @@
                                         {
                                             "description": "VPN Routing/Forwarding instance name",
                                             "name": "WORD",
+                                            "resolver": "VRF",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -68,6 +73,7 @@
                                         {
                                             "description": "VPN Routing/Forwarding instance name",
                                             "name": "WORD",
+                                            "resolver": "VRF",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -90,6 +96,7 @@
                                 {
                                     "description": "VPN Routing/Forwarding instance name",
                                     "name": "WORD",
+                                    "resolver": "VRF",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -108,6 +115,8 @@
                 {
                     "description": "Address family",
                     "name": "ipv6",
+                    "config": "BgpAfVrf::IPV6_UNICAST",
+                    "mode": "(config-router-af)#/bgp-ipv6",
                     "subcommands": [
                         {
                             "description": "Address Family modifier",
@@ -120,6 +129,7 @@
                                         {
                                             "description": "VPN Routing/Forwarding instance name",
                                             "name": "WORD",
+                                            "resolver": "VRF",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -156,6 +166,7 @@
                                         {
                                             "description": "VPN Routing/Forwarding instance name",
                                             "name": "WORD",
+                                            "resolver": "VRF",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -178,6 +189,7 @@
                                 {
                                     "description": "VPN Routing/Forwarding instance name",
                                     "name": "WORD",
+                                    "resolver": "VRF",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -1401,6 +1413,7 @@
                                 {
                                     "description": "Use BFD to detect failure",
                                     "name": "bfd",
+                                    "config": "BgpNeighborSession::FALL_OVER_BFD",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -1667,6 +1680,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1693,6 +1707,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -1720,6 +1735,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1746,6 +1762,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2054,6 +2071,7 @@
                 {
                     "description": "Neighbor IPv6 address",
                     "name": "X:X:X:X::X",
+                    "config": "Bgp::NEIGHBOR",
                     "properties": [
                         "negate"
                     ],
@@ -2113,6 +2131,7 @@
                                 {
                                     "description": "Use BFD to detect failure",
                                     "name": "bfd",
+                                    "config": "BgpNeighborSession::FALL_OVER_BFD",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -2379,6 +2398,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2405,6 +2425,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2432,6 +2453,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2458,6 +2480,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2836,6 +2859,7 @@
                                 {
                                     "description": "Use BFD to detect failure",
                                     "name": "bfd",
+                                    "config": "BgpNeighborSession::FALL_OVER_BFD",
                                     "properties": [
                                         "negate_all"
                                     ],
@@ -3079,6 +3103,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3105,6 +3130,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -3132,6 +3158,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
+                                                    "config": "BgpPathAttribute::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3158,6 +3185,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
+                                                                    "config": "BgpPathAttribute::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",

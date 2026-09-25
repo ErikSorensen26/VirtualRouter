@@ -15,22 +15,19 @@
 #include <atomic>
 #include <vector>
 #include <unordered_set>
-#include <unordered_map>
 #include <cstring>
 #include <unordered_set>
 #include <IPAddress.h>
 #include <Mac.hpp>
 #include <optional>
 
-#include "configs/registry/router/OspfInterfaceRegistry.h"
-#include "configs/registry/router/EigrpInterfaceRegistry.h"
-#include "configs/registry/interface/InterfaceRegistry.h"
 #include "InterfaceType.hpp"
 
 namespace core { class Global; class TimeManager; }
 namespace hardware { struct HwIfaceInfo; }
 namespace infrastructure { class Ndp; }
 namespace services::dhcp { struct InterfaceConfigs; struct DhcpNetwork; }
+namespace config { struct InterfaceRegistry; }
 class Internal_NdpTest;
 
 namespace interface
@@ -87,14 +84,17 @@ public:
      * Initializes address storage, computes the @ref key from @p type and @p id,
      * and stores a reference to the hardware interface descriptor. The IPv6 state
      * object is initialized with the owning interface's timer service so it can
-     * schedule DAD and address-lifetime timers.
+     * schedule DAD and address-lifetime timers. Binds to a pre-built
+     * @ref config::InterfaceRegistry (created by the INTERFACE applier via
+     * Global::createInterface) rather than creating one via `emplaceBack`.
      *
      * @param iface        Interface that owns this configuration state.
      * @param type         Logical interface type (Ethernet, Loopback, etc.).
      * @param id           Interface number; may include a fractional sub-interface component.
      * @param info         Hardware descriptor; must outlive this object.
+     * @param cfg          Registry slot already created for this interface.
      */
-    InterfaceConfigs(interface::Interface& iface, InterfaceType type, float id, const hardware::HwIfaceInfo& info);
+    InterfaceConfigs(interface::Interface& iface, InterfaceType type, float id, const hardware::HwIfaceInfo& info, config::InterfaceRegistry& cfg);
 
     /**
      * @brief Destroys the interface configuration, cancelling any pending address timers.
@@ -358,6 +358,15 @@ public:
 
         /// Returns true if the primary address and prefix length both match @p prefix.
         bool comparePrimaryPrefix(types::IPv4Prefix prefix);
+
+        /// Returns true if a secondary address matches the raw 4-byte network-order address @p ip.
+        bool compareSecondaryAddress(const uint8_t* ip);
+
+        /// Returns true if the secondary address matches @p ip.
+        bool compareSecondaryAddress(types::IPv4Address ip);
+
+        /// Returns true if a secondary address and prefix length both match @p prefix.
+        bool compareSecondaryAddress(types::IPv4Prefix prefix);
 
     private:
         mutable std::mutex ipMutex;          ///< Guards secondary address vector and coordinated primary reads.

@@ -1,6 +1,7 @@
 /**
  * @file Json.hpp
  * @brief A small recursive-descent JSON reader.
+ * @ingroup UTILS
  *
  * Read-only and self-contained: text goes in, a @ref utils::json::JsonNode tree
  * comes out. There is no writer and no mutation API, because the two things this
@@ -254,7 +255,7 @@ public:
      * @brief Binds a parser to the text to read.
      * @param text Borrowed for the lifetime of the parse; must outlive this parser.
      */
-    explicit JsonParser(std::string_view text) :s(text) {}
+    explicit JsonParser(std::string_view text) : s(text) {}
 
     /**
      * @brief Parses the text as one complete JSON document.

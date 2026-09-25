@@ -1,9 +1,4 @@
 // IngressTest.cpp — RX pipeline benchmark
-//
-// Sends frames into loopback via the TX path and measures how fast the
-// TPACKET_V3 ingress ring delivers them through processIngress().
-//
-// Requires loopback (lo) — loopback is always available.
 
 #include <gtest/gtest.h>
 
@@ -22,14 +17,14 @@
 #include "interface/Interface.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "hardware/HardwareManager.h"
-#include "hardware/Ifname.h"
 #include "hardware/PacketSlot.hpp"
 #include "qos/egress/TxDistributor.h"
-#include "cli/session/Configs.h"
+#include <registry/config/global/GlobalRegistry.h>
+#include <registry/config/interface/InterfaceRegistry.h>
 
 namespace {
 
-static constexpr const char* kTestIface   = "lo";
+static constexpr const char* kTestIface   = "test0";
 static constexpr int         kDurationSec = 10;
 static constexpr uint32_t    kFrameSize   = 512;
 
@@ -93,10 +88,18 @@ TEST_F(IngressTest, RxBenchmark)
     hardware::HwIfaceInfo hwInfo{ ifidx, std::string(kTestIface), mac, 1'000'000'000ULL };
 
     cli::FileSystem fs;
-    core::Global global(fs, {}, /*enableRouting=*/false, /*test=*/true);
+    core::GlobalProperties props(fs);
+    props.enableDummies = false;
+    props.enableRouting = true;
+    props.threadPoolCapacity = (1 << 8);
+    core::Global global(props);
 
-    interface::Interface* iface = global.addInterface(
-        interface::InterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, /*id=*/0.0f), hwInfo, /*debug=*/false);
+    interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, /*id=*/0.0f);
+    config::InterfaceRegistry* cfg = global.getConfigs().get<config::Global::INTERFACE>().emplaceBack(key);
+    ASSERT_NE(cfg, nullptr) << "failed to create interface registry slot";
+
+    interface::Interface* iface = new interface::Interface(
+        { interface::InterfaceType::GIGABIT_ETHERNET, /*id=*/0.0f, *global.getRoutingInstance(), hwInfo, *cfg, /*debug=*/false });
     ASSERT_NE(iface, nullptr) << "addInterface failed";
 
     iface->startThreads();
@@ -170,4 +173,6 @@ TEST_F(IngressTest, RxBenchmark)
     fflush(stdout);
 
     EXPECT_GT(rxReceived, 0UL) << "No frames were received";
+
+    delete iface;
 }

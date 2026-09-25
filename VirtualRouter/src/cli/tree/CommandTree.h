@@ -1,6 +1,7 @@
 /**
  * @file CommandTree.h
  * @brief The CLI grammar, flattened once and mapped read-only at runtime.
+ * @ingroup CLI_RUNTIME
  *
  * The grammar directory is parsed into a flat buffer of fixed-size records and
  * a string blob, cached to disk, and thereafter @c mmap ed. Nothing is allocated
@@ -17,7 +18,7 @@
  *
  * The cache is rebuilt rather than trusted whenever the build it was written by
  * no longer matches: a format change bumps the header's version, a registry
- * change shifts the ids a configId encodes, and an edit to the grammar files
+ * change shifts the ids a regId encodes, and an edit to the grammar files
  * changes their hash. Each is checked on open, since a stale tree read as valid
  * is a silent wrong answer rather than a failure.
  *

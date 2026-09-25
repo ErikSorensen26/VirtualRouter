@@ -40,7 +40,6 @@ struct PacketSlot
     uint32_t len;             ///< Payload length in bytes (excludes PacketSlot itself).
     uint32_t flowHash;        ///< Per-flow hash used for queue selection and ECMP.
     uint32_t classId;         ///< Traffic class identifier assigned by the QoS classifier.
-    // 4-byte implicit pad here ensures timestampNanos is 8-byte aligned.
     uint64_t timestampNanos;  ///< Enqueue timestamp from @c CLOCK_MONOTONIC (nanoseconds).
 };
 

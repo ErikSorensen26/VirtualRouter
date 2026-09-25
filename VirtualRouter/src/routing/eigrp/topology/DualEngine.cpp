@@ -7,6 +7,7 @@
 #include "eigrp/core/Eigrp.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/rtp/NeighborTable.h"
+#include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
 {
@@ -90,7 +91,7 @@ void DualEngine::updateSuccessors(std::vector<TopologyEntry*>& entries)
 bool DualEngine::recalculateSuccessors(TopologyEntry* entry)
 {
     if (entry->routesBySource.empty()) return false;
-    config::eigrp::TrafficShareMode trafMode = process.getConfigs().get<config::Eigrp::TRAFFIC_SHARE>().load();
+    config::EigrpTrafficShareMode trafMode = process.getConfigs().get<config::Eigrp::TRAFFIC_SHARE>().load();
     uint8_t variance = process.getConfigs().get<config::Eigrp::VARIANCE>().load();
 
     uint64_t bestFD = std::numeric_limits<uint64_t>::max();
@@ -148,7 +149,7 @@ bool DualEngine::recalculateSuccessors(TopologyEntry* entry)
         return false;
     }
 
-    if (trafMode == config::eigrp::TrafficShareMode::MINIMUM && !entry->successors.empty())
+    if (trafMode == config::EigrpTrafficShareMode::MINIMUM && !entry->successors.empty())
         entry->successors = {entry->successors.front()};
 
     entry->state = TopologyEntry::State::PASSIVE;
@@ -231,7 +232,7 @@ void DualEngine::processReceivedQueryRoutes(std::vector<ReceivedRoute>& queriedR
     std::vector<const RouteInfo*> replies;
 
     auto stubField = process.getConfigs().get<config::Eigrp::STUB>();
-    bool isStub = stubField.hasValue() && stubField.load();
+    bool isStub = stubField.hasValue() && stubField.load().any();
 
     for (auto& route : queriedRoutes)
     {

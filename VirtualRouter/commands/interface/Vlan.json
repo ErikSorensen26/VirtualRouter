@@ -145,17 +145,11 @@
                     "subcommands": [
                         {
                             "description": "IP address",
-                            "name": "A.B.C.D",
+                            "name": "A.B.C.D/nn",
                             "subcommands": [
                                 {
-                                    "description": "IP subnet mask",
-                                    "name": "A.B.C.D",
-                                    "subcommands": [
-                                        {
-                                            "description": "",
-                                            "name": "<cr>"
-                                        }
-                                    ]
+                                    "description": "",
+                                    "name": "<cr>"
                                 }
                             ]
                         },
@@ -432,22 +426,6 @@
                             "name": "authentication-key",
                             "subcommands": [
                                 {
-                                    "description": "Encryption type (0 for not yet encrypted, 7 for proprietary)",
-                                    "name": "<0-7>",
-                                    "subcommands": [
-                                        {
-                                            "description": "The OSPF password (key) (maximum 8 characters)",
-                                            "name": "WORD",
-                                            "subcommands": [
-                                                {
-                                                    "description": "",
-                                                    "name": "<cr>"
-                                                }
-                                            ]
-                                        }
-                                    ]
-                                },
-                                {
                                     "description": "The OSPF password (key) (maximum 8 characters)",
                                     "name": "WORD",
                                     "subcommands": [
@@ -601,21 +579,15 @@
                                     "subcommands": [
                                         {
                                             "description": "IP address",
-                                            "name": "A.B.C.D",
+                                            "name": "A.B.C.D/nn",
                                             "subcommands": [
                                                 {
-                                                    "description": "IP network mask",
-                                                    "name": "A.B.C.D",
+                                                    "description": "Administrative distance",
+                                                    "name": "<1-255>",
                                                     "subcommands": [
                                                         {
-                                                            "description": "Administrative distance",
-                                                            "name": "<1-255>",
-                                                            "subcommands": [
-                                                                {
-                                                                    "description": "",
-                                                                    "name": "<cr>"
-                                                                }
-                                                            ]
+                                                            "description": "",
+                                                            "name": "<cr>"
                                                         }
                                                     ]
                                                 }

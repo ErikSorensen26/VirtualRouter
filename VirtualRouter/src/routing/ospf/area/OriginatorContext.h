@@ -11,8 +11,9 @@
 #include "ospf/database/LsdbTypes.hpp"
 
 class Internal_OspfTest;
+class OspfBenchmarkTest;
 
-namespace config::ospf { enum class AreaType : uint8_t; }
+namespace config { enum class OspfAreaType; }
 namespace config { struct OspfAreaRegistry; struct OspfRegistry; }
 
 namespace routing::ospf
@@ -67,6 +68,7 @@ class OriginatorContext
 {
 private:
     friend class ::Internal_OspfTest;
+    friend class ::OspfBenchmarkTest; // benchmark-only: SPF-recompute-at-scale needs the same fixture access as Internal_OspfTest
 
     friend IntraOriginator;
     friend IntraOriginatorV2;

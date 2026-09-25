@@ -1,4 +1,4 @@
-// Internal_TcpTest.cpp
+// TcpTest.cpp
 
 #include <gtest/gtest.h>
 
@@ -10,14 +10,12 @@
 #include <cstdint>
 #include <array>
 #include <atomic>
-#include <mutex>
 #include <optional>
 #include <thread>
 #include <vector>
 
 #include <VirtualRouter.h>
 #include <Global.h>
-#include <MockFileSystem.hpp>
 #include <IPAddress.h>
 
 #include "tcp/Tcp.h"
@@ -29,7 +27,7 @@
 #include "tcp/rx/RxBuffer.h"
 #include "tcp/rx/RxConsumer.h"
 
-using namespace transport::tcp;
+#include "mocks/MockFileSystem.hpp"
 
 namespace
 {
@@ -42,9 +40,9 @@ types::IPAddress mkV4(uint32_t hostOrder)
 
 types::IPAddress loopback() { return mkV4(0x7F000001); }
 
-TcpEndpoint ep(uint32_t v4HostOrder, TcpPort port)
+transport::tcp::TcpEndpoint ep(uint32_t v4HostOrder, transport::tcp::TcpPort port)
 {
-    return TcpEndpoint{mkV4(v4HostOrder), port};
+    return transport::tcp::TcpEndpoint{mkV4(v4HostOrder), port};
 }
 
 // Every test uses a unique port so reruns and parallel suites never collide.
@@ -139,24 +137,24 @@ std::vector<uint8_t> rawDrain(int fd, int timeoutMs = 500)
 
 struct EventSink
 {
-    std::vector<TcpEvent> events;
+    std::vector<transport::tcp::TcpEvent> events;
 
-    bool saw(TcpEventType t) const
+    bool saw(transport::tcp::TcpEventType t) const
     {
         for (const auto& e : events)
             if (e.type == t) return true;
         return false;
     }
 
-    std::optional<TcpError> firstError() const
+    std::optional<transport::tcp::TcpError> firstError() const
     {
         for (const auto& e : events)
-            if (e.type == TcpEventType::ERROR) return e.error;
+            if (e.type == transport::tcp::TcpEventType::ERROR) return e.error;
         return std::nullopt;
     }
 };
 
-void connEventRecord(ConnCallbackCtx& ctx) noexcept
+void connEventRecord(transport::tcp::ConnCallbackCtx& ctx) noexcept
 {
     static_cast<EventSink*>(ctx.user)->events.push_back(ctx.ev);
 }
@@ -167,7 +165,7 @@ struct RecvSink
     size_t calls{0};
 };
 
-void recvAppendAll(RecvCallbackCtx& ctx) noexcept
+void recvAppendAll(transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
     auto* sink = static_cast<RecvSink*>(ctx.user);
     ++sink->calls;
@@ -179,11 +177,11 @@ void recvAppendAll(RecvCallbackCtx& ctx) noexcept
 struct AcceptSink
 {
     size_t count{0};
-    std::optional<Connection> conn;
-    TcpSocketKey key{};
+    std::optional<transport::tcp::Connection> conn;
+    transport::tcp::TcpSocketKey key{};
 };
 
-void acceptCapture(AcceptCallbackCtx& ctx) noexcept
+void acceptCapture(transport::tcp::AcceptCallbackCtx& ctx) noexcept
 {
     auto* sink = static_cast<AcceptSink*>(ctx.user);
     ++sink->count;
@@ -194,10 +192,10 @@ void acceptCapture(AcceptCallbackCtx& ctx) noexcept
 
 TEST(Internal_TcpUnitTest, TxPool_AcquireGivesEmptyBuffer)
 {
-    PoolConfig cfg{};
-    TxBufferPool pool(cfg);
+    transport::tcp::PoolConfig cfg{};
+    transport::tcp::TxBufferPool pool(cfg);
 
-    TxBuffer buf = pool.acquire();
+    transport::tcp::TxBuffer buf = pool.acquire();
     EXPECT_TRUE(buf.empty());
     EXPECT_EQ(buf.size(), 0u);
     EXPECT_TRUE(buf.peek(0).empty());
@@ -205,17 +203,17 @@ TEST(Internal_TcpUnitTest, TxPool_AcquireGivesEmptyBuffer)
 
 TEST(Internal_TcpUnitTest, TxPool_BlockSizeClampedTo256)
 {
-    PoolConfig cfg{};
+    transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 64;
-    TxBufferPool pool(cfg);
+    transport::tcp::TxBufferPool pool(cfg);
     EXPECT_EQ(pool.blockSize(), 256u);
 }
 
 TEST(Internal_TcpUnitTest, TxBuffer_ReserveCommitPeekConsume_SingleBlock)
 {
-    PoolConfig cfg{};
-    TxBufferPool pool(cfg);
-    TxBuffer buf = pool.acquire();
+    transport::tcp::PoolConfig cfg{};
+    transport::tcp::TxBufferPool pool(cfg);
+    transport::tcp::TxBuffer buf = pool.acquire();
 
     auto span = buf.reserveSpan(5);
     ASSERT_GE(span.size(), 5u);
@@ -236,9 +234,9 @@ TEST(Internal_TcpUnitTest, TxBuffer_ReserveCommitPeekConsume_SingleBlock)
 
 TEST(Internal_TcpUnitTest, TxBuffer_CommitClampsToBlockSlack)
 {
-    PoolConfig cfg{};
-    TxBufferPool pool(cfg);
-    TxBuffer buf = pool.acquire();
+    transport::tcp::PoolConfig cfg{};
+    transport::tcp::TxBufferPool pool(cfg);
+    transport::tcp::TxBuffer buf = pool.acquire();
 
     auto span = buf.reserveSpan(1);
     ASSERT_FALSE(span.empty());
@@ -250,10 +248,10 @@ TEST(Internal_TcpUnitTest, TxBuffer_CommitClampsToBlockSlack)
 
 TEST(Internal_TcpUnitTest, TxBuffer_MultiBlockChainingPreservesByteOrder)
 {
-    PoolConfig cfg{};
+    transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
-    TxBufferPool pool(cfg);
-    TxBuffer buf = pool.acquire();
+    transport::tcp::TxBufferPool pool(cfg);
+    transport::tcp::TxBuffer buf = pool.acquire();
 
     // Write 3 blocks' worth of a rolling pattern in odd-sized chunks.
     const size_t total = 256 * 3;
@@ -289,10 +287,10 @@ TEST(Internal_TcpUnitTest, TxBuffer_MultiBlockChainingPreservesByteOrder)
 
 TEST(Internal_TcpUnitTest, TxBuffer_PeekAtOffsetWithinAndAcrossBlocks)
 {
-    PoolConfig cfg{};
+    transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
-    TxBufferPool pool(cfg);
-    TxBuffer buf = pool.acquire();
+    transport::tcp::TxBufferPool pool(cfg);
+    transport::tcp::TxBuffer buf = pool.acquire();
 
     std::vector<uint8_t> data(300);
     for (size_t i = 0; i < data.size(); ++i)
@@ -325,9 +323,9 @@ TEST(Internal_TcpUnitTest, TxBuffer_PeekAtOffsetWithinAndAcrossBlocks)
 
 TEST(Internal_TcpUnitTest, TxBuffer_ConsumeMoreThanHeldReturnsActual)
 {
-    PoolConfig cfg{};
-    TxBufferPool pool(cfg);
-    TxBuffer buf = pool.acquire();
+    transport::tcp::PoolConfig cfg{};
+    transport::tcp::TxBufferPool pool(cfg);
+    transport::tcp::TxBuffer buf = pool.acquire();
 
     auto span = buf.reserveSpan(8);
     ASSERT_GE(span.size(), 8u);
@@ -341,12 +339,10 @@ TEST(Internal_TcpUnitTest, TxBuffer_ConsumeMoreThanHeldReturnsActual)
 
 TEST(Internal_TcpUnitTest, TxBuffer_ReserveSpanHonorsMinBytesContract)
 {
-    // Contract (TxBuffer.h): "Writable span of at least minBytes, or empty
-    // on allocation failure." A short non-empty span violates it.
-    PoolConfig cfg{};
+    transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
-    TxBufferPool pool(cfg);
-    TxBuffer buf = pool.acquire();
+    transport::tcp::TxBufferPool pool(cfg);
+    transport::tcp::TxBuffer buf = pool.acquire();
 
     auto span = buf.reserveSpan(1000);
     EXPECT_TRUE(span.empty() || span.size() >= 1000u)
@@ -356,11 +352,11 @@ TEST(Internal_TcpUnitTest, TxBuffer_ReserveSpanHonorsMinBytesContract)
 
 TEST(Internal_TcpUnitTest, TxBuffer_SpliceFromMovesChain)
 {
-    PoolConfig cfg{};
-    TxBufferPool pool(cfg);
+    transport::tcp::PoolConfig cfg{};
+    transport::tcp::TxBufferPool pool(cfg);
 
-    TxBuffer a = pool.acquire();
-    TxBuffer b = pool.acquire();
+    transport::tcp::TxBuffer a = pool.acquire();
+    transport::tcp::TxBuffer b = pool.acquire();
 
     auto sa = a.reserveSpan(3);
     ASSERT_GE(sa.size(), 3u);
@@ -389,13 +385,13 @@ TEST(Internal_TcpUnitTest, TxBuffer_SpliceFromMovesChain)
 
 TEST(Internal_TcpUnitTest, TxBuffer_SpliceFromDifferentPoolRefused)
 {
-    PoolConfig cfgA{};
-    PoolConfig cfgB{};
-    TxBufferPool poolA(cfgA);
-    TxBufferPool poolB(cfgB);
+    transport::tcp::PoolConfig cfgA{};
+    transport::tcp::PoolConfig cfgB{};
+    transport::tcp::TxBufferPool poolA(cfgA);
+    transport::tcp::TxBufferPool poolB(cfgB);
 
-    TxBuffer a = poolA.acquire();
-    TxBuffer b = poolB.acquire();
+    transport::tcp::TxBuffer a = poolA.acquire();
+    transport::tcp::TxBuffer b = poolB.acquire();
 
     auto sb = b.reserveSpan(3);
     ASSERT_GE(sb.size(), 3u);
@@ -411,13 +407,13 @@ TEST(Internal_TcpUnitTest, TxBuffer_SpliceFromDifferentPoolRefused)
 
 TEST(Internal_TcpUnitTest, TxPool_SingleBlockPoolCanAllocate)
 {
-    PoolConfig cfg{};
+    transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
     cfg.slabBlocks = 1;
     cfg.maxBlocks = 1;
-    TxBufferPool pool(cfg);
+    transport::tcp::TxBufferPool pool(cfg);
 
-    TxBuffer buf = pool.acquire();
+    transport::tcp::TxBuffer buf = pool.acquire();
     auto span = buf.reserveSpan(10);
     EXPECT_FALSE(span.empty())
         << "a fresh 1-block pool could not supply its single block";
@@ -425,15 +421,15 @@ TEST(Internal_TcpUnitTest, TxPool_SingleBlockPoolCanAllocate)
 
 TEST(Internal_TcpUnitTest, TxPool_BlocksReturnToFreeListAfterConsume)
 {
-    PoolConfig cfg{};
+    transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
     cfg.slabBlocks = 2;
     cfg.maxBlocks = 2;
-    TxBufferPool pool(cfg);
+    transport::tcp::TxBufferPool pool(cfg);
 
     for (int round = 0; round < 3; ++round)
     {
-        TxBuffer buf = pool.acquire();
+        transport::tcp::TxBuffer buf = pool.acquire();
         auto span = buf.reserveSpan(16);
         ASSERT_FALSE(span.empty()) << "pool exhausted on round " << round
                                    << " -- consumed blocks were not recycled";
@@ -446,20 +442,20 @@ TEST(Internal_TcpUnitTest, TxPool_BlocksReturnToFreeListAfterConsume)
 
 TEST(Internal_TcpUnitTest, TxBuffer_MoveTransfersChain)
 {
-    PoolConfig cfg{};
-    TxBufferPool pool(cfg);
+    transport::tcp::PoolConfig cfg{};
+    transport::tcp::TxBufferPool pool(cfg);
 
-    TxBuffer a = pool.acquire();
+    transport::tcp::TxBuffer a = pool.acquire();
     auto span = a.reserveSpan(4);
     ASSERT_GE(span.size(), 4u);
     std::memcpy(span.data(), "data", 4);
     a.commit(4);
 
-    TxBuffer b = std::move(a);
+    transport::tcp::TxBuffer b = std::move(a);
     EXPECT_EQ(b.size(), 4u);
     EXPECT_TRUE(a.empty());
 
-    TxBuffer c = pool.acquire();
+    transport::tcp::TxBuffer c = pool.acquire();
     c = std::move(b);
     EXPECT_EQ(c.size(), 4u);
     EXPECT_TRUE(b.empty());
@@ -471,12 +467,10 @@ TEST(Internal_TcpUnitTest, TxBuffer_MoveTransfersChain)
 
 TEST(Internal_TcpUnitTest, TxPool_ConcurrentAcquireWriteRelease)
 {
-    // The pool free-list is documented lock-free & thread-safe; hammer it
-    // from several threads, each with a private TxBuffer.
-    PoolConfig cfg{};
+    transport::tcp::PoolConfig cfg{};
     cfg.blockSize = 256;
     cfg.slabBlocks = 32;
-    TxBufferPool pool(cfg);
+    transport::tcp::TxBufferPool pool(cfg);
 
     constexpr int kThreads = 4;
     constexpr int kIters = 500;
@@ -488,7 +482,7 @@ TEST(Internal_TcpUnitTest, TxPool_ConcurrentAcquireWriteRelease)
         ts.emplace_back([&pool, &failures] {
             for (int i = 0; i < kIters; ++i)
             {
-                TxBuffer buf = pool.acquire();
+                transport::tcp::TxBuffer buf = pool.acquire();
                 auto span = buf.reserveSpan(64);
                 if (span.size() < 64)
                 {
@@ -509,11 +503,11 @@ TEST(Internal_TcpUnitTest, TxPool_ConcurrentAcquireWriteRelease)
 
 TEST(Internal_TcpUnitTest, RxBuffer_RawModePassthrough)
 {
-    RxBuffer rx(42, 64);
+    transport::tcp::RxBuffer rx(42, 64);
 
     std::vector<uint8_t> in = bytes("ABCD");
     {
-        RxConsumer cons = rx.consume(byteSpan(in));
+        transport::tcp::RxConsumer cons = rx.consume(byteSpan(in));
         auto view = cons.get();
         ASSERT_EQ(view.size(), 4u);
         EXPECT_EQ(std::memcmp(view.data(), "ABCD", 4), 0);
@@ -522,22 +516,22 @@ TEST(Internal_TcpUnitTest, RxBuffer_RawModePassthrough)
     }
 
     // Fully consumed -> stays in (or returns to) the zero-copy RAW mode.
-    EXPECT_EQ(rx.getMode(), RxBuffer::Mode::RAW);
+    EXPECT_EQ(rx.getMode(), transport::tcp::RxBuffer::Mode::RAW);
 }
 
 TEST(Internal_TcpUnitTest, RxBuffer_ConstructionLeavesBufferEmpty)
 {
-    RxBuffer rx(1, 2048);
+    transport::tcp::RxBuffer rx(1, 2048);
     EXPECT_EQ(rx.size(), 0u);
 }
 
 TEST(Internal_TcpUnitTest, RxConsumer_CommitAdvancesView)
 {
-    RxBuffer rx(7, 64);
+    transport::tcp::RxBuffer rx(7, 64);
 
     std::vector<uint8_t> in = bytes("ABCD");
     {
-        RxConsumer cons = rx.consume(byteSpan(in));
+        transport::tcp::RxConsumer cons = rx.consume(byteSpan(in));
         cons.commit(1);
         auto view = cons.get();
         ASSERT_EQ(view.size(), 3u);
@@ -554,21 +548,21 @@ TEST(Internal_TcpUnitTest, RxConsumer_CommitAdvancesView)
 
 TEST(Internal_TcpUnitTest, RxBuffer_PartialCommitRetainsTail)
 {
-    RxBuffer rx(7, 64);
+    transport::tcp::RxBuffer rx(7, 64);
 
     std::vector<uint8_t> first = bytes("ABCD");
     {
-        RxConsumer cons = rx.consume(byteSpan(first));
+        transport::tcp::RxConsumer cons = rx.consume(byteSpan(first));
         cons.commit(2); // leave "CD" unconsumed
     }
 
-    EXPECT_EQ(rx.getMode(), RxBuffer::Mode::BUFFERED);
+    EXPECT_EQ(rx.getMode(), transport::tcp::RxBuffer::Mode::BUFFERED);
     EXPECT_EQ(rx.size(), 2u) << "unconsumed tail was not retained";
 
     // The next receive must present the retained tail plus the new bytes.
     std::vector<uint8_t> second = bytes("EF");
     {
-        RxConsumer cons = rx.consume(byteSpan(second));
+        transport::tcp::RxConsumer cons = rx.consume(byteSpan(second));
         auto view = cons.get();
         ASSERT_EQ(view.size(), 4u) << "expected \"CDEF\"";
         EXPECT_EQ(std::memcmp(view.data(), "CDEF", 4), 0);
@@ -576,22 +570,22 @@ TEST(Internal_TcpUnitTest, RxBuffer_PartialCommitRetainsTail)
     }
 
     // Fully drained: back to RAW.
-    EXPECT_EQ(rx.getMode(), RxBuffer::Mode::RAW);
+    EXPECT_EQ(rx.getMode(), transport::tcp::RxBuffer::Mode::RAW);
 }
 
 TEST(Internal_TcpUnitTest, RxBuffer_ZeroCommitKeepsEverything)
 {
-    RxBuffer rx(7, 64);
+    transport::tcp::RxBuffer rx(7, 64);
 
     std::vector<uint8_t> first = bytes("AB");
     {
-        RxConsumer cons = rx.consume(byteSpan(first));
+        transport::tcp::RxConsumer cons = rx.consume(byteSpan(first));
         // commit nothing
     }
 
     std::vector<uint8_t> second = bytes("CD");
     {
-        RxConsumer cons = rx.consume(byteSpan(second));
+        transport::tcp::RxConsumer cons = rx.consume(byteSpan(second));
         auto view = cons.get();
         ASSERT_EQ(view.size(), 4u) << "expected \"ABCD\" re-presented";
         EXPECT_EQ(std::memcmp(view.data(), "ABCD", 4), 0);
@@ -601,22 +595,22 @@ TEST(Internal_TcpUnitTest, RxBuffer_ZeroCommitKeepsEverything)
 
 TEST(Internal_TcpUnitTest, Types_EndpointEqualityAndWildcard)
 {
-    TcpEndpoint a = ep(0x0A000001, 179);
-    TcpEndpoint b = ep(0x0A000001, 179);
-    TcpEndpoint c = ep(0x0A000001, 180);
+    transport::tcp::TcpEndpoint a = ep(0x0A000001, 179);
+    transport::tcp::TcpEndpoint b = ep(0x0A000001, 179);
+    transport::tcp::TcpEndpoint c = ep(0x0A000001, 180);
 
     EXPECT_EQ(a, b);
     EXPECT_NE(a, c);
 
-    TcpEndpoint wild{types::IPAddress{}, 179};
+    transport::tcp::TcpEndpoint wild{types::IPAddress{}, 179};
     EXPECT_TRUE(wild.isWildcardAddress());
     EXPECT_FALSE(a.isWildcardAddress());
 }
 
 TEST(Internal_TcpUnitTest, Types_SocketKeyFlippedAndEquality)
 {
-    TcpSocketKey k{ep(0x0A000001, 179), ep(0x0A000002, 40000)};
-    TcpSocketKey f = k.flipped();
+    transport::tcp::TcpSocketKey k{ep(0x0A000001, 179), ep(0x0A000002, 40000)};
+    transport::tcp::TcpSocketKey f = k.flipped();
 
     EXPECT_EQ(f.local, k.remote);
     EXPECT_EQ(f.remote, k.local);
@@ -626,12 +620,12 @@ TEST(Internal_TcpUnitTest, Types_SocketKeyFlippedAndEquality)
 
 TEST(Internal_TcpUnitTest, Types_SocketKeyMatchListener)
 {
-    TcpSocketKey k{ep(0x0A000001, 179), ep(0x0A000002, 40000)};
+    transport::tcp::TcpSocketKey k{ep(0x0A000001, 179), ep(0x0A000002, 40000)};
 
     // Exact address + port match.
     EXPECT_TRUE(k.matchListener(ep(0x0A000001, 179)));
     // Wildcard listener matches on port alone.
-    EXPECT_TRUE(k.matchListener(TcpEndpoint{types::IPAddress{}, 179}));
+    EXPECT_TRUE(k.matchListener(transport::tcp::TcpEndpoint{types::IPAddress{}, 179}));
     // Port mismatch always fails.
     EXPECT_FALSE(k.matchListener(ep(0x0A000001, 180)));
     // Address mismatch fails for a non-wildcard listener.
@@ -640,7 +634,7 @@ TEST(Internal_TcpUnitTest, Types_SocketKeyMatchListener)
 
 TEST(Internal_TcpUnitTest, Types_EndpointHashDistinguishes)
 {
-    std::hash<TcpEndpoint> h;
+    std::hash<transport::tcp::TcpEndpoint> h;
     EXPECT_NE(h(ep(0x0A000001, 179)), h(ep(0x0A000001, 180)));
     EXPECT_NE(h(ep(0x0A000001, 179)), h(ep(0x0A000002, 179)));
     EXPECT_EQ(h(ep(0x0A000001, 179)), h(ep(0x0A000001, 179)));
@@ -652,13 +646,13 @@ TEST(Internal_TcpUnitTest, Types_AdapterV4Roundtrip)
     sockaddr_storage ss{};
     uint32_t slen = 0;
 
-    TcpIpAdapter::writeSocketaddr(ip, 8080, &ss, &slen);
+    transport::tcp::TcpIpAdapter::writeSocketaddr(ip, 8080, &ss, &slen);
     EXPECT_EQ(slen, sizeof(sockaddr_in));
     EXPECT_EQ(reinterpret_cast<sockaddr*>(&ss)->sa_family, AF_INET);
 
     types::IPAddress back{};
-    TcpPort port{};
-    TcpIpAdapter::readSockaddr(&ss, slen, back, port);
+    transport::tcp::TcpPort port{};
+    transport::tcp::TcpIpAdapter::readSockaddr(&ss, slen, back, port);
 
     EXPECT_EQ(port, 8080);
     EXPECT_TRUE(back == ip) << "IPv4 address did not survive the sockaddr roundtrip";
@@ -672,13 +666,13 @@ TEST(Internal_TcpUnitTest, Types_AdapterV6Roundtrip)
     sockaddr_storage ss{};
     uint32_t slen = 0;
 
-    TcpIpAdapter::writeSocketaddr(ip, 179, &ss, &slen);
+    transport::tcp::TcpIpAdapter::writeSocketaddr(ip, 179, &ss, &slen);
     EXPECT_EQ(slen, sizeof(sockaddr_in6));
     EXPECT_EQ(reinterpret_cast<sockaddr*>(&ss)->sa_family, AF_INET6);
 
     types::IPAddress back{};
-    TcpPort port{};
-    TcpIpAdapter::readSockaddr(&ss, slen, back, port);
+    transport::tcp::TcpPort port{};
+    transport::tcp::TcpIpAdapter::readSockaddr(&ss, slen, back, port);
 
     EXPECT_EQ(port, 179);
     EXPECT_TRUE(back == ip) << "IPv6 address did not survive the sockaddr roundtrip";
@@ -686,19 +680,19 @@ TEST(Internal_TcpUnitTest, Types_AdapterV6Roundtrip)
 
 TEST(Internal_TcpUnitTest, Types_AdapterAfDetection)
 {
-    EXPECT_EQ(TcpIpAdapter::af(mkV4(0x7F000001)), AF_INET);
+    EXPECT_EQ(transport::tcp::TcpIpAdapter::af(mkV4(0x7F000001)), AF_INET);
 
     types::IPAddress v6;
     v6.setV6(__uint128_t{1});
-    EXPECT_EQ(TcpIpAdapter::af(v6), AF_INET6);
+    EXPECT_EQ(transport::tcp::TcpIpAdapter::af(v6), AF_INET6);
 }
 
 TEST(Internal_TcpUnitTest, Types_TcpErrorOk)
 {
-    TcpError e{};
+    transport::tcp::TcpError e{};
     EXPECT_TRUE(e.ok());
 
-    TcpError bad{TcpErrc::CONNECTION_REFUSED, ECONNREFUSED};
+    transport::tcp::TcpError bad{transport::tcp::TcpErrc::CONNECTION_REFUSED, ECONNREFUSED};
     EXPECT_FALSE(bad.ok());
 }
 
@@ -712,8 +706,12 @@ protected:
     void SetUp() override
     {
         utils::RCU::registerThread();
-        global = new core::Global(fs, {}, false, true);
-        vrf = global->getRoutingInstance("default", types::AddressFamily::IPv4);
+        core::GlobalProperties props(fs);
+        props.enableDummies = true;
+        props.enableRouting = false;
+        props.threadPoolCapacity = (1 << 8);
+        global = new core::Global(props);
+        vrf = global->getRoutingInstance(DEFAULT_VRF, types::AddressFamily::IPv4);
     }
 
     void TearDown() override
@@ -724,7 +722,7 @@ protected:
 
     // Pumps until pred() is true or the budget is spent.
     template <typename Pred>
-    static bool pumpUntil(Tcp& tcp, Pred pred, int maxIters = 500)
+    static bool pumpUntil(transport::tcp::Tcp& tcp, Pred pred, int maxIters = 500)
     {
         for (int i = 0; i < maxIters; ++i)
         {
@@ -736,12 +734,12 @@ protected:
 
     // Drains pull-mode events until pred(event) matches one, collecting all.
     template <typename Pred>
-    static bool pollUntil(Tcp& tcp, std::vector<TcpEvent>& all, Pred pred, int maxIters = 500)
+    static bool pollUntil(transport::tcp::Tcp& tcp, std::vector<transport::tcp::TcpEvent>& all, Pred pred, int maxIters = 500)
     {
-        std::array<TcpEvent, 16> scratch{};
+        std::array<transport::tcp::TcpEvent, 16> scratch{};
         for (int i = 0; i < maxIters; ++i)
         {
-            size_t n = tcp.pollEvents(std::span<TcpEvent>(scratch), 1);
+            size_t n = tcp.pollEvents(std::span<transport::tcp::TcpEvent>(scratch), 1);
             for (size_t k = 0; k < n; ++k)
                 all.push_back(scratch[k]);
             for (const auto& e : all)
@@ -757,21 +755,21 @@ TEST_F(Internal_TcpTest, Engine_ConnectCompletes_CallbackModel)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     EventSink sink;
-    ConnectOptions opt;
+    transport::tcp::ConnectOptions opt;
     opt.callback = &connEventRecord;
     opt.callbackUser = &sink;
 
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     ASSERT_TRUE(conn.ok());
     EXPECT_NE(conn.getId(), 0u);
 
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
 
-    EXPECT_TRUE(pumpUntil(tcp, [&] { return sink.saw(TcpEventType::CONNECTED); }))
+    EXPECT_TRUE(pumpUntil(tcp, [&] { return sink.saw(transport::tcp::TcpEventType::CONNECTED); }))
         << "no CONNECTED event was delivered for a completed loopback connect";
 
     ::close(peer);
@@ -783,16 +781,16 @@ TEST_F(Internal_TcpTest, Engine_ConnectCompletes_PullModel)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     ASSERT_TRUE(conn.ok());
 
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
 
-    std::vector<TcpEvent> events;
-    EXPECT_TRUE(pollUntil(tcp, events, [&](const TcpEvent& e) {
-        return e.type == TcpEventType::CONNECTED && e.id == conn.getId();
+    std::vector<transport::tcp::TcpEvent> events;
+    EXPECT_TRUE(pollUntil(tcp, events, [&](const transport::tcp::TcpEvent& e) {
+        return e.type == transport::tcp::TcpEventType::CONNECTED && e.id == conn.getId();
     })) << "pollEvents never reported CONNECTED";
 
     ::close(peer);
@@ -802,17 +800,17 @@ TEST_F(Internal_TcpTest, Engine_ListenerAcceptsAndFiresCallbacks)
 {
     const uint16_t port = kPortBase + 2;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     AcceptSink acceptSink;
     EventSink connSink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.onAccept = &acceptCapture;
     opt.onAcceptUser = &acceptSink;
     opt.acceptConnCallback = &connEventRecord;
     opt.acceptedConnUser = &connSink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     ASSERT_TRUE(lst.ok());
     EXPECT_NE(lst.getId(), 0u);
 
@@ -826,7 +824,7 @@ TEST_F(Internal_TcpTest, Engine_ListenerAcceptsAndFiresCallbacks)
     EXPECT_TRUE(acceptSink.conn->ok());
 
     // The per-connection callback should have seen ACCEPTED as well.
-    EXPECT_TRUE(connSink.saw(TcpEventType::ACCEPTED));
+    EXPECT_TRUE(connSink.saw(transport::tcp::TcpEventType::ACCEPTED));
 
     // Accepted-side 4-tuple: local is the listener port, remote is the peer.
     EXPECT_EQ(acceptSink.key.local.port, port);
@@ -840,16 +838,16 @@ TEST_F(Internal_TcpTest, Engine_ListenerPullModeProducesAcceptedEvents)
 {
     const uint16_t port = kPortBase + 3;
 
-    Tcp tcp(*vrf);
-    Listener lst = tcp.listen(ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), {});
     ASSERT_TRUE(lst.ok());
 
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
 
-    std::vector<TcpEvent> events;
-    EXPECT_TRUE(pollUntil(tcp, events, [](const TcpEvent& e) {
-        return e.type == TcpEventType::ACCEPTED && e.id != 0;
+    std::vector<transport::tcp::TcpEvent> events;
+    EXPECT_TRUE(pollUntil(tcp, events, [](const transport::tcp::TcpEvent& e) {
+        return e.type == transport::tcp::TcpEventType::ACCEPTED && e.id != 0;
     })) << "pull-mode pollEvents never produced an ACCEPTED event";
 
     ::close(peer);
@@ -859,15 +857,15 @@ TEST_F(Internal_TcpTest, Engine_WildcardBindAcceptsLoopback)
 {
     const uint16_t port = kPortBase + 4;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     AcceptSink acceptSink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.onAccept = &acceptCapture;
     opt.onAcceptUser = &acceptSink;
 
     // 0.0.0.0:port
-    Listener lst = tcp.listen(ep(0x00000000, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x00000000, port), opt);
     ASSERT_TRUE(lst.ok());
 
     int peer = rawConnect(port);
@@ -884,8 +882,8 @@ TEST_F(Internal_TcpTest, Engine_SocketKeysConsistentAcrossSides)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     ASSERT_TRUE(conn.ok());
 
     int peer = raw.acceptOne();
@@ -915,13 +913,13 @@ TEST_F(Internal_TcpTest, Engine_EphemeralPortsWithinConfiguredRange)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Config cfg{};
+    transport::tcp::Config cfg{};
     cfg.ephemeralMin = 52000;
     cfg.ephemeralMax = 52015;
-    Tcp tcp(*vrf, cfg);
+    transport::tcp::Tcp tcp(*vrf, cfg);
 
-    Connection c1 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
-    Connection c2 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Connection c1 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Connection c2 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     ASSERT_TRUE(c1.ok());
     ASSERT_TRUE(c2.ok());
 
@@ -943,9 +941,9 @@ TEST_F(Internal_TcpTest, Engine_ConnectionIdsMonotonic)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection c1 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
-    Connection c2 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection c1 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Connection c2 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
 
     EXPECT_LT(c1.getId(), c2.getId());
 }
@@ -956,11 +954,11 @@ TEST_F(Internal_TcpTest, Engine_MaxConnectionsEnforced)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Config cfg{};
+    transport::tcp::Config cfg{};
     cfg.maxConnections = 1;
-    Tcp tcp(*vrf, cfg);
+    transport::tcp::Tcp tcp(*vrf, cfg);
 
-    Connection c1 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Connection c1 = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     ASSERT_TRUE(c1.ok());
 
     EXPECT_THROW(
@@ -974,10 +972,10 @@ TEST_F(Internal_TcpTest, Engine_CloseInvalidatesSocketKey)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     ASSERT_TRUE(conn.ok());
-    const ConnId id = conn.getId();
+    const transport::tcp::ConnId id = conn.getId();
 
     EXPECT_TRUE(conn.socketKey().has_value());
 
@@ -994,8 +992,8 @@ TEST_F(Internal_TcpTest, Engine_ConnectionDisconnectInvalidatesHandle)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     ASSERT_TRUE(conn.ok());
 
     conn.disconnect();
@@ -1009,12 +1007,12 @@ TEST_F(Internal_TcpTest, Engine_MovedConnectionHandleStaysLive)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection a = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection a = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     ASSERT_TRUE(a.ok());
-    const ConnId id = a.getId();
+    const transport::tcp::ConnId id = a.getId();
 
-    Connection b = std::move(a);
+    transport::tcp::Connection b = std::move(a);
     EXPECT_FALSE(a.ok());
     EXPECT_TRUE(b.ok());
     EXPECT_EQ(b.getId(), id);
@@ -1027,11 +1025,11 @@ TEST_F(Internal_TcpTest, Engine_MoveAssignClosesTargetKeepsSource)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection a = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
-    Connection b = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
-    const ConnId aId = a.getId();
-    const ConnId bId = b.getId();
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection a = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Connection b = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    const transport::tcp::ConnId aId = a.getId();
+    const transport::tcp::ConnId bId = b.getId();
 
     b = std::move(a);
 
@@ -1041,7 +1039,7 @@ TEST_F(Internal_TcpTest, Engine_MoveAssignClosesTargetKeepsSource)
 
     // b's original connection must have been closed by the assignment.
     EXPECT_FALSE(tcp.pollEvents({}, 0)); // no-op sanity pump
-    Connection probe = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Connection probe = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     EXPECT_GT(probe.getId(), bId);
 }
 
@@ -1049,15 +1047,15 @@ TEST_F(Internal_TcpTest, Engine_ListenerDestructorClosesSocket)
 {
     const uint16_t port = kPortBase + 13;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
     {
-        Listener lst = tcp.listen(ep(0x7F000001, port), {});
+        transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), {});
         ASSERT_TRUE(lst.ok());
 
         int peer = rawConnect(port);
         ASSERT_GE(peer, 0);
         ::close(peer);
-    } // Listener destroyed -> socket must be closed.
+    } // transport::tcp::Listener destroyed -> socket must be closed.
 
     int peer = rawConnect(port);
     EXPECT_LT(peer, 0) << "listener socket still accepting after handle destruction";
@@ -1066,12 +1064,10 @@ TEST_F(Internal_TcpTest, Engine_ListenerDestructorClosesSocket)
 
 TEST_F(Internal_TcpTest, Engine_ListenerShutdownClosesSocket)
 {
-    // FINDING TARGET: Listener::shutdown() early-returns when `id != 0`,
-    // i.e. for every *valid* listener, so shutdown() never does anything.
     const uint16_t port = kPortBase + 14;
 
-    Tcp tcp(*vrf);
-    Listener lst = tcp.listen(ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), {});
     ASSERT_TRUE(lst.ok());
 
     lst.shutdown();
@@ -1085,14 +1081,14 @@ TEST_F(Internal_TcpTest, Engine_ListenerDisconnectClosesAcceptedConn)
 {
     const uint16_t port = kPortBase + 15;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     AcceptSink acceptSink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.onAccept = &acceptCapture;
     opt.onAcceptUser = &acceptSink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     ASSERT_TRUE(lst.ok());
 
     int peer = rawConnect(port);
@@ -1100,7 +1096,7 @@ TEST_F(Internal_TcpTest, Engine_ListenerDisconnectClosesAcceptedConn)
     ASSERT_TRUE(pumpUntil(tcp, [&] { return acceptSink.count > 0; }));
     ASSERT_TRUE(acceptSink.conn.has_value());
 
-    const ConnId cid = acceptSink.conn->getId();
+    const transport::tcp::ConnId cid = acceptSink.conn->getId();
     lst.disconnect(cid);
 
     // The raw peer should observe the close (EOF on read).
@@ -1114,17 +1110,17 @@ TEST_F(Internal_TcpTest, Engine_ListenerDisconnectClosesAcceptedConn)
 
 TEST_F(Internal_TcpTest, Engine_TakenAcceptedHandleClosesOnDestruction)
 {
-    // Ownership: a Connection handle moved out of AcceptCallbackCtx owns the socket.
+    // Ownership: a transport::tcp::Connection handle moved out of transport::tcp::AcceptCallbackCtx owns the socket.
     const uint16_t port = kPortBase + 16;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     AcceptSink acceptSink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.onAccept = &acceptCapture;
     opt.onAcceptUser = &acceptSink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
     ASSERT_TRUE(pumpUntil(tcp, [&] { return acceptSink.count > 0; }));
@@ -1145,14 +1141,14 @@ TEST_F(Internal_TcpTest, Engine_UntakenAcceptedConnStaysListenerOwned)
     // Without an onAccept capture the listener keeps ownership and data still flows.
     const uint16_t port = kPortBase + 24;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     RecvSink sink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.recvCallback = &recvAppendAll;
     opt.recvUser = &sink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
 
@@ -1168,17 +1164,17 @@ TEST_F(Internal_TcpTest, Data_RecvCallbackDeliversBytes)
 {
     const uint16_t port = kPortBase + 17;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     RecvSink recvSink;
     EventSink evSink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.recvCallback = &recvAppendAll;
     opt.recvUser = &recvSink;
     opt.acceptConnCallback = &connEventRecord;
     opt.acceptedConnUser = &evSink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
 
@@ -1189,7 +1185,7 @@ TEST_F(Internal_TcpTest, Data_RecvCallbackDeliversBytes)
     pumpUntil(tcp, [&] { return recvSink.data.size() >= payload.size(); });
 
     EXPECT_EQ(recvSink.data, payload) << "inbound bytes were not delivered to the recv callback";
-    EXPECT_FALSE(evSink.saw(TcpEventType::PEER_CLOSED))
+    EXPECT_FALSE(evSink.saw(transport::tcp::TcpEventType::PEER_CLOSED))
         << "spurious PEER_CLOSED while the peer was still open";
 
     ::close(peer);
@@ -1197,19 +1193,17 @@ TEST_F(Internal_TcpTest, Data_RecvCallbackDeliversBytes)
 
 TEST_F(Internal_TcpTest, Data_RecvCallbackPartialCommitCarriesOver)
 {
-    // Commit only part of each delivery; the tail must be re-presented
-    // together with the next segment (RxBuffer BUFFERED accumulation).
     const uint16_t port = kPortBase + 18;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     struct PartialSink
     {
         std::vector<uint8_t> committed;
     } sink;
 
-    ListenOptions opt;
-    opt.recvCallback = +[](RecvCallbackCtx& ctx) noexcept {
+    transport::tcp::ListenOptions opt;
+    opt.recvCallback = +[](transport::tcp::RecvCallbackCtx& ctx) noexcept {
         auto* s = static_cast<PartialSink*>(ctx.user);
         auto span = ctx.consumer.get();
         // Consume in fixed 4-byte records; leave any remainder unconsumed.
@@ -1219,7 +1213,7 @@ TEST_F(Internal_TcpTest, Data_RecvCallbackPartialCommitCarriesOver)
     };
     opt.recvUser = &sink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
 
@@ -1241,23 +1235,23 @@ TEST_F(Internal_TcpTest, Data_PeerShutdownDeliversPeerClosed)
 {
     const uint16_t port = kPortBase + 19;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     EventSink evSink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.acceptConnCallback = &connEventRecord;
     opt.acceptedConnUser = &evSink;
     // Deliberately no recvCallback: PEER_CLOSED should come from EPOLLRDHUP.
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
 
-    pumpUntil(tcp, [&] { return evSink.saw(TcpEventType::ACCEPTED); }, 200);
+    pumpUntil(tcp, [&] { return evSink.saw(transport::tcp::TcpEventType::ACCEPTED); }, 200);
 
     ::shutdown(peer, SHUT_WR);
 
-    EXPECT_TRUE(pumpUntil(tcp, [&] { return evSink.saw(TcpEventType::PEER_CLOSED); }))
+    EXPECT_TRUE(pumpUntil(tcp, [&] { return evSink.saw(transport::tcp::TcpEventType::PEER_CLOSED); }))
         << "no PEER_CLOSED after the peer shut down its write side";
 
     ::close(peer);
@@ -1268,14 +1262,14 @@ TEST_F(Internal_TcpTest, Data_ConnectionRefusedReportsError)
     // Nothing listens on this port.
     const uint16_t port = kPortBase + 20;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     EventSink sink;
-    ConnectOptions opt;
+    transport::tcp::ConnectOptions opt;
     opt.callback = &connEventRecord;
     opt.callbackUser = &sink;
 
-    std::optional<Connection> conn;
+    std::optional<transport::tcp::Connection> conn;
     try
     {
         conn.emplace(tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt));
@@ -1287,25 +1281,23 @@ TEST_F(Internal_TcpTest, Data_ConnectionRefusedReportsError)
         return;
     }
 
-    ASSERT_TRUE(pumpUntil(tcp, [&] { return sink.saw(TcpEventType::ERROR); }))
+    ASSERT_TRUE(pumpUntil(tcp, [&] { return sink.saw(transport::tcp::TcpEventType::ERROR); }))
         << "no ERROR event for a refused connect";
 
     auto err = sink.firstError();
     ASSERT_TRUE(err.has_value());
-    EXPECT_EQ(err->code, TcpErrc::CONNECTION_REFUSED)
+    EXPECT_EQ(err->code, transport::tcp::TcpErrc::CONNECTION_REFUSED)
         << "errno was " << err->osErrno;
 }
 
 TEST_F(Internal_TcpTest, Data_ReserveWithoutCommitSendsNothing)
 {
-    // Documents the two-phase TX contract: reserveSpan() alone must not
-    // enqueue bytes; only committed data may reach the wire.
     const uint16_t port = kPortBase + 21;
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
     tcp.pump(1);
@@ -1329,8 +1321,8 @@ TEST_F(Internal_TcpTest, Data_FlushOnFreshConnectionIsSafe)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     EXPECT_EQ(conn.flush(), 0u);
     EXPECT_EQ(conn.pendingTxBytes(), 0u);
 }
@@ -1341,17 +1333,17 @@ TEST_F(Internal_TcpTest, Data_CommitFlushDeliversToPeer)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     EventSink sink;
-    ConnectOptions opt;
+    transport::tcp::ConnectOptions opt;
     opt.callback = &connEventRecord;
     opt.callbackUser = &sink;
 
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
-    ASSERT_TRUE(pumpUntil(tcp, [&] { return sink.saw(TcpEventType::CONNECTED); }));
+    ASSERT_TRUE(pumpUntil(tcp, [&] { return sink.saw(transport::tcp::TcpEventType::CONNECTED); }));
 
     const auto payload = bytes("committed bytes reach the wire");
     auto span = conn.reserveSpan(payload.size());
@@ -1374,8 +1366,8 @@ TEST_F(Internal_TcpTest, Data_WriteHelperSpansMultipleBlocks)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
     tcp.pump(1);
@@ -1407,8 +1399,8 @@ TEST_F(Internal_TcpTest, Data_PullReadDrainsReadableConnection)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), {});
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
 
@@ -1416,9 +1408,9 @@ TEST_F(Internal_TcpTest, Data_PullReadDrainsReadableConnection)
     ASSERT_EQ(::send(peer, payload.data(), payload.size(), MSG_NOSIGNAL),
               static_cast<ssize_t>(payload.size()));
 
-    std::vector<TcpEvent> events;
-    ASSERT_TRUE(pollUntil(tcp, events, [&](const TcpEvent& e) {
-        return e.type == TcpEventType::READABLE && e.id == conn.getId();
+    std::vector<transport::tcp::TcpEvent> events;
+    ASSERT_TRUE(pollUntil(tcp, events, [&](const transport::tcp::TcpEvent& e) {
+        return e.type == transport::tcp::TcpEventType::READABLE && e.id == conn.getId();
     })) << "no READABLE event for pending inbound data";
 
     std::vector<uint8_t> got;
@@ -1435,19 +1427,19 @@ TEST_F(Internal_TcpTest, Data_ReadByIdFromAcceptedEvent)
 {
     const uint16_t port = kPortBase + 28;
 
-    Tcp tcp(*vrf);
-    Listener lst = tcp.listen(ep(0x7F000001, port), {}); // pull model: no callbacks
+    transport::tcp::Tcp tcp(*vrf);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), {}); // pull model: no callbacks
 
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
 
-    std::vector<TcpEvent> events;
-    ASSERT_TRUE(pollUntil(tcp, events, [](const TcpEvent& e) {
-        return e.type == TcpEventType::ACCEPTED;
+    std::vector<transport::tcp::TcpEvent> events;
+    ASSERT_TRUE(pollUntil(tcp, events, [](const transport::tcp::TcpEvent& e) {
+        return e.type == transport::tcp::TcpEventType::ACCEPTED;
     }));
-    ConnId cid = 0;
+    transport::tcp::ConnId cid = 0;
     for (const auto& e : events)
-        if (e.type == TcpEventType::ACCEPTED) cid = e.id;
+        if (e.type == transport::tcp::TcpEventType::ACCEPTED) cid = e.id;
     ASSERT_NE(cid, 0u);
 
     const auto payload = bytes("id-addressed read");
@@ -1455,8 +1447,8 @@ TEST_F(Internal_TcpTest, Data_ReadByIdFromAcceptedEvent)
               static_cast<ssize_t>(payload.size()));
 
     events.clear();
-    ASSERT_TRUE(pollUntil(tcp, events, [&](const TcpEvent& e) {
-        return e.type == TcpEventType::READABLE && e.id == cid;
+    ASSERT_TRUE(pollUntil(tcp, events, [&](const transport::tcp::TcpEvent& e) {
+        return e.type == transport::tcp::TcpEventType::READABLE && e.id == cid;
     }));
 
     std::vector<uint8_t> got;
@@ -1475,19 +1467,19 @@ TEST_F(Internal_TcpTest, Conn_ShutdownWriteHalfClose)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     RecvSink sink;
-    ConnectOptions opt;
+    transport::tcp::ConnectOptions opt;
     opt.recvCallback = &recvAppendAll;
     opt.recvUser = &sink;
 
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
     tcp.pump(1);
 
-    conn.shutdown(TcpShutdown::WRITE);
+    conn.shutdown(transport::tcp::TcpShutdown::WRITE);
 
     // The peer must see EOF...
     pollfd pfd{peer, POLLIN, 0};
@@ -1510,22 +1502,22 @@ TEST_F(Internal_TcpTest, Conn_StateReportsEstablishedThenClosed)
     RawListener raw;
     ASSERT_TRUE(raw.open(port));
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     EventSink sink;
-    ConnectOptions opt;
+    transport::tcp::ConnectOptions opt;
     opt.callback = &connEventRecord;
     opt.callbackUser = &sink;
 
-    Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
+    transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     int peer = raw.acceptOne();
     ASSERT_GE(peer, 0);
-    ASSERT_TRUE(pumpUntil(tcp, [&] { return sink.saw(TcpEventType::CONNECTED); }));
+    ASSERT_TRUE(pumpUntil(tcp, [&] { return sink.saw(transport::tcp::TcpEventType::CONNECTED); }));
 
-    EXPECT_EQ(conn.state(), TcpState::ESTABLISHED);
+    EXPECT_EQ(conn.state(), transport::tcp::TcpState::ESTABLISHED);
 
     tcp.close(conn.getId());
-    EXPECT_EQ(conn.state(), TcpState::CLOSED);
+    EXPECT_EQ(conn.state(), transport::tcp::TcpState::CLOSED);
 
     ::close(peer);
 }
@@ -1534,20 +1526,20 @@ TEST_F(Internal_TcpTest, Engine_CloseAcceptedConnectionById)
 {
     const uint16_t port = kPortBase + 31;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     AcceptSink acceptSink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.onAccept = &acceptCapture;
     opt.onAcceptUser = &acceptSink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
     ASSERT_TRUE(pumpUntil(tcp, [&] { return acceptSink.count > 0; }));
     ASSERT_TRUE(acceptSink.conn.has_value());
 
-    tcp.close(acceptSink.conn->getId()); // Tcp::close now works for accepted connections
+    tcp.close(acceptSink.conn->getId()); // transport::tcp::Tcp::close now works for accepted connections
     EXPECT_FALSE(acceptSink.conn->socketKey().has_value());
 
     pollfd pfd{peer, POLLIN, 0};
@@ -1566,7 +1558,7 @@ struct ReentrantSink
     bool closed{false};
 };
 
-void recvCloseSelf(RecvCallbackCtx& ctx) noexcept
+void recvCloseSelf(transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
     auto* s = static_cast<ReentrantSink*>(ctx.user);
     auto span = ctx.consumer.get();
@@ -1581,14 +1573,14 @@ TEST_F(Internal_TcpTest, Reentrancy_CloseFromRecvCallbackIsSafe)
 {
     const uint16_t port = kPortBase + 32;
 
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
 
     ReentrantSink sink;
-    ListenOptions opt;
+    transport::tcp::ListenOptions opt;
     opt.recvCallback = &recvCloseSelf;
     opt.recvUser = &sink;
 
-    Listener lst = tcp.listen(ep(0x7F000001, port), opt);
+    transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
 
@@ -1610,26 +1602,24 @@ TEST_F(Internal_TcpTest, Reentrancy_CloseFromRecvCallbackIsSafe)
 
 TEST_F(Internal_TcpTest, Engine_ListenBindFailureThrows)
 {
-    Tcp tcp(*vrf);
+    transport::tcp::Tcp tcp(*vrf);
     // 8.8.8.8 is not a local address; the bind must fail loudly, not silently listen elsewhere.
     EXPECT_THROW((void)tcp.listen(ep(0x08080808, kPortBase + 33), {}), std::runtime_error);
 }
 
-// ~TcpEngine() must close every fd it still tracks, even when caller handles were leaked
+// ~transport::tcp::TcpEngine() must close every fd it still tracks, even when caller handles were leaked
 TEST_F(Internal_TcpTest, Engine_DestructorClosesLeakedHandles)
 {
     const uint16_t port = kPortBase + 23;
 
-    auto* tcp = new Tcp(*vrf);
+    auto* tcp = new transport::tcp::Tcp(*vrf);
     // placement-new: the handle is deliberately never destroyed (its dtor would touch the deleted engine)
-    alignas(Listener) static unsigned char lstBuf[sizeof(Listener)];
-    auto* lst = new (lstBuf) Listener(tcp->listen(ep(0x7F000001, port), {}));
+    alignas(transport::tcp::Listener) static unsigned char lstBuf[sizeof(transport::tcp::Listener)];
+    auto* lst = new (lstBuf) transport::tcp::Listener(tcp->listen(ep(0x7F000001, port), {}));
     int peer = rawConnect(port);
     ASSERT_GE(peer, 0);
     tcp->pump(1);
 
-    // Destroy the engine with the listener (and its accepted connection)
-    // still registered; the destructor must close every fd exactly once.
     delete tcp;
 
     // The peer must observe the close.
@@ -1639,7 +1629,5 @@ TEST_F(Internal_TcpTest, Engine_DestructorClosesLeakedHandles)
     EXPECT_LE(::recv(peer, tmp, sizeof(tmp), 0), 0);
 
     ::close(peer);
-    // `lst` is intentionally leaked: its destructor would dereference the
-    // destroyed engine. The test's subject is ~TcpEngine's own cleanup.
     (void)lst;
 }

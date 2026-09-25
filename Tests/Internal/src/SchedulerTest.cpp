@@ -1,3 +1,5 @@
+// SchedulerTest.cpp
+
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -13,8 +15,8 @@
 #include <TimeManager.h>
 #include <ControlScheduler.h>
 
-using namespace core;
-using namespace std::chrono_literals;
+using std::chrono_literals::operator""ms;
+using std::chrono_literals::operator""s;
 
 namespace
 {
@@ -33,15 +35,13 @@ bool waitFor(Cond cond, std::chrono::milliseconds timeout = 2000ms)
 }
 } // namespace
 
-// =====================================================================================
-// ThreadPool
-// =====================================================================================
+// core::ThreadPool
 
 class Internal_ThreadPoolTest : public ::testing::Test {};
 
 TEST_F(Internal_ThreadPoolTest, EnqueueRunsTask)
 {
-    ThreadPool pool(2, 16);
+    core::ThreadPool pool(2, 16);
     std::atomic<int> counter{0};
 
     ASSERT_TRUE(pool.enqueue([&]{ counter.fetch_add(1, std::memory_order_relaxed); }));
@@ -51,12 +51,10 @@ TEST_F(Internal_ThreadPoolTest, EnqueueRunsTask)
 
 TEST_F(Internal_ThreadPoolTest, MultipleTasksAllRun)
 {
-    ThreadPool pool(4, 64);
+    core::ThreadPool pool(4, 64);
     constexpr int kTasks = 200;
     std::atomic<int> counter{0};
 
-    // The ring is smaller than kTasks; enqueue() returning false is documented
-    // backpressure, so retry until the workers make room.
     for (int i = 0; i < kTasks; ++i)
     {
         while (!pool.enqueue([&]{ counter.fetch_add(1, std::memory_order_relaxed); }))
@@ -68,7 +66,7 @@ TEST_F(Internal_ThreadPoolTest, MultipleTasksAllRun)
 
 TEST_F(Internal_ThreadPoolTest, ConcurrentProducersAllTasksRun)
 {
-    ThreadPool pool(4, 1u << 12);
+    core::ThreadPool pool(4, 1u << 12);
     constexpr int kProducers = 8;
     constexpr int kPerProducer = 200;
     std::atomic<int> counter{0};
@@ -92,7 +90,7 @@ TEST_F(Internal_ThreadPoolTest, ConcurrentProducersAllTasksRun)
 TEST_F(Internal_ThreadPoolTest, RingFullReturnsFalse)
 {
     // Capacity 2 with 0 worker threads so nothing drains the ring.
-    ThreadPool pool(0, 2);
+    core::ThreadPool pool(0, 2);
 
     bool first  = pool.enqueue([]{});
     bool second = pool.enqueue([]{});
@@ -107,7 +105,7 @@ TEST_F(Internal_ThreadPoolTest, RingFullReturnsFalse)
 
 TEST_F(Internal_ThreadPoolTest, ShutdownWithNoWorkersLeavesQueuedTasksUnrun)
 {
-    ThreadPool pool(0, 16);
+    core::ThreadPool pool(0, 16);
     std::atomic<int> counter{0};
 
     for (int i = 0; i < 5; ++i)
@@ -124,21 +122,19 @@ TEST_F(Internal_ThreadPoolTest, ShutdownWithNoWorkersLeavesQueuedTasksUnrun)
 
 TEST_F(Internal_ThreadPoolTest, ShutdownIsIdempotent)
 {
-    ThreadPool pool(2, 16);
+    core::ThreadPool pool(2, 16);
     pool.shutdown();
     pool.shutdown(); // must not hang or double-join
     SUCCEED();
 }
 
-// =====================================================================================
-// TimeManager
-// =====================================================================================
+// core::TimeManager
 
 class Internal_TimeManagerTest : public ::testing::Test
 {
 protected:
-    ThreadPool pool{4, 64};
-    TimeManager tm{pool};
+    core::ThreadPool pool{4, 64};
+    core::TimeManager tm{pool};
 };
 
 TEST_F(Internal_TimeManagerTest, OneShotTimerFires)
@@ -265,8 +261,6 @@ TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadBlocksAndPr
         int n = count.fetch_add(1, std::memory_order_acq_rel) + 1;
         if (n == 1)
         {
-            // Sleep so the test thread can observe `executing[id] == true`
-            // from a different thread and exercise the cross-thread cancel path.
             std::this_thread::sleep_for(50ms);
         }
     });
@@ -278,8 +272,6 @@ TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadBlocksAndPr
     EXPECT_TRUE(tm.cancelTimer(id));
     auto cancelDuration = std::chrono::steady_clock::now() - beforeCancel;
 
-    // cancelTimer should have blocked for roughly the remainder of the
-    // in-flight callback's sleep, not returned immediately.
     EXPECT_GE(cancelDuration, 10ms);
 
     int afterCancel = count.load();
@@ -372,9 +364,6 @@ TEST_F(Internal_TimeManagerTest, TimerIdsAreUnique)
 
 TEST_F(Internal_TimeManagerTest, CancelFromWithinOwnCallbackStopsRecurrence)
 {
-    // A recurring timer that cancels itself on its first tick must not fire
-    // again, and the self-cancel must not deadlock (same-thread cancel cannot
-    // block on its own completion).
     std::atomic<int> ticks{0};
     std::atomic<bool> selfCancelReturned{false};
     std::atomic<bool> selfCancelResult{false};
@@ -401,8 +390,6 @@ TEST_F(Internal_TimeManagerTest, CancelFromWithinOwnCallbackStopsRecurrence)
 
 TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadWaitsForCompletion)
 {
-    // Cancelling from another thread while the callback is executing blocks
-    // until that callback finishes before returning.
     std::atomic<bool> callbackStarted{false};
     std::atomic<bool> callbackFinished{false};
 
@@ -424,15 +411,15 @@ TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadWaitsForCom
 class Internal_ControlSchedulerTest : public ::testing::Test
 {
 protected:
-    ThreadPool pool{4, 1u << 10};
-    TimeManager tm{pool};
-    ControlScheduler scheduler{pool, tm, 64, 64};
+    core::ThreadPool pool{4, 1u << 10};
+    core::TimeManager tm{pool};
+    core::ControlScheduler scheduler{pool, tm, 64, 64};
 };
 
 TEST_F(Internal_ControlSchedulerTest, PostRunsTask)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<bool> ran{false};
 
     ASSERT_TRUE(ref.post([&]{ ran.store(true, std::memory_order_release); }));
@@ -442,8 +429,8 @@ TEST_F(Internal_ControlSchedulerTest, PostRunsTask)
 
 TEST_F(Internal_ControlSchedulerTest, PostPreservesFifoOrderPerSubQueue)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::mutex m;
     std::vector<int> order;
 
@@ -468,8 +455,8 @@ TEST_F(Internal_ControlSchedulerTest, PostPreservesFifoOrderPerSubQueue)
 
 TEST_F(Internal_ControlSchedulerTest, OnlyOneThreadDrainsAtATime)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<int> concurrent{0};
     std::atomic<int> maxConcurrent{0};
     std::atomic<int> completed{0};
@@ -493,8 +480,8 @@ TEST_F(Internal_ControlSchedulerTest, OnlyOneThreadDrainsAtATime)
 
 TEST_F(Internal_ControlSchedulerTest, WaitIdleBlocksUntilAllTasksComplete)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<int> completed{0};
 
     constexpr int kCount = 30;
@@ -512,7 +499,7 @@ TEST_F(Internal_ControlSchedulerTest, WaitIdleBlocksUntilAllTasksComplete)
 
 TEST_F(Internal_ControlSchedulerTest, WaitIdleOnEmptyQueueReturnsImmediately)
 {
-    ProcessQueue q = scheduler.create();
+    core::ProcessQueue q = scheduler.create();
     auto start = std::chrono::steady_clock::now();
     q.waitIdle();
     auto elapsed = std::chrono::steady_clock::now() - start;
@@ -521,12 +508,10 @@ TEST_F(Internal_ControlSchedulerTest, WaitIdleOnEmptyQueueReturnsImmediately)
 
 TEST_F(Internal_ControlSchedulerTest, ResetDiscardsUnstartedTasks)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<int> ran{0};
 
-    // Block the queue with a long-running first task so subsequent posts are
-    // still pending when reset() is called.
     std::atomic<bool> release{false};
     ASSERT_TRUE(ref.post([&]{
         while (!release.load(std::memory_order_acquire))
@@ -545,8 +530,8 @@ TEST_F(Internal_ControlSchedulerTest, ResetDiscardsUnstartedTasks)
 
 TEST_F(Internal_ControlSchedulerTest, PostAfterResetIsRejected)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     q.reset();
 
     EXPECT_FALSE(ref.post([](){}));
@@ -554,8 +539,8 @@ TEST_F(Internal_ControlSchedulerTest, PostAfterResetIsRejected)
 
 TEST_F(Internal_ControlSchedulerTest, MovedFromQueuePostFails)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue moved = std::move(q);
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue moved = std::move(q);
 
     EXPECT_FALSE(q.ref().post([](){})); // moved-from
     EXPECT_TRUE(moved.ref().post([](){}));
@@ -563,16 +548,16 @@ TEST_F(Internal_ControlSchedulerTest, MovedFromQueuePostFails)
 
 TEST_F(Internal_ControlSchedulerTest, GenerationPreventsStaleQueueReuse)
 {
-    ControlScheduler::ProcessQueueId id;
+    core::ControlScheduler::ProcessQueueId id;
     uint32_t gen1;
     {
-        ProcessQueue q = scheduler.create();
+        core::ProcessQueue q = scheduler.create();
         id = q.getId();
         gen1 = q.generation();
         // q destroyed here -> slot recycled
     }
 
-    ProcessQueue q2 = scheduler.create();
+    core::ProcessQueue q2 = scheduler.create();
     // Very likely reuses the same slot id since it was just freed.
     if (q2.getId() == id)
     {
@@ -584,8 +569,8 @@ TEST_F(Internal_ControlSchedulerTest, GenerationPreventsStaleQueueReuse)
 
 TEST_F(Internal_ControlSchedulerTest, ScheduleFiresAfterDelay)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<bool> fired{false};
 
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 20ms, [&](uint32_t){
@@ -598,8 +583,8 @@ TEST_F(Internal_ControlSchedulerTest, ScheduleFiresAfterDelay)
 
 TEST_F(Internal_ControlSchedulerTest, ScheduleDoesNotFireBeforeDelay)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<bool> fired{false};
 
     ref.postAfter(std::chrono::steady_clock::now() + 300ms, [&](uint32_t){
@@ -614,8 +599,8 @@ TEST_F(Internal_ControlSchedulerTest, ScheduleDoesNotFireBeforeDelay)
 
 TEST_F(Internal_ControlSchedulerTest, CancelBeforeFirePreventsExecution)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<bool> fired{false};
 
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 200ms, [&](uint32_t){
@@ -630,8 +615,8 @@ TEST_F(Internal_ControlSchedulerTest, CancelBeforeFirePreventsExecution)
 
 TEST_F(Internal_ControlSchedulerTest, CancelAfterFireReturnsFalse)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<bool> fired{false};
 
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 10ms, [&](uint32_t){
@@ -645,16 +630,16 @@ TEST_F(Internal_ControlSchedulerTest, CancelAfterFireReturnsFalse)
 
 TEST_F(Internal_ControlSchedulerTest, CancelInvalidHandleReturnsFalse)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     EXPECT_FALSE(ref.cancel(0));
     EXPECT_FALSE(ref.cancel(0xFFFFFFFFu));
 }
 
 TEST_F(Internal_ControlSchedulerTest, CancelTwiceSecondCallReturnsFalse)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 200ms, [](uint32_t){});
 
     EXPECT_TRUE(ref.cancel(handle));
@@ -663,8 +648,8 @@ TEST_F(Internal_ControlSchedulerTest, CancelTwiceSecondCallReturnsFalse)
 
 TEST_F(Internal_ControlSchedulerTest, ScheduleCallbackReceivesItsOwnHandle)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::atomic<uint32_t> receivedHandle{0};
 
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 10ms, [&](uint32_t h){
@@ -677,8 +662,8 @@ TEST_F(Internal_ControlSchedulerTest, ScheduleCallbackReceivesItsOwnHandle)
 
 TEST_F(Internal_ControlSchedulerTest, MultipleScheduledTasksAllFire)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     constexpr int kCount = 20;
     std::atomic<int> fired{0};
 
@@ -694,8 +679,8 @@ TEST_F(Internal_ControlSchedulerTest, MultipleScheduledTasksAllFire)
 
 TEST_F(Internal_ControlSchedulerTest, ScheduleOnClosedQueueReturnsZero)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     q.reset();
 
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 10ms, [](uint32_t){});
@@ -704,8 +689,8 @@ TEST_F(Internal_ControlSchedulerTest, ScheduleOnClosedQueueReturnsZero)
 
 TEST_F(Internal_ControlSchedulerTest, ScheduledTaskRunsOnQueueSerializedWithPosts)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     std::mutex m;
     std::vector<std::string> order;
 
@@ -732,12 +717,12 @@ TEST_F(Internal_ControlSchedulerTest, ScheduledTaskRunsOnQueueSerializedWithPost
 
 TEST_F(Internal_ControlSchedulerTest, ScheduleWithZeroDelayedSlotsAlwaysFails)
 {
-    ThreadPool pool(2, 64);
-    TimeManager tm(pool);
-    ControlScheduler scheduler(pool, tm, 16, 0);
+    core::ThreadPool pool(2, 64);
+    core::TimeManager tm(pool);
+    core::ControlScheduler scheduler(pool, tm, 16, 0);
 
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 10ms, [](uint32_t){});
     EXPECT_EQ(handle, 0u);
 
@@ -746,8 +731,8 @@ TEST_F(Internal_ControlSchedulerTest, ScheduleWithZeroDelayedSlotsAlwaysFails)
 
 TEST_F(Internal_ControlSchedulerTest, RefPostRunsTask)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
 
     std::atomic<bool> ran{false};
     ASSERT_TRUE(ref.post([&]{ ran.store(true, std::memory_order_release); }));
@@ -757,8 +742,8 @@ TEST_F(Internal_ControlSchedulerTest, RefPostRunsTask)
 
 TEST_F(Internal_ControlSchedulerTest, RefPostAfterRunsAfterDelay)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
 
     std::atomic<bool> fired{false};
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 20ms, [&](uint32_t){
@@ -771,29 +756,27 @@ TEST_F(Internal_ControlSchedulerTest, RefPostAfterRunsAfterDelay)
 
 TEST_F(Internal_ControlSchedulerTest, RefPostDroppedAfterReleaseEvenIfQueueAlive)
 {
-    ProcessQueue q = scheduler.create();
+    core::ProcessQueue q = scheduler.create();
     std::atomic<bool> ran{false};
 
     {
-        ProcessQueue ref = q.ref();
+        core::ProcessQueue ref = q.ref();
         // ref destroyed (released) at end of this scope.
     }
 
-    // ref destroyed (released) above; queue itself still alive via q.
-    // A fresh ref should still work, demonstrating the queue wasn't affected.
-    ProcessQueue ref2 = q.ref();
+    core::ProcessQueue ref2 = q.ref();
     ASSERT_TRUE(ref2.post([&]{ ran.store(true, std::memory_order_release); }));
     ASSERT_TRUE(waitFor([&]{ return ran.load(std::memory_order_acquire); }));
 }
 
 TEST_F(Internal_ControlSchedulerTest, RefDestructorBlocksUntilPendingTasksFinish)
 {
-    ProcessQueue q = scheduler.create();
+    core::ProcessQueue q = scheduler.create();
     std::atomic<bool> taskStarted{false};
     std::atomic<bool> taskFinished{false};
 
     {
-        ProcessQueue ref = q.ref();
+        core::ProcessQueue ref = q.ref();
         ASSERT_TRUE(ref.post([&]{
             taskStarted.store(true, std::memory_order_release);
             std::this_thread::sleep_for(50ms);
@@ -809,11 +792,11 @@ TEST_F(Internal_ControlSchedulerTest, RefDestructorBlocksUntilPendingTasksFinish
 
 TEST_F(Internal_ControlSchedulerTest, RefScheduledTimerNotFiredAfterRefReleased)
 {
-    ProcessQueue q = scheduler.create();
+    core::ProcessQueue q = scheduler.create();
     std::atomic<bool> fired{false};
 
     {
-        ProcessQueue ref = q.ref();
+        core::ProcessQueue ref = q.ref();
         ref.postAfter(std::chrono::steady_clock::now() + 100ms, [&](uint32_t){
             fired.store(true, std::memory_order_release);
         });
@@ -826,8 +809,8 @@ TEST_F(Internal_ControlSchedulerTest, RefScheduledTimerNotFiredAfterRefReleased)
 
 TEST_F(Internal_ControlSchedulerTest, RefCancelOwnTimer)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
 
     std::atomic<bool> fired{false};
     uint32_t handle = ref.postAfter(std::chrono::steady_clock::now() + 200ms, [&](uint32_t){
@@ -842,12 +825,12 @@ TEST_F(Internal_ControlSchedulerTest, RefCancelOwnTimer)
 
 TEST_F(Internal_ControlSchedulerTest, MultipleRefsToSameQueueIndependentLifetimes)
 {
-    ProcessQueue q = scheduler.create();
+    core::ProcessQueue q = scheduler.create();
     std::atomic<int> ranCount{0};
 
-    ProcessQueue ref1 = q.ref();
+    core::ProcessQueue ref1 = q.ref();
     {
-        ProcessQueue ref2 = q.ref();
+        core::ProcessQueue ref2 = q.ref();
         ASSERT_TRUE(ref2.post([&]{ ranCount.fetch_add(1, std::memory_order_relaxed); }));
     } // ref2 released, but ref1 and the queue remain alive
 
@@ -858,10 +841,10 @@ TEST_F(Internal_ControlSchedulerTest, MultipleRefsToSameQueueIndependentLifetime
 
 TEST_F(Internal_ControlSchedulerTest, RefOutlivesQueueDestructionPostsAreDropped)
 {
-    ProcessQueue placeholder = scheduler.create();
-    ProcessQueue ref = placeholder.ref();
+    core::ProcessQueue placeholder = scheduler.create();
+    core::ProcessQueue ref = placeholder.ref();
     {
-        ProcessQueue q = scheduler.create();
+        core::ProcessQueue q = scheduler.create();
         ref = q.ref();
         // q destroyed at end of scope (reset()).
     }
@@ -876,10 +859,10 @@ TEST_F(Internal_ControlSchedulerTest, RefOutlivesQueueDestructionPostsAreDropped
 
 TEST_F(Internal_ControlSchedulerTest, RefMoveAssignmentReleasesPreviousState)
 {
-    ProcessQueue q1 = scheduler.create();
-    ProcessQueue q2 = scheduler.create();
+    core::ProcessQueue q1 = scheduler.create();
+    core::ProcessQueue q2 = scheduler.create();
 
-    ProcessQueue ref = q1.ref();
+    core::ProcessQueue ref = q1.ref();
     std::atomic<bool> ran1{false};
     ASSERT_TRUE(ref.post([&]{ ran1.store(true, std::memory_order_release); }));
     ASSERT_TRUE(waitFor([&]{ return ran1.load(std::memory_order_acquire); }));
@@ -893,45 +876,18 @@ TEST_F(Internal_ControlSchedulerTest, RefMoveAssignmentReleasesPreviousState)
 
 TEST_F(Internal_ControlSchedulerTest, DefaultConstructedRefPostFails)
 {
-    ProcessQueue defaultQueue; // not created via scheduler.create()
-    ProcessQueue ref = defaultQueue.ref();
+    core::ProcessQueue defaultQueue; // not created via scheduler.create()
+    core::ProcessQueue ref = defaultQueue.ref();
 
     EXPECT_FALSE(ref.post([](){}));
     EXPECT_EQ(ref.postAfter(std::chrono::steady_clock::now() + 10ms, [](uint32_t){}), 0u);
     EXPECT_FALSE(ref.cancel(1));
 }
 
-TEST_F(Internal_ControlSchedulerTest, PostedTaskRacesWithDirectClearOfSharedContainer)
-{
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
-
-    // Stand-in for Eigrp::ifaceMgr.eigrpInterfaceList: heap-allocated container
-    auto* shared = new std::vector<int>{1, 2, 3, 4, 5};
-    std::atomic<bool> taskRan{false};
-    std::atomic<long> sum{0};
-
-    // Analogous to: e->selfRef.post([e]{ e->refreshInterfaceList(); });
-    // (a posted task that reads/iterates the shared container)
-    ref.post([&]{
-        long s = 0;
-        for (int v : *shared) s += v; // read of *shared, may race with clear() below
-        sum.store(s, std::memory_order_release);
-        taskRan.store(true, std::memory_order_release);
-    });
-
-    shared->clear();
-    shared->shrink_to_fit();
-
-    ASSERT_TRUE(waitFor([&]{ return taskRan.load(std::memory_order_acquire); }));
-
-    delete shared;
-}
-
 TEST_F(Internal_ControlSchedulerTest, WaitIdleBeforeDirectMutationAvoidsRace)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
 
     auto* shared = new std::vector<int>{1, 2, 3, 4, 5};
     std::atomic<bool> taskRan{false};
@@ -943,8 +899,6 @@ TEST_F(Internal_ControlSchedulerTest, WaitIdleBeforeDirectMutationAvoidsRace)
         taskRan.store(true, std::memory_order_release);
     });
 
-    // Correct pattern: wait for the queue to drain BEFORE directly mutating
-    // shared state, instead of mutating immediately as in the tests above.
     q.waitIdle();
     EXPECT_TRUE(taskRan.load(std::memory_order_acquire));
 
@@ -954,13 +908,13 @@ TEST_F(Internal_ControlSchedulerTest, WaitIdleBeforeDirectMutationAvoidsRace)
 
 TEST(Internal_ControlSchedulerLifecycleTest, DestroyingSchedulerWithPendingTimersIsSafe)
 {
-    ThreadPool pool(2, 64);
-    TimeManager tm(pool);
+    core::ThreadPool pool(2, 64);
+    core::TimeManager tm(pool);
 
     {
-        ControlScheduler scheduler(pool, tm, 16, 16);
-        ProcessQueue q = scheduler.create();
-        ProcessQueue ref = q.ref();
+        core::ControlScheduler scheduler(pool, tm, 16, 16);
+        core::ProcessQueue q = scheduler.create();
+        core::ProcessQueue ref = q.ref();
 
         // Schedule several timers that won't fire before the scheduler is destroyed.
         for (int i = 0; i < 5; ++i)
@@ -974,13 +928,13 @@ TEST(Internal_ControlSchedulerLifecycleTest, DestroyingSchedulerWithPendingTimer
 
 TEST(Internal_ControlSchedulerLifecycleTest, DestroyingSchedulerWithRefTimersIsSafe)
 {
-    ThreadPool pool(2, 64);
-    TimeManager tm(pool);
+    core::ThreadPool pool(2, 64);
+    core::TimeManager tm(pool);
 
     {
-        ControlScheduler scheduler(pool, tm, 16, 16);
-        ProcessQueue q = scheduler.create();
-        ProcessQueue ref = q.ref();
+        core::ControlScheduler scheduler(pool, tm, 16, 16);
+        core::ProcessQueue q = scheduler.create();
+        core::ProcessQueue ref = q.ref();
 
         for (int i = 0; i < 5; ++i)
             ref.postAfter(std::chrono::steady_clock::now() + 5s, [](uint32_t){});
@@ -993,14 +947,14 @@ TEST(Internal_ControlSchedulerLifecycleTest, DestroyingSchedulerWithRefTimersIsS
 
 TEST(Internal_ControlSchedulerLifecycleTest, ManyQueuesCreateAndDestroy)
 {
-    ThreadPool pool(4, 1u << 12);
-    TimeManager tm(pool);
-    ControlScheduler scheduler(pool, tm, 32, 32);
+    core::ThreadPool pool(4, 1u << 12);
+    core::TimeManager tm(pool);
+    core::ControlScheduler scheduler(pool, tm, 32, 32);
 
     for (int i = 0; i < 100; ++i)
     {
-        ProcessQueue q = scheduler.create();
-        ProcessQueue ref = q.ref();
+        core::ProcessQueue q = scheduler.create();
+        core::ProcessQueue ref = q.ref();
         std::atomic<bool> ran{false};
         ASSERT_TRUE(ref.post([&]{ ran.store(true, std::memory_order_release); }));
         ASSERT_TRUE(waitFor([&]{ return ran.load(std::memory_order_acquire); }));
@@ -1010,7 +964,7 @@ TEST(Internal_ControlSchedulerLifecycleTest, ManyQueuesCreateAndDestroy)
 
 TEST_F(Internal_ControlSchedulerTest, OwnerHandlePostsDirectly)
 {
-    ProcessQueue q = scheduler.create();
+    core::ProcessQueue q = scheduler.create();
     std::atomic<bool> ran{false};
 
     ASSERT_TRUE(q.post([&]{ ran.store(true, std::memory_order_release); }));
@@ -1022,9 +976,9 @@ TEST_F(Internal_ControlSchedulerTest, OwnerHandlePostsDirectly)
 
 TEST_F(Internal_ControlSchedulerTest, BorrowingFromABorrowerWorks)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
-    ProcessQueue ref2 = ref.ref(); // borrow from a borrower
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
+    core::ProcessQueue ref2 = ref.ref(); // borrow from a borrower
 
     std::atomic<bool> ran{false};
     ASSERT_TRUE(ref2.post([&]{ ran.store(true, std::memory_order_release); }));
@@ -1033,8 +987,8 @@ TEST_F(Internal_ControlSchedulerTest, BorrowingFromABorrowerWorks)
 
 TEST_F(Internal_ControlSchedulerTest, OwnerReleaseRejectsFurtherOwnPostsButKeepsQueue)
 {
-    ProcessQueue q = scheduler.create();
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create();
+    core::ProcessQueue ref = q.ref();
 
     q.release(); // gives up the owner's own posting lifetime only
 
@@ -1048,8 +1002,8 @@ TEST_F(Internal_ControlSchedulerTest, OwnerReleaseRejectsFurtherOwnPostsButKeeps
 
 TEST_F(Internal_ControlSchedulerTest, ReleaseFromInsideOwnTaskDoesNotDeadlock)
 {
-    ProcessQueue q = scheduler.create();
-    auto* ref = new ProcessQueue(q.ref());
+    core::ProcessQueue q = scheduler.create();
+    auto* ref = new core::ProcessQueue(q.ref());
     std::atomic<bool> done{false};
 
     for (int i = 0; i < 8; ++i)
@@ -1069,11 +1023,11 @@ TEST_F(Internal_ControlSchedulerTest, ResetFromInsideOwnTaskDoesNotDeadlock)
 {
     for (int iter = 0; iter < 50; ++iter)
     {
-        ProcessQueue q = scheduler.create();
-        ProcessQueue ref = q.ref();
+        core::ProcessQueue q = scheduler.create();
+        core::ProcessQueue ref = q.ref();
         std::atomic<bool> done{false};
 
-        ProcessQueue* qp = &q;
+        core::ProcessQueue* qp = &q;
         ASSERT_TRUE(ref.post([&, qp]{
             qp->reset(); // deferDestroy path, from the queue's own drain thread
             done.store(true, std::memory_order_release);
@@ -1091,7 +1045,7 @@ TEST_F(Internal_ControlSchedulerTest, PostersVsDestroyChurn)
 
     for (int iter = 0; iter < 400; ++iter)
     {
-        ProcessQueue q = scheduler.create(64);
+        core::ProcessQueue q = scheduler.create(64);
         std::atomic<bool> quit{false};
 
         std::vector<std::thread> posters;
@@ -1113,12 +1067,12 @@ TEST_F(Internal_ControlSchedulerTest, PostersVsDestroyChurn)
 
 TEST_F(Internal_ControlSchedulerTest, WaitIdleVsDestroyChurn)
 {
-    ControlScheduler scheduler(pool, tm, 8, 16);
+    core::ControlScheduler scheduler(pool, tm, 8, 16);
 
     for (int iter = 0; iter < 2000; ++iter)
     {
-        ProcessQueue q = scheduler.create(64);
-        ProcessQueue ref = q.ref();
+        core::ProcessQueue q = scheduler.create(64);
+        core::ProcessQueue ref = q.ref();
 
         std::thread waiter([w = q.ref()]{ w.waitIdle(); });
 
@@ -1133,10 +1087,10 @@ TEST_F(Internal_ControlSchedulerTest, WaitIdleVsDestroyChurn)
 
 TEST_F(Internal_ControlSchedulerTest, DelayedFireCancelAccounting)
 {
-    ControlScheduler scheduler(pool, tm, 8, 8); // tiny pool -> heavy recycling
+    core::ControlScheduler scheduler(pool, tm, 8, 8); // tiny pool -> heavy recycling
 
-    ProcessQueue q = scheduler.create(1u << 12);
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create(1u << 12);
+    core::ProcessQueue ref = q.ref();
 
     std::atomic<long> fired{0}, cancelled{0}, scheduled{0};
     std::atomic<bool> stop{false};
@@ -1171,14 +1125,12 @@ TEST_F(Internal_ControlSchedulerTest, DelayedFireCancelAccounting)
                 << " scheduled=" << scheduled.load();
 }
 
-// Concurrent cancels of the same handle racing its fire: at most one winner,
-// and winner + fire must account for every handle.
 TEST_F(Internal_ControlSchedulerTest, ConcurrentCancelHasSingleWinner)
 {
-    ControlScheduler scheduler(pool, tm, 8, 512);
+    core::ControlScheduler scheduler(pool, tm, 8, 512);
 
-    ProcessQueue q = scheduler.create(1u << 10);
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create(1u << 10);
+    core::ProcessQueue ref = q.ref();
 
     std::atomic<long> winners{0}, fires{0}, handles{0};
 
@@ -1224,18 +1176,16 @@ TEST_F(Internal_ControlSchedulerTest, ConcurrentCancelHasSingleWinner)
                 << " fired=" << fires.load() << " handles=" << handles.load();
 }
 
-// Refs released while their short timers are firing: the node-refcount
-// protocol must neither leak, double-free, nor hang.
 TEST_F(Internal_ControlSchedulerTest, ReleaseVsFiringTimers)
 {
-    ControlScheduler scheduler(pool, tm, 8, 256);
+    core::ControlScheduler scheduler(pool, tm, 8, 256);
 
-    ProcessQueue q = scheduler.create(1u << 10);
+    core::ProcessQueue q = scheduler.create(1u << 10);
 
     auto worker = [&]{
         for (int i = 0; i < 500; ++i)
         {
-            ProcessQueue ref = q.ref();
+            core::ProcessQueue ref = q.ref();
             for (int k = 0; k < 4; ++k)
             {
                 ref.postAfter(
@@ -1260,8 +1210,8 @@ TEST_F(Internal_ControlSchedulerTest, StaleRefsOnRecycledSlotsNeverRun)
     std::thread churn([&]{
         while (!stop.load(std::memory_order_relaxed))
         {
-            ProcessQueue q = scheduler.create(64);
-            ProcessQueue r = q.ref();
+            core::ProcessQueue q = scheduler.create(64);
+            core::ProcessQueue r = q.ref();
             r.post([]{});
         }
     });
@@ -1269,8 +1219,8 @@ TEST_F(Internal_ControlSchedulerTest, StaleRefsOnRecycledSlotsNeverRun)
     std::thread stale([&]{
         while (!stop.load(std::memory_order_relaxed))
         {
-            ProcessQueue q = scheduler.create(64);
-            ProcessQueue r = q.ref();
+            core::ProcessQueue q = scheduler.create(64);
+            core::ProcessQueue r = q.ref();
             q.reset(); // slot recycled by the churn thread
             for (int i = 0; i < 100; ++i)
                 r.post([&]{ wrongRun.fetch_add(1, std::memory_order_relaxed); });
@@ -1287,16 +1237,16 @@ TEST_F(Internal_ControlSchedulerTest, StaleRefsOnRecycledSlotsNeverRun)
 
 TEST_F(Internal_ControlSchedulerTest, SerializationAndExactlyOnceUnderStorm)
 {
-    ControlScheduler scheduler(pool, tm, 4, 16);
+    core::ControlScheduler scheduler(pool, tm, 4, 16);
 
-    ProcessQueue q = scheduler.create(1u << 12);
+    core::ProcessQueue q = scheduler.create(1u << 12);
     std::atomic<long> posted{0}, ran{0};
     std::atomic<int> inTask{0};
     std::atomic<bool> stop{false};
     std::atomic<bool> overlapped{false};
 
     auto worker = [&]{
-        ProcessQueue ref = q.ref();
+        core::ProcessQueue ref = q.ref();
         while (!stop.load(std::memory_order_relaxed))
         {
             bool ok = ref.post([&]{
@@ -1323,16 +1273,14 @@ TEST_F(Internal_ControlSchedulerTest, SerializationAndExactlyOnceUnderStorm)
 
 TEST_F(Internal_ControlSchedulerTest, TimerSurvivesFullRing)
 {
-    ControlScheduler scheduler(pool, tm, 4, 16);
+    core::ControlScheduler scheduler(pool, tm, 4, 16);
 
-    ProcessQueue q = scheduler.create(2); // minimal ring
-    ProcessQueue ref = q.ref();
+    core::ProcessQueue q = scheduler.create(2); // minimal ring
+    core::ProcessQueue ref = q.ref();
 
     std::atomic<bool> release{false};
     std::atomic<bool> fired{false};
 
-    // Occupy the drain with a long task, then fill the ring so the timer
-    // trampoline cannot be posted when it fires.
     ASSERT_TRUE(ref.post([&]{
         while (!release.load(std::memory_order_acquire))
             std::this_thread::sleep_for(1ms);

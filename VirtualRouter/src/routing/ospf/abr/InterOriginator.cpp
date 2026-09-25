@@ -7,6 +7,7 @@
 #include "ospf/asbr/ExternalOriginator.h"
 #include "VirtualRouter.h"
 #include "ospf/area/OriginatorContext.h"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -282,8 +283,8 @@ void InterOriginator::addExternal(OriginatorContext& ctx, uint32_t asbr, uint32_
 template <typename Policy>
 void InterOriginator::refreshAsbrs(OriginatorContext& ctx)
 {
-    config::ospf::AreaType type = ctx.area.getType();
-    if (type == config::ospf::AreaType::NORMAL)
+    config::OspfAreaType type = ctx.area.getType();
+    if (type == config::OspfAreaType::NORMAL)
         for (const auto& asbr : ctx.asbrLsas)
             addAsbrLsa<Policy>(ctx, asbr.first, true);
 }
@@ -291,19 +292,19 @@ void InterOriginator::refreshAsbrs(OriginatorContext& ctx)
 template <typename Policy>
 void InterOriginator::refreshStubDefaultOriginate(OriginatorContext& ctx)
 {
-    config::ospf::AreaType type = ctx.area.getType();
+    config::OspfAreaType type = ctx.area.getType();
 
-    bool add = ctx.area.process.isABR() && type == config::ospf::AreaType::STUB;
+    bool add = ctx.area.process.isABR() && type == config::OspfAreaType::STUB;
 
     setStubDefaultOriginate<Policy>(ctx, add);
 }
 
 void InterOriginator::refreshNssaDefaultOriginate(OriginatorContext& ctx)
 {
-    config::ospf::AreaType type = ctx.area.getType();
+    config::OspfAreaType type = ctx.area.getType();
 
     bool add = ctx.area.process.isABR() &&
-        type == config::ospf::AreaType::NSSA &&
+        type == config::OspfAreaType::NSSA &&
         ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().load();
 
     setNssaDefaultOriginate(ctx, add);
@@ -383,7 +384,7 @@ void InterOriginator::setNssaDefaultOriginate(OriginatorContext& ctx, bool add)
         .metric = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC>().load(),
         .tag = 0,
         .nextHop = std::nullopt,
-        .metricIsE2 = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC_TYPE>().load()
+        .metricIsE2 = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC_TYPE>().load() == 2
     };
 
     if (process.isV3)

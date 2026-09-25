@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
+#include <stdexcept>
 
 #include <Global.h>
 
@@ -43,7 +44,7 @@ static std::string getLastWord(const std::string& s)
     return last;
 }
 
-CliSession::CliSession(CliEngine& engine, ConsoleController& controller, bool enableDebug)
+CliSession::CliSession(CliEngine& engine, ConsoleController& controller, bool enableDebug, bool interactive)
     : Console(controller),
       engine(engine),
       context(*this),
@@ -52,13 +53,16 @@ CliSession::CliSession(CliEngine& engine, ConsoleController& controller, bool en
       executor(nav, context)
 {
     nav.changeMode(CliMode::GlobalConfiguration, engine.global.getConfigs());
-    initConsole();
+
+    if (interactive)
+    {
+        initConsole();
+        controller.print("Initializing Terminal...\r\n");
+    }
 
 #ifdef DEBUG
     isDebugModeEnabled = enableDebug;
 #endif
-
-    controller.print("Initializing Terminal...\r\n");
 }
 
 void CliSession::handlePrompt()
@@ -166,8 +170,6 @@ CliSession::ParseResult CliSession::parseInput(std::string& rawInput)
         return result;
     }
 
-    // if (words[0] == "?" || words[0] == "\t") ctx.matchState = MatchState::EXACT;
-
     std::vector<Token> tokens;
     std::vector<tree::Command> prevCommands;
 
@@ -270,13 +272,20 @@ CliSession::ParseResult CliSession::parseInput(std::string& rawInput)
             {
                 tokens.emplace_back(matches[0].name(), matches[0]);
                 ctx.previousMatch = matches[0].name();
+
+                if (idx + 1 == words.size() && ctx.exactWordMatch)
+                {
+                    const size_t crIdx = matches[0].find("<cr>");
+                    if (crIdx != tree::Command::NPOS)
+                    {
+                        tree::Command cr = matches[0].at(crIdx);
+                        if (cr.node().hasConfig())
+                            tokens.emplace_back(cr.name(), cr);
+                    }
+                }
             }
             else if (matches.empty() && ctx.eoc)
             {
-                // Synthesized end-of-command marker. It resolves no command of
-                // its own, but the `<cr>` leaf it stands for is a real node, and
-                // a resolver is spelled there -- so the node rides along where
-                // there was one, and the marker stays nodeless where there was not.
                 if (ctx.endCmdNode.valid())
                     tokens.emplace_back(ctx.endCmdStr, ctx.endCmdNode);
                 else
@@ -402,10 +411,19 @@ bool CliSession::executeCommand(std::string& command, bool quiet)
 
     if (execTokens.empty()) return false;
 
-    if (!executor.execute(execTokens))
+    try
+    {
+        if (!executor.execute(execTokens))
+        {
+            if (!quiet)
+                controller.print("\r\n% Invalid input detected");
+            return false;
+        }
+    }
+    catch (const std::exception& e)
     {
         if (!quiet)
-            controller.print("\r\n% Invalid input detected");
+            controller.print("\r\n% Command failed: " + std::string(e.what()));
         return false;
     }
 
@@ -439,16 +457,17 @@ bool CliSession::tryGlobalCommand(const std::string& rawInput)
     std::string cmd = rawInput;
     const bool ok   = executeCommand(cmd, /*quiet=*/true);
 
-    // The registry tag rides along with the pointer: re-entering the mode with
-    // an untagged one would leave the session writing through a void* that no
-    // longer says what it points at, which is what the tag exists to prevent.
     const CliMode  landed    = getMode();
     void* const    landedCtx = nav.getContext().ctx;
     const uint16_t landedReg = nav.getContext().ctxRegistry;
     nav.restore();
 
     if (landed != CliMode::GlobalConfiguration)
+    {
+        nav.popMode();
+        nav.changeMode(CliMode::GlobalConfiguration, engine.global.getConfigs());
         nav.changeMode(landed, landedCtx, landedReg);
+    }
 
     return ok;
 }
@@ -529,13 +548,6 @@ bool CliSession::handlePagination(char nextch)
             }
         }
 
-        /*Color color;
-        switch (cmd.support)
-        {
-            case Com::Support::SUPPORTED:  color = Color::WHITE;  break;
-            case Com::Support::PARTIAL:    color = Color::YELLOW; break;
-            default:                       color = Color::RED;    break;
-        }*/
         controller.print(display);
     }
 

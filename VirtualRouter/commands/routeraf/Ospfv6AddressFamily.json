@@ -516,8 +516,7 @@
                     "description": "",
                     "name": "<distribute_list>",
                     "args": {
-                        "CONFIG_IN": "Ospf::DISTRIBUTE_LIST_IN::filterList",
-                        "CONFIG_OUT": "Ospf::DISTRIBUTE_LIST_OUT::filterList",
+                        "CONFIG": "PolicyDistributeList::filterList",
                         "PREFIX_LIST_IN": "Ospf::DISTRIBUTE_LIST_IN::prefixList",
                         "PREFIX_LIST_OUT": "Ospf::DISTRIBUTE_LIST_OUT::prefixList",
                         "IN_INTERFACE": "Ospf::DISTRIBUTE_LIST_IN::interface",
@@ -534,9 +533,8 @@
                             "description": "",
                             "name": "<route_map>",
                             "args": {
-                                "CONFIG_IN": "Ospf::DISTRIBUTE_LIST_IN::filterList",
-                                "CONFIG_OUT": "Ospf::DISTRIBUTE_LIST_OUT::filterList",
-                                "ENUM": "DistributeListType::ROUTE_MAP",
+                                "CONFIG": "PolicyDistributeList::filterList",
+                                "ENUM": "PolicyDistributeListType::ROUTE_MAP",
                                 "IN_INTERFACE": "Ospf::DISTRIBUTE_LIST_IN::interface",
                                 "OUT_INTERFACE": "Ospf::DISTRIBUTE_LIST_OUT::interface",
                                 "IN": "Ospf::DISTRIBUTE_LIST_IN::distribution",

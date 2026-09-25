@@ -12,6 +12,8 @@
 #include <dhcp/dhcpv4/DhcpClient.h>
 #include <VirtualRouter.h>
 #include <Global.h>
+#include <registry/config/global/GlobalRegistry.h>
+#include <registry/config/interface/InterfaceRegistry.h>
 #include "hardware/egress/NullEgress.h"
 #include "qos/egress/TxQueue.hpp"
 #include "qos/egress/TxDistributor.h"
@@ -30,7 +32,9 @@ public:
                   float interfaceId = 0,
                   core::VirtualRouter* vrf = nullptr,
                   bool debug = true)
-        : Interface({interfaceType, interfaceId, vrf ? *vrf : *global.getRoutingInstance(), hwInfo, debug})
+        : Interface({interfaceType, interfaceId, vrf ? *vrf : *global.getRoutingInstance(), hwInfo,
+                     *global.getConfigs().get<config::Global::INTERFACE>().emplaceBack(InterfaceKey(interfaceType, interfaceId)),
+                     debug})
     {
         shutdownFlag = false;
         arp.refresh();
@@ -57,6 +61,8 @@ public:
         Interface::cleanupInterface();
         Interface::stopThreads();
         getScheduler().waitIdle();
+
+        drainQueuedPackets();
 
         delete dist;
         state.queue->stop();
@@ -104,7 +110,7 @@ public:
             shutdownFlag.store(shut, std::memory_order_release);
             if (shut) 
             {
-                if (dhcp) dhcp->shutdown();
+                //if (dhcp) dhcp->shutdown();
                 arp.shutdown();
                 if (getVRF()->getGlobal().isIPv6UnicastRouting())
                 {
@@ -116,7 +122,7 @@ public:
             }
             else if (!shut) 
             {
-                if (dhcp) dhcp->initiate();
+                //if (dhcp) dhcp->initiate();
                 arp.refresh();
                 if (getVRF()->getGlobal().isIPv6UnicastRouting())
                 {

@@ -31,8 +31,6 @@ A software router written in C++17 targeting Linux x86-64. Implements BGP, OSPFv
 | OS | Linux x86-64 |
 | CMake | ≥ 3.16 |
 | C++ | C++17 |
-| libpcap | via PkgConfig |
-| OpenSSL | `OpenSSL::SSL`, `OpenSSL::Crypto` |
 | libtelnet | `/usr/lib/x86_64-linux-gnu/libtelnet.so` |
 | pthread | direct link |
 | GTest / GMock | tests only |
@@ -107,4 +105,6 @@ build/TestSelection
 
 ## Further Reading
 
-[ARCHITECTURE.md](ARCHITECTURE.md) — internal design reference covering the RIB/FIB, protocol internals, concurrency model, CLI engine, and config registry.
+[ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) — internal design reference covering the RIB/FIB, protocol internals, concurrency model, CLI engine, and config registry.
+
+[GRAMMAR_SYNTAX.md](docs/architecture/GRAMMAR_SYNTAX.md) — complete JSON syntax reference for the CLI command grammar.

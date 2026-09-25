@@ -1,15 +1,10 @@
 // BgpRx.cpp
 
-// TODO: finish multi session
-//
-//make temp list of connections using connection id
-//all neighbor af sessions will already be up because they go up once the base session goes up
-//if session is already established, assume its a temp cid, get af, apply it to the session
-
-#include "bgp/BgpProcess.h"
+#include "bgp/BgpScope.h"
 #include "packet/headers/BgpHeader.hpp"
 #include "packet/headers/embedded/bgp/BgpOpenHeader.hpp"
 #include "bgp/session/Session.h"
+#include "registry/config/router/BgpRegistry.h"
 #include "bgp/neighbor/Neighbor.h"
 #include "tcp/rx/RxConsumer.h"
 #include "BgpRx.h"
@@ -83,7 +78,7 @@ void BgpRx::handleIncoming(Session& session, transport::tcp::RxConsumer& consume
                 Notification error;
                 error.code = BGP_NOTIFICATION_HEADER_BAD_MESSAGE_LENGTH;
                 error.data.resize(2);
-                utils::writeU16(error.data.data(), length);
+                utils::write<uint16_t>(error.data.data(), length);
                 session.sendNotification(error);
                 session.postEvent(FsmEvent::BGP_HEADER_ERR);
                 return;
@@ -394,7 +389,7 @@ bool BgpRx::processUpdate(Session& session, std::span<uint8_t> payload, Notifica
         return false;
     }
 
-    AddressFamilyVariant* af = session.process.findAddressFamily(update.afi);
+    AddressFamilyVariant* af = session.scope.findAddressFamily(update.afi);
     if (!af) // Af not enabled
     {
         error.code = BGP_NOTIFICATION_UPDATE_MALFORMED_ATTR_LIST;
@@ -788,14 +783,14 @@ bool BgpRx::processRouteRefresh(Session& session, std::span<uint8_t> payload, No
             afNbr->updateOrfFilter(orfEntries);
         if (subtype == BGP_ORF_WHEN_IMMEDIATE)
         {
-            AddressFamilyVariant* af = session.process.findAddressFamily(family);
+            AddressFamilyVariant* af = session.scope.findAddressFamily(family);
             if (af)
                 std::visit([&](auto&& fam) { fam.refreshPeer(session); }, *af);
         }
     }
     else
     {
-        AddressFamilyVariant* af = session.process.findAddressFamily(family);
+        AddressFamilyVariant* af = session.scope.findAddressFamily(family);
         if (af)
         {
             if (subtype == BGP_ROUTE_REFRESH_BORR)
@@ -1223,8 +1218,6 @@ bool BgpRx::parsePathAttributes(Session& session, std::span<uint8_t> data, Incom
         }
     }
 
-    // AS4 path reconstruction (RFC 4893 §4.2.3)
-    // If the peer doesn't support 4-byte ASN but sent AS4_PATH, merge them.
     if (!session.getNegotiated().asn32bit && !attrs.as4Path.empty())
     {
         // Count total effective AS hops in each path
@@ -1238,8 +1231,6 @@ bool BgpRx::parsePathAttributes(Session& session, std::span<uint8_t> data, Incom
         const size_t asLen  = countHops(attrs.asPath);
         const size_t as4Len = countHops(attrs.as4Path);
 
-        // Keep the leftmost (asLen - as4Len) hops from asPath (added by 2-byte AS speakers),
-        // then append the full as4Path for the 4-byte portion.
         std::vector<AsPathSegment> merged;
         size_t toKeep = (asLen > as4Len) ? (asLen - as4Len) : 0;
 

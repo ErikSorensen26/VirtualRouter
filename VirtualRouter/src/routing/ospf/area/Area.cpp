@@ -12,7 +12,7 @@
 #include "ospf/OspfTypes.hpp"
 #include "ospf/neighbor/Neighbor.h"
 #include "ospf/neighbor/NeighborTable.h"
-#include "configs/registry/router/OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 #include "ospf/transmission/PacketDispatcher.h"
 
 namespace routing::ospf
@@ -28,13 +28,13 @@ Area::Area(OspfProcess& base, uint32_t id)
       opaqueOriginator(base.isV3 ? std::nullopt : std::make_optional<OpaqueOriginatorV2>(originContext)),
       originator(IntraOriginator::create(originContext)),
       routeManager(*this),
-      configs(base.configs.get<config::Ospf::AREA_CONFIGS>().emplaceBack(id)),
+      configs(*base.configs.get<config::Ospf::AREA_CONFIGS>().emplaceBack(id)),
       priv(*this)
 {
     priv.type = configs.get<config::OspfArea::AREA_TYPE>().load();
 
-    bool isStub = priv.type == config::ospf::AreaType::STUB;
-    bool isNssa = priv.type == config::ospf::AreaType::NSSA;
+    bool isStub = priv.type == config::OspfAreaType::STUB;
+    bool isNssa = priv.type == config::OspfAreaType::NSSA;
     flags.setExternalRouting(!isStub);
     flags.setNssa(isNssa);
     if (base.isV3 && base.af == types::AddressFamily::IPv4)
@@ -69,6 +69,13 @@ void Area::enqueueReset()
     });
 }
 
+void Area::enqueueReset(config::OspfAreaType newType)
+{
+    scheduler.post([this, newType] {
+        reset(newType);
+    });
+}
+
 void Area::enqueueSyncRanges()
 {
     scheduler.post([this] {
@@ -78,13 +85,17 @@ void Area::enqueueSyncRanges()
 
 void Area::reloadType()
 {
-    auto newType = configs.get<config::OspfArea::AREA_TYPE>().load();
+    reloadType(configs.get<config::OspfArea::AREA_TYPE>().load());
+}
+
+void Area::reloadType(config::OspfAreaType newType)
+{
     if (newType == priv.type) return;
 
     priv.type.store(newType, std::memory_order_release);
 
-    bool isStub = priv.type == config::ospf::AreaType::STUB;
-    bool isNssa = priv.type == config::ospf::AreaType::NSSA;
+    bool isStub = priv.type == config::OspfAreaType::STUB;
+    bool isNssa = priv.type == config::OspfAreaType::NSSA;
 
     flags.setExternalRouting(!isStub);
     flags.setNssa(isNssa);
@@ -93,12 +104,20 @@ void Area::reloadType()
 void Area::reset()
 {
     reloadType();
+    resetCommon();
+}
 
+void Area::reset(config::OspfAreaType newType)
+{
+    reloadType(newType);
+    resetCommon();
+}
+
+void Area::resetCommon()
+{
     // Reset all neighbors on all interfaces in this area
     process.ifaceMgr.resetNeighbors();
 
-    // Flush and clear LSDB
-    // MaxAge-flood all LSAs so neighbors know we're resetting
     for (auto& [key, record] : lsdb.getIterableLSDB())
     {
         record.header.age = OSPF_MAX_AGE;
@@ -158,7 +177,7 @@ void Area::runDCIntegrityScan()
 
 bool Area::isValidForwardAddress(const types::IPAddress& addr) const
 {
-    if (priv.type == config::ospf::AreaType::NSSA &&
+    if (priv.type == config::OspfAreaType::NSSA &&
         configs.get<config::OspfArea::NSSA_SUPPRESS_FA>().load())
         return false;
 
@@ -181,18 +200,15 @@ void Area::syncRangeConfig()
     std::unordered_set<types::IPPrefix> activeRanges;
     priv.rangePrefixes.clear();
 
-    cfgRanges.withRead([&](const auto& tsList)
-    {
-        for (const auto& t : tsList)
+    cfgRanges.readEach(
+        [&](const config::OspfAreaRange& range)
         {
-            const auto& [pfx, noAdv, cost] = t;
-            priv.rangePrefixes.insert(pfx);
-
-            auto& r = priv.ranges[pfx];
-            r.notAdvertise = noAdv;
-            r.costOverride = cost;
+            priv.rangePrefixes.insert(range.prefix());
+            auto& r = priv.ranges[range.prefix()];
+            r.notAdvertise = range.notAdvertise();
+            r.costOverride = range.cost();
         }
-    });
+    );
 
     for (auto it = priv.ranges.begin(); it != priv.ranges.end();)
     {
@@ -471,7 +487,7 @@ void Area::processExternalLsa(IncomingLsaContext& ctx, const LsaBody& body)
     }
 
     // Manage type 4 if needed
-    if (priv.type.load(std::memory_order_relaxed) == config::ospf::AreaType::NORMAL)
+    if (priv.type.load(std::memory_order_relaxed) == config::OspfAreaType::NORMAL)
         getInterOriginator().addExternal<Policy>(originContext, ctx.key.advertisingRouter, ctx.key.linkStateId, expire);
 
     auto result = priv.process(ctx, body);
@@ -536,19 +552,19 @@ void Area::Private::evaluateDecision(Result& result, const IncomingLsaContext& c
 template <typename Policy>
 bool Area::Private::preProcess(IncomingLsaContext& ctx, const LsaBody& body)
 {
-    bool isNssa = type == config::ospf::AreaType::NSSA;
+    bool isNssa = type == config::OspfAreaType::NSSA;
     if (std::holds_alternative<typename Policy::InterNetworkLsa>(body) &&
-        (type == config::ospf::AreaType::STUB || isNssa) &&
+        (type == config::OspfAreaType::STUB || isNssa) &&
         area.configs.get<config::OspfArea::NO_SUMMARY>().load() &&
         ctx.key.linkStateId != 0) // RFC 3101 §2.1: the default-route summary is still admitted
         return false;
-    if (std::holds_alternative<typename Policy::InterRouterLsa>(body) && type != config::ospf::AreaType::NORMAL)
+    if (std::holds_alternative<typename Policy::InterRouterLsa>(body) && type != config::OspfAreaType::NORMAL)
         return true;
     if (std::holds_alternative<typename Policy::ExternalLsa>(body))
     {
         //bool isRouteNssa = base.isNssaExternal<Policy>(ctx.header, std::get<typename Policy::ExternalLsa>(body));
         bool isRouteNssa = ctx.key.lsaType == Policy::NssaType;
-        if (type == config::ospf::AreaType::NORMAL)
+        if (type == config::OspfAreaType::NORMAL)
         {
             if (isRouteNssa) return false;
         }
@@ -603,8 +619,6 @@ Area::Result Area::Private::process(IncomingLsaContext& ctx, const LsaBody& body
     if (out.decision.action == InstallAction::REJECT_INVALID ||
         out.decision.action == InstallAction::IGNORE_OLDER)
     {
-        // IGNORE_OLDER still acks (per RFC 2328 §13) using the existing, newer
-        // stored instance; REJECT_INVALID never acks (shouldAck is false).
         out.record = existing;
         return out;
     }

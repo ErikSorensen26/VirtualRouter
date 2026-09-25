@@ -16,7 +16,7 @@
 #include <linux/sockios.h>
 
 #include "HardwareManager.h"
-#include "cli/session/Configs.h"
+#include "utils/FileSystem.hpp"
 #include "interface/Interface.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "hardware/Ifname.h"
@@ -71,14 +71,17 @@ void HardwareManager::addHardware(const std::string& hwConfigFile, cli::FileSyst
                 continue;
             }
 
-            if (allowDummies && createDummy(nic.c_str()))
+            if (allowDummies)
             {
-                if (!addInterface(nic.c_str()))
-                    throw std::runtime_error("Failed to create dummy interface " + nic);
-            }
-            else
-            {
-                throw std::runtime_error("Failed to ensure interface: " + nic);
+                if (createDummy(nic.c_str()))
+                {
+                    if (!addInterface(nic.c_str()))
+                        throw std::runtime_error("Failed to create dummy interface " + nic);
+                }
+                else
+                {
+                    throw std::runtime_error("Failed to ensure interface: " + nic);
+                }
             }
         }
     }
@@ -149,9 +152,10 @@ const HwIfaceInfo* HardwareManager::getHwInfo(interface::InterfaceKey key) const
     auto [type, id] = key.decode();
     unsigned int baseId = static_cast<unsigned int>(std::floor(id));
     auto pit = physicalInterfaces.find(type);
-    if (pit == physicalInterfaces.end() || baseId < 0 || baseId >= static_cast<size_t>(pit->second.size() - 1))
+    if (pit == physicalInterfaces.end() || baseId >= pit->second.size())
         return nullptr;
-    if (auto hwit = hwInfo.find(baseId); hwit != hwInfo.end())
+    uint32_t ifindex = pit->second[baseId];
+    if (auto hwit = hwInfo.find(ifindex); hwit != hwInfo.end())
         return &hwit->second;
     return nullptr;
 }
@@ -321,10 +325,6 @@ bool HardwareManager::bringUp(const std::string& ifname)
 
 bool HardwareManager::bringDown(const std::string& ifname)
 {
-    return false;
-    if (allowDummies)
-        return false;
-
     if (ifname.size() >= IFNAMSIZ)
         return false;
 

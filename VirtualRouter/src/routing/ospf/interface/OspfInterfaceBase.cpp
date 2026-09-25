@@ -9,6 +9,7 @@
 #include "ospf/area/Area.h"
 #include "ospf/area/IntraOriginator.h"
 #include "ospf/OspfTypes.hpp"
+#include "registry/config/router/OspfRegistry.h"
 
 namespace routing::ospf
 {
@@ -50,8 +51,6 @@ OspfInterfaceBase::~OspfInterfaceBase()
         tmgr.cancleInactiveTimer(nbr);
     });
 
-    // Tell the originator to withdraw this interface's contributions
-    // (removes the network LSA if DR, removes router link, rebuilds router LSA)
     updateOriginations();
 
     delete &dispatcher;
@@ -73,20 +72,20 @@ void OspfInterfaceBase::enqueueSyncDigestKey()
 
 void OspfInterfaceBase::syncDigestKey()
 {
-    globalConfigsBase.get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().withRead([this](const auto& keys)
+    std::optional<config::OspfMessageDigestKey> digest = globalConfigsBase.get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().back();
+    if (digest.has_value())
     {
-        if (!keys.empty())
-        {
-            const auto& last = keys.back();
-            priv.authKey = utils::read<__uint128_t>(reinterpret_cast<const uint8_t*>(std::get<1>(last).value.data()));
-            priv.authKeyId = std::get<0>(last);
-        }
-        else
-        {
-            priv.authKey.reset();
-            priv.authKeyId.reset();
-        }
-    });
+        priv.authKey = utils::read<__uint128_t>(
+            reinterpret_cast<const uint8_t*>(digest.value().digest().value.data()),
+            digest.value().digest().value.size()
+        );
+        priv.authKeyId = digest.value().keyId();
+    }
+    else
+    {
+        priv.authKey.reset();
+        priv.authKeyId.reset();
+    }
 }
 
 void OspfInterfaceBase::syncConfigs()
@@ -119,7 +118,7 @@ void OspfInterfaceBase::syncTimers()
         else
         {
             auto net = getNetworkType();
-            if (net == config::ospf::NetworkType::NON_BROADCAST || net == config::ospf::NetworkType::POINT_TO_MULTIPOINT_BROADCAST || net == config::ospf::NetworkType::POINT_TO_MULTIPOINT)
+            if (net == config::OspfNetworkType::NON_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT)
                 ht = OSPF_MU_HELLO_TIME;
             else
                 ht = OSPF_HELLO_TIME;
