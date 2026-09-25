@@ -90,7 +90,7 @@ else()
         -ftemplate-backtrace-limit=0
         -w
         -fno-strict-aliasing
-        #-Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wconversion -Wsign-conversion
+        -Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wconversion -Wsign-conversion
     )
 
     # Vector Profiling

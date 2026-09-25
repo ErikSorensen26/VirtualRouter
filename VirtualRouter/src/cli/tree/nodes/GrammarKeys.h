@@ -34,6 +34,8 @@ constexpr std::string_view KEY_DEFERRED    = "deferred";
 constexpr std::string_view KEY_RESOLVER    = "resolver";
 /// @brief CSV of sibling names this `recurse_exclude` member drops from the re-offer.
 constexpr std::string_view KEY_RECURSE_EXCLUDE = "recurse_exclude";
+/// @brief CSV of the only sibling names this `recurse_include` member leaves on offer.
+constexpr std::string_view KEY_RECURSE_INCLUDE = "recurse_include";
 
 /// @brief Marks a value that names an argument rather than being one.
 constexpr char ARG_SIGIL = '$';
@@ -52,7 +54,8 @@ constexpr std::string_view KEY_VARIABLES   = "VARIABLES";
 constexpr std::string_view COMMAND_KEYS[] = {
     KEY_NAME, KEY_DESCRIPTION, KEY_SUBCOMMANDS, KEY_PROPERTIES,
     KEY_SUPPORT, KEY_CONFIG, KEY_ENUM, KEY_MODE, KEY_ARGS,
-    KEY_DEFERRED, KEY_RESOLVER, KEY_RECURSE_EXCLUDE, KEY_ACTION,
+    KEY_DEFERRED, KEY_RESOLVER, KEY_RECURSE_EXCLUDE, KEY_RECURSE_INCLUDE,
+    KEY_ACTION,
 };
 
 // Keys of a per-mode grammar file. Each file is one mode.
@@ -62,7 +65,7 @@ constexpr std::string_view KEY_COMMANDS    = "commands";
 constexpr std::string_view KEY_VARIANT     = "variant";
 
 /// @brief Basename, without extension, of the shared variable file.
-constexpr std::string_view VARIABLES_STEM  = "Variables";
+constexpr std::string_view VARIABLES_STEM  = "variables";
 }
 
 #endif // GRAMMAR_KEYS_H

@@ -47,74 +47,62 @@ class EnumBitMap
 private:
     static constexpr size_t bitCount = static_cast<size_t>(E::COUNT);
     using Storage = utils::SmallestInteger<bitCount>::type;
+
+    static constexpr Storage validBitsMask = (bitCount >= sizeof(Storage) * 8)
+        ? ~Storage(0)
+        : static_cast<Storage>((1ull << bitCount) - 1);
+
     Storage bits{0};
+
     static Storage bit(E e) noexcept
     {
-        return Storage(1) << static_cast<Storage>(e);
+        return static_cast<Storage>(1ULL << static_cast<size_t>(e));
     }
 public:
     using Enum = E;
     using type = Storage;
 
     EnumBitMap() = default;
+    constexpr EnumBitMap(Storage storage)
+        : bits(storage & validBitsMask)
+    {}
 
     /**
      * @brief Constructs from a raw integer, treating each bit as a flag.
      * @param storage  Raw bit pattern; bits beyond `E::COUNT` are ignored.
      */
-    EnumBitMap(Storage storage)
-        : bits(storage)
+    constexpr EnumBitMap(Enum e) noexcept
+        : bits(bit(e))
     {}
 
     friend bool operator==(const EnumBitMap&, const EnumBitMap&) = default;
 
     /// @brief Sets the bit corresponding to `e`.
-    void set(Enum e) noexcept
-    {
-        bits |= bit(e);
-    }
-
+    void set(Enum e) noexcept { bits |= bit(e); }
     /// @brief Clears the bit corresponding to `e`.
-    void clear(Enum e) noexcept
-    {
-        bits &= ~bit(e);
-    }
-
+    void clear(Enum e) noexcept { bits &= ~bit(e); }
     /// @brief Flips the bit corresponding to `e`.
-    void toggle(Enum e) noexcept
-    {
-        bits ^= bit(e);
-    }
-
+    void toggle(Enum e) noexcept { bits ^= bit(e); }
     /// @brief Clears all bits.
-    void reset() noexcept
-    {
-        bits = 0;
-    }
+    void reset() noexcept { bits = 0; }
 
     /// @brief Returns true if the bit corresponding to `e` is set.
-    bool test(Enum e) const noexcept
-    {
-        return (bits & bit(e)) != 0;
-    }
-
+    bool test(Enum e) const noexcept { return (bits & bit(e)) != 0; }
     /// @brief Returns true if at least one bit is set.
-    bool any() const noexcept
-    {
-        return bits != 0;
-    }
-
+    bool any() const noexcept { return bits != 0; }
     /// @brief Returns true if no bits are set.
-    bool none() const noexcept
-    {
-        return bits == 0;
-    }
-
+    bool none() const noexcept { return bits == 0; }
     /// @brief Returns the underlying raw integer value.
-    Storage raw() const noexcept
-    {
-        return bits;
-    }
+    Storage raw() const noexcept { return bits; }
+
+    constexpr EnumBitMap operator|(const EnumBitMap& other) const noexcept { return bits | other.bits; }
+    constexpr EnumBitMap operator&(const EnumBitMap& other) const noexcept { return bits & other.bits; }
+    constexpr EnumBitMap operator^(const EnumBitMap& other) const noexcept { return bits ^ other.bits; }
+    constexpr EnumBitMap operator~() const noexcept { return (~bits) & validBitsMask; }
+
+    EnumBitMap& operator|=(const EnumBitMap& other) noexcept { bits |= other.bits; return *this; }
+    EnumBitMap& operator&=(const EnumBitMap& other) noexcept { bits &= other.bits; return *this; }
+    EnumBitMap& operator^=(const EnumBitMap& other) noexcept { bits ^= other.bits; return *this; }
 };
 
 /**
@@ -150,6 +138,13 @@ struct EnumBitMapEnumOr<EnumBitMap<E>>
 {
     using type = E;
 };
+
+template <typename E>
+requires std::is_enum_v<E> && requires { E::COUNT; }
+constexpr EnumBitMap<E> operator|(E lhs, E rhs) noexcept
+{
+    return EnumBitMap<E>(lhs) | EnumBitMap<E>(rhs);
+}
 }
 
 #endif // ENUM_BIT_MAP_HPP

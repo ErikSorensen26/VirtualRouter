@@ -1103,7 +1103,7 @@ and widened once, adding three reserved `uint32_t` words and growing `flags`
 from `uint16_t` to `uint32_t`. Its `configId` packs the registry id and the
 field's enum index; its `flags` word carries the node properties (`recursive`,
 `multi_use`, enum-change, tuple-change, deferred, resolver, the mid-command
-registry retarget, and the `recurse_exclude*`/`recurse_hide`/`recurse_show_all`
+registry retarget, and the `recurse_exclude*`/`recurse_include`/`recurse_hide`/`recurse_show_all`
 repeat-set refinements). Bits 0–19 are allocated as of this writing; the
 widening freed bits 16–31, so there is headroom again, but the record's spare
 capacity — not the grammar syntax — remains the binding constraint on adding

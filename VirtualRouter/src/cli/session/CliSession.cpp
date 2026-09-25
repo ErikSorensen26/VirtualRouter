@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cctype>
 #include <sstream>
-#include <stdexcept>
 
 #include <Global.h>
 
@@ -52,7 +51,7 @@ CliSession::CliSession(CliEngine& engine, ConsoleController& controller, bool en
       nav(commandTree, context),
       executor(nav, context)
 {
-    nav.changeMode(CliMode::GlobalConfiguration, engine.global.getConfigs());
+    nav.changeMode(CliMode::UserExec, engine.global.getConfigs());
 
     if (interactive)
     {
@@ -185,6 +184,17 @@ CliSession::ParseResult CliSession::parseInput(std::string& rawInput)
         // Help
         if (word == "?")
         {
+            // "word ?" (space before the marker): the word just typed never
+            // resolved to one command, so there is no position to list
+            // children of -- same as a bare Enter on it.
+            if (ctx.nwh && prevCommands.size() > 1)
+            {
+                result.status = ParseResult::Status::AMBIGUOUS;
+                result.ambiguousToken = getLastWord(rawInput.substr(0, markerPos));
+                result.nextLine = rawInput.substr(0, markerPos);
+                return result;
+            }
+
             std::vector<tree::Command>& helpList = ctx.nwh ? available : ctx.prefixMatches;
 
             result.nextLine = rawInput.substr(0, markerPos);
@@ -273,13 +283,18 @@ CliSession::ParseResult CliSession::parseInput(std::string& rawInput)
                 tokens.emplace_back(matches[0].name(), matches[0]);
                 ctx.previousMatch = matches[0].name();
 
-                if (idx + 1 == words.size() && ctx.exactWordMatch)
+                // matches.size() == 1 (the branch above) already means this word
+                // resolved unambiguously -- exact name or the sole surviving
+                // prefix -- so no further exactness check belongs here.
+                if (idx + 1 == words.size())
                 {
                     const size_t crIdx = matches[0].find("<cr>");
                     if (crIdx != tree::Command::NPOS)
                     {
                         tree::Command cr = matches[0].at(crIdx);
-                        if (cr.node().hasConfig())
+                        // A mode change may bind no field (see carries_scope), so
+                        // hasConfig() alone would miss it -- check either.
+                        if (cr.node().hasConfig() || cr.node().has(tree::CommandNode::MODE_CHANGE))
                             tokens.emplace_back(cr.name(), cr);
                     }
                 }
@@ -380,6 +395,9 @@ bool CliSession::executeCommand(std::string& command, bool quiet)
         }
 
         case ParseResult::Status::AMBIGUOUS:
+            // nextLine is only set when this came from "word ?"; a plain
+            // ambiguous Enter leaves it empty, so the prompt resets as before.
+            nextLine = parsed.nextLine;
             if (quiet) return false;
             controller.print("\r\n% Ambiguous command: \"" + parsed.ambiguousToken + "\"");
             return false;

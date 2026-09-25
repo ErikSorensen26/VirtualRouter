@@ -36,6 +36,12 @@
  * @ref cli::TraversalContext::RepeatFrame tracks which siblings are spent with a
  * bitmask, which caps a set at @ref cli::tree::MAX_TRACKED_SIBLINGS members.
  *
+ * Where the set comes back is the branch's last `<cr>` by default, which is the
+ * only ending the tree's shape identifies on its own. A node that ends a command
+ * and also continues deeper looks the same as one that merely passes through, so
+ * a branch that should rejoin earlier says so with `recurse`; see
+ * @ref cli::TraversalContext::rejoinsRepeatSet.
+ *
  * ## Input mode
  * The same walk serves execution, `?`, and tab, and they disagree about what is
  * an error. An ambiguous prefix is fatal to a command being run and is the
@@ -49,6 +55,7 @@
 #ifndef TRAVERSAL_CONTEXT_HPP
 #define TRAVERSAL_CONTEXT_HPP
 
+#include <algorithm>
 #include <regex>
 
 #include <Global.h>
@@ -110,6 +117,8 @@ struct TraversalContext
         bool excludeAll = false;    // A `recurse_exclude_all` member was used: no more offers.
         bool showAll = false;       // A `recurse_show_all` member was used: `recurse_hide` is waived.
         std::vector<std::string_view> excludedNames; // Named by `recurse_exclude` members used so far.
+        std::vector<std::string_view> includedNames; // The surviving keep-list of the `recurse_include` members used so far.
+        bool included = false;      // A `recurse_include` member was used: includedNames is in force, empty or not.
     };
     std::vector<RepeatFrame> repeatStack;
 
@@ -231,7 +240,7 @@ struct TraversalContext
 
         bool inRepeat = false;
         std::vector<tree::Command> repeatRest;
-        if (!repeatStack.empty() && currentDirectory.hasExclusiveCR())
+        if (!repeatStack.empty() && rejoinsRepeatSet(currentDirectory))
         {
             repeatRest = repeatOptions();
             inRepeat = true;
@@ -243,7 +252,26 @@ struct TraversalContext
         int matchCount = 0;
 
         std::vector<tree::Command> candidates;
-        if (inRepeat) candidates = repeatRest;
+
+        auto addCandidate = [&](const tree::Command& c)
+        {
+            if (c.name() == CARRIAGE_RETURN) return;
+            for (const tree::Command& seen : candidates)
+                if (seen.name() == c.name()) return;
+            candidates.push_back(c);
+        };
+
+        if (inRepeat)
+        {
+            for (const tree::Command& c : repeatRest) addCandidate(c);
+            for (const tree::Command& c : currentDirectory) addCandidate(c);
+
+            // Each source arrives sorted, but concatenating two sorted runs
+            // does not, and the merged set is one list to the user.
+            std::stable_sort(candidates.begin(), candidates.end(),
+                [](const tree::Command& a, const tree::Command& b)
+                { return a.name() < b.name(); });
+        }
         else for (const auto& c : currentDirectory)
             candidates.push_back(c);
 
@@ -288,8 +316,9 @@ struct TraversalContext
             }
         }
 
+        // One ending, however many of the merged sources spelled it.
         if (inRepeat) available.push_back({});
-        if (addCarriage) available.push_back({});
+        else if (addCarriage) available.push_back({});
         if (hasExact) matchCount = 1;
 
         if (matchCount == 1)
@@ -455,6 +484,20 @@ private:
     }
 
     /**
+     * @brief Whether the walk has reached a point the active repeat set returns at.
+     *
+     * An exclusive `<cr>` is the end of the branch and always rejoins. A node
+     * that ends a command but continues deeper only rejoins when marked
+     * `recurse`, and must still carry a `<cr>`: the re-offer includes one, which
+     * on an incomplete command would offer an ending that does not exist.
+     */
+    static bool rejoinsRepeatSet(const tree::Command& at)
+    {
+        if (at.hasExclusiveCR()) return true;
+        return at.hasProp(tree::CommandNode::RECURSE) && at.hasCarriageReturn();
+    }
+
+    /**
      * @brief Splits a `recurse_exclude` payload on commas into bare names.
      *
      * No trimming beyond the split: a grammar author who writes "a, b" gets a
@@ -476,6 +519,33 @@ private:
     }
 
     /**
+     * @brief Intersects the frame's keep-list with one `recurse_include` CSV.
+     *
+     * The first such member seeds the list; each later one narrows it, since a
+     * name absent from either CSV is a name that member did not keep. Narrowing
+     * to nothing is a legitimate outcome and not the same as never having
+     * included -- @ref RepeatFrame::included is what separates the two -- so the
+     * empty result stands and ends the set.
+     */
+    static void intersectIncludedNames(RepeatFrame& f, std::string_view csv)
+    {
+        std::vector<std::string_view> names;
+        appendExcludedNames(names, csv);
+
+        if (!f.included)
+        {
+            f.includedNames = std::move(names);
+            f.included = true;
+            return;
+        }
+
+        std::erase_if(f.includedNames, [&](std::string_view kept)
+        {
+            return std::find(names.begin(), names.end(), kept) == names.end();
+        });
+    }
+
+    /**
      * @brief Folds a just-used member's `recurse_*` properties into its frame.
      *
      * `recurse_exclude_all` and `recurse_show_all` are one-way switches for the
@@ -483,12 +553,21 @@ private:
      * that way regardless of what else follows. `recurse_exclude` instead
      * accumulates: every used member's named siblings add to the drop set,
      * they never remove from it.
+     *
+     * `recurse_include` is the dual and narrows the same way round: it seeds a
+     * keep-list that later members can only shrink. Exclude still wins where
+     * the two name the same sibling -- a drop is never undone -- so the two are
+     * applied independently and both consulted in @ref repeatOptions.
      */
     static void applyRecurseFlags(RepeatFrame& f, const tree::Command& child)
     {
         if (child.hasProp(tree::CommandNode::RECURSE_EXCLUDE_ALL)) f.excludeAll = true;
         if (child.hasProp(tree::CommandNode::RECURSE_SHOW_ALL)) f.showAll = true;
-        if (child.node().hasRecurseExclude()) appendExcludedNames(f.excludedNames, child.recurseExcludeCsv());
+
+        if (child.node().hasRecurseInclude())
+            intersectIncludedNames(f, child.recurseExcludeCsv());
+        else if (child.node().hasRecurseExclude())
+            appendExcludedNames(f.excludedNames, child.recurseExcludeCsv());
     }
 
 public:
@@ -538,6 +617,14 @@ public:
                 for (std::string_view n : f.excludedNames)
                     if (n == child.name()) { excluded = true; break; }
                 if (excluded) continue;
+            }
+
+            if (!used && f.included)
+            {
+                bool kept = false;
+                for (std::string_view n : f.includedNames)
+                    if (n == child.name()) { kept = true; break; }
+                if (!kept) continue;
             }
 
             out.push_back(child);

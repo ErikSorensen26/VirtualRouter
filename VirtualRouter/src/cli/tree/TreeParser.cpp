@@ -30,14 +30,34 @@ const ::utils::json::JsonNode* member(const ::utils::json::JsonNode& obj, std::s
     return nullptr;
 }
 
-bool subtreeEntersMode(const ::utils::json::JsonNode* subs)
+std::vector<const ::utils::json::JsonNode*> sortChildren(const ::utils::json::JsonNode* children)
 {
-    if (!subs || subs->type != ::utils::json::JsonNode::ARRAY) return false;
+    if (!children || children->type != ::utils::json::JsonNode::ARRAY) return {};
 
-    for (const ::utils::json::JsonNode& child : subs->children)
+    std::vector<const ::utils::json::JsonNode*> childrenPtrs;
+    childrenPtrs.reserve(children->size());
+
+    for (auto& child : *children)
+        childrenPtrs.push_back(&child);
+
+    std::sort(childrenPtrs.begin(), childrenPtrs.end(),
+        [](const ::utils::json::JsonNode* a, const ::utils::json::JsonNode* b)
+        {
+            if ((*a)["name"].asString() == "<cr>") return false;
+            if ((*b)["name"].asString() == "<cr>") return true;
+            return (*a)["name"].asString() < (*b)["name"].asString();
+        }
+    );
+
+    return childrenPtrs;
+}
+
+bool subtreeEntersMode(const std::vector<const ::utils::json::JsonNode*>& subs)
+{
+    for (const ::utils::json::JsonNode* child : subs)
     {
-        if (member(child, KEY_MODE)) return true;
-        if (subtreeEntersMode(member(child, KEY_SUBCOMMANDS))) return true;
+        if (member(*child, KEY_MODE)) return true;
+        if (subtreeEntersMode(sortChildren(member(*child, KEY_SUBCOMMANDS)))) return true;
     }
     return false;
 }
@@ -111,10 +131,12 @@ uint32_t propertyFlag(std::string_view p)
     if (p == "negate_show")          return CommandNode::NEGATE_SHOW;
     if (p == "recursive")            return CommandNode::RECURSIVE;
     if (p == "multi_use")            return CommandNode::MULTI_USE;
+    if (p == "recurse")              return CommandNode::RECURSE;
     if (p == "recurse_exclude_all")  return CommandNode::RECURSE_EXCLUDE_ALL;
     if (p == "recurse_hide")         return CommandNode::RECURSE_HIDE;
     if (p == "recurse_show_all")     return CommandNode::RECURSE_SHOW_ALL;
     if (p == "mode_exit")            return CommandNode::MODE_EXIT;
+    if (p == "carries_scope")        return CommandNode::MODE_CHANGE_CARRIES_SCOPE;
     throw std::runtime_error("cli::grammar: unknown property '" + std::string(p) + "'");
 }
 
@@ -218,6 +240,13 @@ struct ModeFile
     const ::utils::json::JsonNode* commands = nullptr;
 };
 
+// One file of shared variable definitions. Several merge into one table.
+struct VarsFile
+{
+    const ::utils::json::JsonNode* root = nullptr;
+    std::string origin;    // Source filename, for diagnostics only.
+};
+
 // Checks every registry fits what regId can index.
 struct RegBuilder
 {
@@ -258,13 +287,20 @@ struct TreeEmitter
 
     std::vector<std::string> deferKeys;
 
-    explicit TreeEmitter(const ::utils::json::JsonNode* varsRoot)
+    explicit TreeEmitter(const std::vector<VarsFile>& varsFiles)
     {
         config::forEachRegistryId(config::RegistryEntries{}, RegBuilder{});
 
-        if (varsRoot)
-            for (const ::utils::json::JsonNode& v : varsRoot->children)
-                if (isCommandArray(v)) variables.emplace(v.name, &v);
+        for (const VarsFile& f : varsFiles)
+            for (const ::utils::json::JsonNode& v : f.root->children)
+            {
+                if (!isCommandArray(v)) continue;
+
+                auto [it, fresh] = variables.emplace(v.name, &v);
+                if (!fresh)
+                    throw std::runtime_error("cli::grammar: '" + f.origin
+                        + "' redefines variable '" + v.name + "'");
+            }
     }
 
     /**
@@ -356,7 +392,7 @@ struct TreeEmitter
     struct Slot
     {
         const ::utils::json::JsonNode* src;
-        const ::utils::json::JsonNode* cont;
+        std::vector<const ::utils::json::JsonNode*> cont;
         const Args* args;
     };
 
@@ -365,7 +401,7 @@ struct TreeEmitter
     {
         uint32_t idx;
         const ::utils::json::JsonNode* src;
-        const ::utils::json::JsonNode* cont; // Site subcommands to graft at a dead-end.
+        std::vector<const ::utils::json::JsonNode*> cont; // Site subcommands to graft at a dead-end.
         const Args* args;     // What the call site passed in, if anything.
         uint16_t expect = REGISTRY_ANY;
         uint32_t parent = CommandNode::NODE_NONE;
@@ -375,18 +411,18 @@ struct TreeEmitter
     static constexpr uint16_t REGISTRY_ANY = UINT16_MAX;
 
     // Expands variable references into slots; active catches one reaching itself.
-    void resolveChildren(const ::utils::json::JsonNode& kids, const ::utils::json::JsonNode* cont,
+    void resolveChildren(const std::vector<const ::utils::json::JsonNode*>& kids, const std::vector<const ::utils::json::JsonNode*>& cont,
                          const Args* args, std::vector<const ::utils::json::JsonNode*>& active,
                          std::vector<Slot>& out)
     {
-        for (const ::utils::json::JsonNode& c : kids.children)
+        for (const ::utils::json::JsonNode* c : kids)
         {
-            const ::utils::json::JsonNode* name = member(c, KEY_NAME);
+            const ::utils::json::JsonNode* name = member(*c, KEY_NAME);
             const ::utils::json::JsonNode* var = (name && name->type == ::utils::json::JsonNode::STRING)
                                 ? variableFor(name->strValue) : nullptr;
             if (!var)
             {
-                out.push_back({&c, cont, args});
+                out.push_back({c, cont, args});
                 continue;
             }
 
@@ -395,28 +431,42 @@ struct TreeEmitter
                 throw std::runtime_error("cli::grammar: variable '"
                     + name->strValue + "' references itself");
 
-            const ::utils::json::JsonNode* subs = member(c, KEY_SUBCOMMANDS);
-            const ::utils::json::JsonNode* siteCont = (subs && !subs->children.empty()) ? subs : cont;
+            const ::utils::json::JsonNode* subs = member(*c, KEY_SUBCOMMANDS);
+            std::vector<const ::utils::json::JsonNode*> siteCont = (subs && !subs->children.empty())
+                ? [&]{ std::vector<const ::utils::json::JsonNode*> v; for (auto& s : *subs) v.push_back(&s); return v; }()
+                : cont;
 
             const Args* siteArgs = args;
-            if (const ::utils::json::JsonNode* a = member(c, KEY_ARGS))
+            if (const ::utils::json::JsonNode* a = member(*c, KEY_ARGS))
                 siteArgs = &internArgs(*a, name->strValue, args);
 
+            std::vector<const ::utils::json::JsonNode*> varChildren;
+            for (auto& s : *var) varChildren.push_back(&s);
+
             active.push_back(var);
-            resolveChildren(*var, siteCont, siteArgs, active, out);
+            resolveChildren(varChildren, siteCont, siteArgs, active, out);
             active.pop_back();
         }
     }
 
     // Reserves a contiguous run for one node's children and queues them.
     void emitChildren(std::deque<Frame>& queue, CommandNode& n, uint32_t nIdx,
-                      const ::utils::json::JsonNode& kids, const ::utils::json::JsonNode* cont,
+                      const std::vector<const ::utils::json::JsonNode*>& kids, const std::vector<const ::utils::json::JsonNode*>& cont,
                       const Args* args, uint16_t expect)
     {
         std::vector<const ::utils::json::JsonNode*> active;
         std::vector<Slot> slots;
         resolveChildren(kids, cont, args, active, slots);
         if (slots.empty()) return;
+
+        std::stable_sort(slots.begin(), slots.end(), [](const Slot& a, const Slot& b)
+        {
+            std::string_view an = (*a.src)["name"].asString();
+            std::string_view bn = (*b.src)["name"].asString();
+            if (an == "<cr>") return false;
+            if (bn == "<cr>") return true;
+            return an < bn;
+        });
 
         uint32_t count = static_cast<uint32_t>(slots.size());
         if (count > UINT16_MAX)
@@ -723,23 +773,36 @@ struct TreeEmitter
     }
 
     /**
-     * @brief Marks this command as excluding specific named siblings once used.
+     * @brief Marks this command as narrowing the repeat set by name once used.
      *
      * Unlike `recurse_exclude_all`, which is a plain property flag that ends the
-     * whole repeat set, this names which siblings drop out -- so it needs a
+     * whole repeat set, this names which siblings are affected -- so it needs a
      * payload and can't just be a `properties` entry. The CSV is interned as one
      * string rather than resolved to sibling ordinals here: the node doesn't yet
      * know its final sibling set when this runs, and traversal already has
      * @ref Command::find to match a name against one.
+     *
+     * @p include picks which way the list reads: false drops the names it
+     * holds, true drops everything but them. Both spellings share one payload
+     * slot, so a node may carry only one of the two keys.
      */
-    void bindRecurseExclude(CommandNode& n, const std::string& csv, const std::string& emitName)
+    void bindRecurseExclude(CommandNode& n, const std::string& csv,
+                            const std::string& emitName, bool include)
     {
+        const std::string_view key = include ? KEY_RECURSE_INCLUDE : KEY_RECURSE_EXCLUDE;
+
         if (csv.empty())
             throw std::runtime_error("cli::grammar: '" + emitName
-                + "' has an empty " + std::string(KEY_RECURSE_EXCLUDE));
+                + "' has an empty " + std::string(key));
+
+        if (n.flags & CommandNode::RECURSE_EXCLUDE)
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names both " + std::string(KEY_RECURSE_EXCLUDE) + " and "
+                + std::string(KEY_RECURSE_INCLUDE) + "; a member keeps one list");
 
         n.recurseExcludeId = internStr(csv);
         n.flags |= CommandNode::RECURSE_EXCLUDE;
+        if (include) n.flags |= CommandNode::RECURSE_INCLUDE;
     }
 
     /**
@@ -869,7 +932,10 @@ struct TreeEmitter
             bindResolver(n, *key, emitName);
 
         if (const std::string* csv = keyValue(KEY_RECURSE_EXCLUDE))
-            bindRecurseExclude(n, *csv, emitName);
+            bindRecurseExclude(n, *csv, emitName, false);
+
+        if (const std::string* csv = keyValue(KEY_RECURSE_INCLUDE))
+            bindRecurseExclude(n, *csv, emitName, true);
 
         // "prompt/variant" makes this command enter that mode.
         if (const std::string* md = keyValue(KEY_MODE))
@@ -878,11 +944,20 @@ struct TreeEmitter
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' enters mode '" + *md + "' and also exits a mode");
 
-            if (!n.hasConfig())
+            const bool carriesScope = n.flags & CommandNode::MODE_CHANGE_CARRIES_SCOPE;
+
+            if (carriesScope && n.hasConfig())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' enters mode '" + *md + "' with 'carries_scope' and also names "
+                    + std::string(KEY_CONFIG) + "; carrying the caller's scope forward"
+                    " binds no field");
+
+            if (!carriesScope && !n.hasConfig())
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' enters mode '" + *md + "' but names no "
                     + std::string(KEY_CONFIG) + "; a mode change needs the "
-                    "field its registry comes from");
+                    "field its registry comes from, or the 'carries_scope' property"
+                    " if it means to keep the caller's scope instead");
 
             if (n.flags & (CommandNode::TUPLE_CHANGE | CommandNode::ENUM_CHANGE))
                 throw std::runtime_error("cli::grammar: '" + emitName
@@ -891,6 +966,12 @@ struct TreeEmitter
 
             n.regExt = static_cast<uint8_t>(resolveMode(*md, emitName));
             n.flags |= CommandNode::MODE_CHANGE;
+        }
+        else if (n.flags & CommandNode::MODE_CHANGE_CARRIES_SCOPE)
+        {
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' has property 'carries_scope' but names no " + std::string(KEY_MODE)
+                + "; carries_scope only qualifies a mode change");
         }
 
         if (n.hasConfig() && !(n.flags & CommandNode::MODE_CHANGE) && !n.hasAmbiguousTuple())
@@ -916,7 +997,7 @@ struct TreeEmitter
                         + "' binds container '" + cfgKeyText + "', whose entries are"
                         " not a registered registry");
 
-                if (!n.hasDeferred() || subtreeEntersMode(member(src, KEY_SUBCOMMANDS)))
+                if (!n.hasDeferred() || subtreeEntersMode(sortChildren(member(src, KEY_SUBCOMMANDS))))
                 {
                     n.flags |= CommandNode::REGISTRY_CHANGE;
 
@@ -935,7 +1016,7 @@ struct TreeEmitter
         nodes.emplace_back();
 
         std::deque<Frame> queue;
-        queue.push_back({rootIdx, &array, nullptr, nullptr});
+        queue.push_back({rootIdx, &array, {}, nullptr});
 
         while (!queue.empty())
         {
@@ -946,14 +1027,14 @@ struct TreeEmitter
             n.parentIndex = parent;
 
             // Synthetic array roots carry no grammar of their own.
-            const ::utils::json::JsonNode* subs = src->type == ::utils::json::JsonNode::ARRAY
-                                 ? src
-                                 : emitCommand(n, *src, args, expect);
+            std::vector<const ::utils::json::JsonNode*> subs = src->type == ::utils::json::JsonNode::ARRAY
+                                 ? sortChildren(src)
+                                 : sortChildren(emitCommand(n, *src, args, expect));
 
-            if (subs && !subs->children.empty())
-                emitChildren(queue, n, idx, *subs, cont, args, expect);
-            else if (cont)
-                emitChildren(queue, n, idx, *cont, nullptr, nullptr, expect);
+            if (!subs.empty())
+                emitChildren(queue, n, idx, subs, cont, args, expect);
+            else if (!cont.empty())
+                emitChildren(queue, n, idx, cont, {}, nullptr, expect);
 
             nodes[idx] = n;
         }
@@ -1203,10 +1284,10 @@ struct TreeEmitter
 
 // Flattens modes into the serialized tree; shared by both entry points.
 std::vector<std::byte> emitTree(const std::vector<ModeFile>& modeFiles,
-                                const ::utils::json::JsonNode* varsRoot,
+                                const std::vector<VarsFile>& varsFiles,
                                 uint32_t grammarHash = 0)
 {
-    TreeEmitter em(varsRoot);
+    TreeEmitter em(varsFiles);
 
     for (const ModeFile& m : modeFiles)
         em.addEntry(m.name, m.variant, *m.commands, m.registry, m.prompt);
@@ -1319,7 +1400,7 @@ std::vector<std::byte> flattenDir(const std::string& dir)
     std::vector<ModeFile> files;
     files.reserve(paths.size());
 
-    const ::utils::json::JsonNode* varsRoot = nullptr;
+    std::vector<VarsFile> varsFiles;
 
     for (const fs::path& p : paths)
     {
@@ -1328,10 +1409,15 @@ std::vector<std::byte> flattenDir(const std::string& dir)
 
         ::utils::json::JsonNode& dom = docs.emplace_back(::utils::json::load(p.string()));
 
-        // The variable file is a shared substitution table, not a mode.
-        if (stem == VARIABLES_STEM)
+        const bool inVarsDir = p.has_parent_path()
+            && p.parent_path().filename() == VARIABLES_STEM;
+        if (stem == VARIABLES_STEM || inVarsDir)
         {
-            varsRoot = &dom;
+            if (dom.type != ::utils::json::JsonNode::OBJECT)
+                throw std::runtime_error("cli::grammar::flattenDir: '" + who
+                    + "' must hold an object");
+
+            varsFiles.push_back({&dom, who});
             continue;
         }
 
@@ -1419,6 +1505,6 @@ std::vector<std::byte> flattenDir(const std::string& dir)
                     : " and variant '" + m.variant + "'"));
     }
 
-    return emitTree(files, varsRoot, hashDir(dir));
+    return emitTree(files, varsFiles, hashDir(dir));
 }
 }

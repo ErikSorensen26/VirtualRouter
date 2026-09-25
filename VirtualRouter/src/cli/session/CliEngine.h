@@ -127,7 +127,7 @@ public:
 
     static std::string defaultMode; ///< Default operational mode for newly created sessions (typically user EXEC).
 
-    size_t paginationCount = 10; ///< Maximum number of entries displayed before pagination is triggered.
+    size_t paginationCount = 20; ///< Maximum number of entries displayed before pagination is triggered.
     ::utils::DoTime timeKeeper;          ///< Shared time-management utility used for timestamping or delayed operations.
 
     std::vector<CliSession*> sessions; ///< All active CLI session owned by the engine.

@@ -310,10 +310,20 @@ the double-write warning.
 | `recurse_exclude_all` | Within a `recursive` set, using this member ends the set outright — only `<cr>` remains |
 | `recurse_hide` | Within a `recursive` set, this member drops out of the re-offer once any other sibling has been used |
 | `recurse_show_all` | Within a `recursive` set, using this member waives every sibling's `recurse_hide` for the rest of the line |
-| `recurse_exclude` | Within a `recursive` set, using this member drops the sibling names listed in its `recurse_exclude` CSV from the re-offer (the rest of the set stays available) |
 | `mode_exit` | Leaves the current mode, as `exit` does |
 
 Any other property name is an error.
+
+`recurse_exclude` and `recurse_include` are *keys*, not properties: each carries
+a CSV payload and so sits beside `name` rather than inside `properties`.
+
+| Key | Effect |
+|---|---|
+| `recurse_exclude` | Within a `recursive` set, using this member drops the sibling names listed in its CSV from the re-offer (the rest of the set stays available) |
+| `recurse_include` | Within a `recursive` set, using this member drops every sibling *except* the names listed in its CSV |
+
+A member carries at most one of the two — naming both what survives and what
+does not is rejected by the flattener.
 
 ### `recursive` marks the parent; siblings are spent as used
 
@@ -323,16 +333,23 @@ parent. Each child is spent once used: after `metric 100` completes, the
 candidate set returns without `metric`. A child marked `multi_use` is the
 exception and stays on offer for as long as the operator keeps typing.
 
-`recurse_exclude_all`, `recurse_hide`, `recurse_show_all`, and `recurse_exclude`
-refine what a repeat set re-offers after a specific member is used — for
+`recurse_exclude_all`, `recurse_hide`, `recurse_show_all`, `recurse_exclude`, and
+`recurse_include` refine what a repeat set re-offers after a specific member is used — for
 example, a value like `receive-only` that may only open a set and never follow
 another sibling (`recurse_hide`), or a threshold argument that waives another
 member's `recurse_hide` once given (`recurse_show_all`). A `recurse_exclude_all`
 or `recurse_show_all`-style property can sit deeper than the set's direct
 child — e.g. on the `WORD` value that completes a `leak-map WORD` pair — since
 what matters is which node the operator's last word actually matched, not
-which node is the set's immediate child. None of the four imply `recursive` on
+which node is the set's immediate child. None of the five imply `recursive` on
 their own; the parent still needs the flag.
+
+Both CSV forms narrow, and never widen, as a line grows. Each `recurse_exclude`
+adds to the drop set; each `recurse_include` intersects the keep-list, so a
+second one can only shrink what the first left. Where the two disagree about a
+sibling, the drop wins: `recurse_include` cannot bring back a name an earlier
+`recurse_exclude` already removed. An intersection that empties the keep-list
+ends the set, exactly as `recurse_exclude_all` does.
 
 Repeat tracking uses a bitmask, which caps a repeatable set at 64 members
 (`MAX_TRACKED_SIBLINGS`).

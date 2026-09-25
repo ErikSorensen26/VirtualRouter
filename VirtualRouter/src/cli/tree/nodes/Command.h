@@ -44,6 +44,7 @@ struct CommandNode
         NEGATE_SHOW         = 1u << 3,
         RECURSIVE           = 1u << 4, // On a parent: its children may repeat.
         MULTI_USE           = 1u << 5, // In a recursive set: this child is not spent when used.
+        RECURSE             = 1u << 6, // In a recursive set: the set is re-offered at this node's <cr>, not only at the branch's last one.
         MODE_CHANGE         = 1u << 7, // Entering a mode; regExt names which one.
         TUPLE_CHANGE        = 1u << 8,
         ENUM_CHANGE         = 1u << 9,
@@ -61,6 +62,8 @@ struct CommandNode
         SUPPORTED           = 1u << 21, // Computed by the flattener: every <cr> below this node ends on a config write.
         PARTIALLY_SUPPORTED = 1u << 22, // Computed by the flattener: some but not all <cr>s below this node end on a config write.
         AMBIGUOUS_TUPLE     = 1u << 23, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
+        MODE_CHANGE_CARRIES_SCOPE = 1u << 24, // Qualifies MODE_CHANGE: enters the mode with the caller's current scope, binding no field.
+        RECURSE_INCLUDE     = 1u << 25, // Qualifies RECURSE_EXCLUDE: recurseExcludeId names the siblings to KEEP, not drop.
     };
 
     /**
@@ -112,7 +115,7 @@ struct CommandNode
     uint16_t subcmdSiz = 0;           ///< Children under subcmdOff.
     uint16_t regExt = REGISTRY_EXT_NONE;
     uint16_t deferKeyId = REGISTRY_EXT_NONE;
-    uint16_t recurseExcludeId = STR_NONE;
+    uint16_t recurseExcludeId = STR_NONE; ///< CSV of sibling names; dropped, or kept when RECURSE_INCLUDE qualifies it.
     uint32_t parentIndex = NODE_NONE; ///< Index of the node this one is a child of; NODE_NONE for a mode's root.
     uint32_t reserved = 0;            ///< Unused; keeps the on-disk layout's size, freed by removing resolve_tuple_member.
 
@@ -170,9 +173,25 @@ struct CommandNode
      * @brief True when running this command enters a mode.
      *
      * Independent of hasConfig(): a mode change binds a field as well, and needs
-     * it -- the bound container is where the mode's registry comes from.
+     * it -- the bound container is where the mode's registry comes from --
+     * unless hasModeChangeCarriesScope() says the caller's own scope carries
+     * forward instead, in which case no field is bound.
      */
     bool hasModeChange() const { return (flags & MODE_CHANGE) && regExt != REGISTRY_EXT_NONE; }
+
+    /**
+     * @brief True when a mode change binds no field, entering with the
+     * caller's current scope instead of resolving a new one.
+     *
+     * Set from the "carries_scope" property, only legal alongside a mode
+     * change. `enable` is the model case: PrivilegedExec is a real mode, but
+     * nothing about entering it names a field to bind -- the session simply
+     * keeps writing wherever it already was.
+     *
+     * Only meaningful alongside hasModeChange(); mutually exclusive with
+     * hasConfig() on that same node -- see TreeParser.cpp's KEY_MODE handling.
+     */
+    bool hasModeChangeCarriesScope() const { return flags & MODE_CHANGE_CARRIES_SCOPE; }
 
     /**
      * @brief True when running this command leaves the current mode.
@@ -305,10 +324,23 @@ struct CommandNode
     uint16_t deferKey() const { return deferKeyId; }
 
     /**
-     * @brief True when using this member drops specific named siblings from the
-     * repeat set's re-offer, rather than ending the set outright.
+     * @brief True when using this member narrows the repeat set's re-offer by
+     * name, rather than ending the set outright.
+     *
+     * The CSV in recurseExcludeId names siblings to drop, or -- when
+     * hasRecurseInclude() also holds -- the only ones to keep. Both spellings
+     * share the slot because a member carries at most one of them: naming what
+     * survives and what does not at the same time is a contradiction the
+     * flattener rejects rather than a combination to resolve here.
      */
     bool hasRecurseExclude() const { return (flags & RECURSE_EXCLUDE) && recurseExcludeId != STR_NONE; }
+
+    /**
+     * @brief True when this member's CSV is a keep-list rather than a drop-list.
+     *
+     * Only meaningful with hasRecurseExclude(), which owns the payload.
+     */
+    bool hasRecurseInclude() const { return (flags & RECURSE_INCLUDE) && hasRecurseExclude(); }
 
     /**
      * @brief Registry id of the bound field; meaningless unless hasConfig().
@@ -388,7 +420,7 @@ public:
     /// @brief The enum value used for filling a enum field.
     uint32_t enumIdx() const;
 
-    /// @brief The raw "member1,member2,..." payload of a `recurse_exclude`; empty when absent.
+    /// @brief The raw "member1,member2,..." payload of a `recurse_exclude`/`recurse_include`; empty when absent.
     std::string_view recurseExcludeCsv() const;
 
     /// @brief Number of children; zero for a leaf or a default cursor.

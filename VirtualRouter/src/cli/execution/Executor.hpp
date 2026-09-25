@@ -332,11 +332,16 @@ private:
     {
         const Token* binding = nullptr;
         for (Token* t : toks)
-            if (t && t->hasNode()) binding = t;
+            if (t && t->modeFlagged()) binding = t;
 
         if (!binding) return false;
 
         const tree::CommandNode& bound = binding->node.node();
+
+        // No field bound: keep the caller's own scope rather than resolving a new one.
+        if (bound.hasModeChangeCarriesScope())
+            return nav.changeMode(utils::modeOf(bound), retTo.ptr, retTo.registry,
+                                   retTo.ptr, retTo.registry);
 
         bool ok = false;
         utils::visitBound(ctx, bound, [&](auto&& field)
