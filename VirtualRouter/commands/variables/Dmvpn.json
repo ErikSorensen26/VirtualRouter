@@ -1,0 +1,58 @@
+{
+    "DebugDmvpn": [
+        {
+            "description": "Enable NHRP/Tunnel Protection/Crypto debugs",
+            "name": "all",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Enable Crypto IKE/IPSec debugs only",
+            "name": "crypto",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Enable NHRP debugs only",
+            "name": "nhrp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Enable Crypto Secure Socket debugs only",
+            "name": "socket",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Enable Tunnel Protection debugs only",
+            "name": "tunnel",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ]
+}

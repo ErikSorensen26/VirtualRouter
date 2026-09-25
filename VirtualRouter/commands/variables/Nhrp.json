@@ -1,0 +1,187 @@
+{
+    "ClearNhrp": [
+        {
+            "description": "Destination network to delete",
+            "name": "A.B.C.D/nn",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "NHRP Counters",
+            "name": "counters",
+            "subcommands": [
+                {
+                    "description": "based on the interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface",
+                            "name": "Tunnel",
+                            "subcommands": [
+                                {
+                                    "description": "Tunnel interface number",
+                                    "name": "<0-2147483647>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "session based on the vrf",
+                    "name": "vrf",
+                    "subcommands": [
+                        {
+                            "description": "VRF name",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "NHRP shortcut entries",
+            "name": "shortcut",
+            "subcommands": [
+                {
+                    "description": "based on the interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface",
+                            "name": "Tunnel",
+                            "subcommands": [
+                                {
+                                    "description": "Tunnel interface number",
+                                    "name": "<0-2147483647>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clears all IPv4 Stats Information for all Interfaces",
+            "name": "stats",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "Tunnel interface",
+                    "name": "Tunnel",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface number",
+                            "name": "<0-2147483647>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "NHRP intra module interaction Stats Information across all Interfaces",
+                    "name": "internal",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Session based on the route distinguisher",
+                    "name": "rd",
+                    "subcommands": [
+                        {
+                            "description": "VPN Route Distinguisher",
+                            "name": "ASN:nn, 4BASN:nn or A.B.C.D:nn",
+                            "properties": [
+                                "recurse_exclude_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "NHRP VRF Stats Information across all Interfaces",
+                    "name": "vrf",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "VRF name",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Global vrf",
+                            "name": "global",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ]
+}

@@ -542,6 +542,118 @@
             ]
         },
         {
+            "description": "Configure Fast-Reroute",
+            "name": "fast-reroute",
+            "subcommands": [
+                {
+                    "description": "Distributes repair paths equally among links and prefixes",
+                    "name": "load-sharing",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Enable Fast-Reroute Per-Prefix",
+                    "name": "per-prefix",
+                    "subcommands": [
+                        {
+                            "description": "Route map for selecting primary paths for protection",
+                            "name": "route-map",
+                            "subcommands": [
+                                {
+                                    "description": "route-map name",
+                                    "name": "WORD",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Set repair path preference",
+                    "name": "tie-break",
+                    "subcommands": [
+                        {
+                            "description": "Prefer Interface disjoint repair path",
+                            "name": "interface-disjoint",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Prefer line card disjoint repair path",
+                            "name": "linecard-disjoint",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Prefer repair path with lowest total metric",
+                            "name": "lowest-backup-path-metric",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Prefer SRLG disjoint repair path",
+                            "name": "srlg-disjoint",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "support": true,
             "description": "Forward packets over multiple paths",
             "name": "maximum-paths",
@@ -836,9 +948,6 @@
                                     "description": "Number of prefixs for maximum-prefix limit",
                                     "name": "<1-4294967295>",
                                     "config": "EigrpNeighbor::MAXIMUM_PREFIX",
-                                    "properties": [
-                                        "recursive"
-                                    ],
                                     "subcommands": [
                                         {
                                             "description": "Threshold value (%) at which to generate a warning message",

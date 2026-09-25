@@ -1,0 +1,1280 @@
+{
+    "ClearOspf": [
+        {
+            "description": "Clear neighbor counters",
+            "name": "counters",
+            "subcommands": [
+                {
+                    "description": "Neighbor statistics per interface or neighbor id",
+                    "name": "neighbor",
+                    "subcommands": [
+                        {
+                            "description": "Hostname",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Router ID",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "subcommands": [
+                                {
+                                    "description": "Hostname",
+                                    "name": "WORD",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Router ID",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear the event log",
+            "name": "events",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Run a full SPF",
+            "name": "force-spf",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Reset OSPF process",
+            "name": "process",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear route redistribution",
+            "name": "redistribution",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear traffic statistics",
+            "name": "traffic",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugOspfAcl": [
+        {
+            "description": "Access list",
+            "name": "<1-99>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Access list (expanded range)",
+            "name": "<1300-1999>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "DebugOspfAclDetail": [
+        {
+            "description": "Access list",
+            "name": "<1-199>",
+            "subcommands": [
+                {
+                    "description": "Print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Access list (expanded range)",
+            "name": "<1300-2699>",
+            "subcommands": [
+                {
+                    "description": "Print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Print more debugging detail",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "DebugOspf": [
+        {
+            "description": "OSPF adjacency",
+            "name": "adj",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF capability",
+            "name": "capability",
+            "subcommands": [
+                {
+                    "description": "Capability advertisements",
+                    "name": "advertisements",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "OSPF crimson",
+            "name": "crimson",
+            "subcommands": [
+                {
+                    "description": "OSPF crimson notification",
+                    "name": "notification",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF crimson oper",
+                    "name": "oper",
+                    "subcommands": [
+                        {
+                            "description": "Print detailed logs",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "OSPF database timer",
+            "name": "database-timer",
+            "subcommands": [
+                {
+                    "description": "OSPF rate limit timer",
+                    "name": "rate-limit",
+                    "subcommands": [
+                        {
+                            "description": "Access list",
+                            "name": "<1-99>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Access list (expanded range)",
+                            "name": "<1300-1999>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF demand-circuit negotiation",
+            "name": "demand-circuit",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF LS distribution",
+            "name": "dist-ls",
+            "subcommands": [
+                {
+                    "description": "Detailed logs",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF miscellaneous events",
+            "name": "events",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF LFA FastReroute",
+            "name": "fast-reroute",
+            "subcommands": [
+                {
+                    "description": "OSPF FastReroute Routing Information Base (RIB)",
+                    "name": "rib",
+                    "subcommands": [
+                        {
+                            "description": "Access list",
+                            "name": "<1-199>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Access list (expanded range)",
+                            "name": "<1300-2699>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF LFA FastReroute SPF",
+                    "name": "spf",
+                    "subcommands": [
+                        {
+                            "description": "Print more debugging detail",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF TI-LFA FastReroute",
+                    "name": "ti-lfa",
+                    "subcommands": [
+                        {
+                            "description": "OSPF FastReroute Routing Information Base (RIB)",
+                            "name": "rib",
+                            "subcommands": [
+                                {
+                                    "description": "Access list",
+                                    "name": "<1-199>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Access list (expanded range)",
+                                    "name": "<1300-2699>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF LFA FastReroute SPF",
+                            "name": "spf",
+                            "subcommands": [
+                                {
+                                    "description": "Print more debugging detail",
+                                    "name": "detail",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "OSPF Flex-Algo Events",
+            "name": "flex-algo",
+            "subcommands": [
+                {
+                    "description": "Access list",
+                    "name": "<1-199>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Access list (expanded range)",
+                    "name": "<1300-2699>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF flooding",
+            "name": "flood",
+            "subcommands": [
+                {
+                    "description": "Access list",
+                    "name": "<1-99>",
+                    "subcommands": [
+                        {
+                            "description": "Print more debugging detail",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Access list (expanded range)",
+                    "name": "<1300-1999>",
+                    "subcommands": [
+                        {
+                            "description": "Print more debugging detail",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF high availability",
+            "name": "ha",
+            "subcommands": [
+                {
+                    "description": "Print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF hello",
+            "name": "hello",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF LSA generation",
+            "name": "lsa-generation",
+            "subcommands": [
+                {
+                    "description": "Access list",
+                    "name": "<1-199>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Access list (expanded range)",
+                    "name": "<1300-2699>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF LSA maxaging",
+            "name": "lsa-maxaging",
+            "subcommands": [
+                {
+                    "description": "Access list",
+                    "name": "<1-199>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Access list (expanded range)",
+                    "name": "<1300-2699>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF SPF monitoring",
+            "name": "monitor",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF MPLS",
+            "name": "mpls",
+            "subcommands": [
+                {
+                    "description": "Traffic Engineering information",
+                    "name": "traffic-eng",
+                    "subcommands": [
+                        {
+                            "description": "Agent advertisements",
+                            "name": "advertisements",
+                            "subcommands": [
+                                {
+                                    "description": "Access list",
+                                    "name": "<1-99>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Internal signaling to/from MPLS TE",
+                            "name": "signaling",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "OSPF non-stop forwarding",
+            "name": "nsf",
+            "subcommands": [
+                {
+                    "description": "Print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF non-stop routing",
+            "name": "nsr",
+            "subcommands": [
+                {
+                    "description": "Print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF received packets",
+            "name": "packet",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF Performance Measurement Events",
+            "name": "performance-measurement",
+            "subcommands": [
+                {
+                    "description": "print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF retransmission",
+            "name": "retransmission",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF RIB",
+            "name": "rib",
+            "subcommands": [
+                {
+                    "description": "OSPF global RIB",
+                    "name": "global",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugOspfAcl>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF local RIB",
+                    "name": "local",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugOspfAclDetail>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF redistribution",
+                    "name": "redistribution",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugOspfAclDetail>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF process scheduling",
+            "name": "scheduler",
+            "subcommands": [
+                {
+                    "description": "OSPF Hello process scheduling",
+                    "name": "hello",
+                    "subcommands": [
+                        {
+                            "description": "OSPF Hello process input scheduling",
+                            "name": "input",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF Hello process output scheduling",
+                            "name": "output",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF Hello process timer scheduling",
+                            "name": "timer",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF Router process scheduling",
+                    "name": "router",
+                    "subcommands": [
+                        {
+                            "description": "OSPF Router process event scheduling",
+                            "name": "event",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF Router process input scheduling",
+                            "name": "input",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF Router process scheduler mode changes",
+                            "name": "mode",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF Router process timer scheduling",
+                            "name": "timer",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "OSPF Segment Routing Events",
+            "name": "segment-routing",
+            "subcommands": [
+                {
+                    "description": "OSPF SR Adjacency SID",
+                    "name": "adjacency-sid",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF SR-APP Interactions",
+                    "name": "app",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF SR Mapping Server Events",
+                    "name": "mapping-server",
+                    "subcommands": [
+                        {
+                            "description": "Print more debugging detail",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF SR Microloop Avoidance",
+                    "name": "microloop-avoidance",
+                    "subcommands": [
+                        {
+                            "description": "OSPF SR Microloop Avoidance Events",
+                            "name": "event",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF SR Microloop Avoidance Routing Information Base (RIB)",
+                            "name": "rib",
+                            "subcommands": [
+                                {
+                                    "description": "Access list",
+                                    "name": "<1-199>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Access list (expanded range)",
+                                    "name": "<1300-2699>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Print more debugging detail",
+                                    "name": "detail",
+                                    "subcommands": [
+                                        {
+                                            "description": "Access list",
+                                            "name": "<1-199>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Access list (expanded range)",
+                                            "name": "<1300-2699>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "OSPF SR Microloop Avoidance SPF",
+                            "name": "spf",
+                            "subcommands": [
+                                {
+                                    "description": "Access list",
+                                    "name": "<1-199>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Access list (expanded range)",
+                                    "name": "<1300-2699>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Print more debugging detail",
+                                    "name": "detail",
+                                    "subcommands": [
+                                        {
+                                            "description": "Access list",
+                                            "name": "<1-199>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Access list (expanded range)",
+                                            "name": "<1300-2699>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF SR-OAM Events",
+                    "name": "oam",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF SR Prefix-SID Events",
+                    "name": "prefix-sid",
+                    "subcommands": [
+                        {
+                            "description": "Access list",
+                            "name": "<1-199>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Access list (expanded range)",
+                            "name": "<1300-2699>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF SR Traffic Engineering Events",
+                    "name": "traffic-eng",
+                    "subcommands": [
+                        {
+                            "description": "Access list",
+                            "name": "<1-199>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Access list (expanded range)",
+                            "name": "<1300-2699>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Print more debugging detail",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "Access list",
+                                    "name": "<1-199>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Access list (expanded range)",
+                                    "name": "<1300-2699>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF SPF",
+            "name": "spf",
+            "subcommands": [
+                {
+                    "description": "OSPF external-route SPF",
+                    "name": "external",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugOspfAcl>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF inter-route SPF",
+                    "name": "inter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugOspfAcl>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF intra-route SPF",
+                    "name": "intra",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugOspfAcl>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPF SPF statistics",
+                    "name": "statistic",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "OSPF TE-APP Events",
+            "name": "teapp",
+            "subcommands": [
+                {
+                    "description": "Print more debugging detail",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ]
+}

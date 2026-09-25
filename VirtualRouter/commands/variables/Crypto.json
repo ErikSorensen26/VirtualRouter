@@ -1,0 +1,434 @@
+{
+    "ClearCryptoLevels": [
+        {
+            "description": "All levels",
+            "name": "all-levels",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Detail level",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Error level",
+            "name": "error",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Event level",
+            "name": "event",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet level",
+            "name": "packet",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Terse level",
+            "name": "terse",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "ClearCryptoGkm": [
+        {
+            "description": "Clear GKM (Group Key Management) dataplane information",
+            "name": "dataplane",
+            "subcommands": [
+                {
+                    "description": "Clear GKM (Group Key Management) dataplane counters",
+                    "name": "counters",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Clear Key Server information",
+            "name": "ks",
+            "subcommands": [
+                {
+                    "description": "Clear Cooperative Key Server information",
+                    "name": "coop",
+                    "subcommands": [
+                        {
+                            "description": "Clear Cooperative Key Server counters",
+                            "name": "counter",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Clear Cooperative Key Server's role",
+                            "name": "role",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Clear TEK/KEK database in KS and all group members",
+                    "name": "members",
+                    "subcommands": [
+                        {
+                            "description": "Clear the counters for all GMs in this KS",
+                            "name": "counters",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Clear SAs in KS & GMs immediately without using transition SA",
+                            "name": "now",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Clear and Regenerate multi key list",
+                    "name": "multi-list",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Clear GKM (Group Key Management) P2P information",
+            "name": "p2p",
+            "subcommands": [
+                {
+                    "description": "Clear GKM (Group Key Management) P2P counters",
+                    "name": "counter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Clear GKM (Group Key Management) PIP information",
+            "name": "pip",
+            "subcommands": [
+                {
+                    "description": "Clear GKM (Group Key Management) PIP counters",
+                    "name": "counter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Clear GKM (Group Key Management) anti-replay information",
+            "name": "replay",
+            "subcommands": [
+                {
+                    "description": "Clear GKM (Group Key Management) anti-replay counters",
+                    "name": "counter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "DebugCryptoGkm": [
+        {
+            "description": "All features in GDOI",
+            "name": "all-features",
+            "subcommands": [
+            ]
+        },
+        {
+            "description": "GDOI Conditional Debugging",
+            "name": "condition",
+            "subcommands": [
+                {
+                    "description": "Based on Group",
+                    "name": "group",
+                    "subcommands": [
+                        {
+                            "description": "group name",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "Based on Peer",
+                                    "name": "peer",
+                                    "subcommands": [
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Based on Peer",
+                    "name": "peer",
+                    "subcommands": [
+                        {
+                            "description": "Identify peer by address",
+                            "name": "address",
+                            "subcommands": [
+                                {
+                                    "description": "IPv4 address of peer",
+                                    "name": "ipv4",
+                                    "subcommands": [
+                                        {
+                                            "description": "IPv4 address of peer",
+                                            "name": "A.B.C.D",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Identify peer by hostname",
+                            "name": "hostname",
+                            "subcommands": [
+                                {
+                                    "description": "IPv4 hostname of peer",
+                                    "name": "ipv4",
+                                    "subcommands": [
+                                        {
+                                            "description": "Hostname",
+                                            "name": "WORD",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Reset all GDOI conditions",
+                    "name": "reset",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Output debugs if no context available",
+                    "name": "unmatched",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Group Member",
+            "name": "gm",
+            "subcommands": [
+                {
+                    "description": "All Group Member features",
+                    "name": "all-features",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "GM Infrastructure",
+                    "name": "infrastructure",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "GM messages related to registration",
+                    "name": "registration",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "GM messagese related to Re-Key",
+                    "name": "rekey",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Anti Replay",
+                    "name": "replay",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Key Server",
+            "name": "ks",
+            "subcommands": [
+                {
+                    "description": "All KS related features",
+                    "name": "all-features",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Cooperative",
+                    "name": "coop",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "KS Infrastructure",
+                    "name": "infrastructure",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "KS messages related to Registration",
+                    "name": "registration",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "KS messages related to Re-Key",
+                    "name": "rekey",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                },
+                {
+                    "description": "KS messages related to Anti Replay",
+                    "name": "replay",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearCryptoLevels>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,1392 @@
+{
+    "DebugMfibIPv4": [
+        {
+            "description": "DB operations",
+            "name": "db",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Fast switching",
+            "name": "fs",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Headless test operations",
+            "name": "headless",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet forwarding",
+            "name": "pak",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Platform API",
+            "name": "platform",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugMfibPlatform>"
+                },
+                {
+                    "description": "",
+                    "name": "<DebugMfibPlatformIPv4>"
+                }
+            ]
+        },
+        {
+            "description": "Packet preservation",
+            "name": "ppr",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugMfibPprIPv4>"
+                }
+            ]
+        },
+        {
+            "description": "Process switching",
+            "name": "ps",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Signalling",
+            "name": "signal",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Table events and operations",
+            "name": "table",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugMfibTable>"
+                }
+            ]
+        }
+    ],
+    "DebugMfibIPv6": [
+        {
+            "description": "DB operations",
+            "name": "db",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Fast switching",
+            "name": "fs",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Headless test operations",
+            "name": "headless",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet forwarding",
+            "name": "pak",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Platform API",
+            "name": "platform",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugMfibPlatform>"
+                },
+                {
+                    "description": "",
+                    "name": "<DebugMfibPlatformIPv6>"
+                }
+            ]
+        },
+        {
+            "description": "Packet preservation",
+            "name": "ppr",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugMfibPprIPv6>"
+                }
+            ]
+        },
+        {
+            "description": "Process switching",
+            "name": "ps",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Signalling",
+            "name": "signal",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Table events and operations",
+            "name": "table",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugMfibTable>"
+                }
+            ]
+        }
+    ],
+    "DebugMfibMribIPv4": [
+        {
+            "description": "Source or group IP address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "Group IP address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "detailed debugs",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "DebugMfibMribIPv6": [
+        {
+            "description": "Source or group IP address",
+            "name": "Hostname or X:X:X:X::X",
+            "subcommands": [
+                {
+                    "description": "Group IP address",
+                    "name": "X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "detailed debugs",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "DebugMfibPlatform": [
+        {
+            "description": "API calls",
+            "name": "api",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "API callbacks",
+            "name": "callbacks",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "API errors",
+            "name": "errors",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMfibPlatformIPv4": [
+        {
+            "description": "Notifications",
+            "name": "notify",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Database transaction",
+            "name": "trnx",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMfibPlatformIPv6": [
+        {
+            "description": "Notifications",
+            "name": "notify",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Database transaction",
+            "name": "trnx",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMfibPprIPv4": [
+        {
+            "description": "Packet preservation errors",
+            "name": "errors",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet preservation limit",
+            "name": "limit",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet preserve",
+            "name": "preserve",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet release",
+            "name": "release",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet database transaction",
+            "name": "trnx",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMfibPprIPv6": [
+        {
+            "description": "Packet preservation errors",
+            "name": "errors",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet preservation limit",
+            "name": "limit",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet preserve",
+            "name": "preserve",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet release",
+            "name": "release",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Packet database transaction",
+            "name": "trnx",
+            "subcommands": [
+                {
+                    "description": "Source or group IP address",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMfibTable": [
+        {
+            "description": "DB Table events and operations",
+            "name": "db",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "MRIB API Table events and operations",
+            "name": "mrib",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMpacket": [
+        {
+            "description": "IP group address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "Print IP header fields and MAC addresses",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Print IP header fields and MAC addresses",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "IP group address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "DebugMpacketList": [
+        {
+            "description": "Extended Access list number",
+            "name": "<100-199>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Extended Access list number (expanded range)",
+            "name": "<2000-2699>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "IP Named Extended Access list",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMrib": [
+        {
+            "description": "MRIB, multicast client handling",
+            "name": "client",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "MRIB, I/O events",
+            "name": "io",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "MRIB, multicast routing entries",
+            "name": "route",
+            "subcommands": [
+                {
+                    "description": "Multicast group",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "MRIB, multicast table handling",
+            "name": "table",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "MRIB, classic PIM translation",
+            "name": "trans",
+            "subcommands": [
+                {
+                    "description": "Multicast group",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugMRouting": [
+        {
+            "description": "IP group address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Limit related events",
+            "name": "limits",
+            "subcommands": [
+                {
+                    "description": "IP group address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Debug RPF related events",
+            "name": "rpf-events",
+            "subcommands": [
+                {
+                    "description": "IP group address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Timer related events",
+            "name": "timers",
+            "subcommands": [
+                {
+                    "description": "IP group address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugPim": [
+        {
+            "description": "Configure BFD",
+            "name": "bfd",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "PIM Candidate-RP/BSR activity",
+            "name": "bsr",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Cimson DB activity",
+            "name": "crimson",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "PIM DR Load-balencing activity",
+            "name": "drlb",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugPimIPv4": [
+        {
+            "description": "IP group address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "PIM ATM signalling activity",
+            "name": "atm",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Auto-RP",
+            "name": "auto-rp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "PIM RP designated forwarder election activity",
+            "name": "df",
+            "subcommands": [
+                {
+                    "description": "RP address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "PIM Hello packets",
+            "name": "hello",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "PIM timer events",
+            "name": "timers",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugPimIPv6": [
+        {
+            "description": "Display PIM DF election information",
+            "name": "df-election",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "DF-election on a particular interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "DF-election for a particular RP",
+                    "name": "rp",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "RP-address to debug",
+                            "name": "Hostname or X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Group related activity",
+            "name": "group",
+            "subcommands": [
+                {
+                    "description": "Group to debug",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<interface>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "mCAC related activity",
+            "name": "limit",
+            "subcommands": [
+                {
+                    "description": "Group to debug",
+                    "name": "Hostname or X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display PIM hello messages sent/received",
+            "name": "neighbor",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

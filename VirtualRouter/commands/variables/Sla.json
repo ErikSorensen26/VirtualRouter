@@ -1,0 +1,168 @@
+{
+    "DebugSla": [
+        {
+            "description": "Enable responder error debug",
+            "name": "0",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Entry Number",
+            "name": "<1-2147483647>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Enable IP SLAs Event Publisher API debug messages",
+            "name": "ep-api",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Enable IP SLAs Auto Ethernet error debug messages",
+            "name": "ethernet-monitor",
+            "subcommands": [
+                {
+                    "description": "Entry Number",
+                    "name": "<1-2147483647>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Enable IP SLAs Event Publisher debug messages",
+            "name": "event-publisher",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Output of IP SLAs MPLSLM messages",
+            "name": "mpls-lsp-monitor",
+            "subcommands": [
+                {
+                    "description": "Entry Number",
+                    "name": "<0-2147483647>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "IP SLAs TWAMP Responder debug",
+            "name": "twamp",
+            "subcommands": [
+                {
+                    "description": "Debug IPPM TWAMP connections",
+                    "name": "connection",
+                    "subcommands": [
+                        {
+                            "description": "Source address",
+                            "name": "source-ip",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or hostname",
+                                    "name": "Hostname or A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Output TWAMP RESP TEST SESSION Messages",
+                    "name": "control",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugSlaTwampControl>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Output TWAMP RESP TEST SESSION Messages",
+                    "name": "session",
+                    "subcommands": [
+                        {
+                            "description": "Source address",
+                            "name": "source-ip",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or hostname",
+                                    "name": "Hostname or A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "Source Port",
+                                            "name": "source-port",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Port Number",
+                                                    "name": "<1-65535>",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ]
+}

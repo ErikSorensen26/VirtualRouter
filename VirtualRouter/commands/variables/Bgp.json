@@ -1,0 +1,2490 @@
+{
+    "ClearBgpBase": [
+        {
+            "description": "Soft reconfig inbound updates",
+            "name": "in",
+            "subcommands": [
+                {
+                    "description": "Push out prefix-list ORF and do inbound soft reconfig",
+                    "name": "prefix-filter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Soft reconfig outbound updates",
+            "name": "out",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Forcefully clear slow-peer status and move it to original",
+            "name": "slow",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Soft reconfig inbound and outbound updates",
+            "name": "soft",
+            "subcommands": [
+                {
+                    "description": "Soft reconfig inbound updates",
+                    "name": "in",
+                    "subcommands": [
+                        {
+                            "description": "Push out prefix-list ORF and do inbound soft reconfig",
+                            "name": "prefix-filter",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Soft reconfig outbound updates",
+                    "name": "out",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Forcefully clear slow-peer status and move it to original",
+                    "name": "slow",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ClearBgp": [
+        {
+            "description": "send cease notifiation to neighbor",
+            "name": "cease",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear flap statistics",
+            "name": "flap-statistics",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<ClearBgpBase>"
+        }
+    ],
+    "ClearBgpAfBase": [
+        {
+            "description": "Clear all pears",
+            "name": "*",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ClearBgpBase>"
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear peers with the AS number",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ClearBgpBase>"
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear peers with the AS number",
+            "name": "<1.0-XX.YY>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ClearBgpBase>"
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear all external peers",
+            "name": "external",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ClearBgpBase>"
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear BGP internal statistics counters",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear all members of peer-group",
+            "name": "peer-group",
+            "subcommands": [
+                {
+                    "description": "BGP peer-group name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ClearBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Clear all members of update-group",
+            "name": "update-group",
+            "subcommands": [
+                {
+                    "description": "Clear peers in the update-group",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BGP neighbor address to clear",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BGP IPv6 neighbor address to clear",
+                    "name": "X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "ClearBgpAfExt": [
+        {
+            "description": "Clear route flap statistics",
+            "name": "flat-statistics",
+            "subcommands": [
+                {
+                    "description": "Network to clear flat statistics",
+                    "name": "A.B.C.D/nn",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Clear flap statistics for routes conforming to the filter-list",
+                    "name": "filter-list",
+                    "subcommands": [
+                        {
+                            "description": "Regular expression access list number",
+                            "name": "<1-500>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Clear flap statistics for routes matching the regular expression",
+                    "name": "regexp",
+                    "subcommands": [
+                        {
+                            "description": "A regular expression to match BGP AS paths. use \"crtl-v ?\" to enter \"?\"",
+                            "name": "LINE"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear BGP RPKI cache",
+            "name": "rpki",
+            "subcommands": [
+                {
+                    "description": "Clear BGP RPKI cache server",
+                    "name": "server",
+                    "subcommands": [
+                        {
+                            "description": "BGP IPv4 rpki cache server address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "Port number of RPKI cache server to clear",
+                                    "name": "port",
+                                    "subcommands": [
+                                        {
+                                            "description": "port number for peer to clear",
+                                            "name": "<1-65535>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Send a Serial Reset PDU instead of disconnecting",
+                                                    "name": "reset-only",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP IPv6 rpki cache server address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "Port number of RPKI cache server to clear",
+                                    "name": "port",
+                                    "subcommands": [
+                                        {
+                                            "description": "port number for peer to clear",
+                                            "name": "<1-65535>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Send a Serial Reset PDU instead of disconnecting",
+                                                    "name": "reset-only",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Update BGP table-map configuration",
+            "name": "table-map",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "ClearBgpAF": [
+        {
+            "description": "Address Family",
+            "name": "ipv4",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "flowspec",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "mvpn",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        },
+                        {
+                            "description": "Select a VPN Routing/Forwarding instance",
+                            "name": "vrf",
+                            "subcommands": [
+                                {
+                                    "description": "Clear flap statistics",
+                                    "name": "flap-statistics",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "ipv6",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "flowspec",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "mvpn",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        },
+                        {
+                            "description": "Select a VPN Routing/Forwarding instance",
+                            "name": "vrf",
+                            "subcommands": [
+                                {
+                                    "description": "Clear flap statistics",
+                                    "name": "flap-statistics",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "l2vpn",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "evpn",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "link-state",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "link-state",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "rtfilter",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "vpnv4",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "vpnv6",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "BGP neighbor address to clear",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ClearBgp>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<ClearBgpAfExt>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "DebugBgpBase": [
+        {
+            "description": "BGP BMP",
+            "name": "bmp",
+            "subcommands": [
+                {
+                    "description": "BGP state machine events",
+                    "name": "event",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BGP neighbor BMP debugs",
+                    "name": "neighbor",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BMP Server debug",
+                    "name": "server",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Graceful Reload information",
+            "name": "graceful-reload",
+            "subcommands": [
+                {
+                    "description": "Detailed gr reload information",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "BGP route server",
+            "name": "route-server",
+            "subcommands": [
+                {
+                    "description": "Route server client information",
+                    "name": "client",
+                    "subcommands": [
+                        {
+                            "description": "Detailed information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Context and AF configuration events",
+                    "name": "context",
+                    "subcommands": [
+                        {
+                            "description": "Detailed information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "General route server events",
+                    "name": "event",
+                    "subcommands": [
+                        {
+                            "description": "Detailed information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Route server context import",
+                    "name": "import",
+                    "subcommands": [
+                        {
+                            "description": "Detailed information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Route server policy events",
+                    "name": "policy",
+                    "subcommands": [
+                        {
+                            "description": "Detailed information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "BGP SR policy",
+            "name": "sr-policy",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "BGP SRV6",
+            "name": "srv6",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpNbrEvt": [
+        {
+            "description": "BGP additional path events",
+            "name": "add-path",
+            "subcommands": [
+                {
+                    "description": "Access list",
+                    "name": "<1-199>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Access list (expanded range)",
+                    "name": "<1300-2699>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "BGP auto RD and RT",
+            "name": "autordrt",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "BGP diverse path events",
+            "name": "diverse-path",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "BGP keepalives",
+            "name": "keepalives",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpImport": [
+        {
+            "description": "BGP path import across VRFs or AFs",
+            "name": "import",
+            "subcommands": [
+                {
+                    "description": "BGP import events",
+                    "name": "events",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BGP import net and path updates",
+                    "name": "updates",
+                    "subcommands": [
+                        {
+                            "description": "Access list",
+                            "name": "<1-199>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Access list (expanded range)",
+                            "name": "<1300-2699>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "DebugBgpCfgMgmt": [
+        {
+            "description": "BGP Config (peer-groups, templates) and Update groups",
+            "name": "groups",
+            "subcommands": [
+                {
+                    "description": "Update-group index",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "Update-group member address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Update-group member address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Next hop route watch filter events",
+            "name": "rib-filter",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpRange": [
+        {
+            "description": "BGP dynamic range",
+            "name": "range",
+            "subcommands": [
+                {
+                    "description": "detail dynamic neighbor debugs",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpNve": [
+        {
+            "description": "BGP EVPN NVE Manager interaction",
+            "name": "nve",
+            "subcommands": [
+                {
+                    "description": "detail bgp-nve debugs",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpVrf": [
+        {
+            "description": "VRF label mode processing",
+            "name": "labelmode",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "BGP NHRP updates",
+            "name": "nhrp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpEvents": [
+        {
+            "description": "BGP events",
+            "name": "events",
+            "subcommands": [
+                {
+                    "description": "Tunnel encapsulation events",
+                    "name": "encap",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Nexthop events",
+                    "name": "nexthop",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Tunnel overlay events",
+                    "name": "overlay",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "RPKI events",
+                    "name": "rpki",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Update source events",
+                    "name": "update-source",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "DebugBgpIPv4Updates": [
+        {
+            "description": "BGP updates",
+            "name": "updates",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "Access list",
+                    "name": "<1-199>",
+                    "recurse_exclude": "<1300-2699>,A.B.C.D,events",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Access list (expanded range)",
+                    "name": "<1300-2699>",
+                    "recurse_exclude": "<1-199>,A.B.C.D,events",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BGP neighbor address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Update events",
+                    "name": "events",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Inbound updates",
+                    "name": "in",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Outbound updates",
+                    "name": "out",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpIPv6Updates": [
+        {
+            "description": "BGP updates",
+            "name": "updates",
+            "subcommands": [
+                {
+                    "description": "Update events",
+                    "name": "events",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Inbound updates",
+                    "name": "in",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Outbound updates",
+                    "name": "out",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv6 prefix-list",
+                    "name": "prefix-list",
+                    "subcommands": [
+                        {
+                            "description": "IPv6 prefix-list name",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "Inbound updates",
+                                    "name": "in",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Outbound updates",
+                                    "name": "out",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpIPv4": [
+        {
+            "description": "BGP neighbor address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "BGP updates",
+                    "name": "updates",
+                    "subcommands": [
+                        {
+                            "description": "Access list",
+                            "name": "<1-199>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Access list (expanded range)",
+                            "name": "<1300-2699>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpIPv6": [
+        {
+            "description": "BGP neighbor address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugBgpIPv6Updates>"
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "IPv6 BGP neighbor address",
+            "name": "X:X:X:X::X",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugBgpIPv6Updates>"
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugBgpAF": [
+        {
+            "description": "All address families",
+            "name": "all",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<DebugBgpBase>"
+                },
+                {
+                    "description": "",
+                    "name": "<DebugBgpNbrEvt>"
+                },
+                {
+                    "description": "",
+                    "name": "<DebugBgpImport>"
+                },
+                {
+                    "description": "BGP internal",
+                    "name": "internal",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<DebugBgpRange>"
+                },
+                {
+                    "description": "",
+                    "name": "<DebugBgpIPv4Updates>"
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "ipv4",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "flowspec",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpCfgMgmt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpRange>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "mvpn",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpCfgMgmt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unciast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpCfgMgmt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpRange>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpEvents>"
+                        },
+                        {
+                            "description": "BGP internal",
+                            "name": "internal",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Inbound information",
+                            "name": "in",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpBase>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpCfgMgmt>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Outbound information",
+                            "name": "out",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpBase>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpCfgMgmt>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "ipv6",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "flowspec",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpCfgMgmt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "mvpn",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpCfgMgmt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6Updates>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpCfgMgmt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6Updates>"
+                        },
+                        {
+                            "description": "BGP internal",
+                            "name": "internal",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Inbound information",
+                            "name": "in",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpBase>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpCfgMgmt>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Outbound information",
+                            "name": "out",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpBase>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<DebugBgpCfgMgmt>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "l2vpn",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "evpn",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpCfgMgmt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNve>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        },
+                        {
+                            "description": "BGP L2 Ethernet Instance",
+                            "name": "evi",
+                            "subcommands": [
+                                {
+                                    "description": "Context and EVI configuration events",
+                                    "name": "context",
+                                    "subcommands": [
+                                        {
+                                            "description": "Detailed information",
+                                            "name": "detail",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "General evi events",
+                                    "name": "event",
+                                    "subcommands": [
+                                        {
+                                            "description": "Detailed information",
+                                            "name": "detail",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "link-state",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "link-state",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Label Management Module debugging",
+            "name": "llm",
+            "subcommands": [
+                {
+                    "description": "Debugging for a specific address family",
+                    "name": "address-family",
+                    "subcommands": [
+                        {
+                            "description": "All address families",
+                            "name": "all",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Address Family",
+                            "name": "ipv4",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Address Family",
+                            "name": "ipv6",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Address Family",
+                            "name": "l2vpn",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Address Family",
+                            "name": "vpnv4",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Address Family",
+                            "name": "vpnv4",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "rtfilter",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "vpnv4",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "flowspec",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpRange>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpRange>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpVrf>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNve>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv4Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Address Family",
+            "name": "vpnv6",
+            "subcommands": [
+                {
+                    "description": "Address Family modifier",
+                    "name": "flowspec",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "multicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpRange>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6Updates>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Address Family modifier",
+                    "name": "unicast",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpBase>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNbrEvt>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpImport>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpRange>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpVrf>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpNve>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<DebugBgpIPv6Updates>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

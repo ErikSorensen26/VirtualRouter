@@ -68,6 +68,14 @@
                     ]
                 },
                 {
+                    "description": "",
+                    "name": "<cr>",
+                    "mode": "#",
+                    "properties": [
+                        "carries_scope"
+                    ]
+                },
+                {
                     "description": "Set into the existing view",
                     "name": "view",
                     "subcommands": [
