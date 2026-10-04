@@ -1,12 +1,12 @@
 /**
  * @file Json.hpp
- * @brief A small recursive-descent JSON reader.
+ * @brief A small recursive-descent JSON reader, with a builder and writer.
  * @ingroup UTILS
  *
- * Read-only and self-contained: text goes in, a @ref utils::json::JsonNode tree
- * comes out. There is no writer and no mutation API, because the two things this
- * parses — the CLI grammar and the hardware config — are inputs the router reads
- * at startup and never writes back.
+ * Self-contained: text goes in, a @ref utils::json::JsonNode tree comes out.
+ * Trees can also be built in code through the JsonNode factories and
+ * @ref utils::json::JsonNode::set / @ref utils::json::JsonNode::push, and
+ * written back to text with @ref utils::json::JsonNode::dump.
  *
  * ## Ownership
  * A node owns its children by value and copies every string it parses, so the
@@ -29,8 +29,6 @@
  * completely or the call throws.
  *
  * Known deviations from the spec, none of which either input document reaches:
- * - Only space, tab, and newline count as whitespace, not carriage return, so a
- *   CRLF-terminated document fails to parse.
  * - Surrogate pairs are only recombined when the high half is at most 0xD8FF,
  *   short of the real 0xDBFF bound, so a `\\u` pair above that is emitted as two
  *   separately encoded halves instead of one code point. Reachable only from
@@ -41,8 +39,8 @@
  *   rejected.
  */
 
-#ifndef JSON_PARSER_HPP
-#define JSON_PARSER_HPP
+#ifndef JSON_HPP
+#define JSON_HPP
 
 #include <cstdint>
 #include <string>
@@ -51,7 +49,10 @@
 #include <vector>
 #include <stdexcept>
 #include <cstdlib>
-#include <fstream>
+#include <type_traits>
+#include <cmath>
+
+#include "TextCursor.hpp"
 
 namespace utils::json
 {
@@ -176,6 +177,26 @@ struct JsonNode
     }
 
     /**
+     * @brief The i-th child, by position, for modification.
+     *
+     * The mutable counterpart to the const @ref at. Edit the child through
+     * @ref set or @ref push rather than assigning a whole node over it, which
+     * would overwrite an object member's @ref name and detach it from its key.
+     *
+     * @param i Zero-based ordinal, below @ref size.
+     * @throws std::runtime_error when this node is not a container.
+     * @throws std::out_of_range  when @p i is past the last child.
+     */
+    JsonNode& at(size_t i)
+    {
+        if (type != OBJECT && type != ARRAY)
+            throw std::runtime_error("utils::json::JsonNode: indexing a non-container value");
+        if (i >= children.size())
+            throw std::out_of_range("utils::json::JsonNode: child ordinal out of range");
+        return children[i];
+    }
+
+    /**
      * @brief Looks up a member by key, without throwing.
      *
      * The non-throwing counterpart to @ref operator[], for optional members: a
@@ -193,6 +214,29 @@ struct JsonNode
     {
         if (type != OBJECT) return nullptr;
         for (const JsonNode& c : children)
+            if (c.name == key) return &c;
+        return nullptr;
+    }
+
+    /**
+     * @brief Looks up a member by key for modification, without throwing.
+     *
+     * The mutable counterpart to the const @ref find, for reaching an existing
+     * member so it can be changed in place; @ref set uses it to replace a key
+     * rather than append a duplicate. Edit the member through @ref set or
+     * @ref push rather than assigning a whole node over it, which would
+     * overwrite its @ref name and detach it from @p key.
+     *
+     * If a document repeats a key, the first occurrence wins.
+     *
+     * @return The member, or nullptr when it is missing or this node is not an
+     *         object. Valid only as long as this node is and its children are
+     *         not added to or removed.
+     */
+    JsonNode* find(std::string_view key)
+    {
+        if (type != OBJECT) return nullptr;
+        for (JsonNode& c : children)
             if (c.name == key) return &c;
         return nullptr;
     }
@@ -227,7 +271,189 @@ struct JsonNode
     std::vector<JsonNode>::const_iterator begin() const { return children.begin(); }
     /// @brief End of the child range. @see begin
     std::vector<JsonNode>::const_iterator end()   const { return children.end(); }
+
+    /**
+     * @brief Mutable iteration over children, in document order.
+     *
+     * For editing each child in place through @ref set or @ref push; assigning
+     * a whole node through the iterator would overwrite a member's @ref name.
+     */
+    std::vector<JsonNode>::iterator begin() { return children.begin(); }
+    /// @brief End of the mutable child range. @see begin()
+    std::vector<JsonNode>::iterator end()   { return children.end(); }
+
+    /// @brief An empty object, to be filled with @ref set.
+    static JsonNode object() { JsonNode n; n.type = OBJECT; return n; }
+    /// @brief An empty array, to be filled with @ref push.
+    static JsonNode array() { JsonNode n; n.type = ARRAY; return n; }
+    /// @brief A string node holding a copy of @p v.
+    static JsonNode string(std::string_view v) { JsonNode n; n.type = STRING; n.strValue = v; return n; }
+    /// @brief A number node; integers are exact only up to 2^53.
+    static JsonNode number(double v) { JsonNode n; n.type = NUMBER; n.numValue = v; return n; }
+    /// @brief A bool node.
+    static JsonNode boolean(bool v) { JsonNode n; n.type = BOOL; n.boolValue = v; return n; }
+    /// @brief A null node.
+    static JsonNode null() { return JsonNode{}; }
+
+    /// @brief Wraps a native value as a node: JsonNode, string, bool, arithmetic, or nullptr.
+    static JsonNode from(JsonNode v) { v.name.clear(); return v; }
+    /// @copydoc from(JsonNode)
+    static JsonNode from(std::string_view v) { return string(v); }
+    /// @copydoc from(JsonNode)
+    static JsonNode from(const char* v) { return string(v); }
+    /// @copydoc from(JsonNode)
+    static JsonNode from(bool v) { return boolean(v); }
+    /// @copydoc from(JsonNode)
+    static JsonNode from(std::nullptr_t) { return null(); }
+    /// @copydoc from(JsonNode)
+    template <typename T, std::enable_if_t<std::is_arithmetic_v<T> && !std::is_same_v<T, bool>, int> = 0>
+    static JsonNode from(T v) { return number(static_cast<double>(v)); }
+
+    /**
+     * @brief Sets member @p key to @p v, replacing the first existing one or appending.
+     * @throws std::runtime_error when this node is not an object.
+     */
+    template <typename T>
+    JsonNode& set(std::string_view key, T&& v) &
+    {
+        if (type != OBJECT) throw std::runtime_error("utils::json::JsonNode: set on a non-object");
+        JsonNode child = from(std::forward<T>(v));
+        child.name = key;
+        if (JsonNode* existing = find(key)) *existing = std::move(child);
+        else children.push_back(std::move(child));
+        return *this;
+    }
+
+    /// @brief Rvalue overload of @ref set so a chain on a temporary moves instead of copying.
+    template <typename T>
+    JsonNode&& set(std::string_view key, T&& v) && { set(key, std::forward<T>(v)); return std::move(*this); }
+
+    /**
+     * @brief Appends @p v as the last element.
+     * @throws std::runtime_error when this node is not an array.
+     */
+    template <typename T>
+    JsonNode& push(T&& v) &
+    {
+        if (type != ARRAY) throw std::runtime_error("utils::json::JsonNode: push on a non-array");
+        children.push_back(from(std::forward<T>(v)));
+        return *this;
+    }
+
+    /// @brief Rvalue overload of @ref push so a chain on a temporary moves instead of copying.
+    template <typename T>
+    JsonNode&& push(T&& v) && { push(std::forward<T>(v)); return std::move(*this); }
+
+    /**
+     * @brief Serializes this node to JSON text.
+     * @param indent Spaces per level; negative writes everything on one line.
+     */
+    std::string dump(int indent = -1) const;
 };
+
+/// @brief Serializes a @ref JsonNode tree; used through @ref JsonNode::dump.
+class JsonWriter
+{
+public:
+    /// @param indent Spaces per level; negative means compact.
+    explicit JsonWriter(int spaces) : indent(spaces) {}
+
+    /// @brief Appends @p n to the output, recursing into containers.
+    void write(const JsonNode& n, int depth = 0)
+    {
+        switch (n.type)
+        {
+            case JsonNode::OBJECT:
+            case JsonNode::ARRAY:
+            {
+                const bool obj = n.type == JsonNode::OBJECT;
+                out.push_back(obj ? '{' : '[');
+                for (size_t i = 0; i < n.children.size(); ++i)
+                {
+                    if (i) out.push_back(',');
+                    newline(depth + 1);
+                    if (obj)
+                    {
+                        writeString(n.children[i].name);
+                        out += indent < 0 ? ":" : ": ";
+                    }
+                    write(n.children[i], depth + 1);
+                }
+                if (!n.children.empty()) newline(depth);
+                out.push_back(obj ? '}' : ']');
+                break;
+            }
+            case JsonNode::STRING: writeString(n.strValue); break;
+            case JsonNode::NUMBER: writeNumber(n.numValue); break;
+            case JsonNode::BOOL:   out += n.boolValue ? "true" : "false"; break;
+            case JsonNode::NILL:   out += "null"; break;
+        }
+    }
+
+    /// @brief The text written so far.
+    std::string take() { return std::move(out); }
+
+private:
+    int indent;      ///< Spaces per level, or negative for compact output.
+    std::string out; ///< Accumulated text.
+
+    /// @brief Breaks the line and indents to @p depth; no-op in compact mode.
+    void newline(int depth)
+    {
+        if (indent < 0) return;
+        out.push_back('\n');
+        out.append(static_cast<size_t>(depth) * static_cast<size_t>(indent), ' ');
+    }
+
+    /// @brief Quotes and escapes @p v; bytes at or above 0x80 pass through as UTF-8.
+    void writeString(std::string_view v)
+    {
+        static constexpr char hex[] = "0123456789abcdef";
+        out.push_back('"');
+        for (char c : v)
+        {
+            switch (c)
+            {
+                case '"':  out += "\\\""; break;
+                case '\\': out += "\\\\"; break;
+                case '\b': out += "\\b"; break;
+                case '\f': out += "\\f"; break;
+                case '\n': out += "\\n"; break;
+                case '\r': out += "\\r"; break;
+                case '\t': out += "\\t"; break;
+                default:
+                    if (static_cast<unsigned char>(c) < 0x20)
+                    {
+                        out += "\\u00";
+                        out.push_back(hex[(c >> 4) & 0xF]);
+                        out.push_back(hex[c & 0xF]);
+                    }
+                    else out.push_back(c);
+            }
+        }
+        out.push_back('"');
+    }
+
+    /// @brief Integral values within 2^53 print without a fraction; NaN and infinity become null.
+    void writeNumber(double d)
+    {
+        if (!std::isfinite(d)) { out += "null"; return; }
+        char buf[32];
+        std::to_chars_result r;
+        if (d == std::trunc(d) && std::fabs(d) <= 9007199254740992.0)
+            r = std::to_chars(buf, buf + sizeof buf, static_cast<int64_t>(d));
+        else
+            r = std::to_chars(buf, buf + sizeof buf, d);
+        out.append(buf, r.ptr);
+    }
+};
+
+inline std::string JsonNode::dump(int indent) const
+{
+    JsonWriter w(indent);
+    w.write(*this);
+    return w.take();
+}
 
 /**
  * @brief Recursive-descent parser turning JSON text into a @ref JsonNode tree.
@@ -242,20 +468,20 @@ struct JsonNode
  * this parses are only a few levels deep.
  *
  * Errors are exceptions, never sentinel values, so a partial parse cannot be
- * mistaken for a successful one. Every failure routes through @ref fail and
- * reports the byte offset the parser had reached.
+ * mistaken for a successful one. Every failure routes through
+ * @ref utils::TextCursor::fail and reports the byte offset the parser had reached.
  *
  * The text is borrowed, not copied, and must outlive the parse. Parsed strings
  * are copied out into their nodes, so the resulting tree does not.
  */
-class JsonParser
+class JsonParser : TextCursor
 {
 public:
     /**
      * @brief Binds a parser to the text to read.
      * @param text Borrowed for the lifetime of the parse; must outlive this parser.
      */
-    explicit JsonParser(std::string_view text) : s(text) {}
+    explicit JsonParser(std::string_view text) : TextCursor(text, "json") {}
 
     /**
      * @brief Parses the text as one complete JSON document.
@@ -277,91 +503,6 @@ public:
     }
 
 private:
-    std::string_view s; ///< Borrowed document text.
-    size_t pos = 0;     ///< Read cursor, as a byte offset into @ref s.
-
-    /**
-     * @brief Aborts the parse with a message and the current offset.
-     *
-     * The single exit for every parse failure. Marked `[[noreturn]]` so callers
-     * can use it in place of a value and the compiler knows the path ends.
-     *
-     * @throws std::runtime_error always.
-     */
-    [[noreturn]] void fail(const char* msg) const
-    {
-        throw std::runtime_error(std::string("json parse error at byte ") + std::to_string(pos) + ": " + msg);
-    }
-
-    /**
-     * @brief The next character without consuming it.
-     *
-     * End of input reads as '\\0', which matches no production, so dispatch on
-     * the next character needs no separate bounds test.
-     */
-    char peek() const
-    {
-        return pos < s.size() ? s[pos] : '\0';
-    }
-
-    /**
-     * @brief Consumes and returns the next character.
-     *
-     * Unlike @ref peek this treats end of input as an error, for the positions
-     * where the grammar requires another character to exist.
-     *
-     * @throws std::runtime_error at end of input.
-     */
-    char get()
-    {
-        if (pos >= s.size())
-            fail("unexpected end of input");
-        return s[pos++];
-    }
-
-    /**
-     * @brief Consumes the next character, which must be @p c.
-     * @throws std::runtime_error if the next character differs, or input ended.
-     */
-    void expect(char c)
-    {
-        if (get() != c)
-            fail("unexpected character");
-    }
-
-    /**
-     * @brief Advances past any run of whitespace.
-     *
-     * Carriage return is deliberately absent, matching the set this parser was
-     * written against; a CRLF document therefore fails. @see the file header.
-     */
-    void skipWhitespace()
-    {
-        while (pos < s.size() &&
-             (s[pos] == ' ' ||
-              s[pos] == '\t' ||
-              s[pos] == '\n'))
-            ++pos;
-    }
-
-    /**
-     * @brief Consumes @p lit if it sits at the cursor, leaving it otherwise.
-     *
-     * Used for the three bare keywords. Comparing through `substr` is safe at
-     * the end of the text, where the shorter view simply fails to match.
-     *
-     * @return True if the literal matched and the cursor advanced past it.
-     */
-    bool consumeLiteral(std::string_view lit)
-    {
-        if (s.substr(pos, lit.size()) == lit)
-        {
-            pos += lit.size();
-            return true;
-        }
-        return false;
-    }
-
     /**
      * @brief Parses one JSON value of any type, recursing into containers.
      *
@@ -507,46 +648,6 @@ private:
     }
 
     /**
-     * @brief Appends one code point to @p out as UTF-8.
-     *
-     * JSON escapes name code points, but the parsed strings are plain bytes, so
-     * every `\\u` escape has to be encoded on the way out. The four branches are
-     * the four UTF-8 lengths, chosen by how many bits @p cp needs.
-     *
-     * @p cp is not validated. A lone surrogate, which @ref parseStringLiteral
-     * can hand over when a pair is not recombined, encodes as three bytes in the
-     * CESU-8 style rather than being rejected or replaced.
-     *
-     * @param out Destination, appended to.
-     * @param cp  Code point to encode.
-     */
-    static void appendUtf8(std::string& out, uint32_t cp)
-    {
-        if (cp <= 0x7F)
-        {
-            out.push_back(static_cast<char>(cp));
-        }
-        else if (cp <= 0x7FF)
-        {
-            out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-        }
-        else if (cp <= 0xFFFF)
-        {
-            out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-        }
-        else
-        {
-            out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
-        }
-    }
-
-    /**
      * @brief Reads the four hex digits of a `\\u` escape.
      *
      * Called with the cursor just past the 'u'. Decodes by hand rather than
@@ -581,7 +682,7 @@ private:
      * escaped string does not appear literally in the source text.
      *
      * Escapes are decoded here, so nothing downstream has to know they existed.
-     * `\\u` escapes become UTF-8 through @ref appendUtf8, with a surrogate pair
+     * `\\u` escapes become UTF-8 through @ref utils::appendUtf8, with a surrogate pair
      * recombined into the one code point it stands for.
      *
      * Unescaped control characters are accepted rather than rejected, which the
@@ -715,15 +816,8 @@ inline JsonNode parse(std::string_view text)
  */
 inline JsonNode load(const std::string& path)
 {
-    std::ifstream f(path, std::ios::binary | std::ios::ate);
-    if (!f) throw std::runtime_error("utils::json::load: cannot open " + path);
-    auto size = static_cast<size_t>(f.tellg());
-    f.seekg(0);
-    std::string buf(size, '\0');
-    if (size && !f.read(buf.data(), static_cast<std::streamsize>(size)))
-        throw std::runtime_error("utils::json::load: short read on " + path);
-    return parse(buf);
+    return parse(readFile(path, "utils::json::load"));
 }
 }
 
-#endif // JSON_PARSER_HPP
+#endif // JSON_HPP
