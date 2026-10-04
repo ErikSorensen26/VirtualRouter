@@ -96,7 +96,7 @@ class Internal_GeneratedActionTest : public ::testing::Test
 public:
     testing::NiceMock<cli::ReducedMockConsole>* mockConsole = nullptr;
     static cli::MockFileSystem* mockFileSystem;
-    static cli::FileSystem* realFileSystem;
+    static utils::FileSystem* realFileSystem;
     static cli::CliEngine* engine;
     static core::Global* global;
     static cli::tree::CommandTree* commandTree;
@@ -109,7 +109,7 @@ protected:
 
     static void SetUpTestSuite()
     {
-        realFileSystem = new cli::FileSystem();
+        realFileSystem = new utils::FileSystem();
         mockFileSystem = new testing::NiceMock<cli::MockFileSystem>();
 
         if (realFileSystem->fileExists("./" + std::string(COMMAND_TREE)))
@@ -205,7 +205,7 @@ protected:
 };
 
 cli::CliEngine*      Internal_GeneratedActionTest::engine         = nullptr;
-cli::FileSystem*     Internal_GeneratedActionTest::realFileSystem = nullptr;
+utils::FileSystem*     Internal_GeneratedActionTest::realFileSystem = nullptr;
 cli::MockFileSystem* Internal_GeneratedActionTest::mockFileSystem = nullptr;
 core::Global*         Internal_GeneratedActionTest::global         = nullptr;
 cli::tree::CommandTree* Internal_GeneratedActionTest::commandTree = nullptr;

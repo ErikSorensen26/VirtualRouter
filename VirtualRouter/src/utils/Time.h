@@ -129,6 +129,30 @@ std::string durationHuman(std::chrono::nanoseconds d);
 std::string durationClock(std::chrono::nanoseconds d, Precision p = Precision::SECONDS);
 std::string relative(TimePoint tp, TimePoint ref = now());
 
+/**
+ * @brief The adaptive uptime form a router CLI prints: the unit pair that fits
+ * the magnitude, so a young neighbour reads "00:03:49" and an old one "6w2d".
+ *
+ * Under a day it is hh:mm:ss, then "1d02h", "6w2d", "1y2w". Unlike
+ * @ref durationClock the hour field does not keep growing, which is what makes
+ * a column of uptimes scannable.
+ */
+std::string durationUptime(std::chrono::seconds d);
+
+/**
+ * @brief Whole-second duration in words, largest unit first ("1 hour, 5 minutes").
+ *
+ * Stops at minutes, since the places that want this are reporting ages rather
+ * than measuring. @p sparse drops any interior unit that is zero, so
+ * "2 days, 5 minutes" instead of "2 days, 0 hours, 5 minutes"; leading zero
+ * units are always dropped either way. Reads "0 minutes" for anything under a
+ * minute, which is the spelling a CLI wants for "just now".
+ *
+ * @ref durationHuman covers sub-second magnitudes and is the one to use for
+ * timings; this one is for durations a person quotes.
+ */
+std::string durationWords(std::chrono::seconds d, bool sparse = false);
+
 std::optional<TimePoint> parseIso8601(std::string_view s, Zone zone = kDefaultZone);
 
 class Stopwatch

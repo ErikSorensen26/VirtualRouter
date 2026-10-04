@@ -16,7 +16,7 @@
 #include "interface/configs/InterfaceType.hpp"
 
 namespace interface { class Interface; enum class InterfaceType : uint8_t; }
-namespace cli { class FileSystem; }
+namespace utils { class FileSystem; }
 
 namespace hardware
 {
@@ -101,7 +101,7 @@ public:
      * @param enableDummies  If `true`, dummy interfaces listed in the config are created
      *                       via @c ip link add type dummy if they do not already exist.
      */
-    void addHardware(const std::string& hwConfigFile, cli::FileSystem& fileSystem, bool enableDummies = false);
+    void addHardware(const std::string& hwConfigFile, utils::FileSystem& fileSystem, bool enableDummies = false);
 
     /**
      * @brief Associates a logical interface with its hardware info record.

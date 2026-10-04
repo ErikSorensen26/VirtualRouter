@@ -18,7 +18,7 @@
 
 #include <Mock.hpp>
 
-namespace cli
+namespace utils
 {
 /**
  * @brief Concrete filesystem implementation used by the router process.
@@ -77,6 +77,6 @@ public:
 
     }
 };
-}
+} // namespace utils
 
 #endif // FILE_SYSTEM_HPP

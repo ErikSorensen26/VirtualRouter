@@ -7,7 +7,10 @@
 #define INTERFACE_TYPE_HPP
 
 #include <string>
+#include <string_view>
+#include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 
 namespace interface
@@ -210,6 +213,21 @@ struct InterfaceKey
         : id(ifaceId)
     {}
 
+    /**
+     * @brief Constructs from the grammar's two tokens: type keyword and number.
+     *
+     * @warning Leaves the key zero when either token does not parse; use
+     * cli::utils::extractInterfaceId() where a malformed value must be detected.
+     */
+    InterfaceKey(std::string_view typeStr, std::string_view idStr);
+
+    /**
+     * @brief Constructs from the single space-joined spelling @ref toString emits.
+     *
+     * @warning Leaves the key zero when @p str does not parse.
+     */
+    explicit InterfaceKey(std::string_view str);
+
     /// Returns true if both keys encode the same interface type and number.
     bool operator==(const InterfaceKey& k) const noexcept
     {
@@ -225,9 +243,59 @@ struct InterfaceKey
      */
     std::pair<InterfaceType, float> decode() const { return decodeInterfaceKey(id); }
 
+    /**
+     * @brief The key's two CLI tokens -- type keyword and number -- joined by one space.
+     *
+     * The grammar reads an interface name as two tokens ("GigabitEthernet",
+     * "0.1"), not one concatenated word, so a caller places this wherever
+     * those two tokens belong in its line rather than assuming they are the
+     * whole of it.
+     *
+     * The number is fixed-point at 1/256 (see @ref encodeInterfaceKey);
+     * printed with trailing zeros trimmed so a whole-number interface reads
+     * "1", not "1.000000", and a sub-interface reads "1.1" rather than
+     * "1.100000".
+     */
+    std::string toString() const;
+
 private:
     uint32_t id;
 };
+
+inline InterfaceKey::InterfaceKey(std::string_view typeStr, std::string_view idStr)
+    : id(0)
+{
+    InterfaceType type = getInterfaceType(typeStr);
+    if (type == InterfaceType::UNDEFINED) return;
+
+    float num = 0.0f;
+    auto [ptr, ec] = std::from_chars(idStr.data(), idStr.data() + idStr.size(), num);
+    if (ec != std::errc{} || ptr != idStr.data() + idStr.size()) return;
+
+    id = encodeInterfaceKey(type, num);
+}
+
+inline InterfaceKey::InterfaceKey(std::string_view str)
+    : InterfaceKey(str.substr(0, str.find(' ')),
+                   str.find(' ') == std::string_view::npos
+                       ? std::string_view{}
+                       : str.substr(str.find(' ') + 1))
+{}
+
+inline std::string InterfaceKey::toString() const
+{
+    auto [type, num] = decode();
+    std::string out = getInterfaceType(type);
+    out.push_back(' ');
+
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%.6f", static_cast<double>(num));
+    std::string_view digits(buf);
+    size_t end = digits.find_last_not_of('0');
+    if (end != std::string_view::npos && digits[end] == '.') --end;
+    out += digits.substr(0, end + 1);
+    return out;
+}
 } // namespace interface
 
 namespace std

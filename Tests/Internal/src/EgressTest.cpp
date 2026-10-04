@@ -88,7 +88,7 @@ TEST_F(EgressTest, TxBenchmark)
 
     hardware::HwIfaceInfo hwInfo{ ifidx, std::string(kTestIface), mac, 1'000'000'000ULL };
 
-    cli::FileSystem fs;
+    utils::FileSystem fs;
     core::GlobalProperties props(fs);
     props.enableDummies = true;
     props.enableRouting = false;

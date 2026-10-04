@@ -23,7 +23,7 @@
 #include <Time.h>
 #include <condition_variable>
 #include <Mock.hpp>
-#include "cli/session/StartupFiles.hpp"
+#include "core/StartupFiles.hpp"
 #include "cli/tree/CommandTree.h"
 #include "cli/terminal/ConsoleController.hpp"
 
@@ -128,7 +128,6 @@ public:
     static std::string defaultMode; ///< Default operational mode for newly created sessions (typically user EXEC).
 
     size_t paginationCount = 20; ///< Maximum number of entries displayed before pagination is triggered.
-    ::utils::DoTime timeKeeper;          ///< Shared time-management utility used for timestamping or delayed operations.
 
     std::vector<CliSession*> sessions; ///< All active CLI session owned by the engine.
 
@@ -152,7 +151,7 @@ public:
      * @param tree   Command tree.
      * @param test   Disable initialization logic when true.
      */
-    CliEngine(core::Global& global, const StartupFiles& stfs, tree::CommandTree& tree);
+    CliEngine(core::Global& global, const core::StartupFiles& stfs, tree::CommandTree& tree);
 
     /**
      * @brief Destroys the CLI engine and all active sessions.

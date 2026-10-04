@@ -1,5 +1,7 @@
 /**
- * TODO add doxy comment
+ * @file StartupFiles.hpp
+ * @brief Paths the router reads its boot-time configuration from.
+ * @ingroup CORE
  */
 
 #ifndef STARTUP_FILES_HPP
@@ -10,7 +12,7 @@
 #define HW_CONFIG_FILE "./configs/Configs.json"
 #define ROUTER_CONFIG_FILE "./dir/configs.json"
 
-namespace cli
+namespace core
 {
 struct StartupFiles
 {
@@ -18,6 +20,6 @@ struct StartupFiles
     std::string routerConfigFile = ROUTER_CONFIG_FILE;
     std::string hwConfigFile = HW_CONFIG_FILE;
 };
-}
+} // namespace core
 
 #endif // STARTUP_FILES_HPP

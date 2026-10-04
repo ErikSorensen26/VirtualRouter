@@ -13,183 +13,6 @@
 #include "cli/session/CliSession.h"
 #include "CliUtils.h"
 
-namespace
-{
-static inline bool isDec(char c)
-{
-    return (unsigned)(c - '0') <= 9;
-}
-
-static inline bool isHex(char c)
-{
-    return ((unsigned)(c - '0') <= 9) ||
-           ((unsigned)(c - 'a') <= 5) ||
-           ((unsigned)(c - 'A') <= 5);
-}
-
-static inline uint8_t hexVal(char c)
-{
-    return (c <= '9') ? static_cast<uint8_t>(c - '0') :
-           (c <= 'F') ? static_cast<uint8_t>(c - 'A' + 10) :
-                        static_cast<uint8_t>(c - 'a' + 10);;
-}
-
-static bool parseIPv4(std::string_view s, uint32_t& addr)
-{
-    const char* p = s.data();
-    const char* end = p + s.size();
-
-    uint32_t result = 0;
-    uint32_t octet = 0;
-    int dots = 0;
-    int digits = 0;
-
-    for (; p != end; ++p)
-    {
-        char c = *p;
-        if (isDec(c))
-        {
-            octet = octet * 10 + static_cast<uint32_t>(c - '0');
-            if (octet > 255) return false;
-            digits++;
-        }
-        else if (c == '.')
-        {
-            if (digits == 0 || ++dots > 3) return false;
-            result = (result << 8) | octet;
-            octet = 0;
-            digits = 0;
-        }
-        else return false;
-    }
-
-    if (dots != 3 || digits == 0) return false;
-    result = (result << 8) | octet;
-    addr = result;
-    return true;
-}
-
-bool parseIPv6(std::string_view s, __uint128_t& addr)
-{
-    const char* p = s.data();
-    const char* end = p + s.size();
-
-    uint16_t parts[8] = {};
-    int idx = 0;
-    int compress = -1;
-
-    uint16_t value = 0;
-    int hexDigits = 0;
-
-    for (; p != end; ++p)
-    {
-        char c = *p;
-
-        if (isHex(c))
-        {
-            value = static_cast<uint16_t>(value << 4) | hexVal(c);
-            if (++hexDigits > 4) return false;
-        }
-        else if (c == ':')
-        {
-            if (p + 1 < end && *(p + 1) == ':')
-            {
-                if (compress != -1) return false;
-                if (hexDigits > 0)
-                {
-                    if (idx >= 8) return false;
-                    parts[idx++] = value;
-                    value = 0;
-                    hexDigits = 0;
-                }
-                compress = idx;
-                ++p;
-            }
-            else
-            {
-                if (hexDigits == 0) return false;
-                if (idx >= 8) return false;
-                parts[idx++] = value;
-                value = 0;
-                hexDigits = 0;
-            }
-        }
-        else
-        {
-            return false;
-        }
-    }
-    
-    if (hexDigits > 0)
-    {
-        if (idx >= 8) return false;
-        parts[idx++] = value;
-    }
-
-    if (compress != -1)
-    {
-        int missing = 8 - idx;
-        for (int i = idx - 1; i >= compress; --i)
-            parts[i + missing] = parts[i];
-        for (int i = 0; i < missing; ++i)
-            parts[compress + i] = 0;
-    }
-    else if (idx != 8)
-    {
-        return false;
-    }
-
-    addr = 0;
-    for (int i = 0; i < 8; ++i)
-        addr = (addr << 16) | parts[i];
-
-    return true;
-}
-
-bool parseIPv4Prefix(std::string_view s, uint32_t& addr, uint8_t& len)
-{
-    auto slash = s.find('/');
-    if (slash == std::string::npos) return false;
-
-    std::string_view ip = s.substr(0, slash);
-    std::string_view plenStr = s.substr(slash + 1);
-
-    if (!parseIPv4(ip, addr)) return false;
-
-    if (plenStr.empty()) return false;
-    uint32_t plen = 0;
-    for (char c : plenStr)
-    {
-        if (c < '0' || c > '9') return false;
-        plen = plen * 10 + static_cast<uint8_t>(c - '0');
-        if (plen > 32) return false;
-    }
-    len = static_cast<uint8_t>(plen);
-    return true;
-}
-
-bool parseIPv6Prefix(std::string_view s, __uint128_t& addr, uint8_t& len)
-{
-    auto slash = s.find('/');
-    if (slash == std::string::npos) return false;
-
-    std::string_view ip = s.substr(0, slash);
-    std::string_view plenStr = s.substr(slash + 1);
-
-    if (!parseIPv6(ip, addr)) return false;
-
-    if (plenStr.empty()) return false;
-    uint32_t plen = 0;
-    for (char c : plenStr)
-    {
-        if (c < '0' || c > '9') return false;
-        plen = plen * 10 + static_cast<uint8_t>(c - '0');
-        if (plen > 128) return false;
-    }
-    len = static_cast<uint8_t>(plen);
-    return true;
-}
-}
 
 namespace cli::utils
 {
@@ -224,61 +47,51 @@ bool extractSubnetMask(uint32_t mask, uint8_t& plen)
 
 bool extractMaskLength(std::string_view mask, uint8_t& plen)
 {
-    uint32_t bits = 0;
-    if (!parseIPv4(mask, bits)) return false;
+    types::IPv4Address bits;
+    if (!types::IPv4Address::tryParse(mask, bits)) return false;
 
-    if (extractSubnetMask(bits, plen)) return true;
-    return extractSubnetMask(~bits, plen);
+    if (extractSubnetMask(bits.addr, plen)) return true;
+    return extractSubnetMask(~bits.addr, plen);
 }
 
 bool extractIPAddress(std::string_view str, types::IPAddress& addr)
 {
-    uint32_t v4 = 0;
-    if (parseIPv4(str, v4))
-    {
-        addr.setV4(v4);
-        return true;
-    }
-    return parseIPv6(str, addr.raw);
+    return types::IPAddress::tryParse(str, addr);
 }
 
 bool extractIPv4Address(std::string_view str, types::IPv4Address& addr)
 {
-    return parseIPv4(str, addr.addr);
+    return types::IPv4Address::tryParse(str, addr);
 }
 
 bool extractIPv6Address(std::string_view str, types::IPv6Address& addr)
 {
-    return parseIPv6(str, addr.addr);
+    return types::IPv6Address::tryParse(str, addr);
 }
 
 bool extractIPPrefix(std::string_view addr, types::IPPrefix& prefix)
 {
-    uint32_t v4 = 0;
-    if (parseIPv4Prefix(addr, v4, prefix.prefixLength))
-    {
-        prefix.setV4(v4);
-        return true;
-    }
-    return parseIPv6Prefix(addr, prefix.addr, prefix.prefixLength);
+    return types::IPPrefix::tryParse(addr, prefix);
 }
 
 bool extractIPv4Prefix(std::string_view addr, types::IPv4Prefix& prefix)
 {
-    return parseIPv4Prefix(addr, prefix.addr, prefix.prefixLength);
+    return types::IPv4Prefix::tryParse(addr, prefix);
 }
 
 bool extractIPv6Prefix(std::string_view addr, types::IPv6Prefix& prefix)
 {
-    return parseIPv6Prefix(addr, prefix.addr, prefix.prefixLength);
+    return types::IPv6Prefix::tryParse(addr, prefix);
 }
 
 bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPPrefix& prefix)
 {
-    uint32_t maskInt = 0;
-    if (!parseIPv4(mask, maskInt)) return false;
-    uint32_t addrInt = 0;
-    if (!parseIPv4(addr, addrInt)) return false;
+    types::IPv4Address maskAddr;
+    if (!types::IPv4Address::tryParse(mask, maskAddr)) return false;
+    types::IPv4Address addrVal;
+    if (!types::IPv4Address::tryParse(addr, addrVal)) return false;
+    const uint32_t maskInt = maskAddr.addr;
+    const uint32_t addrInt = addrVal.addr;
     prefix.setV4(addrInt);
     if (extractSubnetMask(maskInt, prefix.prefixLength)) return true;
     return extractSubnetMask(~maskInt, prefix.prefixLength);
@@ -286,10 +99,12 @@ bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPPr
 
 bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPv4Prefix& prefix)
 {
-    uint32_t maskInt = 0;
-    if (!parseIPv4(mask, maskInt)) return false;
-    uint32_t addrInt = 0;
-    if (!parseIPv4(addr, addrInt)) return false;
+    types::IPv4Address maskAddr;
+    if (!types::IPv4Address::tryParse(mask, maskAddr)) return false;
+    types::IPv4Address addrVal;
+    if (!types::IPv4Address::tryParse(addr, addrVal)) return false;
+    const uint32_t maskInt = maskAddr.addr;
+    const uint32_t addrInt = addrVal.addr;
     prefix.addr = addrInt;
     if (extractSubnetMask(maskInt, prefix.prefixLength)) return true;
     return extractSubnetMask(~maskInt, prefix.prefixLength);
@@ -297,43 +112,7 @@ bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPv4
 
 bool extractMacAddress(std::string_view str, types::Mac& mac)
 {
-    std::string hex;
-
-    if (str.find('.') != std::string::npos)
-    {
-        if (str.length() != 14 || str[4] != '.' || str[9] != '.')
-            return false;
-        hex = std::string(str.substr(0, 4)) + std::string(str.substr(5, 4)) + std::string(str.substr(10, 4));
-    }
-    else
-    {
-        if (str.length() != 17)
-            return false;
-        for (size_t i = 0; i < str.length(); i += 3)
-        {
-            if (i + 1 >= str.length())
-                return false;
-            hex += str[i];
-            hex += str[i + 1];
-        }
-    }
-
-    if (hex.length() != 12) return false;
-
-    uint64_t packed = 0;
-    for (char c : hex)
-    {
-        uint8_t nibble;
-        if (c >= '0' && c <= '9')      nibble = static_cast<uint8_t>(c - '0');
-        else if (c >= 'a' && c <= 'f') nibble = static_cast<uint8_t>(c - 'a' + 10);
-        else if (c >= 'A' && c <= 'F') nibble = static_cast<uint8_t>(c - 'A' + 10);
-        else return false;
-
-        packed = (packed << 4) | nibble;
-    }
-
-    mac.mac = packed;
-    return true;
+    return types::Mac::tryParse(str, mac);
 }
 
 bool matchNumericRange(std::string_view input, std::string_view pattern)
@@ -367,31 +146,27 @@ bool isHexString(std::string_view s)
 
 bool isIPv4Address(std::string_view address)
 {
-    static const std::regex pattern(R"(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$)");
-    return std::regex_match(address.begin(), address.end(), pattern);}
-
-bool isIPv4AddressWithMask(std::string_view addressWithMask)
-{
-    types::IPv4Prefix prefix;
-    return parseIPv4Prefix(addressWithMask, prefix.addr, prefix.prefixLength);
+    return types::IPv4Address::isValid(address);
 }
 
 bool isIPv6Address(std::string_view address)
 {
-    static std::regex ipRegex("((([0-9A-Fa-f]{1,4}):){7}([0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}):){1,7}:|(([0-9A-Fa-f]{1,4}):){1,6}:([0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}):){1,5}((:[0-9A-Fa-f]{1,4}){1,2})|(([0-9A-Fa-f]{1,4}):){1,4}((:[0-9A-Fa-f]{1,4}){1,3})|(([0-9A-Fa-f]{1,4}):){1,3}((:[0-9A-Fa-f]{1,4}){1,4})|(([0-9A-Fa-f]{1,4}):){1,2}((:[0-9A-Fa-f]{1,4}){1,5})|([0-9A-Fa-f]{1,4}):((:[0-9A-Fa-f]{1,4}){1,6})|:((:[0-9A-Fa-f]{1,4}){1,7}|:)|fe80:(:[0-9A-Fa-f]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9A-Fa-f]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))");
-    return std::regex_match(address.begin(), address.end(), ipRegex);
+    return types::IPv6Address::isValid(address);
 }
 
-bool isIPv6AddressWithMask(std::string_view addressWithMask) 
+bool isIPv4AddressWithMask(std::string_view addressWithMask)
 {
-    static std::regex ipRegex("((([0-9A-Fa-f]{1,4}):){7}([0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}):){1,7}:|(([0-9A-Fa-f]{1,4}):){1,6}:([0-9A-Fa-f]{1,4})|(([0-9A-Fa-f]{1,4}):){1,5}((:[0-9A-Fa-f]{1,4}){1,2})|(([0-9A-Fa-f]{1,4}):){1,4}((:[0-9A-Fa-f]{1,4}){1,3})|(([0-9A-Fa-f]{1,4}):){1,3}((:[0-9A-Fa-f]{1,4}){1,4})|(([0-9A-Fa-f]{1,4}):){1,2}((:[0-9A-Fa-f]{1,4}){1,5})|([0-9A-Fa-f]{1,4}):((:[0-9A-Fa-f]{1,4}){1,6})|:((:[0-9A-Fa-f]{1,4}){1,7}|:)|fe80:(:[0-9A-Fa-f]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9A-Fa-f]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))/(12[0-8]|1[01][0-9]|[1-9]?[0-9])");
-    return std::regex_match(addressWithMask.begin(), addressWithMask.end(), ipRegex);
+    return types::IPv4Prefix::isValid(addressWithMask);
+}
+
+bool isIPv6AddressWithMask(std::string_view addressWithMask)
+{
+    return types::IPv6Prefix::isValid(addressWithMask);
 }
 
 bool isMACAddress(std::string_view macAddress)
 {
-    static std::regex macRegex(R"(^([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4})$)");
-    return std::regex_match(macAddress.begin(), macAddress.end(), macRegex);
+    return types::Mac::isValid(macAddress);
 }
 
 bool isNumber(std::string_view s)

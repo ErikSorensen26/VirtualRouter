@@ -7,7 +7,7 @@ class Internal_GeneratedCommandTest;
 #include <cli/session/CliSession.h>
 #include <cli/session/CliUtils.h>
 #include <cli/session/ConfigLoader.h>
-#include <cli/session/StartupFiles.hpp>
+#include <core/StartupFiles.hpp>
 #include <cli/session/Token.hpp>
 #include <cli/modes/Mode.hpp>
 #include <cli/tree/CommandTree.h>
@@ -324,7 +324,7 @@ private:
 public:
     testing::NiceMock<cli::ReducedMockConsole>* mockConsole = nullptr;
     static cli::MockFileSystem* mockFileSystem;
-    static cli::FileSystem* realFileSystem;
+    static utils::FileSystem* realFileSystem;
     static cli::CliEngine* engine;
     static cli::tree::CommandTree* commandTree;
 
@@ -336,7 +336,7 @@ protected:
 
     static void SetUpTestSuite()
     {
-        realFileSystem = new cli::FileSystem();
+        realFileSystem = new utils::FileSystem();
         mockFileSystem = new testing::NiceMock<cli::MockFileSystem>();
 
         if (realFileSystem->fileExists("./" + std::string(COMMAND_TREE)))
@@ -668,7 +668,7 @@ private:
 };
 
 cli::CliEngine*      Internal_GeneratedCommandTest::engine         = nullptr;
-cli::FileSystem*     Internal_GeneratedCommandTest::realFileSystem = nullptr;
+utils::FileSystem*     Internal_GeneratedCommandTest::realFileSystem = nullptr;
 cli::MockFileSystem* Internal_GeneratedCommandTest::mockFileSystem = nullptr;
 core::Global*         Internal_GeneratedCommandTest::global         = nullptr;
 cli::tree::CommandTree* Internal_GeneratedCommandTest::commandTree = nullptr;

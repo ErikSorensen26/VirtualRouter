@@ -225,13 +225,6 @@ bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPPr
  */
 bool extractIPv4Prefix(std::string_view addr, std::string_view mask, types::IPv4Prefix& prefix);
 
-/**
- * @brief Expands a compressed IPv6 address string to full eight-group notation in place.
- *
- * @param[in,out] ipv6Address  Address string; replaced with the expanded form on success.
- * @return True if the string was a valid (compressed or full) IPv6 address.
- */
-bool expandIPv6Address(std::string& ipv6Address);
 
 /**
  * @brief Parses a MAC address string into a @ref types::Mac value.

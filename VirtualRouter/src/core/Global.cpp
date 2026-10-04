@@ -5,6 +5,7 @@
 #include <mutex>
 
 #include "Global.h"
+#include "cli/session/CliEngine.h"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/global/VrfRegistry.h"
 #include "registry/config/interface/InterfaceRegistry.h"

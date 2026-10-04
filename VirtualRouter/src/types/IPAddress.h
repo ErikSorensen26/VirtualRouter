@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <string>
+#include <string_view>
 
 #include "NetworkSpan.hpp"
 #include "AddressFamily.hpp"
@@ -33,11 +35,6 @@ namespace types
 #define IP_CLASS_C_PREFIX 24 ///< Default prefix length for a classful Class C network.
 
 struct IPAddress;
-struct IPv4Address;
-struct IPv6Address;
-struct IPv4Prefix;
-struct IPv6Prefix;
-struct IPPrefix;
 struct IPv4Address;
 struct IPv6Address;
 struct IPv4Prefix;
@@ -163,6 +160,27 @@ struct IPAddress
     NetworkSpan<__uint128_t>& v6raw();
     const NetworkSpan<__uint128_t>& v6raw() const;
 
+    /**
+     * @brief Constructs from text, accepting either an IPv4 dotted-quad or an
+     * IPv6 colon-hex spelling.
+     *
+     * @warning Leaves the address unspecified when @p str does not parse; use
+     * IPAddress::tryParse() where a malformed value must be detected.
+     */
+    explicit IPAddress(std::string_view str);
+
+    /**
+     * @brief Reads either an IPv4 dotted-quad or an IPv6 colon-hex spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPAddress& out);
+
+    /// @brief True when @p str is a well-formed address of either family.
+    static bool isValid(std::string_view str);
+
+    /// @brief Canonical text form; IPv4-mapped values print as dotted-quad, others as RFC 5952 colon-hex.
+    std::string toString() const;
+
     operator uint32_t() const { return v4(); }
     operator __uint128_t() const { return v6(); }
 
@@ -241,6 +259,24 @@ struct IPv4Address
     void addPrefixLen(uint8_t newPrefixLen);
     bool isUnspecified() const noexcept { return addr == 0; }
     bool isMulticast() const;
+
+    /**
+     * @brief Constructs from a dotted-quad spelling.
+     * @warning Leaves the address zero when @p str does not parse.
+     */
+    explicit IPv4Address(std::string_view str);
+
+    /**
+     * @brief Reads a dotted-quad spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv4Address& out);
+
+    /// @brief True when @p str is a well-formed dotted-quad.
+    static bool isValid(std::string_view str);
+
+    /// @brief Dotted-quad text form ("192.168.1.1").
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator uint32_t() const { return addr; }
@@ -322,6 +358,24 @@ struct IPv6Address
     bool isLocalLink() const;
     bool isGlobalUnicast() const;
     bool isLocalUnicast() const;
+
+    /**
+     * @brief Constructs from a colon-hex spelling, compressed or not.
+     * @warning Leaves the address zero when @p str does not parse.
+     */
+    explicit IPv6Address(std::string_view str);
+
+    /**
+     * @brief Reads a colon-hex spelling, compressed or not.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv6Address& out);
+
+    /// @brief True when @p str is a well-formed colon-hex address.
+    static bool isValid(std::string_view str);
+
+    /// @brief RFC 5952 colon-hex text form, longest zero run collapsed to "::".
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator __uint128_t() const { return addr; }
@@ -414,6 +468,21 @@ struct alignas(16) IPPrefix
     bool isLocalLink() const;
     bool isGlobalUnicast() const;
     bool isLocalUnicast() const;
+
+    /**
+     * @brief Constructs from an "address/length" spelling, either family.
+     * @warning Leaves the prefix unspecified when @p str does not parse.
+     */
+    explicit IPPrefix(std::string_view str);
+
+    /**
+     * @brief Reads an "address/length" spelling of either family.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPPrefix& out);
+
+    /// @brief Canonical text form with prefix length; dispatches on isIPv4().
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); };
     operator IPv4Address() const { return IPv4Address(v4()); }
@@ -508,6 +577,24 @@ struct alignas(4) IPv4Prefix
     bool isUnspecified() const noexcept { return addr == 0; }
     bool isMulticast() const;
 
+    /**
+     * @brief Constructs from an "address/length" spelling.
+     * @warning Leaves the prefix zero when @p str does not parse.
+     */
+    explicit IPv4Prefix(std::string_view str);
+
+    /**
+     * @brief Reads an "address/length" spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv4Prefix& out);
+
+    /// @brief True when @p str is a well-formed "address/length".
+    static bool isValid(std::string_view str);
+
+    /// @brief Dotted-quad text form with prefix length ("10.0.0.0/8").
+    std::string toString() const;
+
     operator IPAddress() const { return IPAddress(addr); }
     operator IPv4Address() const { return IPv4Address(addr); }
     operator uint32_t() const { return addr; }
@@ -591,6 +678,24 @@ struct alignas(16) IPv6Prefix
     bool isLocalLink() const;
     bool isGlobalUnicast() const;
     bool isLocalUnicast() const;
+
+    /**
+     * @brief Constructs from an "address/length" spelling.
+     * @warning Leaves the prefix zero when @p str does not parse.
+     */
+    explicit IPv6Prefix(std::string_view str);
+
+    /**
+     * @brief Reads an "address/length" spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv6Prefix& out);
+
+    /// @brief True when @p str is a well-formed "address/length".
+    static bool isValid(std::string_view str);
+
+    /// @brief RFC 5952 colon-hex text form with prefix length ("2001:db8::/32").
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator IPv6Address() const { return IPv6Address(addr); }

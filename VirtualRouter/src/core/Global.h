@@ -22,9 +22,9 @@
 #include "interface/configs/InterfaceType.hpp"
 #include "qos/egress/TxQueueManager.h"
 #include "qos/ingress/RxQueueManager.h"
-#include "cli/session/CliEngine.h"
 #include "hardware/HardwareManager.h"
 #include "utils/FileSystem.hpp"
+#include "core/StartupFiles.hpp"
 #include "security/keys/KeyChainManager.h"
 #include "ControlScheduler.h"
 #include "AddressFamily.hpp"
@@ -38,6 +38,7 @@ namespace routing::bgp { class BgpProcess; }
 namespace interface { class Interface; }
 namespace hardware { struct HwIfaceInfo; }
 namespace cli { class CliEngine; }
+namespace cli::tree { class CommandTree; }
 namespace services::dhcp { class DhcpServer; class Dhcpv6Server; }
 
 /**
@@ -74,13 +75,13 @@ class VirtualRouter;
  */
 struct GlobalProperties
 {
-    GlobalProperties(cli::FileSystem& fs)
+    GlobalProperties(utils::FileSystem& fs)
         : fileSystem(fs)
     {}
 
     // FileSystem
-    cli::FileSystem& fileSystem;
-    cli::StartupFiles stfs;
+    utils::FileSystem& fileSystem;
+    core::StartupFiles stfs;
 
     // Configs
     cli::tree::CommandTree* tree = nullptr;
@@ -387,8 +388,8 @@ public:
      */
     services::dhcp::Dhcpv6Server* getDhcpv6Server();
 
-    cli::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties.
-    cli::StartupFiles stfs;            ///< Startup/config file paths, retained for the same reason.
+    utils::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties.
+    core::StartupFiles stfs;            ///< Startup/config file paths, retained for the same reason.
 
     core::ThreadPool threadPool;       ///< Global thread pool for off-loading.
     core::TimeManager timeManager;     ///< Global time manager for time keeping.
@@ -461,8 +462,8 @@ public:
      */
     void loadStartupConfig();
 
-    cli::FileSystem& getFileSystem() { return fileSystem; } ///< Filesystem backend for config persistence.
-    const cli::StartupFiles& getStartupFiles() const { return stfs; } ///< Startup/config file paths.
+    utils::FileSystem& getFileSystem() { return fileSystem; } ///< Filesystem backend for config persistence.
+    const core::StartupFiles& getStartupFiles() const { return stfs; } ///< Startup/config file paths.
 
     cli::CliEngine* engine = nullptr;            ///< Global CLI engine for user interface.
 

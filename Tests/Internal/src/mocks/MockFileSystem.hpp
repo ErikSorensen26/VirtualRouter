@@ -9,7 +9,7 @@
 
 namespace cli
 {
-class MockFileSystem : public FileSystem {
+class MockFileSystem : public ::utils::FileSystem {
 public:
     MOCK_METHOD(bool, writeFile, (const std::string& path, const std::string& content), (override));
     MOCK_METHOD(void, removeFile, (const std::string& path), (override));

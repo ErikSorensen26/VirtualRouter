@@ -10,7 +10,7 @@
 
 namespace cli
 {
-CliEngine::CliEngine(core::Global& global, const StartupFiles& stfs, tree::CommandTree& tree)
+CliEngine::CliEngine(core::Global& global, const core::StartupFiles& stfs, tree::CommandTree& tree)
     : global(global), commandTree(tree)
 {
     commandTree.applyPortCounts(tree::CommandTree::readPortCounts(stfs.hwConfigFile));

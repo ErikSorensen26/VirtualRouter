@@ -6,7 +6,7 @@ class Internal_CliTest;
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/session/CliUtils.h>
-#include <cli/session/StartupFiles.hpp>
+#include <core/StartupFiles.hpp>
 #include <cli/modes/Mode.hpp>
 #include <core/Global.h>
 #include <registry/config/global/GlobalRegistry.h>
@@ -21,7 +21,7 @@ public:
     // Mock objects
     testing::NiceMock<cli::ReducedMockConsole>* mockConsole;
     static cli::MockFileSystem* mockFileSystem;
-    static cli::FileSystem* realFileSystem;
+    static utils::FileSystem* realFileSystem;
     static cli::CliEngine* engine;
     static core::Global* global;
     static cli::tree::CommandTree* commandTree;
@@ -40,7 +40,7 @@ protected:
     static void SetUpTestSuite()
     {
         // Create Initiate file systems
-        realFileSystem = new cli::FileSystem();
+        realFileSystem = new utils::FileSystem();
         mockFileSystem = new testing::NiceMock<cli::MockFileSystem>();
 
         // Load the JSON file into the sampleCommandTree
@@ -237,7 +237,7 @@ static std::string getModePrompt(cli::CliMode mode)
 }
 
 cli::CliEngine* Internal_CliTest::engine = nullptr;
-cli::FileSystem* Internal_CliTest::realFileSystem = nullptr;
+utils::FileSystem* Internal_CliTest::realFileSystem = nullptr;
 cli::MockFileSystem* Internal_CliTest::mockFileSystem = nullptr;
 core::Global* Internal_CliTest::global = nullptr;
 cli::tree::CommandTree* Internal_CliTest::commandTree = nullptr;
@@ -639,6 +639,25 @@ TEST_F(Internal_CliTest, HelpRequest_UnmatchedPrefix_ShouldReportUnrecognized)
     // Assert: '?'
     EXPECT_TRUE(result);
     EXPECT_EQ(mockConsole->getCapturedOutput(), "zz?\r\n% Unrecognized Command\r\nrouter>zz");
+}
+
+// Test '?' after a space following an ambiguous partial word: the word never
+// resolved to one command, so there is no position to list children of --
+// this should report Ambiguous, not fall back to listing everything.
+TEST_F(Internal_CliTest, HelpRequest_AmbiguousPrefixThenSpace_ShouldReportAmbiguous)
+{
+    // Arrange
+    changeMode(cli::CliMode::UserExec);
+    std::string helpCommand = "show c ?";
+
+    EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(::testing::AnyNumber());
+
+    // Act
+    bool result = handleInput(helpCommand);
+
+    // Assert
+    EXPECT_FALSE(result);
+    EXPECT_EQ(mockConsole->getCapturedOutput(), "show c ?\r\n% Ambiguous command: \"c\"\r\nrouter>show c ");
 }
 
 // Test Auto-completing a unique partial command using Tab
@@ -1121,6 +1140,104 @@ TEST_F(Internal_CliTest, GlobalCommand_EndConfigurationMode_ShouldChangeMode)
     EXPECT_EQ(getCurrentMode(), cli::CliMode::PrivilegedExec);
 
     EXPECT_EQ(mockConsole->getCapturedOutput(), "end\r\nrouter#");
+}
+
+// carries_scope mode changes (enable/disable/configure terminal) go through the
+// real parser, not the changeMode() test shortcut -- this is the path that had
+// the bug where the <cr> token was silently dropped instead of firing MODE_CHANGE.
+TEST_F(Internal_CliTest, GlobalCommand_Enable_ShouldEnterPrivilegedExecFromUserExec)
+{
+    // Arrange: start from UserExec, same shape enable is meant to leave.
+    changeMode(cli::CliMode::UserExec);
+    mockConsole->resetCapturedOutput();
+
+    // Act
+    bool result = handleInput("enable");
+
+    // Assert
+    EXPECT_TRUE(result);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::PrivilegedExec);
+}
+
+// Abbreviated final word ("en", "e") never sets ctx.exactWordMatch, so the <cr>
+// token carrying MODE_CHANGE was never emitted for a carries_scope command --
+// only a full, exact "enable" worked. This is the bug, not a hypothetical.
+TEST_F(Internal_CliTest, GlobalCommand_AbbreviatedEnable_ShouldEnterPrivilegedExecFromUserExec)
+{
+    changeMode(cli::CliMode::UserExec);
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("en"));
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::PrivilegedExec);
+}
+
+TEST_F(Internal_CliTest, GlobalCommand_AbbreviatedDisable_ShouldEnterUserExecFromPrivilegedExec)
+{
+    changeMode(cli::CliMode::PrivilegedExec);
+    mockConsole->resetCapturedOutput();
+
+    // "dis" alone is ambiguous with "disconnect"; "disa" is the shortest
+    // unambiguous prefix of "disable".
+    ASSERT_TRUE(handleInput("disa"));
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::UserExec);
+}
+
+TEST_F(Internal_CliTest, GlobalCommand_AbbreviatedConfigureTerminal_ShouldEnterGlobalConfigurationFromPrivilegedExec)
+{
+    changeMode(cli::CliMode::PrivilegedExec);
+    mockConsole->resetCapturedOutput();
+
+    ASSERT_TRUE(handleInput("conf t"));
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
+}
+
+TEST_F(Internal_CliTest, GlobalCommand_Disable_ShouldEnterUserExecFromPrivilegedExec)
+{
+    // Arrange
+    changeMode(cli::CliMode::PrivilegedExec);
+    mockConsole->resetCapturedOutput();
+
+    // Act
+    bool result = handleInput("disable");
+
+    // Assert
+    EXPECT_TRUE(result);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::UserExec);
+}
+
+TEST_F(Internal_CliTest, GlobalCommand_ConfigureTerminal_ShouldEnterGlobalConfigurationFromPrivilegedExec)
+{
+    // Arrange
+    changeMode(cli::CliMode::PrivilegedExec);
+    mockConsole->resetCapturedOutput();
+
+    // Act
+    bool result = handleInput("configure terminal");
+
+    // Assert
+    EXPECT_TRUE(result);
+    EXPECT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
+}
+
+// A carries_scope mode change must not lose the config pointer it entered with --
+// this is what distinguishes it from a rescope: hostname written after `configure
+// terminal` has to land on the same Global registry the session already had.
+TEST_F(Internal_CliTest, GlobalCommand_EnableThenConfigureTerminal_KeepsTheSameConfigScope)
+{
+    // Arrange
+    changeMode(cli::CliMode::UserExec);
+    mockConsole->resetCapturedOutput();
+
+    // Act
+    ASSERT_TRUE(handleInput("enable"));
+    ASSERT_EQ(getCurrentMode(), cli::CliMode::PrivilegedExec);
+    ASSERT_TRUE(handleInput("configure terminal"));
+    ASSERT_EQ(getCurrentMode(), cli::CliMode::GlobalConfiguration);
+    ASSERT_TRUE(handleInput("hostname carriesScopeTest"));
+
+    // Assert: the hostname landed on the real Global config, not a scope
+    // resolved fresh (or left dangling) by the mode change.
+    EXPECT_EQ(getHostname(), "carriesScopeTest");
 }
 
 #pragma endregion

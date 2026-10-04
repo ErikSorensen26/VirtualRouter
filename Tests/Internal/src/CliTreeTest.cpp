@@ -485,7 +485,8 @@ TEST_F(Internal_CliTreeTest, PropertiesBecomeFlags)
     cli::tree::CommandTree t = build(R"({
         "(config)#": [
             { "name": "a", "description": "", "properties": [ "negate", "recursive" ] },
-            { "name": "b", "description": "" }
+            { "name": "b", "description": "" },
+            { "name": "c", "description": "", "properties": [ "recurse" ] }
         ]
     })");
 
@@ -494,6 +495,11 @@ TEST_F(Internal_CliTreeTest, PropertiesBecomeFlags)
     EXPECT_TRUE(c.at(0).node().has(cli::tree::CommandNode::RECURSIVE));
     EXPECT_FALSE(c.at(0).node().has(cli::tree::CommandNode::NEGATE_ALL));
     EXPECT_FALSE(c.at(1).node().has(cli::tree::CommandNode::NEGATE));
+
+    cli::tree::Command recurse = c.at(c.find("c"));
+    EXPECT_TRUE(recurse.node().has(cli::tree::CommandNode::RECURSE));
+    EXPECT_FALSE(recurse.node().has(cli::tree::CommandNode::RECURSIVE));
+    EXPECT_FALSE(c.at(0).node().has(cli::tree::CommandNode::RECURSE));
 }
 
 // SUPPORT
