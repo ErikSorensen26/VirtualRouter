@@ -37,22 +37,22 @@
 // AtomicField
 #define ATOMIC_FIELD(X, E, NAME, TYPE, DEF)                         X(E, AtomicField, NAME, TYPE, 1, DEF, 0, 0, ~)
 #define ATOMIC_FIELD_CB(X, E, NAME, TYPE, DEF)                      X(E, AtomicField, NAME, TYPE, 1, DEF, 2, 1, ~)
-#define ATOMIC_FIELD_CB_VA(X, E, NAME, TYPE, DEF)                   X(E, AtomicField, NAME, TYPE, 1, DEF, 6, 1, ~)
+#define ATOMIC_FIELD_CB_VA(X, E, NAME, TYPE, DEF)                   X(E, AtomicField, NAME, TYPE, 1, DEF, 6, 2, ~)
 
 // OptionalAtomicField
 #define OPTIONAL_ATOMIC_FIELD(X, E, NAME, TYPE)                     X(E, OptionalAtomicField, NAME, TYPE, 0, ~, 0, 0, ~)
 #define OPTIONAL_ATOMIC_FIELD_CB(X, E, NAME, TYPE)                  X(E, OptionalAtomicField, NAME, TYPE, 0, ~, 1, 1, ~)
-#define OPTIONAL_ATOMIC_FIELD_CB_VA(X, E, NAME, TYPE)               X(E, OptionalAtomicField, NAME, TYPE, 0, ~, 5, 1, ~)
+#define OPTIONAL_ATOMIC_FIELD_CB_VA(X, E, NAME, TYPE)               X(E, OptionalAtomicField, NAME, TYPE, 0, ~, 5, 2, ~)
 
 // ListField
 #define LIST_FIELD(X, E, NAME, TYPE)                                X(E, ListField, NAME, TYPE, 0, ~, 0, 0, ~)
 #define LIST_FIELD_CB(X, E, NAME, TYPE)                             X(E, ListField, NAME, TYPE, 0, ~, 3, 1, ~)
-#define LIST_FIELD_CB_VA(X, E, NAME, TYPE)                          X(E, ListField, NAME, TYPE, 0, ~, 7, 1, ~)
+#define LIST_FIELD_CB_VA(X, E, NAME, TYPE)                          X(E, ListField, NAME, TYPE, 0, ~, 7, 2, ~)
 
 // ValueField
 #define VALUE_FIELD(X, E, NAME, TYPE)                               X(E, ValueField, NAME, TYPE, 0, ~, 0, 0, ~)
 #define VALUE_FIELD_CB(X, E, NAME, TYPE)                            X(E, ValueField, NAME, TYPE, 0, ~, 1, 1, ~)
-#define VALUE_FIELD_CB_VA(X, E, NAME, TYPE)                         X(E, ValueField, NAME, TYPE, 0, ~, 5, 1, ~)
+#define VALUE_FIELD_CB_VA(X, E, NAME, TYPE)                         X(E, ValueField, NAME, TYPE, 0, ~, 5, 2, ~)
 
 // RegistryContainer
 #define REGISTRY_CONTAINER(X, E, NAME, TYPE)                        X(E, RegistryContainer, NAME, TYPE, 0, ~, 0, 0, ~)
@@ -60,7 +60,7 @@
 // OptionalRegistryContainer
 #define OPTIONAL_REGISTRY_CONTAINER(X, E, NAME, TYPE)               X(E, OptionalRegistryContainer, NAME, TYPE, 0, ~, 0, 0, ~)
 #define OPTIONAL_REGISTRY_CONTAINER_CB(X, E, NAME, TYPE)            X(E, OptionalRegistryContainer, NAME, TYPE, 0, ~, 1, 1, ~)
-#define OPTIONAL_REGISTRY_CONTAINER_CB_VA(X, E, NAME, TYPE)         X(E, OptionalRegistryContainer, NAME, TYPE, 0, ~, 5, 1, ~)
+#define OPTIONAL_REGISTRY_CONTAINER_CB_VA(X, E, NAME, TYPE)         X(E, OptionalRegistryContainer, NAME, TYPE, 0, ~, 5, 2, ~)
 
 #define CONFIG_ENUM_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) NAME,
 #define CONFIG_HASH_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) utils::tokenHash(#NAME),
@@ -89,7 +89,7 @@
 #define CONFIG_CBV_SPEC_5(NAME, TYPE, KEY) \
     void NAME##_CB(config::Context&, TYPE*); \
     bool NAME##_VA(config::Context&, TYPE&);
-#define CONFIG_CBV_SPEC_6(NAME, TYPE, CB, VA, KEY) \
+#define CONFIG_CBV_SPEC_6(NAME, TYPE, KEY) \
     void NAME##_CB(config::Context&, TYPE&); \
     bool NAME##_VA(config::Context&, TYPE&);
 #define CONFIG_CBV_SPEC_7(NAME, TYPE, KEY) \
@@ -113,6 +113,11 @@
 #define CONFIG_FIELDTUPLE_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
     , CONFIG_CAT(CONFIG_FIELD_SPEC_, SPEC)(KIND, TYPE, E, NAME, KEY)
 
+// Declares a registry's heavy members as instantiated in its own .cpp
+// (DEFINE_CONFIG_REGISTRY_INSTANTIATE), so no other translation unit compiles
+// them. The constructors are declared by the registry and defined there too
+// rather than inherited with `using`, since an inherited constructor is
+// emitted in every translation unit that uses it.
 #define CONFIG_REGISTRY_EXTERN(NAME) \
     extern template void NAME##Registry::sub::removeMask(); \
     extern template void NAME##Registry::sub::setMask(NAME##Registry::sub::sub*);
@@ -147,7 +152,7 @@
     namespace config { \
     namespace NAME##Handlers { LIST(CONFIG_CBH_VALID_ENTRY, NAME) } \
     enum class NAME { LIST(CONFIG_ENUM_ENTRY, NAME) COUNT }; \
-    static constexpr uint32_t NAME##Hashes[] = \
+    inline constexpr uint32_t NAME##Hashes[] = \
     { LIST(CONFIG_HASH_ENTRY, NAME) utils::tokenHash("COUNT") }; \
     template <> \
     struct HashConfigRegistry<NAME> \
@@ -202,7 +207,7 @@ struct FnTraits<bool(*)(config::Context&, T&)>
 
 #define CONFIG_EXPAND(X) X
 #define CONFIG_DISPATCH_2(FUNC_NAME, TYPE, V1, V2) \
-    static_assert(std::is_void_v<config::FnTraits<TYPE>::T2>, "Put that other param back bud"); \
+    static_assert(std::is_void_v<config::FnTraits<TYPE>::T2>, "this callback takes a third parameter; give it three parameter names"); \
     typename config::FnTraits<TYPE>::Ret FUNC_NAME( \
         config::Context& V1, \
         typename config::FnTraits<TYPE>::T1 V2)

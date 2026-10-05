@@ -23,7 +23,9 @@
 #ifndef CONFIG_SERIALIZER_COMMAND_PATH_HPP
 #define CONFIG_SERIALIZER_COMMAND_PATH_HPP
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -41,6 +43,9 @@
 
 namespace config::serializer
 {
+/// @brief "Not applicable" in either member slot of a @ref CommandKey.
+inline constexpr uint16_t NO_MEMBER = cli::tree::CommandNode::REGISTRY_EXT_NONE;
+
 /**
  * @brief Identifies what a @c CommandNode binds, at the granularity serialization needs.
  *
@@ -50,15 +55,15 @@ namespace config::serializer
  * command nodes both bind AREA_TYPE, one per @c AreaType member, and each has
  * to resolve to its own node rather than to whichever the index saw first.
  *
- * @c CONFIG_EXT_NONE in either slot means "not applicable", matching
- * @c CommandNode::CONFIG_EXT_NONE, so a plain field's key does not collide
+ * @ref NO_MEMBER in either slot means "not applicable", matching
+ * @c CommandNode::REGISTRY_EXT_NONE, so a plain field's key does not collide
  * with a tuple or enum field that happens to share regId's low bits.
  */
 struct CommandKey
 {
     uint32_t regId = ~0u;
-    uint16_t tupleMember = 0xFFFFu; ///< CommandNode::CONFIG_EXT_NONE when not a tuple member.
-    uint16_t enumMember  = 0xFFFFu; ///< CommandNode::CONFIG_EXT_NONE when not an enum-change node.
+    uint16_t tupleMember = NO_MEMBER; ///< NO_MEMBER when not a tuple member.
+    uint16_t enumMember  = NO_MEMBER; ///< NO_MEMBER when not an enum-change node.
 
     bool operator==(const CommandKey&) const = default;
 };
@@ -154,7 +159,7 @@ struct GatheredKey
  * Several nodes can bind one field -- a value form and a `no` form toggling
  * the same bool, or one enum-change node per member of an enum-valued field.
  * The enum case needs every member kept, since each is a different value; the
- * others are genuine duplicates of one one field; the first one the walk
+ * others are genuine duplicates of one field; the first one the walk
  * meets wins and the rest are ignored. Modes are walked in table order and a
  * mode's commands depth-first in child order, so "first" is deterministic
  * across builds of the same grammar, but is a stable choice rather than a
@@ -191,31 +196,21 @@ public:
     /// @brief The canonical path for a plain (non-tuple, non-enum) field, or empty words with an invalid node.
     CommandWords lookup(uint32_t regId, std::span<const GatheredKey> gathered = {}) const
     {
-        return lookupKey(CommandKey{regId, 0xFFFFu, 0xFFFFu}, gathered);
+        return lookupKey(CommandKey{regId, NO_MEMBER, NO_MEMBER}, gathered);
     }
 
     /// @brief The canonical path for one member of a tuple-valued field.
     CommandWords lookupTupleMember(uint32_t regId, uint16_t member,
                                     std::span<const GatheredKey> gathered = {}) const
     {
-        return lookupKey(CommandKey{regId, member, 0xFFFFu}, gathered);
-    }
-
-    /**
-     * @brief The canonical path for one member of a tuple-valued field that is itself an enum,
-     * naming the specific enum member -- the tuple counterpart of lookupEnumMember.
-     */
-    CommandWords lookupTupleEnumMember(uint32_t regId, uint16_t member, uint16_t enumMember,
-                                        std::span<const GatheredKey> gathered = {}) const
-    {
-        return lookupKey(CommandKey{regId, member, enumMember}, gathered);
+        return lookupKey(CommandKey{regId, member, NO_MEMBER}, gathered);
     }
 
     /// @brief The canonical path for one member of an enum-valued field.
     CommandWords lookupEnumMember(uint32_t regId, uint16_t member,
                                    std::span<const GatheredKey> gathered = {}) const
     {
-        return lookupKey(CommandKey{regId, 0xFFFFu, member}, gathered);
+        return lookupKey(CommandKey{regId, NO_MEMBER, member}, gathered);
     }
 
     /**
@@ -303,8 +298,7 @@ public:
             reversed.push_back(name);
         }
 
-        std::vector<std::string_view> out(reversed.rbegin(), reversed.rend());
-        return out;
+        return {reversed.rbegin(), reversed.rend()};
     }
 
     /**
@@ -346,18 +340,18 @@ private:
                     [&](uint16_t registry, uint16_t field)
                     {
                         const uint32_t regId = cli::tree::CommandNode::packConfig(registry, field);
-                        table.try_emplace(CommandKey{regId, member, 0xFFFFu}, nodeIndex);
+                        table.try_emplace(CommandKey{regId, member, NO_MEMBER}, nodeIndex);
                     });
             }
             else if (n.hasEnumChange())
-                table.try_emplace(CommandKey{n.regId, 0xFFFFu, n.regExt}, cmd.nodeIndex());
+                table.try_emplace(CommandKey{n.regId, NO_MEMBER, n.regExt}, cmd.nodeIndex());
             else if (n.hasTuple() && n.hasTupleEnum())
                 table.try_emplace(CommandKey{n.regId, n.tupleMember(), n.tupleEnumIndex()},
                                    cmd.nodeIndex());
             else if (n.hasTuple())
-                table.try_emplace(CommandKey{n.regId, n.tupleMember(), 0xFFFFu}, cmd.nodeIndex());
+                table.try_emplace(CommandKey{n.regId, n.tupleMember(), NO_MEMBER}, cmd.nodeIndex());
             else
-                table.try_emplace(CommandKey{n.regId, 0xFFFFu, 0xFFFFu}, cmd.nodeIndex());
+                table.try_emplace(CommandKey{n.regId, NO_MEMBER, NO_MEMBER}, cmd.nodeIndex());
         }
 
         for (cli::tree::Command child : cmd)

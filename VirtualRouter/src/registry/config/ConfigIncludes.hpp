@@ -15,4 +15,4 @@
 #include "router/OspfInterfaceRegistry.h" // IWYU pragma: keep
 #include "router/OspfRegistry.h" // IWYU pragma: keep
 
-#endif // CONFIG_REGISTRY_INCLUDES_HPP
+#endif // CONFIG_INCLUDES_HPP

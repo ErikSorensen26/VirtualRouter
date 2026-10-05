@@ -50,25 +50,24 @@
     REG::ctx* NAME##_FN(std::span<cli::Token*>&, T&, ARG&); \
     inline void NAME##_HELPER(std::span<cli::Token*>& toks, T& ctx, ARG& args) \
     { REG::ctx* t = NAME##_FN(toks, ctx, args); REG::dispatch(toks, *t); }
- 
+
 #define ACTION_ENTRY(T, NAME, KIND, ARG, REG) \
     ACTION_CAT(ACTION_ENTRY_, KIND)(T, NAME, KIND, ARG, REG)
 
-#define ACTION_ENTRY_TYPE_0(T, NAME, ARG, REG) \
-    , ACTION_GET_NAME(T)##Handlers::NAME##_FN
-#define ACTION_ENTRY_TYPE_1(T, NAME, ARG, REG) \
-    , ACTION_GET_NAME(T)##Handlers::NAME##_FN
-#define ACTION_ENTRY_TYPE_2(T, NAME, ARG, REG) \
-    , ACTION_GET_NAME(T)##Handlers::NAME##_HELPER
+// A traversal registers its _HELPER, which dispatches into the next registry
+// and so matches TraversalFn; the other kinds register their handler directly.
+#define ACTION_ENTRY_FN_0(NAME) NAME##_FN
+#define ACTION_ENTRY_FN_1(NAME) NAME##_FN
+#define ACTION_ENTRY_FN_2(NAME) NAME##_HELPER
 
 #define ACTION_ENTRY_TYPE(T, NAME, KIND, ARG, REG) \
-    , &ACTION_HANDLERS(ACTION_GET_NAME(T))::NAME##_FN
+    , &ACTION_HANDLERS(ACTION_GET_NAME(T))::ACTION_CAT(ACTION_ENTRY_FN_, KIND)(NAME)
 
 /**
  * @brief Expands one action registry from a single ACTION_LIST.
  *
- * Opens and closes namespace action itself, like DEFINE_ACTION_REGISTRY does
- * for namespace action: a macro's body expands at its call site's scope, not
+ * Opens and closes namespace action itself, like DEFINE_CONFIG_REGISTRY does
+ * for namespace config: a macro's body expands at its call site's scope, not
  * its definition's, so a caller outside namespace action would otherwise
  * declare NAME and friends at whatever scope it sits in instead.
  */
@@ -78,7 +77,7 @@
     namespace NAME##Handlers { \
         LIST(ACTION_ENTRY, TYPE) \
     } \
-    static constexpr uint32_t NAME##Hashes[] = \
+    inline constexpr uint32_t NAME##Hashes[] = \
     { LIST(ACTION_HASH_ENTRY, NAME) utils::tokenHash("COUNT") }; \
     template <> \
     struct HashActionRegistry<NAME> \
@@ -117,7 +116,7 @@ struct FnTraits<R(*)(std::span<cli::Token*>&, T&, Arg&)>
 #define ACTION_DISPATCH_1(FUNC_NAME, TYPE, V1) \
     static_assert(std::is_void_v<typename action::FnTraits<TYPE>::T2>); \
     void FUNC_NAME( \
-        typename action::FnTraits<TYPE>::T1& V1)
+        typename action::FnTraits<TYPE>::T1 V1)
 
 #define ACTION_DISPATCH_2(FUNC_NAME, TYPE, V1, V2) \
     static_assert(std::is_void_v<typename action::FnTraits<TYPE>::T3>); \
@@ -133,7 +132,7 @@ struct FnTraits<R(*)(std::span<cli::Token*>&, T&, Arg&)>
 
 #define DEFINE_ACTION(REG, NAME, ...) \
     ACTION_EXPAND(ACTION_VA_INVOKE( \
-        CONFIG_EXPAND(ACTION_GET_MACRO(__VA_ARGS__, ACTION_DISPATCH_3, ACTION_DISPATCH_2, ACTION_DISPATCH_1)), \
+        ACTION_EXPAND(ACTION_GET_MACRO(__VA_ARGS__, ACTION_DISPATCH_3, ACTION_DISPATCH_2, ACTION_DISPATCH_1)), \
         (action::REG##Handlers::NAME##_FN, ACTION_EXPAND(decltype(&action::REG##Handlers::NAME##_FN)), __VA_ARGS__) \
     ))
 

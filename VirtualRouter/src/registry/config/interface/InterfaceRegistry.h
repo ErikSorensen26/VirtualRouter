@@ -29,10 +29,6 @@
 #undef IPV6_MTU
 
 struct IncompleteIf {};
-enum class EmptyIf { COUNT };
-struct EmptyIfFields : config::FieldTuple<> {};
-struct EmptyRegistryIf : public config::ConfigRegistry<EmptyRegistryIf, EmptyIf, EmptyIfFields>
-{ using config::ConfigRegistry<EmptyRegistryIf, EmptyIf, EmptyIfFields>::ConfigRegistry; };
 
 namespace interface { struct InterfaceKey; }
 

@@ -80,4 +80,3 @@ DEFINE_CONFIG_APPLIER(Interface, SHUTDOWN, i, shut)
         iface->shutdown(shut);
 }
 
-

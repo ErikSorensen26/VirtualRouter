@@ -8,6 +8,12 @@
 #define FIELD_ACCESSOR_HPP
 
 #include <algorithm>
+#include <cstddef>
+#include <mutex>
+#include <optional>
+#include <type_traits>
+#include <unordered_map>
+#include <vector>
 
 #include "registry/config/ConfigRegistry.hpp"
 
@@ -45,7 +51,7 @@ public:
     using Field = F;
 
     template <IsConfigRegistry S, auto EF>
-    requires (!std::is_const_v<std::remove_reference<S>>)
+    requires (!std::is_const_v<S>)
     AtomicFieldAccessor(S& sub, AccessorField<EF>)
         : field(sub.template getValue<EF>()),
           getDefaultValue(getDefaultGetter<typename F::type, EF>()),
@@ -56,8 +62,8 @@ public:
 
     AtomicFieldAccessor(const AtomicFieldAccessor&) = default;
     AtomicFieldAccessor(AtomicFieldAccessor&&) = default;
-    AtomicFieldAccessor& operator=(const AtomicFieldAccessor&) = default;
-    AtomicFieldAccessor& operator=(AtomicFieldAccessor&&) = default;
+    AtomicFieldAccessor& operator=(const AtomicFieldAccessor&) = delete; // holds a reference to its field
+    AtomicFieldAccessor& operator=(AtomicFieldAccessor&&) = delete;
 
     inline typename F::type load() const noexcept
     {
@@ -216,7 +222,6 @@ public:
     }
 
     inline bool overridden() const noexcept
-    requires (IsAtomicField<F> || IsOptionalAtomicField<F> || IsValueField<F>)
     {
         return field.state.load(std::memory_order_relaxed) != FieldState::INHERIT;
     }
@@ -360,8 +365,8 @@ private:
  * `readEach(fn)` acquires the list mutex and calls `fn` once per element; returning
  * `bool` from `fn` lets it stop early by returning `true`, otherwise every element is
  * visited. `get()` returns a locked copy of the whole list. `add()` / `erase()` take
- * the mutex to mutate the list and fire the applier once the lock is released if the
- * value was actually inserted / removed.
+ * the mutex to mutate the list and fire the applier after the lock is released: once
+ * per add, and once per entry actually removed.
  *
  * @tparam F The concrete `ListField<T>` type this accessor wraps.
  */
@@ -430,10 +435,10 @@ public:
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
         std::lock_guard<std::mutex> lock(mu);
-        return std::any_of(list.begin(), list.end(), [&](typename F::element& v) { return value == v; });
+        return std::any_of(list.begin(), list.end(), [&](const typename F::element& v) { return value == v; });
     }
 
-    bool size() const
+    size_t size() const
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
         std::lock_guard<std::mutex> lock(mu);
@@ -523,7 +528,7 @@ private:
 };
 
 /**
- * @brief Live accessor for an `OwnedListField<T, K>`, backed by an `unordered_map<K, T>`.
+ * @brief Live accessor for an `OwnedListField<T, K>`, backed by an `unordered_map<K, T*>`.
  * @ingroup CONFIG
  *
  * Owns child registry slots keyed by `K`. `emplaceBack()` inserts or returns an existing
@@ -556,8 +561,8 @@ public:
     /**
      * @brief Fires the applier if a context pointer has been registered.
      *
-     * Called internally by `erase()`, `clear()`, and @ref RegistryDatabase::emplaceBack
-     * after every structural change to the children map.
+     * Called internally by `emplaceBack()`, `erase()` and `clear()` after every
+     * structural change to the children map.
      */
     void notifyChanged(typename F::type* reg, const key& k) noexcept
     {
@@ -646,11 +651,11 @@ public:
     }
 
     /**
-     * @brief Returns a bool depending on if the key exists in the children map.
+     * @brief Checks whether a child entry with key `k` exists.
      *
-     * @return returns true if the key was found, otherwise false.
+     * @return True if the key was found, otherwise false.
      */
-    inline bool contains(key& k) const noexcept
+    inline bool contains(const key& k) const noexcept
     {
         return field.children.contains(k);
     }
@@ -665,8 +670,7 @@ public:
         auto it = field.children.find(k);
         if (it != field.children.end()) {
             notifyChanged(nullptr, k);
-            if (it->second)
-                delete it->second;
+            delete it->second;
             field.children.erase(it);
         }
     }
@@ -679,7 +683,7 @@ public:
         for (auto& [k, v] : field.children)
         {
             notifyChanged(nullptr, k);
-            if (v) delete v;
+            delete v;
         }
         field.children.clear();
     }

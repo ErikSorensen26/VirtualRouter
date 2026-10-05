@@ -1,5 +1,5 @@
 /**
- * @file RegistryFieldHash.h
+ * @file ConfigFieldHash.h
  * @brief Non-template accessor for config::REGISTRY_FIELD_HASH's value.
  * @ingroup CONFIG
  *
@@ -10,10 +10,10 @@
  * pull, not from the id-list/visitor machinery around it. A caller that only
  * wants the *value* (a stale-cache check against a stored header, say) has no
  * reason to pay that cost itself: this declares it as an ordinary runtime
- * constant instead, computed once in RegistryFieldHash.cpp -- the one TU that
+ * constant instead, computed once in ConfigFieldHash.cpp -- the one TU that
  * still pays the real cost -- and linked against everywhere else.
  *
- * Not `constexpr`: the value is still fixed at compile time (RegistryFieldHash.cpp
+ * Not `constexpr`: the value is still fixed at compile time (ConfigFieldHash.cpp
  * initializes it from the same constexpr config::listFieldHash() ConfigFieldResolver.hpp
  * always used), but exposing it here as anything other than an ordinary external
  * symbol would require this header to see the full expression, which defeats the
@@ -21,8 +21,8 @@
  * still need ConfigFieldResolver.hpp's REGISTRY_FIELD_HASH directly.
  */
 
-#ifndef CONFIG_REGISTRY_FIELD_HASH_H
-#define CONFIG_REGISTRY_FIELD_HASH_H
+#ifndef CONFIG_FIELD_HASH_H
+#define CONFIG_FIELD_HASH_H
 
 #include <cstdint>
 
@@ -32,4 +32,4 @@ namespace config
 extern const uint32_t REGISTRY_FIELD_HASH_VALUE;
 }
 
-#endif // CONFIG_REGISTRY_FIELD_HASH_H
+#endif // CONFIG_FIELD_HASH_H

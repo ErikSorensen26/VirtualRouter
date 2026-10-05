@@ -21,16 +21,25 @@
 #define TUPLE_SCHEMA_HPP
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 
 #include "utils/TokenHash.hpp"
 
 namespace config
 {
 inline constexpr uint16_t TUPLE_NOT_FOUND = 0xFFFFu;
+
+template <typename T, typename = void>
+inline constexpr bool hasTupleSchemaV = false;
+
+template <typename T>
+inline constexpr bool hasTupleSchemaV<T, std::void_t<decltype(T::members)>> = true;
 
 namespace ts
 {
@@ -45,7 +54,7 @@ constexpr std::array<uint16_t, TableSize> buildMemberTable(const std::array<uint
     for (auto& slot : table)
         slot = TUPLE_NOT_FOUND;
     constexpr std::size_t mask = TableSize - 1;
-    for (std::size_t i =0; i < Count; ++i)
+    for (std::size_t i = 0; i < Count; ++i)
     {
         std::size_t slot = hashes[i] & mask;
         while (table[slot] != TUPLE_NOT_FOUND)
@@ -54,16 +63,7 @@ constexpr std::array<uint16_t, TableSize> buildMemberTable(const std::array<uint
     }
     return table;
 }
-}
 
-template <typename T, typename = void>
-inline constexpr bool hasTupleSchemaV = false;
-
-template <typename T>
-inline constexpr bool hasTupleSchemaV<T, std::void_t<decltype(T::members)>> = true;
-
-namespace ts
-{
 /**
  * @brief The literal std::tuple<Ts...> a type is, or that a schema derives from.
  *

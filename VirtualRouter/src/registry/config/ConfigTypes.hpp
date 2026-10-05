@@ -25,11 +25,13 @@
 #define CONFIG_TYPES_HPP
 
 #include <atomic>
-#include <concepts>
 #include <cassert>
+#include <concepts>
+#include <cstdint>
 #include <optional> // IWYU pragma: keep
-#include <utility>
+#include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 #include <Any.hpp>
 
@@ -62,11 +64,11 @@ using Context = utils::Any;
 template <typename T>
 using ApplyFn = void (*)(Context&, T&); ///< Callback signature for live-notification appliers.
 template <typename T>
-using OptApplyFn = void (*)(Context&, T*); ///< Callback signature for live-notification appliers.
+using OptApplyFn = void (*)(Context&, T*); ///< Callback signature for optional-field appliers; nullptr when the value is cleared.
 template <typename T>
-using ListApplyFn = void (*)(Context&, T&, bool); ///< Callback signature for live-notifiaction appliers for owned lists.
+using ListApplyFn = void (*)(Context&, T&, bool); ///< Callback signature for list appliers; the bool is true on add, false on remove.
 template <typename T, typename K>
-using OwnedApplyFn = void (*)(Context&, T*, const K&); ///< Callback signature for live-notifiaction appliers for owned lists.
+using OwnedApplyFn = void (*)(Context&, T*, const K&); ///< Callback signature for owned-list appliers.
 template <typename T>
 using ValidateFn = bool (*)(Context& ctx, T& val); ///< Callback signature for validators.
 
@@ -115,7 +117,7 @@ struct RefContainerFieldFlag {};
 struct OptionalRefContainerFieldFlag {};
 
 /**
- * @brief Flag type that marks a field as a mutex-guarded value config field.
+ * @brief Flag type that marks a field as a mutex-guarded list config field.
  * @ingroup CONFIG
  *
  * Types derived from `ListFieldFlag` satisfy the @ref IsListField concept.
@@ -139,12 +141,13 @@ struct ValueFieldFlag {};
 struct OwnedListFieldFlag {};
 
 /**
- * @brief Flag type that marks a tuple field as a compare type.
+ * @brief Flag type that marks a tuple member as excluded from entry comparison.
  * @ingroup CONFIG
  *
  * Types derived from `IgnoreCompareFlag` satisfy the @ref IsIgnoreCompare concept.
  */
 struct IgnoreCompareFlag {};
+
 /**
  * @brief No-op base: primary template for when `V` is not a `ValidateFn<T>` (no validator configured).
  * @ingroup CONFIG
@@ -153,7 +156,7 @@ template <typename Flag, typename T, auto V>
 struct ValidatorHolder : Flag
 {
     template <typename S, auto EF>
-    ValidatorHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {};
+    ValidatorHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {}
 };
 
 /// @brief `ValidatorHolder` specialization that installs the validator callback.
@@ -184,7 +187,7 @@ template <typename Flag, typename T, auto H, auto V> // applier, validator
 struct CallbackHolder : Flag
 {
     template <typename S, auto EF>
-    CallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {};
+    CallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {}
 };
 
 /// @brief `CallbackHolder` specialization that installs the callback.
@@ -211,10 +214,10 @@ template <typename Flag, typename T, auto H, auto V> // applier, validator
 struct OptionalCallbackHolder : Flag
 {
     template <typename S, auto EF>
-    OptionalCallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {};
+    OptionalCallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {}
 };
 
-/// @brief 'CallbackHolder' specialization that installs the optional callbacks.
+/// @brief `OptionalCallbackHolder` specialization that installs the callback.
 template <typename Flag, typename T, auto H, auto V>
     requires std::is_same_v<decltype(H), OptApplyFn<T>>
 struct OptionalCallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
@@ -238,10 +241,10 @@ template <typename Flag, typename T, auto H, auto V> // applier, validator
 struct ListCallbackHolder : Flag
 {
     template <typename S, auto EF>
-    ListCallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {};
+    ListCallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {}
 };
 
-/// @brief 'CallbackHolder' specialization that installs the list callbacks.
+/// @brief `ListCallbackHolder` specialization that installs the callback.
 template <typename Flag, typename T, auto H, auto V>
     requires std::is_same_v<decltype(H), ListApplyFn<T>>
 struct ListCallbackHolder<Flag, T, H, V> : ValidatorHolder<Flag, T, V>
@@ -257,7 +260,6 @@ private:
     static constexpr ListApplyFn<T> applierImpl = H; ///< H itself; the callback actually invoked whenever the effective value changes.
 };
 
-
 /**
  * @brief No-op base: primary template for when `H` is not an `OwnedApplyFn<T, K>` (no applier configured).
  * @ingroup CONFIG
@@ -266,10 +268,10 @@ template <typename Flag, typename T, typename K, auto H, auto V> // applier, val
 struct OwnedCallbackHolder : Flag
 {
     template <typename S, auto EF>
-    OwnedCallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {};
+    OwnedCallbackHolder(std::in_place_type_t<S>, std::in_place_index_t<EF>) {}
 };
 
-/// @brief 'CallbackHolder' specialization that installs the owned list callbacks.
+/// @brief `OwnedCallbackHolder` specialization that installs the callback.
 template <typename Flag, typename T, typename K, auto H, auto V>
     requires (std::is_same_v<decltype(H), OwnedApplyFn<T, K>>)
 struct OwnedCallbackHolder<Flag, T, K, H, V> : ValidatorHolder<Flag, K, V>
@@ -301,7 +303,7 @@ concept IsFieldBase =
     requires { typename T::type; };
 
 /**
- * @brief Satisfied by any field type that exposes a static `applier` function pointer.
+ * @brief Satisfied by any field type that has an applier callback installed.
  *
  * When a field satisfies `RequiresContext`, the owning @ref ConfigRegistry must
  * have a live @ref Context registered (`context().set(...)`) so the applier
@@ -314,7 +316,7 @@ concept RequiresContext =
     requires { T::applier; };
 
 /**
- * @brief Satisfied by any field type that exposes a static `validator` function pointer.
+ * @brief Satisfied by any field type that has a validator callback installed.
  *
  * When a field satisfies `RequiresValidation`, the owning @ref ConfigRegistry must
  * have a live @ref Context registered (`context().set(...)`) so the validator
@@ -403,7 +405,7 @@ concept IsUnindexedRefContainer =
     !T::hasRefIndex;
 
 /**
- * @brief Satisfied by mutex-guarded, non-optional value config fields.
+ * @brief Satisfied by mutex-guarded list config fields.
  *
  * @tparam T  Type to test.
  */
@@ -433,9 +435,9 @@ concept IsOwnedListField =
     std::derived_from<T, OwnedListFieldFlag>;
 
 /**
- * @brief Satisfied by compare fields that hold hold a tuple field type.
+ * @brief Satisfied by tuple members wrapped in @ref IgnoreCompare.
  *
- * @tparam T  type to test.
+ * @tparam T  Type to test.
  */
 template <typename T>
 concept IsIgnoreCompare =
@@ -462,7 +464,6 @@ enum class FieldState : uint8_t
     UNSET,   ///< Field is not currently set, but does not support inheritance.
 };
 
-
 /**
  * @brief Lock-free config field backed by `std::atomic<T>`.
  * @ingroup CONFIG
@@ -472,19 +473,20 @@ enum class FieldState : uint8_t
  * `setMask()`), `load()` transparently falls through to the parent if the
  * local value is in `INHERIT` state.
  *
- * The optional template parameter `H` is a free function of type
- * `void(*)(void*)` (an @ref ApplyFn). When non-null, setting or unsetting the
- * field immediately invokes `H(contextProvider.get())` so the owning protocol
- * can react. The plain `nullptr` specialisation omits this plumbing.
+ * The optional template parameter `H` is an @ref ApplyFn. When set, a change to
+ * the field's effective value calls `H(context, value)` so the owning protocol
+ * can react. `V` is an optional @ref ValidateFn run before a write lands.
  *
  * ## Concurrency Model
  * - `load()` / `set()` / `unset()` are lock-free (`memory_order_relaxed` /
  *   `memory_order_release`).
- * - `setMask()` is called once during construction and is not thread-safe.
+ * - `setMask()` is only called by the single writer, never concurrently with
+ *   another write.
  *
  * @tparam T  Value type. Must be trivially copyable and fit in `std::atomic<T>`.
- * @tparam H  Optional applier callback invoked on every value change.
+ * @tparam H  Optional applier callback invoked when the effective value changes.
  *            Use `nullptr` (default) when no live notification is needed.
+ * @tparam V  Optional validator callback. Use `nullptr` (default) for none.
  *
  * @see OptionalAtomicField
  * @see ConfigRegistry
@@ -512,7 +514,6 @@ private:
     const AtomicField* mask = nullptr;
 };
 
-
 /**
  * @brief Lock-free config field that may be absent (no default value).
  * @ingroup CONFIG
@@ -523,7 +524,8 @@ private:
  * set to a zero-value (e.g. `router-id`, optional timers).
  *
  * @tparam T  Value type. Must be trivially copyable and fit in `std::atomic<T>`.
- * @tparam H  Optional applier callback; see @ref AtomicField for details.
+ * @tparam H  Optional @ref OptApplyFn applier; see @ref AtomicField for details.
+ * @tparam V  Optional validator callback.
  *
  * @see AtomicField
  */
@@ -551,22 +553,23 @@ private:
 };
 
 /**
- * @brief Mutex-protected config field for non-atomic value types that may be absent.
+ * @brief RCU-protected config field for non-atomic value types that may be absent.
  * @ingroup CONFIG
  *
  * Combines the optional (nullable) semantics of @ref OptionalAtomicField with
- * the mutex-guarded storage of @ref ListField. Use when `T` is not trivially
+ * heap storage behind an atomic pointer. Use when `T` is not trivially
  * copyable and its absence has a distinct meaning from a zero-value.
  *
  * `hasValue()` must be checked before calling `load()`.
  *
  * ## Concurrency Model
- * Same as @ref ListField — the mutex lives in the owning `ConfigRegistry` and is
- * handed to the accessor; the field stores only the value pointer and its
- * inheritance state. The destructor deletes the value without locking.
+ * Readers take an RCU guard and copy the value out. `set()` swaps in a new
+ * allocation and retires the old one through RCU, so a reader never sees a
+ * freed value. The destructor deletes the value without locking.
  *
  * @tparam T  Value type (non-trivially copyable or too large for `std::atomic`).
- * @tparam H  Optional applier callback; see @ref AtomicField for details.
+ * @tparam H  Optional @ref OptApplyFn applier; see @ref AtomicField for details.
+ * @tparam V  Optional validator callback.
  *
  * @see ListField
  * @see OptionalAtomicField
@@ -609,19 +612,22 @@ private:
  * Unlike @ref AtomicField, `ListField` does not participate in parent
  * inheritance: it has no `state` or `mask` member. The list is allocated
  * unconditionally by the constructor, so the value pointer is never null.
- * It does support the optional `ApplyFn` callback.
+ * It does support the optional @ref ListApplyFn callback, fired once per
+ * element added or removed.
  *
  * ## Concurrency Model
  * - The mutex lives in the owning `ConfigRegistry` and is handed to
  *   @ref ListFieldAccessor on construction; the field itself stores only the
- *   value pointer. All `ListField` and `ValueField` members of the same
- *   registry share that one mutex.
+ *   value pointer. All `ListField` members of the same registry share that
+ *   one mutex.
  * - Each accessor method takes a `std::lock_guard` on it for the duration of
  *   the call. Do not call one from inside another.
- * - The destructor deletes the list without locking; see the ownership note below.
+ * - The destructor deletes the list without locking; the owning registry is
+ *   being destroyed, so no accessor can still be using it.
  *
- * @tparam T  Value type (heap-allocated or non-atomic-capable).
- * @tparam H  Optional applier callback; see @ref AtomicField for details.
+ * @tparam T  Element type (heap-allocated or non-atomic-capable).
+ * @tparam H  Optional @ref ListApplyFn applier.
+ * @tparam V  Optional validator callback, run per element.
  *
  * @see AtomicField
  * @see ConfigRegistry
@@ -650,7 +656,7 @@ private:
 };
 
 /**
- * @brief Registry field that owns an ordered map of child config scopes.
+ * @brief Registry field that owns a keyed map of child config scopes.
  * @ingroup CONFIG
  *
  * `OwnedListField` stores a `std::unordered_map<K, T*>` of child registry
@@ -662,17 +668,18 @@ private:
  * returns an existing child, and `erase()` / `clear()` remove them.
  *
  * ## Callback variant
- * When the optional `H` template parameter is set to an `ApplyFn`, the field
- * fires `H(ctx)` after every insert (via `emplaceBack`) and every `erase()` /
- * `clear()`. The context pointer is registered with the owning
- * `ConfigRegistry::context()` at protocol startup.
+ * When the optional `H` template parameter is set to an @ref OwnedApplyFn, the
+ * field fires `H(ctx, child, key)` after every insert (via `emplaceBack`) and
+ * every `erase()` / `clear()`. The context is whatever the owner registered
+ * through `ConfigRegistry::context()`.
  *
  * @tparam T  Registry struct type of the child entries.
  * @tparam K  Key type used to index children (must be hashable).
- * @tparam H  Optional `ApplyFn` callback fired on every structural change.
+ * @tparam H  Optional @ref OwnedApplyFn callback fired on every structural change.
  *            Defaults to `nullptr` (no notification).
+ * @tparam V  Optional validator callback, run against the key.
  *
- * @see RegistryDatabase::emplaceBack
+ * @see OwnedListFieldAccessor::emplaceBack
  * @see RegistryContainer
  */
 template <typename T, typename K, auto H = nullptr, auto V = nullptr>
@@ -689,7 +696,7 @@ public:
     ~OwnedListField()
     {
         for (auto& [k, v] : children)
-            if (v) delete v;
+            delete v;
     }
     OwnedListField(const OwnedListField&) = delete;
     OwnedListField& operator=(const OwnedListField&) = delete;
@@ -725,7 +732,7 @@ struct IgnoreCompare : public IgnoreCompareFlag
     T value;
 
     IgnoreCompare() = default;
-    IgnoreCompare(const T& v) : value(v) {};
+    IgnoreCompare(const T& v) : value(v) {}
     IgnoreCompare(T&& v) : value(std::move(v)) {}
 
     // Implicit conversion to T

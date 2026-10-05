@@ -3,7 +3,7 @@
  * @brief The canonical set of action registries, and what is derived from it.
  * @ingroup ACTION
  *
- * Mirrors ConfigFieldResolver.hpp's CONFIG_ID_LIST, minus the flat cross-registry
+ * Mirrors ConfigTable.hpp's CONFIG_ID_LIST, minus the flat cross-registry
  * slot table: nothing packs an action id the way configId packs a
  * registry+field pair, since an action is resolved and run in one step
  * (@ref action::ActionRegistry::dispatch / rescope), not addressed into a
@@ -16,8 +16,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
-#include "ActionTraits.hpp"
-#include "ActionBuilder.hpp"
+
+#include "registry/action/ActionBuilder.hpp"
+#include "registry/action/ActionTraits.hpp"
 
 #include "ActionIncludes.hpp" // IWYU pragma: keep
 

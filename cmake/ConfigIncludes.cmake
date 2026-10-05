@@ -31,6 +31,6 @@ function(generate_config_includes SOURCE_DIR OUTPUT_FILE)
     endforeach()
 
     file(APPEND "${OUTPUT_FILE}"
-        "\n#endif // CONFIG_REGISTRY_INCLUDES_HPP\n"
+        "\n#endif // CONFIG_INCLUDES_HPP\n"
     )
 endfunction()

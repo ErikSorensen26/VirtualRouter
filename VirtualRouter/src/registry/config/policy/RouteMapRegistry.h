@@ -7,10 +7,9 @@
 #ifndef ROUTE_MAP_REGISTRY_H
 #define ROUTE_MAP_REGISTRY_H
 
-#include <routing/rib/RouteSource.hpp>
 #include <IPAddress.h>
 
-#include "routing/rib/RouteSource.hpp"
+#include "core/routing/rib/RouteSource.hpp"
 #include "registry/config/ConfigBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"

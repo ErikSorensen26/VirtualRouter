@@ -3,9 +3,9 @@
  * @brief Shared policy types used by more than one routing protocol registry.
  * @ingroup CONFIG_POLICY
  *
- * Declares the `DistributeListType` config enum and the `DistributeList` tuple
+ * Declares the `PolicyDistributeListType` config enum and the `PolicyDistributeList` tuple
  * schema. These live here rather than in a protocol registry because the
- * `distribute_list` grammar definition is shared across EIGRP, OSPF and RIP.
+ * `distribute_list` grammar definition is shared across EIGRP, OSPF and BGP.
  */
 
 #ifndef POLICY_HELPERS_HPP

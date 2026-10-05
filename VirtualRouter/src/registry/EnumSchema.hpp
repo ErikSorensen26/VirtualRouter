@@ -20,21 +20,21 @@
  * value. A member's value is its position, so the hash table is parallel to the
  * enum and the index the flattener stores *is* the value the field receives.
  *
- * The tables are found through EnumSchema<ENUM>, which DEFINE_CONFIG_ENUM cannot
- * specialize itself: the enums live in nested namespaces (config::ospf) and an
- * explicit specialization has to be written where the primary template is. So
- * registration is the separate enum step, used at config scope,
- * and ENUM_ID_LIST in EnumTable.hpp gathers the registered ones so a name with
- * no type in hand can be searched for.
+ * The tables are found through EnumSchema<ENUM>, which the macro specializes in
+ * namespace registry right after the enum, so defining an enum also registers it.
+ *
+ * DEFINE_CONFIG_VALUE_ENUM is the variant for enums whose members carry explicit
+ * values (protocol codes, DSCP points, ...). Its table adds a `values` array, and
+ * lookups return the value rather than the position. Values must fit below
+ * ENUM_NOT_FOUND, which the macro checks.
  *
  * @see TupleSchema.hpp, which does the same job for tuple member names.
  */
 
-// EnumSchema.hpp
-
 #ifndef ENUM_SCHEMA_HPP
 #define ENUM_SCHEMA_HPP
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
@@ -68,19 +68,21 @@ inline constexpr uint16_t ENUM_NOT_FOUND = 0xFFFFu;
 template <typename ENUM>
 using EnumTableOf = typename EnumSchema<ENUM>::table;
 
-/**
- * @brief Index of a hashed member name within one enum, or ENUM_NOT_FOUND.
- *
- * The index is the member's value: DEFINE_REGISTRY_ENUM assigns no explicit
- * values, so position and value are the same number and the flattener can store
- * what it finds here directly.
- */
+/// @brief True when a registered enum carries explicit member values (DEFINE_*_VALUE_ENUM).
 template <typename ENUM, typename = void>
 inline constexpr bool hasEnumValuesV = false;
 
 template <typename ENUM>
 inline constexpr bool hasEnumValuesV<ENUM, std::void_t<decltype(EnumSchema<ENUM>::table::values)>> = true;
 
+/**
+ * @brief Value of a hashed member name within one enum, or ENUM_NOT_FOUND.
+ *
+ * For a plain enum the value is the member's position: DEFINE_REGISTRY_ENUM
+ * assigns no explicit values, so position and value are the same number and the
+ * flattener can store what it finds here directly. A value enum returns the
+ * member's declared value.
+ */
 template <typename ENUM>
 constexpr uint16_t findEnumMember(uint32_t nameHash)
 {
@@ -100,13 +102,13 @@ constexpr uint16_t findEnumMember(uint32_t nameHash)
 }
 
 /**
- * @brief The member name at an index, for diagnostics; empty when out of range.
+ * @brief The name of the member with a given value, for diagnostics; empty when none matches.
  *
  * Names are kept beside the hashes only so a grammar naming a member that does
  * not exist can be told what does. Nothing on the resolution path reads them.
  */
 template <typename ENUM>
-constexpr std::string_view enumMemberName(uint16_t index)
+constexpr std::string_view enumMemberName(uint16_t value)
 {
     if constexpr (hasEnumSchemaV<ENUM>)
     {
@@ -114,15 +116,25 @@ constexpr std::string_view enumMemberName(uint16_t index)
         if constexpr (hasEnumValuesV<ENUM>)
         {
             for (std::size_t i = 0; i < Table::count; ++i)
-                if (Table::values[i] == index)
+                if (Table::values[i] == value)
                     return Table::names[i];
         }
-        else if (index < Table::count)
+        else if (value < Table::count)
         {
-            return Table::names[index];
+            return Table::names[value];
         }
     }
     return {};
+}
+
+/// @brief True when every value in a value enum's table fits below ENUM_NOT_FOUND.
+template <typename Table>
+constexpr bool enumValuesFit()
+{
+    for (uint32_t value : Table::values)
+        if (value >= ENUM_NOT_FOUND)
+            return false;
+    return true;
 }
 
 /// @brief Number of members a registered enum declares; 0 when it has no table.
@@ -182,6 +194,8 @@ constexpr std::size_t enumMemberCount()
     }                                                                                     \
     namespace registry                                                                    \
     { template <> struct EnumSchema<NS::NAME> { using table = NS::NAME##EnumTable; }; }   \
+    static_assert(registry::enumValuesFit<NS::NAME##EnumTable>(),                         \
+                  "value enum member does not fit below registry::ENUM_NOT_FOUND");       \
     static_assert(registry::hasEnumSchemaV<NS::NAME>, "enum registration did not take effect")
 
 #define DEFINE_CONFIG_ENUM(NAME, MEMBER_LIST) DEFINE_REGISTRY_ENUM(config, NAME, MEMBER_LIST)

@@ -196,6 +196,6 @@ DEFINE_CONFIG_TUPLE_SCHEMA(OspfQueueDepth, OSPF_QUEUE_DEPTH_FIELDS);
  * @brief OSPF process-level configuration fields (areas, timers, redistribution, SPF tuning).
  * @ingroup OSPF
  */
-DEFINE_CONFIG_REGISTRY(Ospf, OSPF_FIELD_LIST);
+DEFINE_CONFIG_REGISTRY(Ospf, OSPF_FIELD_LIST)
 
 #endif // OSPF_REGISTRY_H

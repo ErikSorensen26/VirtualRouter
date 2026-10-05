@@ -4,8 +4,8 @@
  * @ingroup CONFIG_GLOBAL
  */
 
-#ifndef VRF_REGISTRY_HPP
-#define VRF_REGISTRY_HPP
+#ifndef VRF_REGISTRY_H
+#define VRF_REGISTRY_H
 
 #include <IPAddress.h>
 #include <Mac.hpp>
@@ -146,4 +146,4 @@ DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPv6RouteStaticBfd, IPV6_ROUTE_STATIC_BFD_FIELDS);
 
 DEFINE_CONFIG_REGISTRY(Vrf, VRF_FIELD_LIST)
 
-#endif // VRF_REGISTRY_HPP
+#endif // VRF_REGISTRY_H

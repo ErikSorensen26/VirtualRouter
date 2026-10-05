@@ -4,8 +4,8 @@
  * @ingroup CONFIG_INTERFACE
  */
 
-#ifndef ARP_REGISTRY
-#define ARP_REGISTRY
+#ifndef ARP_REGISTRY_H
+#define ARP_REGISTRY_H
 
 #include "registry/config/ConfigBuilder.hpp"
 
@@ -23,4 +23,4 @@
  */
 DEFINE_CONFIG_REGISTRY(Arp, ARP_FIELD_LIST)
 
-#endif // ARP_REGISTRY
+#endif // ARP_REGISTRY_H

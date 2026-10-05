@@ -534,7 +534,7 @@ DEFINE_CONFIG_APPLIER(Bgp, BGP_CONFEDERATION_PEERS, ctx,,)
 
 DEFINE_CONFIG_APPLIER(Bgp, AF_VRF, ctx, reg, vrf)
 {
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
+    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p && reg)
     {
         reg->context().set(p);
         reg->get<config::BgpAfVrf::VRF>().set(vrf);

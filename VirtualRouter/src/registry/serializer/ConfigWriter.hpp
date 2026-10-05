@@ -14,7 +14,10 @@
 #ifndef CONFIG_SERIALIZER_CONFIG_WRITER_HPP
 #define CONFIG_SERIALIZER_CONFIG_WRITER_HPP
 
+#include <cstddef>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace config::serializer

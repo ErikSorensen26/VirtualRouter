@@ -1,10 +1,14 @@
 /**
  * @file ConfigReference.hpp
- * @brief Reference-counted handles to config registry slots.
+ * @brief Fields that own a nested config registry.
+ * @ingroup CONFIG
  */
 
 #ifndef CONFIG_REFERENCE_HPP
 #define CONFIG_REFERENCE_HPP
+
+#include <cassert>
+#include <utility>
 
 #include "registry/config/ConfigTypes.hpp"
 
@@ -19,6 +23,8 @@ namespace config
  * fresh `T`, discarding whatever was there before.
  *
  * @tparam T  Registry struct type of the referenced scope.
+ * @tparam H  Optional applier callback, invoked like other `CallbackHolder` fields.
+ * @tparam V  Optional validator callback, invoked like other `CallbackHolder` fields.
  *
  * @see OptionalRegistryContainer
  * @see ConfigRegistry
@@ -34,11 +40,9 @@ public:
     template <typename S, auto EF>
     RegistryContainer(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
         : CallbackHolder<RefContainerFieldFlag, T, H, V>(t, i),
-          configIndex(static_cast<uint32_t>(EF))
-    {
-        ptr = new T();
-    }
-    ~RegistryContainer() { if (ptr) delete ptr; }
+          ptr(new T())
+    {}
+    ~RegistryContainer() { delete ptr; }
 
     RegistryContainer(const RegistryContainer&) = delete;
     RegistryContainer& operator=(const RegistryContainer&) = delete;
@@ -54,16 +58,16 @@ public:
 
 private:
     T* ptr = nullptr;
-    uint32_t configIndex;
 };
 
 /**
  * @brief Lazily-allocated, resettable slot-reference field inside a `ConfigRegistry` struct.
  * @ingroup CONFIG
  *
- * An `OptionalRegistryContainer` owns a heap-allocated `T`, allocated on first
- * use (`get()`/`assertRegistry()`) rather than at construction, and freeable
- * again via `reset()`; `hasValue()` reports whether it is currently allocated.
+ * An `OptionalRegistryContainer` owns a heap-allocated `T`, allocated by the
+ * first non-const `get()` rather than at construction, and freeable again via
+ * `reset()`; `hasValue()` reports whether it is currently allocated. The const
+ * `get()` never allocates, so check `hasValue()` first.
  *
  * @tparam T  Registry struct type of the referenced scope.
  * @tparam H  Optional applier callback, invoked like other `CallbackHolder` fields.
@@ -82,8 +86,7 @@ public:
 
     template <typename S, auto EF>
     OptionalRegistryContainer(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
-        : OptionalCallbackHolder<OptionalRefContainerFieldFlag, T, H, V>(t, i),
-          configIndex(static_cast<uint32_t>(EF))
+        : OptionalCallbackHolder<OptionalRefContainerFieldFlag, T, H, V>(t, i)
     {}
     ~OptionalRegistryContainer() { reset(); }
 
@@ -97,13 +100,13 @@ public:
 
     T& get() noexcept
     {
-        assertRegistry();
+        ensureAllocated();
         return *owned;
     }
 
     const T& get() const noexcept
     {
-        assertRegistry();
+        assert(owned);
         return *owned;
     }
 
@@ -114,12 +117,12 @@ public:
 
     void reset() noexcept
     {
-        if (owned) delete owned;
+        delete owned;
         owned = nullptr;
     }
 
 private:
-    void assertRegistry()
+    void ensureAllocated()
     {
         if (!owned)
         {
@@ -131,7 +134,6 @@ private:
 
     T* owned = nullptr;
     utils::Any ownerBack;
-    uint32_t configIndex;
 };
 }
 

@@ -9,9 +9,10 @@
  * one registry transitively re-instantiates it, and everything it calls, for
  * every registry reachable from there. Included wherever ConfigSerializer.hpp
  * is, this tells the compiler each registry's instantiation is defined
- * elsewhere (ConfigSerializerInstantiations.cpp) instead of emitting its own
- * copy -- the same @c extern @c template mechanism as any other explicit
- * instantiation.
+ * elsewhere instead of emitting its own copy -- the same @c extern @c template
+ * mechanism as any other explicit instantiation. The definitions live in each
+ * registry's own .cpp: DEFINE_CONFIG_REGISTRY_INSTANTIATE emits one per
+ * registry, and PrefixListRegistry.cpp writes PrefixList's two by hand.
  *
  * Generated from @ref config::CONFIG_ID_LIST by hand rather than by re-running
  * its macro: PrefixList is that list's one entry with no single concrete
@@ -21,7 +22,7 @@
  * uses cannot express. Keep this list in sync with CONFIG_ID_LIST when a
  * registry is added or removed there.
  *
- * @see ConfigSerializerInstantiations.cpp, the one TU that actually defines these.
+ * @see DEFINE_CONFIG_REGISTRY_INSTANTIATE in ConfigBuilder.hpp.
  */
 
 #ifndef CONFIG_SERIALIZER_CONFIG_SERIALIZER_EXTERN_HPP

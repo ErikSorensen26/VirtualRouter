@@ -5,4 +5,4 @@
 
 #include "global/PrivilegedActions.h" // IWYU pragma: keep
 
-#endif // ACTION_REGISTRY_INCLUDES_HPP
+#endif // ACTION_INCLUDES_HPP

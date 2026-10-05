@@ -10,8 +10,8 @@
  * @brief Configuration schemas for the global system scope and per-VRF containers.
  */
 
-#ifndef GLOBAL_REGISTRY_HPP
-#define GLOBAL_REGISTRY_HPP
+#ifndef GLOBAL_REGISTRY_H
+#define GLOBAL_REGISTRY_H
 
 #include <IPAddress.h>
 #include "registry/config/ConfigBuilder.hpp"
@@ -155,13 +155,12 @@ DEFINE_CONFIG_TUPLE_SCHEMA(GlobalIPExtendedAcl, IP_EXTENDED_ACL_FIELDS);
 DEFINE_CONFIG_TUPLE_SCHEMA(GlobalIPv6Neighbor, GLOBAL_IPV6_NEIGHBOR_FIELDS);
 #undef GLOBAL_IPV6_NEIGHBOR_FIELDS
 
-#define GLOBAL_LINK_RANGE_FIELDS(X) \
+#define GLOBAL_LINE_RANGE_FIELDS(X) \
     X(uint16_t, start) \
     X(uint16_t, end) \
 
-DEFINE_CONFIG_TUPLE_SCHEMA(GlobalLineRange, GLOBAL_LINK_RANGE_FIELDS);
-
-
+DEFINE_CONFIG_TUPLE_SCHEMA(GlobalLineRange, GLOBAL_LINE_RANGE_FIELDS);
+#undef GLOBAL_LINE_RANGE_FIELDS
 
 #define GLOBAL_FIELD_LIST(X, Y) \
     ATOMIC_FIELD(X, Y, ARCHIVE, bool, false) TODO \
@@ -412,4 +411,4 @@ DEFINE_CONFIG_TUPLE_SCHEMA(GlobalLineRange, GLOBAL_LINK_RANGE_FIELDS);
 
 DEFINE_CONFIG_REGISTRY(Global, GLOBAL_FIELD_LIST)
 
-#endif // GLOBAL_REGISTRY_HPP
+#endif // GLOBAL_REGISTRY_H

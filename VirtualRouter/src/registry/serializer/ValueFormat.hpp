@@ -17,6 +17,7 @@
 #ifndef CONFIG_SERIALIZER_VALUE_FORMAT_HPP
 #define CONFIG_SERIALIZER_VALUE_FORMAT_HPP
 
+#include <cctype>
 #include <cstdint>
 #include <string>
 #include <string_view>

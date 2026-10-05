@@ -7,11 +7,16 @@
 #ifndef CONFIG_REGISTRY_HPP
 #define CONFIG_REGISTRY_HPP
 
+#include <algorithm>
+#include <concepts>
+#include <cstddef>
+#include <memory>
+#include <mutex>
+#include <new>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
-#include <cstddef>
-#include <mutex>
-#include <stdexcept>
+#include <vector>
 #include <RCU.hpp>
 #include <Any.hpp>
 
@@ -33,7 +38,7 @@ inline constexpr size_t toIndex = static_cast<size_t>(E);
 /**
  * @brief Empty base tag that identifies a type as a `ConfigRegistry` specialization.
  *
- * All `ConfigRegistry<ENUM, Fields...>` instances inherit from this struct so that
+ * All `ConfigRegistry<Base, ENUM, Fields>` instances inherit from this struct so that
  * the `IsConfigRegistry` concept can detect them without depending on the full
  * template parameter list.
  */
@@ -92,11 +97,13 @@ struct FieldTuple
  *
  * ## Compile-time checks
  * - Number of Fields must equal ENUM::COUNT
- * - Field indices must match their tuple positions
- * - Each AtomicField must have a default value in RegistryDefaultTable
  *
- * @tparam ENUM Enum type for field indexing
- * @tparam Fields Tuple of field types (one per enum value)
+ * Defaults for AtomicFields come from the `Entry` specializations that
+ * DEFINE_CONFIG_REGISTRY generates (see ConfigDefaultTable.hpp).
+ *
+ * @tparam Base   The registry type deriving from this one (CRTP).
+ * @tparam ENUM   Enum type for field indexing.
+ * @tparam Fields A @ref FieldTuple listing the field types, one per enum value.
  *
  * @see ConfigTypes.hpp, ConfigDefaultTable.hpp
  */
@@ -125,8 +132,8 @@ public:
     ~ConfigRegistry()
     {
         removeMask();
-        for (ConfigRegistry* sub : std::vector(derived))
-            sub->removeMask();
+        for (ConfigRegistry* child : std::vector(derived))
+            child->removeMask();
         std::destroy_at(&fields);
     }
 
@@ -146,8 +153,7 @@ public:
      * convenience default) nor from an enclosing registry when this instance
      * lives inside a `RegistryContainer` field. Whatever object logically
      * owns this specific registry must call `context().set(this)` on it
-     * directly for its fields' appliers to fire. See the file-level comment
-     * above for the full masking-vs-context distinction.
+     * directly for its fields' appliers to fire.
      *
      * @return Reference to this registry's own context provider.
      */
@@ -183,20 +189,10 @@ public:
     decltype(auto) get() const noexcept;
 
     /**
-     * @brief Gets the mask-time parent's copy of field `F` (mutable).
-     *
-     * @warning `base` reflects only the mask passed to the *constructor*.
-     * `setMask()` (called post-construction to re-point or clear masking,
-     * e.g. `NeighborConfigs::setPeerGroup`) updates each field's own `mask`
-     * pointer via `applyMask()` but does @b not update `base`. If `setMask()`
-     * has been called since construction, `base` may be stale/out of sync
-     * with what the fields actually mask against -- currently unused
-     * elsewhere in the codebase, so this has not surfaced as a live bug, but
-     * do not rely on it after a `setMask()` call without first reconciling
-     * the two.
+     * @brief Gets the copy of field `F` in the registry this one masks against (mutable).
      *
      * @tparam F Enum constant identifying the field
-     * @return Const reference to the field value
+     * @return Pointer to that field, or nullptr when this registry is not masked.
      */
     template <ENUM F>
     FieldTypeAt<F>* getInherited() noexcept
@@ -207,13 +203,10 @@ public:
     }
 
     /**
-     * @brief Gets the mask-time parent's copy of field `F` (const).
-     *
-     * @warning See the mutable overload above -- `base` can go stale relative
-     * to the per-field `mask` pointers after a post-construction `setMask()`.
+     * @brief Gets the copy of field `F` in the registry this one masks against (const).
      *
      * @tparam F Enum constant identifying the field
-     * @return Const reference to the field value
+     * @return Pointer to that field, or nullptr when this registry is not masked.
      */
     template <ENUM F>
     const FieldTypeAt<F>* getInherited() const noexcept
@@ -250,13 +243,10 @@ public:
     }
 
     /**
-     * @brief Checks whether this registry was constructed with a mask parent.
+     * @brief Checks whether this registry currently masks against another.
      *
-     * @warning Reflects `base`, which is set only by the constructors and is
-     * @b not updated by `setMask()`. See the `@warning` on `getInherited()`.
-     *
-     * @return True if this registry was constructed via the masking
-     * constructor (`ConfigRegistry(P&, ConfigRegistry&)`).
+     * @return True when a mask is set, either by the masking constructor or by
+     * a later setMask().
      */
     bool isMasked() const noexcept
     {
@@ -277,8 +267,7 @@ public:
      * @note This only rewires per-field value inheritance. It does @b not
      * touch `ctxProvider` (this registry keeps notifying whatever owner
      * already called `context().set(...)` on it, regardless of which
-     * template it now masks against) and does @b not update `base` (see the
-     * `@warning` on `isMasked()`/`getInherited()`).
+     * template it now masks against).
      *
      * @param mask Pointer to the new mask/parent ConfigRegistry, or `nullptr` to
      * clear masking (all `INHERIT` fields fall back to their own defaults).
@@ -449,7 +438,7 @@ public:
      *
      * @return Reference to this registry's own @ref config::Context "Context".
      */
-    utils::Any& getProvider()
+    Context& getProvider()
     {
         return ctxProvider;
     }
@@ -466,7 +455,7 @@ private:
     /**
      * @brief Constructs a root registry with no parent.
      *
-     * Initializes all fields with default values from RegistryDefaultTable.
+     * Initializes all fields with their generated default values.
      *
      * @param p Owner of this registry, retained for scope traversal.
      */
@@ -487,8 +476,7 @@ private:
      * In practice this copy is almost always immediately overwritten: the
      * real owner of this new registry (e.g. a `Neighbor`) is expected to call
      * `context().set(this)` right after construction, which is what actually
-     * makes appliers fire against the correct owner. See the file-level
-     * comment for why masking and context must not be conflated.
+     * makes appliers fire against the correct owner.
      *
      * @param p Owner of this registry, retained for scope traversal.
      * @param mask Registry of the same type whose values are inherited.

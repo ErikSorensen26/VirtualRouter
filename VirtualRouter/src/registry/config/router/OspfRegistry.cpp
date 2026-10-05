@@ -83,7 +83,7 @@ DEFINE_CONFIG_APPLIER(Ospf, IPV6_INSTANCES, ctx, reg, key)
 
 DEFINE_CONFIG_VALIDATOR(Ospf, IPV4_INSTANCES, ctx, key)
 {
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global) 
+    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
     {
         if (global->getRoutingInstance(key))
             return true;
@@ -94,7 +94,7 @@ DEFINE_CONFIG_VALIDATOR(Ospf, IPV4_INSTANCES, ctx, key)
 
 DEFINE_CONFIG_VALIDATOR(Ospf, IPV6_INSTANCES, ctx, key)
 {
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global) 
+    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
     {
         if (global->getRoutingInstance(key))
             return true;

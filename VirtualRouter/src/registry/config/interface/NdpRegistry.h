@@ -4,8 +4,8 @@
  * @ingroup CONFIG_INTERFACE
  */
 
-#ifndef NDP_REGISTRY
-#define NDP_REGISTRY
+#ifndef NDP_REGISTRY_H
+#define NDP_REGISTRY_H
 
 #include <IPAddress.h>
 #include "registry/EnumSchema.hpp"
@@ -90,4 +90,4 @@ DEFINE_CONFIG_REGISTRY(NdpEntry, NDP_ENTRY_FIELD_LIST)
  */
 DEFINE_CONFIG_REGISTRY(Ndp, NDP_FIELD_LIST)
 
-#endif // NDP_REGISTRY
+#endif // NDP_REGISTRY_H

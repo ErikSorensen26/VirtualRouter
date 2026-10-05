@@ -2,6 +2,9 @@
 
 #include "PrivilegedActions.h"
 
+#include <string>
+#include <string_view>
+
 #include "cli/session/CliSession.h"
 #include "cli/session/CliEngine.h"
 #include "core/Global.h"
@@ -10,7 +13,7 @@
 
 namespace
 {
-std::string renderRunningConfig(cli::Context& ctx)
+std::string runningConfigText(cli::Context& ctx)
 {
     cli::CliEngine& engine = ctx.terminal.engine;
     return config::serializer::renderRunningConfig(engine.getCommandPathIndex(), engine.global.getConfigs());
@@ -37,12 +40,12 @@ std::string toTerminalText(const std::string& configText)
 
 DEFINE_ACTION(PrivExec, SHOW_RUNNING_CONFIG, ctx)
 {
-    ctx.terminal.controller.print(toTerminalText(renderRunningConfig(ctx)));
+    ctx.terminal.controller.print(toTerminalText(runningConfigText(ctx)));
 }
 
 DEFINE_ACTION(PrivExec, WRITE_TERMINAL, ctx)
 {
-    ctx.terminal.controller.print(toTerminalText(renderRunningConfig(ctx)));
+    ctx.terminal.controller.print(toTerminalText(runningConfigText(ctx)));
 }
 
 DEFINE_ACTION(PrivExec, WRITE_MEMORY, ctx)
@@ -50,7 +53,7 @@ DEFINE_ACTION(PrivExec, WRITE_MEMORY, ctx)
     core::Global& global = ctx.terminal.engine.global;
 
     const bool ok = global.getFileSystem().writeFile(
-        global.getStartupFiles().routerConfigFile, renderRunningConfig(ctx));
+        global.getStartupFiles().routerConfigFile, runningConfigText(ctx));
 
     ctx.terminal.controller.print(ok ? "Building configuration...\r\n[OK]\r\n"
                                       : "Building configuration...\r\n% Write failed\r\n");

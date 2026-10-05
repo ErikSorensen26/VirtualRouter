@@ -102,20 +102,20 @@ DEFINE_CONFIG_APPLIER(EigrpNamed, V6_INSTANCES, ctx, reg, key)
         {
             vrf->addEigrpAutonomousSystem(
                 *reg, reg->resolveParent<EigrpNamedRegistry>()->get<config::EigrpNamed::AS>().load(),
-                types::AddressFamily::IPv4);
+                types::AddressFamily::IPv6);
         }
         else
         {
             vrf->removeEigrpAutonomousSystem(
                 reg->resolveParent<EigrpNamedRegistry>()->get<config::EigrpNamed::AS>().load(),
-                types::AddressFamily::IPv4);
+                types::AddressFamily::IPv6);
         }
     }
 }
 
 DEFINE_CONFIG_VALIDATOR(EigrpNamed, V6_INSTANCES, ctx, key)
 {
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global) 
+    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
     {
         if (global->getRoutingInstance(key))
             return true;
@@ -126,7 +126,7 @@ DEFINE_CONFIG_VALIDATOR(EigrpNamed, V6_INSTANCES, ctx, key)
 
 DEFINE_CONFIG_VALIDATOR(EigrpNamed, V4_INSTANCES, ctx, key)
 {
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global) 
+    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
     {
         if (global->getRoutingInstance(key))
             return true;

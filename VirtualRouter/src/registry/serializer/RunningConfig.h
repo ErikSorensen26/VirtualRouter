@@ -6,8 +6,8 @@
  * A thin, non-template wrapper around @c ConfigSerializer::serialize<Global>,
  * so a caller wanting the rendered text does not need to include
  * ConfigSerializer.hpp, construct a @c ConfigWriter, or name the template
- * arguments itself. The instantiation this wraps is defined once, for every
- * registry, in ConfigSerializerInstantiations.cpp -- see
+ * arguments itself. Each registry's instantiation is defined once, in that
+ * registry's own .cpp (DEFINE_CONFIG_REGISTRY_INSTANTIATE) -- see
  * ConfigSerializerExtern.hpp's doc for why that keeps the actual walk out of
  * every translation unit that only wants to call it.
  */

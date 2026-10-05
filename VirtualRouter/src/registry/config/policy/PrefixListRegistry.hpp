@@ -42,7 +42,7 @@ struct PrefixListFields : FieldTuple<
  *
  * Declares its own constructors rather than `using ConfigRegistry<...>::ConfigRegistry;`
  * so they are ordinary members instead of an inherited-constructor thunk --
- * see CONFIG_REGISTRY_EXTERN's doc (ConfigBuilder.hpp) for why that
+ * see the comment on CONFIG_REGISTRY_EXTERN (ConfigBuilder.hpp) for why that
  * distinction matters for extern template. PrefixListRegistry is itself a
  * template (on the prefix family), unlike every other registry
  * DEFINE_CONFIG_REGISTRY defines, so it can't go through that macro and
@@ -69,7 +69,7 @@ private:
  *
  * Declared right after the type itself so this reaches every translation unit
  * that includes this header directly, not just ones walking the whole
- * CONFIG_ID_LIST -- see CONFIG_REGISTRY_EXTERN's doc (ConfigBuilder.hpp).
+ * CONFIG_ID_LIST -- see the comment on CONFIG_REGISTRY_EXTERN (ConfigBuilder.hpp).
  *
  * @see PrefixListRegistry.cpp, which defines these.
  */
@@ -87,9 +87,10 @@ extern template void PrefixListRegistry<types::IPv6Prefix>::sub::setMask(PrefixL
 
 /**
  * @brief extern template declarations for get<F>()/getValue<F>()/getInherited<F>(),
- * one per field, per prefix family -- see CONFIG_FIELD_INSTANTIATE_ENTRY's doc
- * (ConfigBuilder.hpp) for why one per field rather than one per registry.
- * PrefixList has no AtomicField, so no getDefault<F>() to declare.
+ * one per field, per prefix family: each field's accessor is its own member
+ * template instantiation, the same way CONFIG_FIELD_INSTANTIATE_ENTRY
+ * (ConfigBuilder.hpp) handles every other registry. PrefixList has no
+ * AtomicField, so no getDefault<F>() to declare.
  *
  * @see PrefixListRegistry.cpp, which defines these.
  */

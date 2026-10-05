@@ -20,8 +20,6 @@
  * that split exists for.
  */
 
-// ConfigFieldResolver.hpp
-
 #ifndef CONFIG_FIELD_RESOLVER_HPP
 #define CONFIG_FIELD_RESOLVER_HPP
 
@@ -102,9 +100,10 @@ constexpr uint16_t slotSpan(uint16_t registry)
 /**
  * @brief True when a registry has a generated field-name hash table.
  *
- * DEFINE_CONFIG_REGISTRY emits one; registries still written by hand do not, so
- * their fields cannot be named from the grammar until they are converted. They
- * still take an id and reserve slots, they just resolve nothing.
+ * DEFINE_CONFIG_REGISTRY emits one. PrefixList, the one registry written by hand
+ * (a template, one instantiation per prefix family), has none, so its fields
+ * cannot be named from the grammar. It still takes an id and reserves slots, it
+ * just resolves nothing.
  */
 template <typename ENUM, typename = void>
 inline constexpr bool hasHashesV = false;
@@ -164,8 +163,8 @@ constexpr uint16_t findFieldIn(RegistryIdList<Ts...>, uint16_t registry, uint32_
 /**
  * @brief True when a registry has a generated field tuple to index into.
  *
- * DEFINE_CONFIG_REGISTRY emits the ConfigRegistryOf specialization; registries still
- * written by hand have none, so their field types cannot be recovered from an
+ * DEFINE_CONFIG_REGISTRY emits the ConfigRegistryOf specialization; PrefixList,
+ * written by hand, has none, so its field types cannot be recovered from an
  * index. Same story as hasHashesV.
  */
 template <typename ENUM, typename = void>
@@ -238,23 +237,36 @@ using SchemaOf = typename rt::Schema<FieldT>::type;
 template <typename FieldT>
 inline constexpr bool fieldHasSchemaV = hasTupleSchemaV<SchemaOf<FieldT>>;
 
-/// @brief Where a "Schema::member" spelling's schema is stored, and how uniquely.
+/**
+ * @brief Where a "Schema::member" spelling's schema is stored, and how uniquely.
+ *
+ * Fields storing the same schema name their members alike, so a member resolves
+ * the same way through any of them. What differs is which field is written, so
+ * when count > 1 the field is left for the caller to resolve.
+ */
 struct TupleFieldLookup
 {
-    uint16_t registry = NOT_FOUND;
-    uint16_t field = NOT_FOUND;
-    uint16_t count = 0;    ///< Fields storing the schema; >1 leaves the field to the caller.
-
-    /**
-     * @brief True when every match is in one registry.
-     *
-     * Fields storing the same schema name their members alike, so a member
-     * resolves the same way through any of them. What differs is which field is
-     * written, and a caller naming that itself -- as distribute-list does, with
-     * a field per direction -- is not ambiguous, only unresolved here.
-     */
-    bool oneRegistry = true;
+    uint16_t registry = NOT_FOUND; ///< Registry of the first field storing the schema.
+    uint16_t field = NOT_FOUND;    ///< The first field storing the schema.
+    uint16_t count = 0;            ///< Fields storing the schema; >1 leaves the field to the caller.
 };
+
+/// @brief Counts the fields of one registry storing a named schema, into out.
+template <typename ENUM, std::size_t... Is>
+constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t typeHash,
+                             std::index_sequence<Is...>)
+{
+    if constexpr (hasFieldsV<ENUM>)
+        ([&]{
+            using FieldT = typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>;
+            if constexpr (fieldHasSchemaV<FieldT>)
+                if (SchemaOf<FieldT>::typeHash == typeHash)
+                {
+                    if (out.count == 0) { out.registry = registry; out.field = static_cast<uint16_t>(Is); }
+                    ++out.count;
+                }
+        }(), ...);
+}
 
 /**
  * @brief Finds the field storing a named tuple schema.
@@ -268,25 +280,6 @@ struct TupleFieldLookup
  * by more than one field makes the short form ambiguous and the caller reports
  * that instead of picking one.
  */
-/// @brief Counts the fields of one registry storing a named schema, into out.
-template <typename ENUM, std::size_t... Is>
-constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t typeHash,
-                             std::index_sequence<Is...>)
-{
-    if constexpr (hasFieldsV<ENUM>)
-        ([&]{
-            using FieldT = typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>;
-            if constexpr (fieldHasSchemaV<FieldT>)
-                if (SchemaOf<FieldT>::typeHash == typeHash)
-                {
-                    if (out.count == 0) { out.registry = registry; out.field = static_cast<uint16_t>(Is); }
-                    else if (out.registry != registry || out.field != static_cast<uint16_t>(Is))
-                        out.oneRegistry = false;
-                    ++out.count;
-                }
-        }(), ...);
-}
-
 template <typename... Ts>
 constexpr TupleFieldLookup findTupleField(RegistryIdList<Ts...>, uint32_t typeHash)
 {

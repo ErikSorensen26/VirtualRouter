@@ -11,8 +11,6 @@
 #ifndef CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP
 #define CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP
 
-#include <iostream>
-
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -68,10 +66,10 @@ concept IgnoredOptional = !std::is_void_v<OptionalInsideT<T>>;
 }
 
 /**
- * @brief True when @p T needs TupleSchema/tuple handling this serializer does not yet do,
- * covering a field storing the schema type directly -- ValueField, ListField's element, or
- * AtomicField/OptionalAtomicField -- and, as a safe fallback, any value @c formatValue has
- * no overload for, e.g. the registry's own `nullptr_t` TODO placeholders.
+ * @brief True when @c formatValue has an overload for @p T, so a value prints as one token.
+ *
+ * A type without one (e.g. the registry's own `nullptr_t` TODO placeholders) is
+ * skipped rather than printed.
  */
 template <typename T>
 concept SerializableScalar = requires(const T& v) { formatValue(v); };
@@ -80,9 +78,11 @@ concept SerializableScalar = requires(const T& v) { formatValue(v); };
  * @brief Drives the walk over one registry instance and its children.
  * @ingroup CONFIG_SERIALIZER
  *
- * Stateless apart from the index and writer it was constructed with, so one
- * instance can serialize as many registry trees as asked -- the global
- * registry, then each VRF's, with nothing to reset between them.
+ * Its only state besides the index and writer is per-walk (the flat-list line
+ * prefix, a pending chained line, the gathered deferred keys), all restored or
+ * flushed by the time serialize() returns, so one instance can serialize as many
+ * registry trees as asked -- the global registry, then each VRF's, with nothing
+ * to reset between them.
  *
  * The inverse of the CLI executor: where @ref cli::execution::Executor turns a
  * parsed line into a config write, this turns the config back into lines that
@@ -365,7 +365,7 @@ private:
         }
         else if constexpr (!std::is_same_v<Value, bool> && !SerializableScalar<Value>)
         {
-            // TODO
+            // No formatValue overload for this type yet, so it is not printed.
         }
         else if constexpr (std::is_enum_v<Value> && registry::hasEnumSchemaV<Value>)
         {
@@ -683,17 +683,18 @@ private:
                 if (member == lastTupleMember && (!isEnumMember || enumIdx == lastTupleEnumIdx))
                     continue;
 
-                if (std::optional<std::string> value = formatTupleMemberValue(tup, member, c.name(), enumIdx))
-                {
-                    lastTupleMember = member;
-                    lastTupleEnumIdx = enumIdx;
-                    if (value->empty()) { /* fall through */ }
-                    else { reversed.push_back(*value); continue; }
-                }
-                else
-                {
+                std::optional<std::string> value = formatTupleMemberValue(tup, member, c.name(), enumIdx);
+                if (!value)
                     continue; // Member carries nothing to show; skip this ancestor entirely.
+
+                lastTupleMember = member;
+                lastTupleEnumIdx = enumIdx;
+                if (!value->empty())
+                {
+                    reversed.push_back(*value);
+                    continue;
                 }
+                // An empty value is a bare keyword member: print the node's own name below.
             }
 
             std::string_view name = c.name();
@@ -958,7 +959,7 @@ private:
 
                 pendingLine.insert(pendingLine.end(),
                     words.words.begin() + static_cast<ptrdiff_t>(it->pathLen), words.words.end());
-                insertDeferredValue(pendingLine, words, value, pendingLine.size() - words.words.size() + it->pathLen);
+                insertDeferredValue(pendingLine, words, value, pendingLine.size() - words.words.size());
                 chainAnchors.push_back({words.node, words.words.size()});
                 return;
             }
