@@ -64,6 +64,8 @@ struct CommandNode
         AMBIGUOUS_TUPLE     = 1u << 23, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
         MODE_CHANGE_CARRIES_SCOPE = 1u << 24, // Qualifies MODE_CHANGE: enters the mode with the caller's current scope, binding no field.
         RECURSE_INCLUDE     = 1u << 25, // Qualifies RECURSE_EXCLUDE: recurseExcludeId names the siblings to KEEP, not drop.
+        COMPRESS            = 1u << 26, // The grammar's "compress": every node below this one may share its child runs.
+        COMPRESSED          = 1u << 27, // Set by the compiler below a COMPRESS node: shared, so parentIndex is NODE_NONE.
     };
 
     /**
@@ -104,7 +106,7 @@ struct CommandNode
     /// @brief Id of an interned string that is absent rather than empty.
     static constexpr uint16_t STR_NONE = 0xFFFFu;
 
-    /// @brief Value of parentIndex for a node with no parent: a mode's synthetic root.
+    /// @brief Value of parentIndex for a node with no recorded parent: a mode's root, or a compressed node.
     static constexpr uint32_t NODE_NONE = 0xFFFFFFFFu;
 
     uint32_t subcmdOff;               ///< Index of the first child node.
@@ -116,15 +118,16 @@ struct CommandNode
     uint16_t regExt = REGISTRY_EXT_NONE;
     uint16_t deferKeyId = REGISTRY_EXT_NONE;
     uint16_t recurseExcludeId = STR_NONE; ///< CSV of sibling names; dropped, or kept when RECURSE_INCLUDE qualifies it.
-    uint32_t parentIndex = NODE_NONE; ///< Index of the node this one is a child of; NODE_NONE for a mode's root.
+    uint32_t parentIndex = NODE_NONE; ///< Index of the node this one is a child of; NODE_NONE for a mode's root or a compressed node.
     uint32_t reserved = 0;            ///< Unused; keeps the on-disk layout's size, freed by removing resolve_tuple_member.
 
     bool has(Property o) const { return flags & o; }
 
-    /**
-     * @brief True when this node has a parent; false only for a mode's synthetic root.
-     */
+    /// @brief True when this node records its parent; false at a mode's root and inside a compressed branch.
     bool hasParent() const { return parentIndex != NODE_NONE; }
+
+    /// @brief True below a `compress` node: its run may be shared, so it records no parent and parent() stops here.
+    bool isCompressed() const { return flags & COMPRESSED; }
 
     /**
      * @brief True when this command writes a config field.
@@ -429,7 +432,7 @@ public:
     /// @brief A cursor on the nth child; invalid when @p i is out of range.
     Command at(size_t i) const;
 
-    /// @brief A cursor on this node's parent; invalid at a mode's synthetic root.
+    /// @brief A cursor on this node's parent; invalid at a mode's synthetic root and inside a compressed branch.
     Command parent() const;
 
     /// @brief Ordinal of the child named @p childName, or NPOS when absent.

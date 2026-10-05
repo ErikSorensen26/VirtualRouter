@@ -1,14 +1,16 @@
 /**
- * TODO add doxy comment
+ * @file TokenHash.hpp
+ * @brief Compile-time FNV-1a hash used to look up registries, fields and members by name.
  */
 
-#ifndef REGISTRY_HASH_HPP
-#define REGISTRY_HASH_HPP
+#ifndef TOKEN_HASH_HPP
+#define TOKEN_HASH_HPP
 
-#include <string_view>
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
 
-namespace registry
+namespace utils
 {
 
 /**
@@ -31,4 +33,10 @@ constexpr uint32_t tokenHash(std::string_view sv)
 }
 }
 
-#endif // REGISTRY_HASH_HPP
+constexpr uint32_t operator""_tok(const char* str, size_t len)
+{
+    std::string_view sv(str, len);
+    return utils::tokenHash(sv);
+}
+
+#endif // TOKEN_HASH_HPP

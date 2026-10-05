@@ -18,9 +18,9 @@ TEST(Internal_ConfigSchemaTest, EnumMemberIndexIsTheEnumValue)
 {
     static_assert(registry::hasEnumSchemaV<config::OspfAreaType>);
 
-    static_assert(registry::findEnumMember<config::OspfAreaType>(registry::tokenHash("NORMAL")) == 0);
-    static_assert(registry::findEnumMember<config::OspfAreaType>(registry::tokenHash("STUB")) == 1);
-    static_assert(registry::findEnumMember<config::OspfAreaType>(registry::tokenHash("NSSA")) == 2);
+    static_assert(registry::findEnumMember<config::OspfAreaType>(utils::tokenHash("NORMAL")) == 0);
+    static_assert(registry::findEnumMember<config::OspfAreaType>(utils::tokenHash("STUB")) == 1);
+    static_assert(registry::findEnumMember<config::OspfAreaType>(utils::tokenHash("NSSA")) == 2);
 
     static_assert(static_cast<std::size_t>(config::OspfAreaType::NORMAL) == 0);
     static_assert(static_cast<std::size_t>(config::OspfAreaType::NSSA) == 2);
@@ -31,21 +31,21 @@ TEST(Internal_ConfigSchemaTest, EnumMemberIndexIsTheEnumValue)
 TEST(Internal_ConfigSchemaTest, EnumCountIsNotAMember)
 {
     static_assert(registry::enumMemberCount<config::OspfAreaType>() == 3);
-    static_assert(registry::findEnumMember<config::OspfAreaType>(registry::tokenHash("COUNT")) == registry::ENUM_NOT_FOUND);
+    static_assert(registry::findEnumMember<config::OspfAreaType>(utils::tokenHash("COUNT")) == registry::ENUM_NOT_FOUND);
     SUCCEED();
 }
 
 TEST(Internal_ConfigSchemaTest, UnknownEnumMemberDoesNotResolve)
 {
-    static_assert(registry::findEnumMember<config::OspfAreaType>(registry::tokenHash("")) == registry::ENUM_NOT_FOUND);
-    static_assert(registry::findEnumMember<config::OspfAreaType>(registry::tokenHash("stub")) == registry::ENUM_NOT_FOUND);
-    static_assert(registry::findEnumMember<config::OspfAreaType>(registry::tokenHash("TOTALLY_STUB")) == registry::ENUM_NOT_FOUND);
+    static_assert(registry::findEnumMember<config::OspfAreaType>(utils::tokenHash("")) == registry::ENUM_NOT_FOUND);
+    static_assert(registry::findEnumMember<config::OspfAreaType>(utils::tokenHash("stub")) == registry::ENUM_NOT_FOUND);
+    static_assert(registry::findEnumMember<config::OspfAreaType>(utils::tokenHash("TOTALLY_STUB")) == registry::ENUM_NOT_FOUND);
     SUCCEED();
 }
 
 TEST(Internal_ConfigSchemaTest, EnumCarriesItsTypeName)
 {
-    static_assert(registry::EnumTableOf<config::OspfAreaType>::typeHash == registry::tokenHash("OspfAreaType"));
+    static_assert(registry::EnumTableOf<config::OspfAreaType>::typeHash == utils::tokenHash("OspfAreaType"));
     static_assert(registry::EnumTableOf<config::OspfAreaType>::typeName == "OspfAreaType");
     SUCCEED();
 }
@@ -65,7 +65,7 @@ TEST(Internal_ConfigSchemaTest, UnregisteredTypeHasNoEnumTable)
     static_assert(!registry::hasEnumSchemaV<int>);
     static_assert(!registry::hasEnumSchemaV<config::OspfAreaType*>);
     static_assert(registry::enumMemberCount<int>() == 0);
-    static_assert(registry::findEnumMember<int>(registry::tokenHash("NORMAL")) == registry::ENUM_NOT_FOUND);
+    static_assert(registry::findEnumMember<int>(utils::tokenHash("NORMAL")) == registry::ENUM_NOT_FOUND);
     SUCCEED();
 }
 
@@ -73,9 +73,9 @@ TEST(Internal_ConfigSchemaTest, TupleMemberIndexIsThePosition)
 {
     static_assert(config::OspfAreaRange::count == 3);
 
-    static_assert(config::OspfAreaRange::members[0] == registry::tokenHash("prefix"));
-    static_assert(config::OspfAreaRange::members[1] == registry::tokenHash("notAdvertise"));
-    static_assert(config::OspfAreaRange::members[2] == registry::tokenHash("cost"));
+    static_assert(config::OspfAreaRange::members[0] == utils::tokenHash("prefix"));
+    static_assert(config::OspfAreaRange::members[1] == utils::tokenHash("notAdvertise"));
+    static_assert(config::OspfAreaRange::members[2] == utils::tokenHash("cost"));
 
     static_assert(config::OspfAreaRange::names[0] == "prefix");
     static_assert(config::OspfAreaRange::names[2] == "cost");
@@ -129,12 +129,12 @@ TEST(Internal_ConfigSchemaTest, FieldsSharingATupleTypeKeepSeparateSchemas)
     // Named against the route-map schema, so its own members resolve...
     static_assert(config::findTupleMember<
         SchemaAt<config::RouteMapSequence, config::RouteMapSequence::MATCH_METRIC>>(
-            registry::tokenHash("deviation")) == 1);
+            utils::tokenHash("deviation")) == 1);
 
     // ...and the OSPF schema's members, which share the tuple type, do not.
     static_assert(config::findTupleMember<
         SchemaAt<config::RouteMapSequence, config::RouteMapSequence::MATCH_METRIC>>(
-            registry::tokenHash("interfaceId")) == config::TUPLE_NOT_FOUND);
+            utils::tokenHash("interfaceId")) == config::TUPLE_NOT_FOUND);
     SUCCEED();
 }
 
@@ -146,7 +146,7 @@ TEST(Internal_ConfigSchemaTest, TwoFieldsMayShareOneSchema)
 
     static_assert(config::findTupleMember<
         SchemaAt<config::RouteMapSequence, config::RouteMapSequence::MATCH_EXTERNAL_METRIC>>(
-            registry::tokenHash("metric")) == 0);
+            utils::tokenHash("metric")) == 0);
     SUCCEED();
 }
 
@@ -154,7 +154,7 @@ TEST(Internal_ConfigSchemaTest, LiveFieldsResolveTheirMembers)
 {
     static_assert(config::hasTupleSchemaV<SchemaAt<config::OspfArea, config::OspfArea::RANGE>>);
     static_assert(config::findTupleMember<SchemaAt<config::OspfArea, config::OspfArea::RANGE>>(
-        registry::tokenHash("cost")) == 2);
+        utils::tokenHash("cost")) == 2);
     static_assert(config::tupleMemberName<SchemaAt<config::OspfArea, config::OspfArea::RANGE>>(0) == "prefix");
 
     static_assert(config::hasTupleSchemaV<SchemaAt<config::Eigrp, config::Eigrp::ADMIN_DISTANCE_RANGES>>);
@@ -169,7 +169,7 @@ TEST(Internal_ConfigSchemaTest, LiveFieldsResolveTheirMembers)
 TEST(Internal_ConfigSchemaTest, FieldWithoutSchemaReportsAbsent)
 {
     static_assert(!config::hasTupleSchemaV<SchemaAt<config::Ospf, config::Ospf::ROUTER_ID>>);
-    static_assert(config::findTupleMember<SchemaAt<config::Ospf, config::Ospf::ROUTER_ID>>(registry::tokenHash("prefix"))
+    static_assert(config::findTupleMember<SchemaAt<config::Ospf, config::Ospf::ROUTER_ID>>(utils::tokenHash("prefix"))
                   == config::TUPLE_NOT_FOUND);
     static_assert(config::tupleMemberName<SchemaAt<config::Ospf, config::Ospf::ROUTER_ID>>(0).empty());
     SUCCEED();

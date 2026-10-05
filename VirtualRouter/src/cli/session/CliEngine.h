@@ -24,11 +24,12 @@
 #include <condition_variable>
 #include <Mock.hpp>
 #include "core/StartupFiles.hpp"
-#include "cli/tree/CommandTree.h"
+#include "command/tree/CommandTree.h"
 #include "cli/terminal/ConsoleController.hpp"
 
-#define COMMAND_TREE_BIN "./configs/Commands.bin"
+#define COMMAND_BIN "./configs/Commands.bin"
 #define COMMAND_TREE "../VirtualRouter/commands"
+#define SHOW_FORMATS "../VirtualRouter/show/formats"
 
 namespace core { class Global; }
 namespace interface { class Interface; enum class InterfaceType : uint8_t; }

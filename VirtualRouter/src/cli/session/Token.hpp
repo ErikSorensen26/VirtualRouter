@@ -9,7 +9,7 @@
 
 #include <cstdint>
 #include <string_view>
-#include "cli/tree/nodes/Command.h"
+#include "command/tree/nodes/Command.h"
 
 namespace cli
 {

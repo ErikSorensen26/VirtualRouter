@@ -62,7 +62,7 @@ std::string_view TreePatch::text(uint16_t id) const
     const size_t slot = static_cast<size_t>(id) - ID_BIAS;
     if (slot >= strs.size()) return {};
 
-    const StrRef& r = strs[slot];
+    const command::StrRef& r = strs[slot];
     return std::string_view(blob.data() + r.off, r.len);
 }
 }

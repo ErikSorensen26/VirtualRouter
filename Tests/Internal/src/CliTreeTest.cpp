@@ -7,10 +7,11 @@
 #include <cli/modes/Context.hpp>
 #include <cli/session/Token.hpp>
 #include <cli/session/TreeNavigator.hpp>
-#include <cli/tree/CommandTree.h>
-#include <cli/tree/nodes/Command.h>
-#include <cli/tree/nodes/ModeEntry.h>
-#include <cli/tree/nodes/GrammarKeys.h>
+#include <command/tree/CommandTree.h>
+#include <command/tree/TreeCompiler.hpp>
+#include <command/tree/nodes/Command.h>
+#include <command/tree/nodes/ModeEntry.h>
+#include <command/tree/nodes/GrammarKeys.h>
 #include <registry/config/ConfigFieldResolver.hpp>
 #include <utils/Json.hpp>
 
@@ -70,7 +71,7 @@ cli::tree::CommandTree buildCommands(const std::string& commandsArray)
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
-    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::compiler::flattenDir(dir.path()));
 }
 
 constexpr const char* DISTRIBUTE_GRAMMAR = R"([
@@ -238,7 +239,7 @@ cli::tree::CommandTree build(const std::string& json)
 {
     TempGrammarDir dir;
     explode(json, dir);
-    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::compiler::flattenDir(dir.path()));
 }
 
 // The flattened bytes for a grammar literal, for cases that read the buffer.
@@ -246,7 +247,7 @@ std::vector<std::byte> flattenLiteral(const std::string& json)
 {
     TempGrammarDir dir;
     explode(json, dir);
-    return cli::tree::parser::flattenDir(dir.path());
+    return cli::tree::compiler::flattenDir(dir.path());
 }
 
 std::vector<std::byte> flattenCommands(const std::string& commandsArray)
@@ -255,7 +256,7 @@ std::vector<std::byte> flattenCommands(const std::string& commandsArray)
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
-    return cli::tree::parser::flattenDir(dir.path());
+    return cli::tree::compiler::flattenDir(dir.path());
 }
 
 cli::tree::CommandTree buildWithVariables(const std::string& commandsArray,
@@ -266,7 +267,7 @@ cli::tree::CommandTree buildWithVariables(const std::string& commandsArray,
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
-    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::compiler::flattenDir(dir.path()));
 }
 
 cli::tree::Command commandAt(const cli::tree::CommandTree& t, size_t i)
@@ -1303,9 +1304,9 @@ TEST_F(Internal_CliTreeTest, RuntimeTupleLookupMatchesTheTypedOne)
     constexpr uint16_t fld = static_cast<uint16_t>(config::OspfArea::RANGE);
 
     static_assert(config::findTupleMemberAt(config::RegistryEntries{}, reg, fld,
-                      registry::tokenHash("cost")) == 2);
+                      utils::tokenHash("cost")) == 2);
     static_assert(config::findTupleMemberAt(config::RegistryEntries{}, reg, fld,
-                      registry::tokenHash("nope")) == config::TUPLE_NOT_FOUND);
+                      utils::tokenHash("nope")) == config::TUPLE_NOT_FOUND);
     SUCCEED();
 }
 
@@ -1316,7 +1317,7 @@ TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
 
     constexpr config::EnumResolution good = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
-        registry::tokenHash("OspfAreaType"), registry::tokenHash("STUB"));
+        utils::tokenHash("OspfAreaType"), utils::tokenHash("STUB"));
 
     static_assert(good.fieldIsEnum);
     static_assert(good.typeMatched);
@@ -1324,7 +1325,7 @@ TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
 
     constexpr config::EnumResolution wrongType = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
-        registry::tokenHash("Duplex"), registry::tokenHash("STUB"));
+        utils::tokenHash("Duplex"), utils::tokenHash("STUB"));
 
     static_assert(wrongType.fieldIsEnum);
     static_assert(!wrongType.typeMatched);
@@ -1340,7 +1341,7 @@ TEST_F(Internal_CliTreeTest, NonEnumFieldReportsItselfAsSuch)
 
     constexpr config::EnumResolution res = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
-        registry::tokenHash("AreaType"), registry::tokenHash("STUB"));
+        utils::tokenHash("AreaType"), utils::tokenHash("STUB"));
 
     static_assert(!res.fieldIsEnum);
     SUCCEED();
@@ -2116,4 +2117,83 @@ TEST_F(Internal_CliTreeTest, AResolverNamingTheSameFieldAgreesRatherThanConflict
 
     EXPECT_TRUE(f.exec.execute(line.tokens()));
     EXPECT_EQ(f.reg.get<config::Ospf::REFERENCE_BANDWIDTH>().load(), 250u);
+}
+
+// COMPRESSED BRANCHES
+
+namespace
+{
+std::string twinBranches(bool compress)
+{
+    return std::string(R"({
+    "(config)#": [
+        { "name": "show", "description": "")") + (compress ? R"(, "properties": ["compress"])" : "") + R"(, "subcommands": [
+            { "name": "ip", "description": "", "subcommands": [
+                { "name": "brief", "description": "" },
+                { "name": "detail", "description": "" }
+            ]},
+            { "name": "ipv6", "description": "", "subcommands": [
+                { "name": "brief", "description": "" },
+                { "name": "detail", "description": "" }
+            ]}
+        ]}
+    ]
+})";
+}
+}
+
+TEST_F(Internal_CliTreeTest, CompressSharesIdenticalChildRuns)
+{
+    cli::tree::CommandTree t = build(twinBranches(true));
+    const cli::tree::Command show = t.modeEntry(0).commands().at(0);
+    const cli::tree::Command ip = show.at(show.find("ip"));
+    const cli::tree::Command ipv6 = show.at(show.find("ipv6"));
+
+    EXPECT_EQ(ip.at(0).nodeIndex(), ipv6.at(0).nodeIndex());
+    EXPECT_EQ(ip.at(1).nodeIndex(), ipv6.at(1).nodeIndex());
+    EXPECT_EQ(ipv6.at(ipv6.find("detail")).name(), "detail");
+}
+
+TEST_F(Internal_CliTreeTest, CompressedNodesRecordNoParent)
+{
+    cli::tree::CommandTree t = build(twinBranches(true));
+    const cli::tree::Command show = t.modeEntry(0).commands().at(0);
+    const cli::tree::Command ip = show.at(show.find("ip"));
+
+    // The node declaring the branch keeps its parent; everything below it is shared and keeps none.
+    EXPECT_TRUE(show.node().hasParent());
+    EXPECT_FALSE(show.node().isCompressed());
+    EXPECT_TRUE(ip.node().isCompressed());
+    EXPECT_FALSE(ip.parent().valid());
+    EXPECT_FALSE(ip.at(0).parent().valid());
+}
+
+TEST_F(Internal_CliTreeTest, UncompressedTwinsStaySeparate)
+{
+    cli::tree::CommandTree t = build(twinBranches(false));
+    const cli::tree::Command show = t.modeEntry(0).commands().at(0);
+    const cli::tree::Command ip = show.at(show.find("ip"));
+    const cli::tree::Command ipv6 = show.at(show.find("ipv6"));
+
+    EXPECT_NE(ip.at(0).nodeIndex(), ipv6.at(0).nodeIndex());
+    EXPECT_EQ(ip.at(0).parent().nodeIndex(), ip.nodeIndex());
+}
+
+TEST_F(Internal_CliTreeTest, CompressShrinksTheBinary)
+{
+    EXPECT_LT(flattenLiteral(twinBranches(true)).size(), flattenLiteral(twinBranches(false)).size());
+}
+
+TEST_F(Internal_CliTreeTest, CompressedPortPlaceholdersAreStillNumberedPerType)
+{
+    std::string grammar = PORT_GRAMMAR;
+    const std::string anchor = R"("name": "interface", "description": "")";
+    grammar.replace(grammar.find(anchor), anchor.size(), anchor + R"(, "properties": ["compress"])");
+
+    cli::tree::CommandTree t = build(grammar);
+    t.applyPortCounts({{"GigabitEthernet", 10}, {"FastEthernet", 4}});
+
+    // Placeholder runs are never shared, so each type keeps its own count.
+    EXPECT_EQ(portNode(t, "GigabitEthernet").name(), "<0-9>");
+    EXPECT_EQ(portNode(t, "FastEthernet").name(), "<0-3>");
 }

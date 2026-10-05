@@ -1,0 +1,253 @@
+// Compiler.cpp
+
+#include "Compiler.hpp"
+#include "tree/TreeCompiler.hpp"
+#include "show/ShowCompiler.hpp"
+#include "registry/config/ConfigFieldHash.h"
+#include "security/crypto/digest/Xxh3.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <numeric>
+#include <sstream>
+#include <stdexcept>
+
+namespace command
+{
+uint32_t StringPool::intern(std::string_view s)
+{
+    if (s.empty()) return NONE;
+
+    auto it = ids.find(s);
+    if (it != ids.end()) return it->second;
+
+    if (strings.size() >= NONE)
+        throw std::runtime_error("command::StringPool: string count exceeds uint32");
+
+    const uint32_t id = static_cast<uint32_t>(strings.size());
+    const std::string& kept = strings.emplace_back(s);
+    ids.emplace(std::string_view(kept), id);
+    return id;
+}
+
+std::string_view StringPool::text(uint32_t id) const
+{
+    if (id >= strings.size()) return {};
+    return strings[id];
+}
+
+void StringPool::pack(std::vector<StrRef>& refs, std::vector<char>& blob) const
+{
+    refs.assign(strings.size(), StrRef{});
+    blob.clear();
+
+    // Descending by reversed text puts every tail right after a string it ends, so one comparison finds each share.
+    std::vector<uint32_t> order(strings.size());
+    std::iota(order.begin(), order.end(), 0u);
+    std::sort(order.begin(), order.end(), [this](uint32_t a, uint32_t b)
+    {
+        const std::string& sa = strings[a];
+        const std::string& sb = strings[b];
+        return std::lexicographical_compare(sb.rbegin(), sb.rend(), sa.rbegin(), sa.rend());
+    });
+
+    const std::string* host = nullptr;
+    StrRef hostRef{};
+
+    for (uint32_t id : order)
+    {
+        const std::string& s = strings[id];
+
+        const bool isTail = host && s.size() <= host->size()
+            && std::equal(s.rbegin(), s.rend(), host->rbegin());
+
+        if (isTail)
+        {
+            refs[id] = { hostRef.off + hostRef.len - static_cast<uint32_t>(s.size()),
+                         static_cast<uint32_t>(s.size()) };
+            continue;
+        }
+
+        if (blob.size() + s.size() > UINT32_MAX)
+            throw std::runtime_error("command::StringPool: blob exceeds uint32");
+
+        refs[id] = { static_cast<uint32_t>(blob.size()), static_cast<uint32_t>(s.size()) };
+        blob.insert(blob.end(), s.begin(), s.end());
+        host = &s;
+        hostRef = refs[id];
+    }
+}
+
+void CompileContext::warn(std::string_view msg) const
+{
+    std::fprintf(stderr, "%.*s\n", static_cast<int>(msg.size()), msg.data());
+}
+
+std::vector<std::string> sourceFiles(const std::string& dir, std::string_view ext)
+{
+    namespace fs = std::filesystem;
+
+    std::vector<std::string> paths;
+    std::error_code ec;
+    if (dir.empty() || !fs::is_directory(dir, ec)) return paths;
+
+    for (const fs::directory_entry& e : fs::recursive_directory_iterator(dir))
+        if (e.is_regular_file() && e.path().extension() == ext)
+            paths.push_back(e.path().string());
+
+    std::sort(paths.begin(), paths.end());
+    return paths;
+}
+
+uint32_t hashDir(const std::string& dir, std::string_view ext)
+{
+    namespace fs = std::filesystem;
+
+    std::error_code ec;
+    if (dir.empty() || !fs::is_directory(dir, ec)) return 0;
+
+    // XXH3-64
+    security::digest::Xxh3_64 h;
+    h.init();
+    auto mix = [&h](std::string_view bytes)
+    {
+        h.update(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
+    };
+
+    for (const std::string& p : sourceFiles(dir, ext))
+    {
+        std::ifstream in(p, std::ios::binary);
+        if (!in) return 0;
+
+        std::ostringstream body;
+        body << in.rdbuf();
+        if (!in && !in.eof()) return 0;
+
+        mix(fs::relative(p, dir, ec).generic_string());
+        mix(body.str());
+    }
+
+    uint8_t digest[security::digest::Xxh3_64::DIGEST];
+    h.final(digest);
+    uint64_t full = 0;
+    for (size_t i = 0; i < sizeof(digest); ++i)
+        full |= uint64_t(digest[i]) << (8 * i);
+
+    const uint32_t h32 = static_cast<uint32_t>(full) ^ static_cast<uint32_t>(full >> 32);
+
+    // Reserved for "could not read", so a real hash never collides with it.
+    return h32 ? h32 : 1u;
+}
+
+namespace
+{
+// Lays every section out behind one header, in the order FileHeader.hpp documents.
+std::vector<std::byte> link(const StringPool& strings, const cli::tree::compiler::Output& tree,
+                            const show::compiler::Output& shows)
+{
+    std::vector<StrRef> refs;
+    std::vector<char> blob;
+    strings.pack(refs, blob);
+
+    auto count = [](size_t n, const char* what)
+    {
+        if (n > UINT32_MAX)
+            throw std::runtime_error(std::string("command::link: ") + what + " count exceeds uint32");
+        return static_cast<uint32_t>(n);
+    };
+
+    FileHeader header{};
+    header.modeCount    = count(tree.modes.size(), "mode");
+    header.nodeCount    = count(tree.nodes.size(), "node");
+    header.formatCount  = count(shows.formats.size(), "format");
+    header.elementCount = count(shows.elements.size(), "element");
+    header.attrCount    = count(shows.attributes.size(), "attribute");
+    header.strCount     = count(refs.size(), "string");
+    header.blobSize     = count(blob.size(), "blob byte");
+    header.registryHash = config::REGISTRY_FIELD_HASH_VALUE;
+    header.grammarHash  = tree.sourceHash;
+    header.showHash     = shows.sourceHash;
+
+    std::vector<std::byte> out;
+    out.reserve(sizeof(FileHeader)
+              + tree.modes.size() * sizeof(cli::tree::ModeEntryNode)
+              + tree.nodes.size() * sizeof(cli::tree::CommandNode)
+              + shows.formats.size() * sizeof(show::Format)
+              + shows.elements.size() * sizeof(show::Element)
+              + shows.attributes.size() * sizeof(show::Attribute)
+              + refs.size() * sizeof(StrRef)
+              + blob.size());
+
+    auto write = [&](const auto& records)
+    {
+        const auto* bytes = reinterpret_cast<const std::byte*>(records.data());
+        out.insert(out.end(), bytes, bytes + records.size() * sizeof(*records.data()));
+    };
+    const auto* headerBytes = reinterpret_cast<const std::byte*>(&header);
+    out.insert(out.end(), headerBytes, headerBytes + sizeof(FileHeader));
+    write(tree.modes);
+    write(tree.nodes);
+    write(shows.formats);
+    write(shows.elements);
+    write(shows.attributes);
+    write(refs);
+    write(blob);
+    return out;
+}
+}
+
+std::vector<std::byte> compile(const Sources& sources)
+{
+    CompileContext ctx;
+    const cli::tree::compiler::Output tree = cli::tree::compiler::compile(ctx, sources.grammarDir);
+    const show::compiler::Output shows = show::compiler::compile(ctx, sources.showDir);
+    return link(ctx.strings, tree, shows);
+}
+
+void build(const Sources& sources, const std::string& binaryPath)
+{
+    std::vector<std::byte> bytes = compile(sources);
+
+    const std::string tmpPath = binaryPath + ".tmp";
+    {
+        std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
+        if (!out)
+            throw std::runtime_error("command::build: cannot open " + tmpPath);
+        out.write(reinterpret_cast<const char*>(bytes.data()),
+                  static_cast<std::streamsize>(bytes.size()));
+        if (!out)
+            throw std::runtime_error("command::build: short write on " + tmpPath);
+    }
+
+    if (std::rename(tmpPath.c_str(), binaryPath.c_str()) != 0)
+    {
+        std::remove(tmpPath.c_str());
+        throw std::runtime_error("command::build: cannot rename onto " + binaryPath);
+    }
+}
+
+Image load(const Sources& sources, const std::string& binaryPath)
+{
+    const uint32_t grammar = hashDir(sources.grammarDir, GRAMMAR_EXT);
+    const uint32_t shows = hashDir(sources.showDir, SHOW_EXT);
+
+    try
+    {
+        Image image(Storage::mapFile(binaryPath));
+
+        // Unreadable grammar sources leave nothing to rebuild from, so the existing binary is trusted.
+        const FileHeader& h = *image.fileHeader();
+        if (grammar == 0 || (h.grammarHash == grammar && h.showHash == shows))
+            return image;
+    }
+    catch (const std::runtime_error&)
+    {
+        // Missing, truncated or from another build: rebuilt below.
+    }
+
+    build(sources, binaryPath);
+    return Image(Storage::mapFile(binaryPath));
+}
+}

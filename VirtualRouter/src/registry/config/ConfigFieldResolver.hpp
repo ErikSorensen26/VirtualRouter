@@ -130,7 +130,7 @@ constexpr uint16_t findRegistry(RegistryIdList<Ts...>, uint32_t nameHash)
 /**
  * @brief Field index for a hashed field name within one registry, or NOT_FOUND.
  *
- * NAME##Hashes[] is parallel to the enum and terminated by registry::tokenHash("COUNT"),
+ * NAME##Hashes[] is parallel to the enum and terminated by utils::tokenHash("COUNT"),
  * so the search stops before the terminator.
  */
 template <typename ENUM>

@@ -26,7 +26,7 @@
 #include <string_view>
 #include <type_traits>
 
-#include "registry/RegistryHash.hpp"
+#include "utils/TokenHash.hpp"
 
 namespace config
 {
@@ -70,7 +70,7 @@ namespace ts
  * tuple_size/tuple_element are keyed on the exact std::tuple<Ts...>
  * specialization and do not see through inheritance, so code that needs
  * either trait on a value that might be a schema has to resolve to
- * TupleBaseOf first. Written as a partial specialization (like @ref Storage) rather than
+ * TupleBaseOf first. Written as a partial specialization rather than
  * std::conditional_t, whose branches are both named even when only one is
  * selected -- fatal for the branch naming T::Tuple when T is a bare tuple.
  */
@@ -151,7 +151,7 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
 
 #define TS_INDEX_ELEM(T, NAME) Index_##NAME,
 #define TS_TUPLE_ELEM(T, NAME) std::declval<std::tuple<TS_TYPE(T)>>(),
-#define TS_HASH_ELEM(T, NAME)  registry::tokenHash(#NAME),
+#define TS_HASH_ELEM(T, NAME)  utils::tokenHash(#NAME),
 #define TS_NAME_ELEM(T, NAME)  std::string_view(#NAME),
 
 #define TS_ACCESSOR_ELEM(T, NAME)                                                         \
@@ -170,7 +170,7 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
         enum class Index : std::size_t { FIELD_LIST(TS_INDEX_ELEM) Count };               \
         static constexpr size_t count = static_cast<size_t>(Index::Count);                \
         static constexpr std::string_view typeName = std::string_view(#SCHEMA);           \
-        static constexpr uint32_t typeHash = registry::tokenHash(#SCHEMA);                \
+        static constexpr uint32_t typeHash = utils::tokenHash(#SCHEMA);                \
         static constexpr std::array<uint32_t, count> members =                            \
             { FIELD_LIST(TS_HASH_ELEM) };                                                 \
         static constexpr std::array<std::string_view, count> names =                      \

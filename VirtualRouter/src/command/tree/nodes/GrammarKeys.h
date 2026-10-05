@@ -4,7 +4,7 @@
  * @ingroup CLI_RUNTIME
  *
  * These name things in the JSON source, not in the tree built from it. Once
- * @ref cli::tree::parser::flattenDir has run, nothing here is meaningful --
+ * @ref cli::tree::compiler::compile has run, nothing here is meaningful --
  * a @ref cli::tree::CommandNode holds offsets and flags, not key names -- so
  * they live apart from the node layout that outlives them.
  *

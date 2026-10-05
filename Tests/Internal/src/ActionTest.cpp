@@ -13,9 +13,10 @@ class Internal_ActionTest;
 #include <registry/action/ActionTable.hpp>
 #include <registry/action/ActionBuilder.hpp>
 #include <cli/execution/ActionExecutor.hpp>
-#include <cli/tree/CommandTree.h>
-#include <cli/tree/nodes/Command.h>
-#include <cli/tree/nodes/ModeEntry.h>
+#include <command/tree/CommandTree.h>
+#include <command/tree/TreeCompiler.hpp>
+#include <command/tree/nodes/Command.h>
+#include <command/tree/nodes/ModeEntry.h>
 
 #include "mocks/MockConsole.hpp"
 #include "mocks/MockFileSystem.hpp"
@@ -209,7 +210,7 @@ std::unique_ptr<cli::tree::CommandTree> buildDispatchTree()
     }
   ]
 })JSON");
-    return std::make_unique<cli::tree::CommandTree>(cli::tree::parser::flattenDir(dir.path()));
+    return std::make_unique<cli::tree::CommandTree>(cli::tree::compiler::flattenDir(dir.path()));
 }
 
 cli::tree::Command findNode(const cli::tree::Command& root,
@@ -390,9 +391,9 @@ TEST(Internal_ActionDispatchTest, DistinctEntriesSharingContextTypeRunIndependen
 
 TEST(Internal_ActionDispatchTest, FindActionResolvesBothEntriesByName)
 {
-    const uint32_t firstHash  = registry::tokenHash("FIRST");
-    const uint32_t secondHash = registry::tokenHash("SECOND");
-    const uint32_t missHash   = registry::tokenHash("NOT_AN_ENTRY");
+    const uint32_t firstHash  = utils::tokenHash("FIRST");
+    const uint32_t secondHash = utils::tokenHash("SECOND");
+    const uint32_t missHash   = utils::tokenHash("NOT_AN_ENTRY");
 
     EXPECT_EQ(action::findAction<action::DummyGroup>(firstHash),
               static_cast<uint16_t>(action::DummyGroup::FIRST));
@@ -440,7 +441,7 @@ protected:
         props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
-        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
+        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_BIN);
         props.tree = commandTree;
 
         global = new core::Global(props);

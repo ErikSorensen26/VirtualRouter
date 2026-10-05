@@ -38,7 +38,7 @@
 #include <vector>
 
 #include "nodes/Command.h"
-#include "nodes/FileHeader.hpp"
+#include "command/FileHeader.hpp"
 
 namespace cli::tree
 {
@@ -120,7 +120,7 @@ public:
 
 private:
     std::string blob;                                    ///< Patched text, back to back.
-    std::vector<StrRef> strs;                            ///< One entry per patched string; index + ID_BIAS is its id.
+    std::vector<command::StrRef> strs;                   ///< One entry per patched string; index + ID_BIAS is its id.
     std::unordered_map<uint32_t, CommandNode> overrides; ///< Patched nodes, keyed by their index in the base array.
 };
 }

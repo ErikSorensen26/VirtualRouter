@@ -38,7 +38,7 @@ struct RegistryIdList {};
 
 // Leading comma, stripped by ACTION_STRIP_LEADING_COMMA.
 #define ACTION_ID_ENTRY(ENUM) \
-    , RegistryIdEntry<ENUM, registry::tokenHash(#ENUM)>
+    , RegistryIdEntry<ENUM, utils::tokenHash(#ENUM)>
 
 using RegistryEntries = RegistryIdList<
     ACTION_STRIP_LEADING_COMMA(ACTION_REGISTRY_LIST(ACTION_ID_ENTRY))

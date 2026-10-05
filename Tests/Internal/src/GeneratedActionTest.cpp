@@ -4,8 +4,8 @@ class Internal_GeneratedActionTest;
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/modes/Mode.hpp>
-#include <cli/tree/CommandTree.h>
-#include <cli/tree/nodes/Command.h>
+#include <command/tree/CommandTree.h>
+#include <command/tree/nodes/Command.h>
 #include <core/Global.h>
 #include <registry/config/global/GlobalRegistry.h>
 
@@ -130,7 +130,7 @@ protected:
         props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
-        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
+        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_BIN);
         props.tree = commandTree;
 
         global = new core::Global(props);

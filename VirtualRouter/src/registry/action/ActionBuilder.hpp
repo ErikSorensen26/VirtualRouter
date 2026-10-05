@@ -16,7 +16,7 @@
 
 #include "registry/action/ActionRegistry.hpp" // IWYU pragma: keep
 #include "registry/action/ActionTraits.hpp" // IWYU pragma: keep
-#include "registry/RegistryHash.hpp" // IWYU pragma: keep
+#include "utils/TokenHash.hpp" // IWYU pragma: keep
 
 #define ACTION_CAT_(a, b) a##b
 #define ACTION_CAT(a, b) ACTION_CAT_(a, b)
@@ -39,7 +39,7 @@
 #define TRAVERSAL_ACTION(X, T, NAME, ARG, REG) X(T, NAME, 2, ARG, REG)
 
 #define ACTION_ENUM_ENTRY(T, NAME, KIND, ARG, REG) NAME,
-#define ACTION_HASH_ENTRY(T, NAME, KIND, ARG, REG) registry::tokenHash(#NAME),
+#define ACTION_HASH_ENTRY(T, NAME, KIND, ARG, REG) utils::tokenHash(#NAME),
 
 #define ACTION_ENTRY_0(T, NAME, KIND, ARG, REG) \
     void NAME##_FN(T&);
@@ -78,7 +78,7 @@
         LIST(ACTION_ENTRY, TYPE) \
     } \
     static constexpr uint32_t NAME##Hashes[] = \
-    { LIST(ACTION_HASH_ENTRY, NAME) registry::tokenHash("COUNT") }; \
+    { LIST(ACTION_HASH_ENTRY, NAME) utils::tokenHash("COUNT") }; \
     template <> \
     struct HashActionRegistry<NAME> \
     { static constexpr decltype(NAME##Hashes)& hashes = NAME##Hashes; }; \

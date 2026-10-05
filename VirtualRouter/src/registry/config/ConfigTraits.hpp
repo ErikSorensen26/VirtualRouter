@@ -26,7 +26,7 @@
 
 #include <type_traits>
 
-#include "registry/config/ConfigMeta.hpp" // IWYU pragma: export -- Strip, DefType, tokenHash
+#include "registry/config/ConfigMeta.hpp" // IWYU pragma: export -- Strip, DefType
 
 namespace config
 {

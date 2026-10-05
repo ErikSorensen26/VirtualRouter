@@ -1,14 +1,13 @@
-// TreeParser.cpp
+// TreeCompiler.cpp
 
 #include <utils/Json.hpp>
+#include "TreeCompiler.hpp"
 #include "CommandTree.h"
 #include "nodes/Command.h"
-#include "nodes/GrammarKeys.h"
-#include "nodes/FileHeader.hpp"
+#include "command/tree/nodes/GrammarKeys.h"
 #include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/action/ActionTable.hpp"
 #include "cli/modes/Mode.hpp"
-#include "security/crypto/digest/Xxh3.hpp"
 #include <deque>
 #include <cstdio>
 #include <cstring>
@@ -19,7 +18,7 @@
 #include <sstream>
 #include <cctype>
 
-namespace cli::tree::parser
+namespace cli::tree::compiler
 {
 namespace
 {
@@ -137,6 +136,7 @@ uint32_t propertyFlag(std::string_view p)
     if (p == "recurse_show_all")     return CommandNode::RECURSE_SHOW_ALL;
     if (p == "mode_exit")            return CommandNode::MODE_EXIT;
     if (p == "carries_scope")        return CommandNode::MODE_CHANGE_CARRIES_SCOPE;
+    if (p == "compress")             return CommandNode::COMPRESS;
     throw std::runtime_error("cli::grammar: unknown property '" + std::string(p) + "'");
 }
 
@@ -167,7 +167,7 @@ RegKey splitRegKey(std::string_view key)
 uint16_t resolveConfigRegistry(std::string_view name, const std::string& who)
 {
     uint16_t id = config::findRegistry(config::RegistryEntries{},
-                                       registry::tokenHash(name));
+                                       ::utils::tokenHash(name));
     if (id == config::NOT_FOUND)
         throw std::runtime_error("cli::grammar: '" + who
             + "' names unknown registry '" + std::string(name) + "'");
@@ -177,7 +177,7 @@ uint16_t resolveConfigRegistry(std::string_view name, const std::string& who)
 uint16_t resolveActionRegistry(std::string_view name, const std::string& who)
 {
     uint16_t id = action::findRegistry(action::RegistryEntries{},
-                                       registry::tokenHash(name));
+                                       ::utils::tokenHash(name));
     if (id == action::ACTION_NOT_FOUND)
         throw std::runtime_error("cli::grammar: '" + who
             + "' names unknown action registry '" + std::string(name) + "'");
@@ -188,7 +188,7 @@ uint16_t resolveField(uint16_t registry, std::string_view regName,
                       std::string_view name, const std::string& who)
 {
     uint16_t idx = config::findFieldIn(config::RegistryEntries{}, registry,
-                                       registry::tokenHash(name));
+                                       ::utils::tokenHash(name));
     if (idx == config::NOT_FOUND)
         throw std::runtime_error("cli::grammar: '" + who
             + "' names unknown field '" + std::string(name) + "' in registry '"
@@ -264,30 +264,20 @@ struct RegBuilder
 // One call site's arguments, by name; a vector beats a map at this size.
 using Args = std::vector<std::pair<std::string, std::string>>;
 
-// Holds the emit state -- nodes, blob, registry slots -- threaded through every step.
+// Holds the emit state threaded through every step; the sections and strings live in the context.
 struct TreeEmitter
 {
-    std::vector<ModeEntryNode> modes;
-    std::vector<CommandNode> nodes;
-    std::vector<StrRef> strs;
-    std::vector<char> blob;
-
-    /// Hashes a key by its text, so a string_view looks up a string entry.
-    struct StrHash
-    {
-        using is_transparent = void;
-        size_t operator()(std::string_view s) const { return std::hash<std::string_view>{}(s); }
-    };
-
-    /// Interned text to its id; see internStr.
-    std::unordered_map<std::string, uint16_t, StrHash, std::equal_to<>> strIds;
+    command::CompileContext& ctx;
+    std::vector<ModeEntryNode>& modes;
+    std::vector<CommandNode>& nodes;
 
     std::unordered_map<std::string, const ::utils::json::JsonNode*> variables;
     std::deque<Args> argStore;
 
     std::vector<std::string> deferKeys;
 
-    explicit TreeEmitter(const std::vector<VarsFile>& varsFiles)
+    TreeEmitter(command::CompileContext& ctx, Output& out, const std::vector<VarsFile>& varsFiles)
+        : ctx(ctx), modes(out.modes), nodes(out.nodes)
     {
         config::forEachRegistryId(config::RegistryEntries{}, RegBuilder{});
 
@@ -314,29 +304,21 @@ struct TreeEmitter
      */
     uint16_t internStr(std::string_view s)
     {
-        if (s.empty()) return CommandNode::STR_NONE;
+        const uint32_t id = ctx.strings.intern(s);
+        if (id == command::StringPool::NONE) return CommandNode::STR_NONE;
 
-        auto it = strIds.find(s);
-        if (it != strIds.end()) return it->second;
-
-        if (strs.size() >= TreePatch::ID_BIAS)
+        if (id >= TreePatch::ID_BIAS)
             throw std::runtime_error("cli::grammar: interned string count exceeds "
                 + std::to_string(TreePatch::ID_BIAS));
 
-        const uint16_t id = static_cast<uint16_t>(strs.size());
-        strs.push_back({static_cast<uint32_t>(blob.size()),
-                        static_cast<uint32_t>(s.size())});
-        blob.insert(blob.end(), s.begin(), s.end());
-
-        strIds.emplace(std::string(s), id);
-        return id;
+        return static_cast<uint16_t>(id);
     }
 
     /// The text behind an id, for diagnostics emitted while flattening.
     std::string_view strAt(uint16_t id) const
     {
-        if (id == CommandNode::STR_NONE || id >= strs.size()) return {};
-        return std::string_view(blob.data() + strs[id].off, strs[id].len);
+        if (id == CommandNode::STR_NONE) return {};
+        return ctx.strings.text(id);
     }
 
     // The variable a "<name>" refers to, or null when the name is not one.
@@ -491,7 +473,7 @@ struct TreeEmitter
      * by the tuple schema it stores. Returns false when the first token is not
      * a schema name at all, leaving the key to be read as "Registry::field".
      *
-     * A schema stored by more than one registry (a field per direction, e.g.
+     * A schema stored by more than one field (a field per direction, e.g.
      * distribute-list's DISTRIBUTE_LIST_IN/_OUT) leaves the field genuinely
      * unresolved rather than ambiguous: every field storing one schema names
      * its members alike, so the member index resolves the same regardless of
@@ -506,7 +488,7 @@ struct TreeEmitter
     bool bindTupleSchema(CommandNode& n, const RegKey& key,
                          const std::string& emitName)
     {
-        const uint32_t typeHash = registry::tokenHash(key.registry);
+        const uint32_t typeHash = ::utils::tokenHash(key.registry);
         config::TupleFieldLookup found = config::findTupleField(
             config::RegistryEntries{}, typeHash);
 
@@ -514,7 +496,7 @@ struct TreeEmitter
 
         uint16_t memberIdx = config::findTupleMemberAt(
             config::RegistryEntries{}, found.registry, found.field,
-            registry::tokenHash(key.field));
+            ::utils::tokenHash(key.field));
 
         if (memberIdx == config::TUPLE_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
@@ -529,7 +511,7 @@ struct TreeEmitter
         n.regExt = static_cast<uint8_t>(memberIdx);
         n.flags |= CommandNode::TUPLE_CHANGE;
 
-        if (found.oneRegistry)
+        if (found.count == 1)
         {
             n.regId = CommandNode::packConfig(found.registry, found.field);
         }
@@ -575,7 +557,7 @@ struct TreeEmitter
         {
             uint16_t memberIdx = config::findTupleMemberAt(
                 config::RegistryEntries{}, reg, fieldIdx,
-                registry::tokenHash(key.member));
+                ::utils::tokenHash(key.member));
 
             if (memberIdx == config::TUPLE_NOT_FOUND)
                 throw std::runtime_error("cli::grammar: '" + emitName
@@ -610,7 +592,7 @@ struct TreeEmitter
         uint16_t reg = resolveActionRegistry(key.registry, emitName);
 
         uint16_t actionIdx = action::findActionIn(action::RegistryEntries{}, reg,
-                                                   registry::tokenHash(key.field));
+                                                   ::utils::tokenHash(key.field));
 
         if (actionIdx == action::ACTION_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
@@ -655,7 +637,7 @@ struct TreeEmitter
             config::RegistryEntries{},
             n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()),
             onTupleMember ? n.regExt : config::TUPLE_NOT_FOUND,
-            registry::tokenHash(ek.registry), registry::tokenHash(ek.field));
+            ::utils::tokenHash(ek.registry), ::utils::tokenHash(ek.field));
 
         if (!res.fieldIsEnum)
             throw std::runtime_error("cli::grammar: '" + emitName
@@ -1184,7 +1166,7 @@ struct TreeEmitter
             for (const uint32_t i : clash)
                 msg += " '" + std::string(strAt(nodes[i].nameId)) + "'";
 
-            std::fprintf(stderr, "%s\n", msg.c_str());
+            ctx.warn(msg);
         }
     }
 
@@ -1280,120 +1262,109 @@ struct TreeEmitter
                 n.flags |= CommandNode::PARTIALLY_SUPPORTED;
         }
     }
-};
-
-// Flattens modes into the serialized tree; shared by both entry points.
-std::vector<std::byte> emitTree(const std::vector<ModeFile>& modeFiles,
-                                const std::vector<VarsFile>& varsFiles,
-                                uint32_t grammarHash = 0)
-{
-    TreeEmitter em(varsFiles);
-
-    for (const ModeFile& m : modeFiles)
-        em.addEntry(m.name, m.variant, *m.commands, m.registry, m.prompt);
-
-    em.checkDeferKeys();
-    em.reportSharedFields();
-    em.computeSupport();
-
-    auto& modes = em.modes;
-    auto& nodes = em.nodes;
-    auto& strs  = em.strs;
-    auto& blob  = em.blob;
-
-    if (modes.size() > UINT32_MAX)
-        throw std::runtime_error("cli::grammar: mode count exceeds uint32");
-
-    FileHeader header{};
-    header.modeCount = static_cast<uint32_t>(modes.size());
-    header.nodeCount = static_cast<uint32_t>(nodes.size());
-    header.strCount = static_cast<uint32_t>(strs.size());
-    header.blobSize = static_cast<uint32_t>(blob.size());
-    header.registryHash = config::REGISTRY_FIELD_HASH;
-    header.grammarHash = grammarHash;
-
-    std::vector<std::byte> out(sizeof(FileHeader)
-                             + modes.size() * sizeof(ModeEntryNode)
-                             + nodes.size() * sizeof(CommandNode)
-                             + strs.size() * sizeof(StrRef)
-                             + blob.size());
-    std::byte* p = out.data();
-    auto write = [&](const void* src, size_t bytes)
+    // Shares identical child runs below `compress` nodes, drops parent links there, then compacts what is left.
+    void compressBranches()
     {
-        if (bytes) std::memcpy(p, src, bytes);
-        p += bytes;
-    };
-    write(&header, sizeof(FileHeader));
-    write(modes.data(), modes.size() * sizeof(ModeEntryNode));
-    write(nodes.data(), nodes.size() * sizeof(CommandNode));
-    write(strs.data(), strs.size() * sizeof(StrRef));
-    write(blob.data(), blob.size());
-    return out;
-}
+        bool any = false;
+        for (size_t i = 0; i < nodes.size(); ++i)
+        {
+            const CommandNode& n = nodes[i];
+            if (!n.has(CommandNode::COMPRESS) && !n.has(CommandNode::COMPRESSED)) continue;
 
-std::vector<std::filesystem::path> grammarFiles(const std::string& dir)
-{
-    namespace fs = std::filesystem;
+            any = true;
+            for (uint32_t c = 0; c < n.subcmdSiz; ++c)
+            {
+                CommandNode& child = nodes[n.subcmdOff + c];
+                child.flags |= CommandNode::COMPRESSED;
+                child.parentIndex = CommandNode::NODE_NONE;
+            }
+        }
+        if (!any) return;
 
-    std::vector<fs::path> paths;
-    for (const fs::directory_entry& e : fs::recursive_directory_iterator(dir))
-        if (e.is_regular_file() && e.path().extension() == ".json")
-            paths.push_back(e.path());
+        auto shareable = [&](uint32_t off, uint16_t siz)
+        {
+            for (uint32_t c = off; c < off + siz; ++c)
+            {
+                if (!nodes[c].has(CommandNode::COMPRESSED)) return false;
+                if (portPlaceholderBase(strAt(nodes[c].nameId))) return false;
+            }
+            return true;
+        };
 
-    std::sort(paths.begin(), paths.end());
-    return paths;
-}
-}
+        // CommandNode has no padding, so equal bytes are equal records.
+        std::unordered_map<std::string, uint32_t> runs;
+        for (size_t ri = nodes.size(); ri-- > 0; )
+        {
+            CommandNode& n = nodes[ri];
+            if (n.subcmdSiz == 0 || !shareable(n.subcmdOff, n.subcmdSiz)) continue;
 
-uint32_t hashDir(const std::string& dir)
-{
-    namespace fs = std::filesystem;
+            std::string key(reinterpret_cast<const char*>(&nodes[n.subcmdOff]),
+                            n.subcmdSiz * sizeof(CommandNode));
+            auto [it, fresh] = runs.emplace(std::move(key), n.subcmdOff);
+            if (!fresh) n.subcmdOff = it->second;
+        }
 
-    std::error_code ec;
-    if (!fs::is_directory(dir, ec)) return 0;
+        // Keep what the mode roots still reach, in order, so every child still follows its parent.
+        std::vector<char> reached(nodes.size(), 0);
+        std::vector<uint32_t> stack;
+        for (const ModeEntryNode& m : modes)
+        {
+            reached[m.cmdOff] = 1;
+            stack.push_back(m.cmdOff);
+        }
+        while (!stack.empty())
+        {
+            const CommandNode& n = nodes[stack.back()];
+            stack.pop_back();
+            for (uint32_t c = n.subcmdOff; c < n.subcmdOff + n.subcmdSiz; ++c)
+                if (!reached[c])
+                {
+                    reached[c] = 1;
+                    stack.push_back(c);
+                }
+        }
 
-    // XXH3-64
-    security::digest::Xxh3_64 h;
-    h.init();
-    auto mix = [&h](std::string_view bytes)
-    {
-        h.update(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
-    };
+        std::vector<uint32_t> remap(nodes.size(), CommandNode::NODE_NONE);
+        uint32_t kept = 0;
+        for (size_t i = 0; i < nodes.size(); ++i)
+            if (reached[i]) remap[i] = kept++;
 
-    for (const fs::path& p : grammarFiles(dir))
-    {
-        std::ifstream in(p, std::ios::binary);
-        if (!in) return 0;
+        std::vector<CommandNode> packed;
+        packed.reserve(kept);
+        for (size_t i = 0; i < nodes.size(); ++i)
+        {
+            if (!reached[i]) continue;
 
-        std::ostringstream body;
-        body << in.rdbuf();
-        if (!in && !in.eof()) return 0;
+            CommandNode n = nodes[i];
+            n.subcmdOff = n.subcmdSiz ? remap[n.subcmdOff] : 0;
+            if (n.hasParent()) n.parentIndex = remap[n.parentIndex];
+            packed.push_back(n);
+        }
 
-        mix(fs::relative(p, dir, ec).generic_string());
-        mix(body.str());
+        for (ModeEntryNode& m : modes) m.cmdOff = remap[m.cmdOff];
+        nodes = std::move(packed);
     }
-
-    uint8_t digest[security::digest::Xxh3_64::DIGEST];
-    h.final(digest);
-    uint64_t full = 0;
-    for (size_t i = 0; i < sizeof(digest); ++i)
-        full |= uint64_t(digest[i]) << (8 * i);
-
-    const uint32_t h32 = static_cast<uint32_t>(full) ^ static_cast<uint32_t>(full >> 32);
-
-    // Reserved for "could not read", so a real hash never collides with it.
-    return h32 ? h32 : 1u;
+};
 }
 
 std::vector<std::byte> flattenDir(const std::string& dir)
 {
+    return command::compile({dir, {}});
+}
+
+Output compile(command::CompileContext& ctx, const std::string& dir)
+{
     namespace fs = std::filesystem;
+
+    // Tree records hold 16-bit string ids, so the tree must take the pool's first ids.
+    if (ctx.strings.size() != 0)
+        throw std::runtime_error("cli::grammar: the tree must compile before anything else interns strings");
 
     std::error_code ec;
     if (!fs::is_directory(dir, ec))
-        throw std::runtime_error("cli::grammar::flattenDir: not a directory: " + dir);
+        throw std::runtime_error("cli::grammar: not a directory: " + dir);
 
-    const std::vector<fs::path> paths = grammarFiles(dir);
+    const std::vector<std::string> paths = command::sourceFiles(dir, command::GRAMMAR_EXT);
 
     // Deque so growing it never moves an element a command pointer refers to.
     std::deque<::utils::json::JsonNode> docs;
@@ -1402,19 +1373,20 @@ std::vector<std::byte> flattenDir(const std::string& dir)
 
     std::vector<VarsFile> varsFiles;
 
-    for (const fs::path& p : paths)
+    for (const std::string& file : paths)
     {
+        const fs::path p(file);
         const std::string stem = p.stem().string();
         const std::string who = p.filename().string();
 
-        ::utils::json::JsonNode& dom = docs.emplace_back(::utils::json::load(p.string()));
+        ::utils::json::JsonNode& dom = docs.emplace_back(::utils::json::load(file));
 
         const bool inVarsDir = p.has_parent_path()
             && p.parent_path().filename() == VARIABLES_STEM;
         if (stem == VARIABLES_STEM || inVarsDir)
         {
             if (dom.type != ::utils::json::JsonNode::OBJECT)
-                throw std::runtime_error("cli::grammar::flattenDir: '" + who
+                throw std::runtime_error("cli::grammar: '" + who
                     + "' must hold an object");
 
             varsFiles.push_back({&dom, who});
@@ -1422,7 +1394,7 @@ std::vector<std::byte> flattenDir(const std::string& dir)
         }
 
         if (dom.type != ::utils::json::JsonNode::OBJECT)
-            throw std::runtime_error("cli::grammar::flattenDir: '" + who
+            throw std::runtime_error("cli::grammar: '" + who
                 + "' must hold an object");
 
         // Neither key means it is not a mode file; one without the other is half-written.
@@ -1431,15 +1403,15 @@ std::vector<std::byte> flattenDir(const std::string& dir)
         const ::utils::json::JsonNode* cmds = member(dom, KEY_COMMANDS);
         if (!pr && !cmds) continue;
         if (!pr || !cmds)
-            throw std::runtime_error("cli::grammar::flattenDir: '" + who
+            throw std::runtime_error("cli::grammar: '" + who
                 + "' has " + std::string(pr ? KEY_PROMPT : KEY_COMMANDS)
                 + " but no " + std::string(pr ? KEY_COMMANDS : KEY_PROMPT));
 
         if (cmds->type != ::utils::json::JsonNode::ARRAY)
-            throw std::runtime_error("cli::grammar::flattenDir: '" + who
+            throw std::runtime_error("cli::grammar: '" + who
                 + "' has a non-array " + std::string(KEY_COMMANDS));
         if (pr->type != ::utils::json::JsonNode::STRING)
-            throw std::runtime_error("cli::grammar::flattenDir: '" + who
+            throw std::runtime_error("cli::grammar: '" + who
                 + "' has a non-string " + std::string(KEY_PROMPT));
 
         // Keyed by prompt, not filename: that is what getMode looks up.
@@ -1456,7 +1428,7 @@ std::vector<std::byte> flattenDir(const std::string& dir)
         if (const ::utils::json::JsonNode* v = member(dom, KEY_VARIANT))
         {
             if (v->type != ::utils::json::JsonNode::STRING)
-                throw std::runtime_error("cli::grammar::flattenDir: '" + who
+                throw std::runtime_error("cli::grammar: '" + who
                     + "' has a non-string " + std::string(KEY_VARIANT));
             m.variant = v->strValue;
         }
@@ -1469,7 +1441,7 @@ std::vector<std::byte> flattenDir(const std::string& dir)
         }
 
         if (!m.variant.empty())
-            throw std::runtime_error("cli::grammar::flattenDir: '" + who
+            throw std::runtime_error("cli::grammar: '" + who
                 + "' names a " + std::string(KEY_VARIANT)
                 + " and also wraps its commands in a variant list; use one or the other");
 
@@ -1477,7 +1449,7 @@ std::vector<std::byte> flattenDir(const std::string& dir)
         for (const ::utils::json::JsonNode& branch : dict.children)
         {
             if (!isCommandArray(branch))
-                throw std::runtime_error("cli::grammar::flattenDir: variant '"
+                throw std::runtime_error("cli::grammar: variant '"
                     + branch.name + "' of '" + who
                     + "' must hold commands; variants cannot nest");
 
@@ -1489,7 +1461,7 @@ std::vector<std::byte> flattenDir(const std::string& dir)
     }
 
     if (files.empty())
-        throw std::runtime_error("cli::grammar::flattenDir: no mode files under " + dir);
+        throw std::runtime_error("cli::grammar: no mode files under " + dir);
 
     // A duplicate prompt+variant makes the later row unreachable, since findMode returns the first.
     std::unordered_map<std::string, std::string> seen;
@@ -1498,13 +1470,28 @@ std::vector<std::byte> flattenDir(const std::string& dir)
         std::string key = m.name + '\0' + m.variant;
         auto [it, fresh] = seen.emplace(std::move(key), m.origin);
         if (!fresh)
-            throw std::runtime_error("cli::grammar::flattenDir: '" + m.origin
+            throw std::runtime_error("cli::grammar: '" + m.origin
                 + "' and '" + it->second + "' share prompt '" + m.name + "'"
                 + (m.variant.empty()
                     ? " and neither names a " + std::string(KEY_VARIANT)
                     : " and variant '" + m.variant + "'"));
     }
 
-    return emitTree(files, varsFiles, hashDir(dir));
+    Output out;
+    TreeEmitter em(ctx, out, varsFiles);
+
+    for (const ModeFile& m : files)
+        em.addEntry(m.name, m.variant, *m.commands, m.registry, m.prompt);
+
+    em.checkDeferKeys();
+    em.reportSharedFields();
+    em.computeSupport();
+    em.compressBranches();
+
+    if (out.modes.size() > UINT32_MAX)
+        throw std::runtime_error("cli::grammar: mode count exceeds uint32");
+
+    out.sourceHash = command::hashDir(dir, command::GRAMMAR_EXT);
+    return out;
 }
 }

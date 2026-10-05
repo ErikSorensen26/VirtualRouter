@@ -32,9 +32,9 @@
 #include <vector>
 
 #include "cli/session/Token.hpp"
-#include "cli/tree/CommandTree.h"
-#include "cli/tree/nodes/Command.h"
-#include "cli/tree/nodes/ModeEntry.h"
+#include "command/tree/CommandTree.h"
+#include "command/tree/nodes/Command.h"
+#include "command/tree/nodes/ModeEntry.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/config/ConfigTypes.hpp"

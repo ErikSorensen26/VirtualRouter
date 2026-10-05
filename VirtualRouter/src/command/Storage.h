@@ -1,11 +1,11 @@
 /**
  * @file Storage.h
- * @brief Owns the bytes of a flattened command tree.
+ * @brief Owns the bytes of a compiled command binary.
  * @ingroup CLI_RUNTIME
  *
  * Holds its buffer one of two ways: a read-only @c mmap of a cache file, or a
- * heap vector for a tree built in memory. Callers see only @c data() and
- * @c size(), so a CommandTree works the same either way.
+ * heap vector for a binary compiled in memory. Callers see only @c data() and
+ * @c size(), so an @ref command::Image works the same either way.
  *
  * Move-only, because the mapping is released in the destructor and two owners
  * would unmap the same region twice.
@@ -17,14 +17,14 @@
 #include <vector>
 #include <string>
 
-namespace cli::tree
+namespace command
 {
 class Storage
 {
 public:
     Storage() = default;
 
-    /// @brief Takes ownership of an in-memory tree, as the flattener produces.
+    /// @brief Takes ownership of an in-memory binary, as the compiler produces.
     explicit Storage(std::vector<std::byte> v);
 
     ~Storage();
@@ -39,11 +39,11 @@ public:
      *
      * @throws std::runtime_error when the file cannot be opened, stat'd, or
      *         mapped, and when it is empty -- a zero-length mapping is not a
-     *         valid tree and would fail later at a less obvious place.
+     *         valid binary and would fail later at a less obvious place.
      */
     static Storage mapFile(const std::string& path);
 
-    /// @brief First byte of the tree, whichever way it is held; null when empty.
+    /// @brief First byte of the binary, whichever way it is held; null when empty.
     const std::byte* data() const;
 
     /// @brief Size of the held buffer in bytes.

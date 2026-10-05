@@ -1,62 +1,55 @@
 // CommandTree.cpp
 
 #include "CommandTree.h"
-#include "nodes/FileHeader.hpp"
-#include "registry/config/ConfigFieldHash.h"
+#include "command/Compiler.hpp"
 #include <Json.hpp>
-#include <fstream>
-#include <cstdio>
 
 namespace cli::tree
 {
 CommandTree::CommandTree(std::vector<std::byte> builtBuffer)
-    : storage(std::move(builtBuffer))
+    : owned(command::Storage(std::move(builtBuffer))), compiled(&owned)
 {
     bindBase();
 }
 
-CommandTree::CommandTree(Storage storage)
-    : storage(std::move(storage))
+CommandTree::CommandTree(const command::Image& image)
+    : compiled(&image)
 {
     bindBase();
 }
 
 CommandTree::CommandTree(const std::string& sourcePath, const std::string& binaryPath)
+    : owned(command::load({sourcePath, {}}, binaryPath)), compiled(&owned)
 {
-    const uint32_t sources = parser::hashDir(sourcePath);
-
-    auto discard = [this]
-    {
-        storage = Storage();
-        header = nullptr;
-        baseModes = {};
-        baseNodes = {};
-        baseStrs = {};
-        baseBlob = {};
-    };
-
-    try
-    {
-        storage = Storage::mapFile(binaryPath);
-        bindBase();
-
-        if (sources == 0 || grammarHash() == sources) return;
-
-        discard();
-    }
-    catch (const std::runtime_error&)
-    {
-        discard();
-    }
-
-    build(sourcePath, binaryPath);
-    storage = Storage::mapFile(binaryPath);
     bindBase();
+}
+
+CommandTree::CommandTree(CommandTree&& other) noexcept
+{
+    *this = std::move(other);
+}
+
+CommandTree& CommandTree::operator=(CommandTree&& other) noexcept
+{
+    if (this == &other) return *this;
+
+    // The spans point into the image's bytes, which a move does not relocate.
+    const bool ownsImage = other.compiled == &other.owned;
+    owned = std::move(other.owned);
+    compiled = ownsImage ? &owned : other.compiled;
+    patch = std::move(other.patch);
+    baseModes = other.baseModes;
+    baseNodes = other.baseNodes;
+
+    other.compiled = nullptr;
+    other.baseModes = {};
+    other.baseNodes = {};
+    return *this;
 }
 
 uint32_t CommandTree::grammarHash() const
 {
-    return header ? header->grammarHash : 0;
+    return compiled && compiled->valid() ? compiled->fileHeader()->grammarHash : 0;
 }
 
 PortCounts CommandTree::readPortCounts(const std::string& hwConfigPath)
@@ -111,66 +104,16 @@ void CommandTree::applyPortCounts(const PortCounts& counts)
 
 void CommandTree::build(const std::string& sourcePath, const std::string& binaryPath)
 {
-    std::vector<std::byte> flat = parser::flattenDir(sourcePath);
-
-    const std::string tmpPath = binaryPath + ".tmp";
-    {
-        std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
-        if (!out)
-            throw std::runtime_error("cli::tree::CommandTree::build: cannot open " + tmpPath);
-        out.write(reinterpret_cast<const char*>(flat.data()),
-                  static_cast<std::streamsize>(flat.size()));
-        if (!out)
-            throw std::runtime_error("cli::tree::CommandTree::build: short write on " + tmpPath);
-    }
-
-    if (std::rename(tmpPath.c_str(), binaryPath.c_str()) != 0)
-    {
-        std::remove(tmpPath.c_str());
-        throw std::runtime_error("cli::tree::CommandTree::build: cannot rename onto " + binaryPath);
-    }
+    command::build({sourcePath, {}}, binaryPath);
 }
 
 void CommandTree::bindBase()
 {
-   if (storage.size() < sizeof(FileHeader))
-       throw std::runtime_error("cli::tree::CommandTree: buffer too small for header");
-    header = reinterpret_cast<const FileHeader*>(storage.data());
-    if (header->magic != FileHeader::CT_MAGIC)
-        throw std::runtime_error("cli::tree::CommandTree: bad magic (not a JsonIndex file)");
-    if (header->version != FileHeader::CT_VERSION)
-        throw std::runtime_error("cli::tree::CommandTree: unsupported version");
+    if (!compiled || !compiled->valid())
+        throw std::runtime_error("cli::tree::CommandTree: no compiled binary to bind");
 
-    // Registry ids are list positions, so a file written against a different
-    // registry list would decode its ids as the wrong registries entirely.
-    if (header->registryHash != config::REGISTRY_FIELD_HASH_VALUE)
-        throw std::runtime_error("cli::tree::CommandTree: registry list changed since this file was written");
-
-    // [FileHeader][ModeEntryNode[]][CommandNode[]][StrRef[]][blob]
-    const std::byte* modesPtr = storage.data() + header->headerSize;
-    baseModes = std::span<const ModeEntryNode>(
-        reinterpret_cast<const ModeEntryNode*>(modesPtr), header->modeCount);
-    const std::byte* nodesPtr = modesPtr + header->modeCount * sizeof(ModeEntryNode);
-    baseNodes = std::span<const CommandNode>(
-        reinterpret_cast<const CommandNode*>(nodesPtr), header->nodeCount);
-    const std::byte* strsPtr = nodesPtr + header->nodeCount * sizeof(CommandNode);
-    baseStrs = std::span<const StrRef>(
-        reinterpret_cast<const StrRef*>(strsPtr), header->strCount);
-    const std::byte* blobPtr = strsPtr + header->strCount * sizeof(StrRef);
-    baseBlob = std::span<const char>(
-        reinterpret_cast<const char*>(blobPtr), header->blobSize);
-
-    size_t total = static_cast<size_t>(header->headerSize)
-                 + header->modeCount * sizeof(ModeEntryNode)
-                 + header->nodeCount * sizeof(CommandNode)
-                 + header->strCount * sizeof(StrRef)
-                 + header->blobSize;
-    if (storage.size() < total)
-        throw std::runtime_error("cli::tree::CommandTree: buffer shorter than its header describes");
-
-    for (const StrRef& r : baseStrs)
-        if (static_cast<size_t>(r.off) + r.len > baseBlob.size())
-            throw std::runtime_error("cli::tree::CommandTree: interned string out of blob bounds");
+    baseModes = compiled->modes();
+    baseNodes = compiled->nodes();
 }
 
 ModeEntry CommandTree::getMode(CliMode mode) const
@@ -230,12 +173,8 @@ std::string_view CommandTree::strText(uint16_t id) const
     if (id == CommandNode::STR_NONE) return {};
     if (id >= TreePatch::ID_BIAS) return patch.text(id);
 
-    if (id >= baseStrs.size())
-        throw std::runtime_error("cli::tree::CommandTree: string id out of range");
-
-    // bindBase already checked every entry against the blob.
-    const StrRef& r = baseStrs[id];
-    return std::string_view(baseBlob.data() + r.off, r.len);
+    // The image checked every entry against the blob when it was opened.
+    return compiled->str(id);
 }
 
 const CommandNode& CommandTree::nodeAt(uint32_t idx) const

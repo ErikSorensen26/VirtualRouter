@@ -35,7 +35,7 @@
 #include <new>
 #include <cstddef>
 #include "cli/modes/Context.hpp"
-#include "cli/tree/CommandTree.h"
+#include "command/tree/CommandTree.h"
 #include "registry/config/ConfigTable.hpp"
 #include "registry/config/ConfigRegistry.hpp"
 

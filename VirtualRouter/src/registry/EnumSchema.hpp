@@ -40,7 +40,7 @@
 #include <string_view>
 #include <type_traits>
 
-#include "registry/RegistryHash.hpp"
+#include "utils/TokenHash.hpp"
 
 namespace registry
 {
@@ -139,8 +139,8 @@ constexpr std::size_t enumMemberCount()
 #define REGISTRY_ENUM_M(NAME) NAME,
 #define REGISTRY_VALUE_ENUM_M(NAME, VALUE) NAME = VALUE,
 
-#define REGISTRY_ENUM_M_HASH(NAME) registry::tokenHash(#NAME),
-#define REGISTRY_VALUE_ENUM_M_HASH(NAME, VALUE) registry::tokenHash(#NAME),
+#define REGISTRY_ENUM_M_HASH(NAME) utils::tokenHash(#NAME),
+#define REGISTRY_VALUE_ENUM_M_HASH(NAME, VALUE) utils::tokenHash(#NAME),
 
 #define REGISTRY_ENUM_M_NAME(NAME) std::string_view(#NAME),
 #define REGISTRY_VALUE_ENUM_M_NAME(NAME, VALUE) std::string_view(#NAME),
@@ -154,7 +154,7 @@ constexpr std::size_t enumMemberCount()
     struct NAME##EnumTable                                                                \
     {                                                                                     \
         using type = NAME;                                                                \
-        static constexpr uint32_t typeHash = registry::tokenHash(#NAME);                  \
+        static constexpr uint32_t typeHash = utils::tokenHash(#NAME);                  \
         static constexpr std::string_view typeName = std::string_view(#NAME);             \
         static constexpr std::size_t count = static_cast<std::size_t>(NAME::COUNT);       \
         static constexpr std::array members = { MEMBER_LIST(REGISTRY_ENUM_M_HASH) };      \
@@ -172,7 +172,7 @@ constexpr std::size_t enumMemberCount()
     struct NAME##EnumTable                                                                \
     {                                                                                     \
         using type = NAME;                                                                \
-        static constexpr uint32_t typeHash = registry::tokenHash(#NAME);                  \
+        static constexpr uint32_t typeHash = utils::tokenHash(#NAME);                  \
         static constexpr std::string_view typeName = std::string_view(#NAME);             \
         static constexpr std::array members = { MEMBER_LIST(REGISTRY_VALUE_ENUM_M_HASH) };\
         static constexpr std::array names = { MEMBER_LIST(REGISTRY_VALUE_ENUM_M_NAME) };  \

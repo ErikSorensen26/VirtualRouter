@@ -28,7 +28,7 @@
 #include <cstdint>
 #include <type_traits>
 
-#include "registry/RegistryHash.hpp"
+#include "utils/TokenHash.hpp"
 
 #define CONFIG_TAIL(first, ...) __VA_ARGS__
 #define CONFIG_STRIP_LEADING_COMMA(...) CONFIG_TAIL(__VA_ARGS__)
@@ -80,7 +80,7 @@ struct RegistryIdList {};
 CONFIG_ID_LIST(CONFIG_FORWARD_DECLARE)
 
 #define CONFIG_ID_ENTRY(ENUM) \
-    , RegistryIdEntry<ENUM, registry::tokenHash(#ENUM)>
+    , RegistryIdEntry<ENUM, utils::tokenHash(#ENUM)>
 
 using RegistryEntries = RegistryIdList<
     CONFIG_STRIP_LEADING_COMMA(CONFIG_ID_LIST(CONFIG_ID_ENTRY))

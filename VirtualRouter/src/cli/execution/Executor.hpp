@@ -39,7 +39,7 @@
 #include "cli/session/Token.hpp"
 #include "cli/modes/Context.hpp"
 #include "cli/session/TreeNavigator.hpp"
-#include "cli/tree/nodes/Command.h"
+#include "command/tree/nodes/Command.h"
 
 namespace cli::execution
 {

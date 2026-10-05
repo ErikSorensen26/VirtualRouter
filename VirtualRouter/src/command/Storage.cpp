@@ -9,7 +9,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-namespace cli::tree
+namespace command
 {
 Storage::Storage(std::vector<std::byte> v) : heap(std::move(v)) {}
 Storage::~Storage() { unmap(); }
@@ -33,23 +33,23 @@ Storage& Storage::operator=(Storage&& o) noexcept
 Storage Storage::mapFile(const std::string& path)
 {
     int fd = ::open(path.c_str(), O_RDONLY);
-    if (fd < 0) throw std::runtime_error("cli::tree::Storage::mapFile: cannot open " + path);
+    if (fd < 0) throw std::runtime_error("command::Storage::mapFile: cannot open " + path);
     struct stat st{};
     if (::fstat(fd, &st) != 0)
     {
         ::close(fd);
-        throw std::runtime_error("cli::tree::Storage::mapFile: fstat failed");
+        throw std::runtime_error("command::Storage::mapFile: fstat failed");
     }
     size_t sz = static_cast<size_t>(st.st_size);
     if (sz == 0)
     {
         ::close(fd);
-        throw std::runtime_error("cli::tree::Storage::mapFile: empty file " + path);
+        throw std::runtime_error("command::Storage::mapFile: empty file " + path);
     }
     void* p = ::mmap(nullptr, sz, PROT_READ, MAP_PRIVATE, fd, 0);
     ::close(fd);
     if (p == MAP_FAILED)
-        throw std::runtime_error("cli::tree::Storage::mapFile: mmap failed");
+        throw std::runtime_error("command::Storage::mapFile: mmap failed");
     Storage s;
     s.mapped = p;
     s.mappedSize = sz;

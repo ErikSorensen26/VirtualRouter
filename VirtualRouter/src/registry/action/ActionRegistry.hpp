@@ -25,7 +25,7 @@
 
 #include "registry/action/ActionTypes.hpp"
 #include "registry/action/ActionTraits.hpp"
-#include "registry/RegistryHash.hpp"
+#include "utils/TokenHash.hpp"
 #include "registry/TupleSchema.hpp"
 #include "types/EnumBitMap.hpp"
 #include "cli/execution/ExecutorUtils.hpp"
@@ -239,7 +239,7 @@ public:
     {
         if (toks.empty() || !toks.front()) return false;
 
-        const uint32_t nameHash = registry::tokenHash(toks.front()->value);
+        const uint32_t nameHash = utils::tokenHash(toks.front()->value);
         toks = toks.subspan(1);
 
         auto& hashes = HashActionRegistry<ENUM>::hashes;

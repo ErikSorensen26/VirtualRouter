@@ -5,7 +5,7 @@
  *
  * Not an authentication primitive — XXH3 is fast and well-distributed but not
  * collision-resistant against an adversary. Use it for things like grammar
- * content hashing (see cli::tree::parser::hashDir), not for HMAC or packet
+ * content hashing (see command::hashDir), not for HMAC or packet
  * authentication; those stay on security::hmac.
  */
 

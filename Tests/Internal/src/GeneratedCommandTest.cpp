@@ -10,9 +10,9 @@ class Internal_GeneratedCommandTest;
 #include <core/StartupFiles.hpp>
 #include <cli/session/Token.hpp>
 #include <cli/modes/Mode.hpp>
-#include <cli/tree/CommandTree.h>
-#include <cli/tree/nodes/Command.h>
-#include <cli/tree/nodes/ModeEntry.h>
+#include <command/tree/CommandTree.h>
+#include <command/tree/nodes/Command.h>
+#include <command/tree/nodes/ModeEntry.h>
 #include <core/Global.h>
 #include <registry/config/ConfigFieldResolver.hpp>
 #include <registry/serializer/ConfigSerializer.hpp>
@@ -357,7 +357,7 @@ protected:
         props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
-        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
+        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_BIN);
         props.tree = commandTree;
 
         global = new core::Global(props);

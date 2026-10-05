@@ -64,8 +64,8 @@
 #include "CliEngine.h"
 #include "CliUtils.h"
 #include "cli/session/Token.hpp"
-#include "cli/tree/nodes/Command.h"
-#include "cli/tree/nodes/ModeEntry.h"
+#include "command/tree/nodes/Command.h"
+#include "command/tree/nodes/ModeEntry.h"
 
 namespace cli
 {

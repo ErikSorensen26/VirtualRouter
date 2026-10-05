@@ -10,8 +10,9 @@
 #include <unistd.h>
 #include <vector>
 
-#include <cli/tree/CommandTree.h>
-#include <cli/tree/nodes/Command.h>
+#include <command/tree/CommandTree.h>
+#include <command/tree/TreeCompiler.hpp>
+#include <command/tree/nodes/Command.h>
 #include <registry/config/interface/NdpRegistry.h>
 #include <registry/config/router/BgpRegistry.h>
 #include <registry/config/router/EigrpRegistry.h>
@@ -62,7 +63,7 @@ cli::tree::CommandTree buildCommands(const std::string& commandsArray)
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
-    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::compiler::flattenDir(dir.path()));
 }
 
 std::pair<std::unique_ptr<cli::tree::CommandTree>, config::serializer::CommandPathIndex> buildIndexed(const std::string& commandsArray)
@@ -86,7 +87,7 @@ cli::tree::CommandTree buildModes(std::initializer_list<std::string> modeFiles)
     size_t n = 0;
     for (const std::string& modeJson : modeFiles)
         dir.write("Mode" + std::to_string(n++), modeJson);
-    return cli::tree::CommandTree(cli::tree::parser::flattenDir(dir.path()));
+    return cli::tree::CommandTree(cli::tree::compiler::flattenDir(dir.path()));
 }
 
 uint32_t deepestTupleNode(const config::serializer::CommandPathIndex& index,

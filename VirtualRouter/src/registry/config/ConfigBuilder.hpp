@@ -14,7 +14,7 @@
 #include <cstdint> // IWYU pragma: keep
 
 #include "registry/TupleSchema.hpp" // IWYU pragma: keep
-#include "registry/RegistryHash.hpp" // IWYU pragma: keep
+#include "utils/TokenHash.hpp" // IWYU pragma: keep
 #include "registry/config/ConfigTraits.hpp" // IWYU pragma: keep
 #include "registry/config/ConfigDefaultTable.hpp" // IWYU pragma: keep
 #include "registry/config/ConfigRegistry.hpp" // IWYU pragma: keep
@@ -63,7 +63,7 @@
 #define OPTIONAL_REGISTRY_CONTAINER_CB_VA(X, E, NAME, TYPE)         X(E, OptionalRegistryContainer, NAME, TYPE, 0, ~, 5, 1, ~)
 
 #define CONFIG_ENUM_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) NAME,
-#define CONFIG_HASH_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) registry::tokenHash(#NAME),
+#define CONFIG_HASH_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) utils::tokenHash(#NAME),
 
 #define CONFIG_DEF_ENTRY_SPEC_1(E, NAME, DEF) \
     template <> \
@@ -148,7 +148,7 @@
     namespace NAME##Handlers { LIST(CONFIG_CBH_VALID_ENTRY, NAME) } \
     enum class NAME { LIST(CONFIG_ENUM_ENTRY, NAME) COUNT }; \
     static constexpr uint32_t NAME##Hashes[] = \
-    { LIST(CONFIG_HASH_ENTRY, NAME) registry::tokenHash("COUNT") }; \
+    { LIST(CONFIG_HASH_ENTRY, NAME) utils::tokenHash("COUNT") }; \
     template <> \
     struct HashConfigRegistry<NAME> \
     { static constexpr decltype(NAME##Hashes)& hashes = NAME##Hashes; }; \

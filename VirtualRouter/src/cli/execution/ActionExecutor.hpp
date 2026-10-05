@@ -23,7 +23,7 @@
 #include <cstdint>
 
 #include "registry/action/ActionTable.hpp" // pulls in ActionRegistry.hpp via ActionBuilder.hpp
-#include "cli/tree/nodes/Command.h"
+#include "command/tree/nodes/Command.h"
 #include "cli/modes/Context.hpp"
 
 namespace cli::execution

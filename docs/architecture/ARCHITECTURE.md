@@ -101,9 +101,13 @@ VirtualRouter/src/
 │       ├── topology/           Topology table and metric types
 │       └── interface/          Interface manager
 │
+├── command/                    Command binary: Compiler (compile, link, load), Manager, Image, Storage, FileHeader
+│   ├── tree/                   CommandTree, TreeCompiler (JSON grammar), TreePatch
+│   │   └── nodes/              CommandNode, ModeEntry, GrammarKeys
+│   └── show/                   ShowCompiler (XML formats), Formats (reader)
+│       └── nodes/              Element, Attribute, Format, ElementSchema
+│
 ├── cli/
-│   ├── tree/                   CommandTree, Storage, TreeParser (flattener)
-│   │   └── nodes/              CommandNode, ModeEntry, FileHeader
 │   ├── modes/                  Mode enum, path/prompt table, ContextBase
 │   ├── session/                CliSession, CliEngine, ConfigLoader, TreeNavigator, TraversalContext
 │   ├── execution/              Executor, field dispatch, tuple staging
@@ -133,6 +137,8 @@ VirtualRouter/src/
 │       ├── RunningConfig.{h,cpp}   renderRunningConfig — walks a registry via the config table
 │       └── CommandPath.hpp, ConfigWriter.hpp
 │
+│   └── show/                   ShowRegistry; ShowInterpreter/Expression/Context (stubs)
+│       └── show/               ShowBuilder engine (text + JSON rendering)
 ├── policy/                     Policy runtime engine (JIT — in design)
 ├── transport/tcp/              Tcp, TcpEngine, Connection, TxBuffer, Listener
 ├── hardware/
@@ -144,7 +150,7 @@ VirtualRouter/src/
 │   └── ndp/                    NDP (IPv6 neighbor discovery)
 ├── interface/                  Interface abstraction (physical/loopback/SVI)
 ├── qos/                        TxQueueManager, RxQueueManager, egress policies
-├── utils/                      ThreadPool, TimeManager, Logger
+├── utils/                      Logger, RCU, Json, Xml, TextCursor, Time, TokenHash
 └── types/                      IPAddress, IPPrefix, AddressFamily
 ```
 
@@ -1068,94 +1074,157 @@ how compiled sets are referenced from the protocol path — are in active design
 
 ---
 
-### 12. CLI Grammar Tree
+### 12. Command Binary — Grammar Tree & Show Formats
 
 #### Purpose
 
-The grammar tree is the CLI's command vocabulary: every command, argument
-placeholder, help string, and mode transition the operator can reach. It is
-authored as JSON under `VirtualRouter/commands/`, flattened into a fixed-record
-binary (`Commands.bin`), and mapped read-only at runtime.
+The command binary holds everything the CLI reads from authored sources
+instead of from code. That is two vocabularies: the **grammar tree**, meaning every
+command, argument placeholder, help string and mode transition an operator
+can reach, and the **show formats**, which describe how each `show` command
+lays out its output. The grammar is authored as JSON under
+`VirtualRouter/commands/` and the formats as XML under `VirtualRouter/show/`.
+`command::compile` compiles both into one fixed-record binary
+(`Commands.bin`), and `command::Manager` maps it read-only at runtime.
 
-It cannot be merged into the CLI runtime because the two have different
-lifetimes and different failure modes. The grammar is built once per grammar
-change and is immutable thereafter; the runtime is per-session, mutable, and
-re-entered on every keystroke. A defect in the grammar is a build-time artifact
-problem, diagnosable by regenerating the binary. A defect in the runtime is a
-session problem. Keeping the flattener separate also means the parse cost — JSON
-across dozens of files, variable substitution, shared-definition expansion — is
-paid once at build rather than once per process start.
+It is separate from the CLI runtime because the two have different
+lifetimes and different failure modes. The binary is built once per source
+change and never changes after that. The runtime is per-session, mutable,
+and runs again on every keystroke. A defect in the binary is a build-time
+artifact problem, diagnosed by regenerating it. A defect in the runtime is a
+session problem. Keeping compilation separate also means the parse cost is
+paid once at build, not once per process start. For the grammar that cost
+is JSON across dozens of files, variable substitution and shared-definition
+expansion. For the formats it is XML parsing and schema validation.
+
+The grammar and the formats share one binary but not one reader.
+`cli::tree::CommandTree` reads the tree sections and `show::Formats` reads
+the show sections. Both borrow the same `command::Image`, which
+`command::Manager` owns and declares first so that it outlives both readers.
 
 #### Design Decision
 
 **A flattened, memory-mapped record array, not a parsed object graph held in
 memory.**
 
-The flattener resolves the entire grammar — includes, shared definitions,
-grammar variable arguments — into a flat array of 32-byte `CommandNode` records
-plus one string blob. Children of a node occupy a contiguous run, so a node
-locates them with an offset and a count rather than a pointer list. At runtime
-nothing is allocated per traversal: `Command` and `ModeEntry` are cursors into
-the mapping, and every name and help string is a `string_view` into the blob.
-
-`CommandNode` is 32 bytes and *is* the on-disk format — it started at 16 bytes
-and widened once, adding three reserved `uint32_t` words and growing `flags`
-from `uint16_t` to `uint32_t`. Its `configId` packs the registry id and the
-field's enum index; its `flags` word carries the node properties (`recursive`,
-`multi_use`, enum-change, tuple-change, deferred, resolver, the mid-command
-registry retarget, and the `recurse_exclude*`/`recurse_include`/`recurse_hide`/`recurse_show_all`
-repeat-set refinements). Bits 0–19 are allocated as of this writing; the
-widening freed bits 16–31, so there is headroom again, but the record's spare
-capacity — not the grammar syntax — remains the binding constraint on adding
-new node properties once it runs out. A new property then costs either another
-widened record and a format-version bump, or a bit reclaimed by merging two
-existing properties. `deferred`/`resolver` key ids were pulled out of the
-shared `configExt` byte into their own `deferKeyId` field for the same reason
-that motivated the widening: `configExt` was multiplexed three ways (tuple
-member, enum member, mode id) and a deferred key needed a fourth meaning that
-had nowhere left to go without contending with an enum or tuple binding on the
-same node.
+The binary is a `FileHeader` followed by its sections back to back, in this
+order: mode entries, command nodes, show formats, show elements, show
+attributes, string refs, and one string blob. Children of a node (tree or
+show) occupy a contiguous run, so a node locates them with an offset and a
+count instead of a pointer list. At runtime nothing is allocated per
+traversal. `Command` and `ModeEntry` are cursors into the mapping, show
+`Element`s are read in place, and every name, help string and format text
+is a `string_view` into the blob. `command::Storage` holds the bytes either
+as an `mmap` of the cache file or as a heap buffer for a binary compiled in
+memory (tests use `compiler::flattenDir`), and readers see no difference.
 
 Rejected alternative: keeping the parsed JSON object graph in memory, as the
-previous design did. That paid full JSON parse cost at every process start,
-allocated a node object per grammar entry, and made every name lookup a string
-allocation or map probe. The grammar is large and completely static after build
-— it is exactly the case a mapped flat file serves better than a heap graph.
+previous design did. That paid the full JSON parse cost at every process
+start, allocated a node object per grammar entry, and made every name lookup
+a string allocation or map probe. The grammar is large and completely static
+after build, which is exactly the case a mapped flat file serves better than
+a heap graph.
 
-Rejected alternative: generating the grammar as C++ source at build time. That
-makes every grammar edit a full recompile of the CLI translation units, and
-the grammar changes far more often than the code that walks it.
+Rejected alternative: generating the grammar or the formats as C++ source at
+build time. Every edit would then recompile the CLI translation units, and
+both sources change far more often than the code that walks them.
 
-> **Decision: Cache staleness is checked on three axes**
+> **Decision: One binary, one string pool, two compilers**
 >
-> Constraint: A flattened cache that no longer matches its inputs is read as valid and produces a silently wrong grammar — the edit simply does not appear, which reads as the grammar being wrong rather than the cache being stale. This affects the CLI Grammar Tree and the Configuration Registry, since a registry change shifts the ids that `configId` encodes.
+> Constraint: The show formats need the same mapped, allocation-free reading the grammar already had. A second cache file would duplicate the storage, validation and staleness machinery, and could go stale independently of the grammar it belongs with. This affects the CLI Grammar Tree, the show formats, and the CLI Runtime that loads them.
 >
-> Mechanism: The header carries a format version, a registry signature, and an XXH3-64 hash over every grammar file's relative path and contents, XOR-folded to 32 bits so both halves of the digest contribute rather than truncated. On open, any mismatch discards the mapping and rebuilds from source. The hash covers names as well as bytes, so an addition, removal, rename, or edit all change it. A zero hash means the sources could not be read and is treated as a non-match rather than as a particular value.
+> Mechanism: `command::compile` runs `cli::tree::compiler::compile` (JSON) and then `show::compiler::compile` (XML) against one `CompileContext`, whose `StringPool` interns every string either compiler emits. `link` packs both outputs behind one header. The pool hands out dense ids in first-seen order, and `pack` tail-merges strings, so a string that ends a longer one points into it and offsets can overlap. The tree compiler runs first because `CommandNode` stores 16-bit string ids. Running it first keeps the grammar's strings in the low id range, and the show sections use full 32-bit ids.
 >
-> Trade-offs: Startup hashes every grammar file, which is one sequential read of a directory that is small and in page cache. Reversing this means grammar edits again require deleting the cache by hand, and the failure mode returns to a silently stale tree. Removing it would touch `FileHeader`, `TreeParser`, and `CommandTree`'s two-path constructor.
+> Trade-offs: An edit to either source rebuilds the whole binary, including the half that did not change. Both sources are small, so this costs very little. Reversing this means two `Image`s, two headers and two staleness checks, with `Manager` owning both and keeping them in step.
 
-**Port placeholders are resolved after mapping, not at flatten time.** The
-grammar writes a bare `<N>` wherever an interface number belongs, because the
-flattener cannot know how many ports a chassis has. `applyPortCounts` numbers
-each placeholder against the hardware config — `<0>` under GigabitEthernet on a
-10-port box becomes `<0-9>`. An interface type with no configured ports keeps
-its placeholder, so it matches nothing: correct for a type the hardware does
-not have, where inventing a range would accept numbers for ports that cannot
-exist.
+**`CommandNode` is 32 bytes and *is* the on-disk format.** It started at 16
+bytes and widened once, adding three reserved `uint32_t` words and growing
+`flags` from `uint16_t` to `uint32_t`. Its `configId` packs the registry id
+and the field's enum index. Its `flags` word carries the node properties:
+`recursive`, `multi_use`, enum-change, tuple-change, deferred, resolver, the
+mid-command registry retarget, and the
+`recurse_exclude*`/`recurse_include`/`recurse_hide`/`recurse_show_all`
+repeat-set refinements. Bits 0–19 are allocated as of this writing. The
+widening freed bits 16–31, so there is headroom again, but the record's
+spare capacity, not the grammar syntax, is still the binding constraint on
+new node properties once that headroom runs out. A new property then costs
+either another widened record and a format-version bump, or a bit reclaimed
+by merging two existing properties. The `deferred`/`resolver` key ids were
+moved out of the shared `configExt` byte into their own `deferKeyId` field for the
+same reason that motivated the widening. `configExt` already had three
+meanings (tuple member, enum member, mode id), and a deferred key needed a
+fourth. There was no room for it without contending with an enum or tuple
+binding on the same node.
+
+**Show formats are validated at compile time and stored decoded.** Each
+`.xml` file under the show directory is one format, named by its file stem.
+An empty file is a placeholder and compiles to nothing. A missing directory
+compiles no formats. The compiler checks every element and attribute against
+the schema tables in `command/show/nodes/ElementSchema.hpp`, which mirror
+`VirtualRouter/show/show.xsd`. `gen_element_schema.py` regenerates an
+equivalent set from the XSD (`ElementSchema.gen.hpp`, `nodes.gen.txt`); it
+is not yet the copy that gets compiled. Element types, attribute keys and
+keyword values are stored as their `tokenHash`, and the name is checked
+alongside the hash so that a misspelling that happens to hash alike is still
+rejected. An attribute left at its schema default is not stored, because
+`attrRule` supplies it. Attribute runs are sorted by key, and identical
+element and attribute runs are shared across every format. `${...}`
+expressions are stored as interned text with `Form::EXPR`, and are parsed
+and evaluated at execution by the show interpreter (`registry/show/`,
+currently stubs). `Format` records are sorted by name hash for a binary
+search, and two format names with the same hash fail compilation instead of
+leaving one unreachable. Every `<fragment>` reference must name a format
+that exists.
+
+Rejected alternative: validating formats when a show runs. A misspelled
+attribute would then appear as wrong output the first time an operator ran
+that one command, not as a build failure naming the file.
+
+> **Decision: Cache staleness is checked on four axes**
+>
+> Constraint: A cache that no longer matches its inputs is read as valid and produces a silently wrong grammar or layout. The edit simply does not appear, which looks like the grammar being wrong rather than the cache being stale. This affects the Command Binary and the Configuration Registry, since a registry change shifts the ids that `configId` encodes.
+>
+> Mechanism: The header carries a format version (`CT_VERSION`), a registry signature (`REGISTRY_FIELD_HASH`), and one hash each over the grammar and show sources (`grammarHash`, `showHash`). Each source hash is XXH3-64 over every matching file's relative path and contents, XOR-folded to 32 bits so both halves of the digest contribute, not truncated. `command::Image` rejects a wrong magic, version or registry signature outright and bounds-checks every section against the header. `command::load` then compares both source hashes and rebuilds on any mismatch, writing to a temporary file and renaming it into place so that a crashed build never leaves a half-written cache. The hash covers file names as well as bytes, so an addition, removal, rename or edit all change it. A zero grammar hash means the sources could not be read. In that case the existing binary is trusted, because there is nothing to rebuild from.
+>
+> Trade-offs: Startup hashes every source file, which is one sequential read of two small directories that are usually in the page cache. Reversing this means source edits again require deleting the cache by hand, and the failure mode returns to a silently stale tree. Removing it would touch `FileHeader`, `Image`, and `command::load`.
+
+**Port placeholders are resolved after mapping, not at compile time.** The
+grammar writes a bare `<N>` wherever an interface number belongs, because
+the compiler cannot know how many ports a chassis has.
+`CommandTree::applyPortCounts` numbers each placeholder against the hardware
+config, so `<0>` under GigabitEthernet on a 10-port box becomes `<0-9>`. The
+mapping is `PROT_READ` and its strings are interned and shared. The new text
+therefore goes into a `TreePatch` that has its own buffer and string ids
+(at or above `ID_BIAS`), and `CommandTree::nodeAt` applies it, so every cursor
+sees the patched name. An interface type with no configured ports keeps its
+placeholder, so it matches nothing. That is correct for a type the hardware
+does not have, where inventing a range would accept numbers for ports that
+cannot exist.
 
 #### Invariants
 
-- A mapped tree matches the build and the grammar sources it was flattened
-  from, or it is discarded and rebuilt before any cursor binds to it. A tree
-  that fails a check is never partially trusted.
-- Every accessor bounds-checks its index against the header's counts. An
-  out-of-range index would otherwise read a valid-looking but unrelated record
-  rather than failing.
-- Cursors (`Command`, `ModeEntry`) and every `string_view` they return borrow
-  from the mapping and do not outlive the `CommandTree`. When a cache is
-  discarded, the mapping and every span bound over it are cleared together.
-- Children of a node are contiguous. Traversal depends on this to enumerate a
-  candidate set by offset and count.
+- A mapped binary matches the build and the grammar and show sources it was
+  compiled from. If it does not, it is discarded and rebuilt before any
+  reader binds to it. A binary that fails a check is never partially
+  trusted.
+- Show records are bounds-checked once, when the `Image` is opened: every element's
+  child and attribute run, every text id, and every format's root and name.
+  After that, readers follow runs without further checks. Tree accessors
+  bounds-check each index against the header's counts as they read. An
+  out-of-range index would otherwise read a valid-looking but unrelated
+  record instead of failing.
+- Cursors, `Element` references, and every `string_view` either reader
+  returns borrow from the `Image` and must not outlive `command::Manager`.
+  `Manager` cannot be copied or moved, so the borrow cannot be broken by
+  relocating it.
+- Children of a node, in the tree and in a show format, are contiguous.
+  Traversal depends on this to enumerate a candidate set by offset and
+  count.
+- Grammar string ids fit in 16 bits. The tree compiler interns before
+  anything else does, and rejects a grammar with more than `ID_BIAS` strings.
+- Every show format that compiles conforms to the element schema. An unknown
+  element or attribute, a malformed value, a duplicate format name, or a
+  dangling `<fragment>` fails compilation and names the file.
 
 ---
 
@@ -1173,7 +1242,7 @@ for a node that names an action rather than a field, to the
 It is separate from the Configuration Registry because the two answer different
 questions: the registry stores values and fires callbacks; the runtime decides
 which value a line of text refers to. The registry has no knowledge of how
-values are set — only that they are. It is separate from the CLI Grammar Tree
+values are set — only that they are. It is separate from the [Command Binary](#12-command-binary--grammar-tree--show-formats)
 because it holds all the mutable, per-session state the tree deliberately has
 none of.
 

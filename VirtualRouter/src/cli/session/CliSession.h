@@ -15,8 +15,8 @@
 #include "cli/session/Token.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/modes/Context.hpp"
-#include "cli/tree/nodes/Command.h"
-#include "cli/tree/nodes/ModeEntry.h"
+#include "command/tree/nodes/Command.h"
+#include "command/tree/nodes/ModeEntry.h"
 #include "cli/execution/Executor.hpp"
 #include "TreeNavigator.hpp"
 

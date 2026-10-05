@@ -1,16 +1,17 @@
 # Command Tree Grammar — JSON Syntax Reference
 
 The CLI grammar lives in `VirtualRouter/commands/` as a tree of `.json` files.
-`cli::tree::parser::flattenDir` reads every `.json` under that directory
-(recursively), resolves it, and emits the flat binary `Commands.bin` that the
-runtime maps read-only.
+`cli::tree::compiler::compile` reads every `.json` under that directory (recursively),
+resolves it, and emits the command tree into `Commands.bin`, the packed binary
+the runtime maps read-only. The show formats are compiled into the same file
+(see `command/Compiler.hpp`).
 
 This document is the complete syntax. Every key, property, and constraint listed
 here is enforced by the flattener — an unknown key or an unresolvable reference
 throws and no binary is written.
 
-**Source of truth:** `cli/tree/nodes/GrammarKeys.h` (the key vocabulary) and
-`cli/tree/TreeParser.cpp` (all validation).
+**Source of truth:** `command/tree/nodes/GrammarKeys.h` (the key vocabulary) and
+`command/tree/TreeCompiler.cpp` (all validation).
 
 ---
 
@@ -311,6 +312,7 @@ the double-write warning.
 | `recurse_hide` | Within a `recursive` set, this member drops out of the re-offer once any other sibling has been used |
 | `recurse_show_all` | Within a `recursive` set, using this member waives every sibling's `recurse_hide` for the rest of the line |
 | `mode_exit` | Leaves the current mode, as `exit` does |
+| `compress` | Shares identical command nodes everywhere below this one; those nodes lose their parent link (see below) |
 
 Any other property name is an error.
 
@@ -324,6 +326,31 @@ a CSV payload and so sits beside `name` rather than inside `properties`.
 
 A member carries at most one of the two — naming both what survives and what
 does not is rejected by the flattener.
+
+### `compress` shares a branch, at the cost of walking back up
+
+`"properties": ["compress"]` on a command lets the compiler reuse command
+nodes anywhere below it. Two child lists below a `compress` node that are
+identical all the way down — the usual result of expanding one shared
+definition in many places — are stored once, and every parent points at the
+same run.
+
+Once a run is shared, its nodes sit under several parents, so none is
+recorded: every node below a `compress` node has no parent link and is flagged
+`COMPRESSED`. `Command::parent()` returns an invalid cursor there, exactly as
+it does at a mode's root. The node carrying `compress` itself keeps its parent;
+only what is below it is shared.
+
+That is the whole cost, and it is real: anything that walks a line back up
+from its last node stops at the first compressed one. The config serializer
+spells a line by walking up from the node that wrote it, so a field written
+from inside a compressed branch exports as a truncated line. Mark `compress`
+on branches whose nodes are matched going down — `show`, `debug`, `clear`,
+long keyword lists — not on branches whose writes need to be exported.
+
+Only runs made entirely of compressed nodes are shared, and never a run
+holding a port placeholder (`<0>`): those are renumbered per interface type
+after loading, by node index.
 
 ### `recursive` marks the parent; siblings are spent as used
 
@@ -453,8 +480,8 @@ Rules the flattener enforces:
 | Registry id | `CONFIG_FIELD_MAX_REGISTRY` | Does not fit `configId` |
 
 `CommandNode` is 32 bytes and that layout **is** the on-disk format. `flags` is
-a `uint32_t`; bits 0-19 are allocated as of this writing (bits 16-31 were freed
-by the widening, so headroom currently exists) — a new node property still
+a `uint32_t`; bits 0-27 are allocated as of this writing, so four remain — a
+new node property still
 costs either a widened record plus a `CT_VERSION` bump once the remaining bits
 run out, or a bit reclaimed by merging two properties.
 
@@ -471,9 +498,9 @@ spelled as a direct parent-child pair is **not** reported.
 ### Cache staleness
 
 `Commands.bin` is regenerated automatically when the format version, the
-registry signature, or the hash of the grammar sources changes. Editing a
-`.json` file is enough to trigger a rebuild — deleting the cache by hand is no
-longer necessary.
+registry signature, or the hash of the grammar or show format sources changes.
+Editing a `.json` or show `.xml` file is enough to trigger a rebuild — deleting
+the cache by hand is no longer necessary.
 
 ### Error message shape
 

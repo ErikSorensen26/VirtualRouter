@@ -1,12 +1,15 @@
 /**
  * @file CommandTree.h
- * @brief The CLI grammar, flattened once and mapped read-only at runtime.
+ * @brief The CLI grammar, compiled once and mapped read-only at runtime.
  * @ingroup CLI_RUNTIME
  *
- * The grammar directory is parsed into a flat buffer of fixed-size records and
- * a string blob, cached to disk, and thereafter @c mmap ed. Nothing is allocated
- * per traversal: @c ModeEntry and @c Command are cursors into the mapping, and
- * every string is a @c string_view pointing at the blob.
+ * The grammar directory is compiled into fixed-size records in the command
+ * binary (see @ref command::compile), which also carries the show formats and
+ * the string table both share. This class reads only the tree's sections; the
+ * show formats are read through @ref show::Formats. Normally both borrow the
+ * image from the @ref command::Manager that loaded it.
+ * Nothing is allocated per traversal: @c ModeEntry and @c Command are cursors
+ * into the mapping, and every string is a @c string_view pointing at the blob.
  *
  * Children are laid out contiguously by the flattener, so a node locates them
  * with an offset and a count. Every accessor here bounds-checks against the
@@ -18,9 +21,10 @@
  *
  * The cache is rebuilt rather than trusted whenever the build it was written by
  * no longer matches: a format change bumps the header's version, a registry
- * change shifts the ids a regId encodes, and an edit to the grammar files
- * changes their hash. Each is checked on open, since a stale tree read as valid
- * is a silent wrong answer rather than a failure.
+ * change shifts the ids a regId encodes, and an edit to the grammar or show
+ * files changes their hash. Each is checked on open (see @ref command::load),
+ * since a stale tree read as valid is a silent wrong answer rather than a
+ * failure.
  *
  * Cursors borrow from the tree and must not outlive it.
  */
@@ -33,7 +37,7 @@
 #include <string>
 #include <span>
 #include <unordered_map>
-#include "Storage.h"
+#include "command/Image.hpp"
 #include "nodes/Command.h"
 #include "nodes/ModeEntry.h"
 #include "TreePatch.h"
@@ -47,69 +51,30 @@ namespace cli::tree
 /// @brief Interface type name to configured port count, from the hardware config.
 using PortCounts = std::unordered_map<std::string, size_t>;
 
-namespace parser
-{
-std::vector<std::byte> flattenDir(const std::string& dir);
-
-/**
- * @brief Hashes a grammar directory's contents, for cache staleness checks.
- *
- * Covers each .json file's path relative to @p dir and its bytes, in sorted
- * order, so an edit, rename, addition or removal all change the result while a
- * move of the directory itself does not.
- *
- * Returns 0 when the directory cannot be read. That reads as "unknown" rather
- * than as a particular hash, and callers treat it as a non-match, since the
- * alternative is trusting a cache whose sources could not be checked.
- */
-uint32_t hashDir(const std::string& dir);
-}
-
-struct FileHeader;
 
 class CommandTree
 {
 public:
     CommandTree() = default;
 
-    /**
-     * @brief Adopts a tree the flattener just produced, with no cache involved.
-     *
-     * The in-memory path, used by tests and by anything building a grammar it
-     * does not want to persist. There is no source directory to compare against,
-     * so the staleness checks that guard the cached path do not apply.
-     */
+    /// @brief Adopts a binary compiled in memory (see compiler::flattenDir); no cache, so no staleness checks.
     explicit CommandTree(std::vector<std::byte> builtBuffer);
 
-    /// @brief Adopts already-owned bytes, mapped or heap; see @ref Storage.
-    explicit CommandTree(Storage storage);
+    /// @brief Reads the tree sections of an image someone else owns, normally command::Manager; it must outlive this.
+    explicit CommandTree(const command::Image& image);
 
-    /**
-     * @brief Opens the flattened tree, building it from source when unusable.
-     *
-     * Maps binaryPath when it already holds a tree matching this build and this
-     * grammar. Otherwise parses sourcePath, writes the flattened result to
-     * binaryPath, and maps that, so the parse cost is paid once per grammar
-     * change rather than per startup.
-     *
-     * A binary is rebuilt rather than rejected when it is truncated, from an
-     * older format, built against a different registry list, or flattened from
-     * grammar files that have since changed. The last is what makes an edit to
-     * a .json file take effect without deleting the cache by hand.
-     *
-     * @param sourcePath Directory of per-mode grammar files.
-     * @param binaryPath Flattened cache to read or regenerate.
-     */
+    /// @brief Opens a grammar-only binary at @p binaryPath, recompiling it from @p sourcePath when stale.
     CommandTree(const std::string& sourcePath, const std::string& binaryPath);
 
-    /**
-     * @brief Parses the grammar directory and writes the flattened tree to
-     *        binaryPath.
-     */
+    /// @brief Compiles the grammar directory alone and writes the binary to @p binaryPath.
     static void build(const std::string& sourcePath, const std::string& binaryPath);
 
     /// @brief The grammar hash recorded in the mapped file, or 0 if unbound.
     uint32_t grammarHash() const;
+
+    /// @brief Moving keeps a borrowed image borrowed and an owned one owned.
+    CommandTree(CommandTree&& other) noexcept;
+    CommandTree& operator=(CommandTree&& other) noexcept;
 
     /**
      * @brief Reads per-interface-type port counts from a hardware config file.
@@ -158,14 +123,7 @@ private:
     friend class Command;
     friend class ModeEntry;
 
-    /**
-     * @brief Validates the header and binds a span over each section.
-     *
-     * @throws std::runtime_error when the buffer is too small, carries the wrong
-     *         magic or version, was built against a different registry list, or
-     *         is shorter than its own header describes. Each would otherwise
-     *         read a valid-looking record out of unrelated bytes.
-     */
+    /// @brief Binds the tree's sections of the image; validation is the image's.
     void bindBase();
 
     /**
@@ -187,13 +145,11 @@ private:
     /// @brief Flat index of a parent's nth child; children are contiguous.
     uint32_t childIndex(const CommandNode& parent, uint32_t ordinal) const;
 
-    Storage storage;
+    command::Image owned;                     ///< Filled only by the constructors that load their own binary.
+    const command::Image* compiled = nullptr; ///< &owned, or an image borrowed from its owner.
     TreePatch patch; ///< Runtime name overrides layered over the mapping.
-    const FileHeader* header = nullptr;
     std::span<const ModeEntryNode> baseModes;
     std::span<const CommandNode> baseNodes;
-    std::span<const StrRef> baseStrs;
-    std::span<const char> baseBlob;
 };
 }
 
