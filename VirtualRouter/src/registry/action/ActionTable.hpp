@@ -101,6 +101,20 @@ constexpr uint16_t findActionIn(RegistryIdList<Ts...>, uint16_t registry, uint32
     ([&]{ if (i++ == registry) found = findAction<typename Ts::type>(nameHash); }(), ...);
     return found;
 }
+
+/// @brief True when an entry's Arg takes show hashes, in a registry known only at runtime.
+template <typename... Ts>
+constexpr bool actionTakesShowIn(RegistryIdList<Ts...>, uint16_t registry, uint16_t entry)
+{
+    uint16_t i = 0;
+    bool takes = false;
+    ([&]{
+        if (i++ != registry) return;
+        if constexpr (hasActionRegistryV<typename Ts::type>)
+            takes = ActionRegistryOfT<typename Ts::type>::takesShow(entry);
+    }(), ...);
+    return takes;
+}
 }
 
 #endif // ACTION_TABLE_HPP

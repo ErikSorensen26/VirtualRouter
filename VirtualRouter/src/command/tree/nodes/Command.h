@@ -66,6 +66,7 @@ struct CommandNode
         RECURSE_INCLUDE     = 1u << 25, // Qualifies RECURSE_EXCLUDE: recurseExcludeId names the siblings to KEEP, not drop.
         COMPRESS            = 1u << 26, // The grammar's "compress": every node below this one may share its child runs.
         COMPRESSED          = 1u << 27, // Set by the compiler below a COMPRESS node: shared, so parentIndex is NODE_NONE.
+        SHOW                = 1u << 28, // reserved holds the tokenHash of this node's `show` string; see showHash().
     };
 
     /**
@@ -119,7 +120,7 @@ struct CommandNode
     uint16_t deferKeyId = REGISTRY_EXT_NONE;
     uint16_t recurseExcludeId = STR_NONE; ///< CSV of sibling names; dropped, or kept when RECURSE_INCLUDE qualifies it.
     uint32_t parentIndex = NODE_NONE; ///< Index of the node this one is a child of; NODE_NONE for a mode's root or a compressed node.
-    uint32_t reserved = 0;            ///< Unused; keeps the on-disk layout's size, freed by removing resolve_tuple_member.
+    uint32_t reserved = 0;            ///< Growth slot; holds the show hash while SHOW is set.
 
     bool has(Property o) const { return flags & o; }
 
@@ -344,6 +345,17 @@ struct CommandNode
      * Only meaningful with hasRecurseExclude(), which owns the payload.
      */
     bool hasRecurseInclude() const { return (flags & RECURSE_INCLUDE) && hasRecurseExclude(); }
+
+    /**
+     * @brief True when this node carries a `show` hash.
+     *
+     * The node sits below a show action; resolving that action's Arg collects
+     * every such hash on the line into its @c action::ShowHashes.
+     */
+    bool hasShow() const { return flags & SHOW; }
+
+    /// @brief tokenHash of the `show` string; only with hasShow().
+    uint32_t showHash() const { return reserved; }
 
     /**
      * @brief Registry id of the bound field; meaningless unless hasConfig().

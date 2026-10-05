@@ -118,6 +118,7 @@ struct Token
     bool isLine()     const { return pattern == P_LINE; }
     bool hasNode()    const { return node.valid() && node.node().hasConfig(); }
     bool isAction()   const { return node.valid() && node.node().hasAction(); }
+    bool isShow()     const { return node.valid() && node.node().hasShow(); }
     bool modeChange() const { return node.valid() && node.node().hasModeChange(); }
     bool tupChange()  const { return node.valid() && node.node().hasTuple(); }
     bool deferred()   const { return node.valid() && node.node().hasDeferred(); }

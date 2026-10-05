@@ -8,6 +8,7 @@
 #include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/action/ActionTable.hpp"
 #include "cli/modes/Mode.hpp"
+#include "utils/TokenHash.hpp"
 #include <deque>
 #include <cstdio>
 #include <cstring>
@@ -387,6 +388,7 @@ struct TreeEmitter
         const Args* args;     // What the call site passed in, if anything.
         uint16_t expect = REGISTRY_ANY;
         uint32_t parent = CommandNode::NODE_NONE;
+        bool underShow = false; // The nearest action above takes show hashes.
     };
 
     // No ancestor has rescoped, so any registry is in scope.
@@ -434,7 +436,7 @@ struct TreeEmitter
     // Reserves a contiguous run for one node's children and queues them.
     void emitChildren(std::deque<Frame>& queue, CommandNode& n, uint32_t nIdx,
                       const std::vector<const ::utils::json::JsonNode*>& kids, const std::vector<const ::utils::json::JsonNode*>& cont,
-                      const Args* args, uint16_t expect)
+                      const Args* args, uint16_t expect, bool underShow)
     {
         std::vector<const ::utils::json::JsonNode*> active;
         std::vector<Slot> slots;
@@ -465,7 +467,7 @@ struct TreeEmitter
         n.subcmdSiz = static_cast<uint16_t>(count);
         for (uint32_t i = 0; i < count; ++i)
             queue.push_back({firstChild + i, slots[i].src,
-                             slots[i].cont, slots[i].args, expect, nIdx});
+                             slots[i].cont, slots[i].args, expect, nIdx, underShow});
     }
 
     /**
@@ -801,13 +803,15 @@ struct TreeEmitter
      * @param expect In/out. On entry, the registry this node must bind to, or
      *               `REGISTRY_ANY`. Narrowed to the mode's registry when the
      *               node is a mode boundary, constraining its whole subtree.
+     * @param underShow In/out. On entry, whether the nearest action above takes
+     *               show hashes; reset by an action node for its own subtree.
      * @return The node's `subcommands` array, or `nullptr` if it is a leaf.
      * @throws std::runtime_error On any malformed or contradictory grammar
      *         object; the message names the offending command.
      */
     const ::utils::json::JsonNode* emitCommand(CommandNode& n,
                                 const ::utils::json::JsonNode& src, const Args* args,
-                                uint16_t& expect)
+                                uint16_t& expect, bool& underShow)
     {
         rejectUnknownKeys(src);
 
@@ -919,6 +923,32 @@ struct TreeEmitter
         if (const std::string* csv = keyValue(KEY_RECURSE_INCLUDE))
             bindRecurseExclude(n, *csv, emitName, true);
 
+        // The enclosing show action's Arg collects this string's tokenHash.
+        if (const std::string* sh = keyValue(KEY_SHOW))
+        {
+            if (sh->empty())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' has an empty " + std::string(KEY_SHOW));
+
+            if (n.hasAction())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names both " + std::string(KEY_ACTION) + " and "
+                    + std::string(KEY_SHOW) + "; the action's own word is not part"
+                    " of its Arg, so put the " + std::string(KEY_SHOW) + " below it");
+
+            if (!underShow)
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_SHOW) + " but the nearest "
+                    + std::string(KEY_ACTION) + " above it takes no ShowHashes");
+
+            n.reserved = ::utils::tokenHash(*sh);
+            n.flags |= CommandNode::SHOW;
+        }
+
+        if (n.hasAction())
+            underShow = action::actionTakesShowIn(action::RegistryEntries{},
+                n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()));
+
         // "prompt/variant" makes this command enter that mode.
         if (const std::string* md = keyValue(KEY_MODE))
         {
@@ -1002,7 +1032,7 @@ struct TreeEmitter
 
         while (!queue.empty())
         {
-            auto [idx, src, cont, args, expect, parent] = queue.front();
+            auto [idx, src, cont, args, expect, parent, underShow] = queue.front();
             queue.pop_front();
 
             CommandNode n{};
@@ -1011,12 +1041,12 @@ struct TreeEmitter
             // Synthetic array roots carry no grammar of their own.
             std::vector<const ::utils::json::JsonNode*> subs = src->type == ::utils::json::JsonNode::ARRAY
                                  ? sortChildren(src)
-                                 : sortChildren(emitCommand(n, *src, args, expect));
+                                 : sortChildren(emitCommand(n, *src, args, expect, underShow));
 
             if (!subs.empty())
-                emitChildren(queue, n, idx, subs, cont, args, expect);
+                emitChildren(queue, n, idx, subs, cont, args, expect, underShow);
             else if (!cont.empty())
-                emitChildren(queue, n, idx, cont, {}, nullptr, expect);
+                emitChildren(queue, n, idx, cont, {}, nullptr, expect, underShow);
 
             nodes[idx] = n;
         }

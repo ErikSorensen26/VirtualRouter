@@ -37,6 +37,7 @@
 #define SIMPLE_ACTION(X, T, NAME)              X(T, NAME, 0, ~, ~)
 #define COMPLEX_ACTION(X, T, NAME, ARG)        X(T, NAME, 1, ARG, ~)
 #define TRAVERSAL_ACTION(X, T, NAME, ARG, REG) X(T, NAME, 2, ARG, REG)
+#define SHOW_ACTION(X, T, NAME)                COMPLEX_ACTION(X, T, NAME, action::ShowHashes)
 
 #define ACTION_ENUM_ENTRY(T, NAME, KIND, ARG, REG) NAME,
 #define ACTION_HASH_ENTRY(T, NAME, KIND, ARG, REG) utils::tokenHash(#NAME),

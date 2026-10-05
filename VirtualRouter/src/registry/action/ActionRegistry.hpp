@@ -124,7 +124,12 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
                 return;
             }
 
-            if constexpr (std::is_same_v<Elem, bool>)
+            if constexpr (std::is_same_v<Elem, ShowHashes>)
+            {
+                // Filled from the line's show tokens instead; see fillShowMembers.
+                return;
+            }
+            else if constexpr (std::is_same_v<Elem, bool>)
             {
                 elem = !ctxNegate(ctx);
                 done = true;
@@ -190,6 +195,31 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
 }
 }
 
+/// @brief True when an Arg is ShowHashes or a tuple with a ShowHashes member.
+template <typename Arg>
+constexpr bool takesShowHashes()
+{
+    if constexpr (std::is_same_v<Arg, ShowHashes>)
+        return true;
+    else if constexpr (cli::execution::utils::IsTuple<Arg>::value)
+    {
+        using Base = detail::ArgTupleBase<Arg>;
+        return []<size_t... Is>(std::index_sequence<Is...>)
+        {
+            return (std::is_same_v<std::tuple_element_t<Is, Base>, ShowHashes> || ...);
+        }(std::make_index_sequence<std::tuple_size_v<Base>>{});
+    }
+    else
+        return false;
+}
+
+/// @brief Appends the hash of every show token in @p toks to @p out, in typed order.
+inline void collectShowHashes(std::span<cli::Token*> toks, ShowHashes& out)
+{
+    for (cli::Token* t : toks)
+        if (t && t->isShow()) out.push_back(t->node.node().showHash());
+}
+
 /**
  * @brief A group of action entries sharing one enum.
  * @tparam ENUM    Enum naming this group's entries, COUNT-terminated.
@@ -211,6 +241,22 @@ public:
 
     template <ENUM i>
     static constexpr auto EntryAt = actionEntryAt<static_cast<size_t>(i), Entries...>;
+
+    /// @brief True when entry @p entry's Arg takes show hashes; the tree compiler checks `show` keys against it.
+    static constexpr bool takesShow(uint16_t entry)
+    {
+        bool takes = false;
+        [&]<size_t... Is>(std::index_sequence<Is...>)
+        {
+            ([&]{
+                if (entry != Is) return;
+                using Fn = std::remove_const_t<decltype(EntryAt<static_cast<ENUM>(Is)>)>;
+                if constexpr (!std::is_same_v<Fn, SimpleActionFn<T>>)
+                    takes = takesShowHashes<typename ActionEntryArg<Fn>::type>();
+            }(), ...);
+        }(std::make_index_sequence<sizeof...(Entries)>{});
+        return takes;
+    }
 
     /// @brief Runs a SimpleAction entry at @p i.
     template <ENUM i>
@@ -324,7 +370,9 @@ private:
     template <typename Arg>
     static void resolveArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
     {
-        if constexpr (cli::execution::utils::IsTuple<Arg>::value)
+        if constexpr (std::is_same_v<Arg, ShowHashes>)
+            resolveShowArg(toks, args);
+        else if constexpr (cli::execution::utils::IsTuple<Arg>::value)
             resolveTupleArg(toks, args, ctx);
         else if constexpr (types::isEnumBitMapV<Arg>)
             resolveBitMapArg(toks, args, ctx);
@@ -354,7 +402,30 @@ private:
         if (!members.empty())
             action::detail::fillActionTuple(ctx, args, members);
 
+        fillShowMembers(toks, args);
+
         toks = toks.subspan(toks.size());
+    }
+
+    /// @brief Fills a ShowHashes Arg from the show tokens on the line; consumes the span like a tuple does.
+    static void resolveShowArg(std::span<cli::Token*>& toks, ShowHashes& args)
+    {
+        collectShowHashes(toks, args);
+        toks = toks.subspan(toks.size());
+    }
+
+    /// @brief Fills every ShowHashes member of a tuple Arg from the show tokens on the line.
+    template <typename Arg>
+    static void fillShowMembers(std::span<cli::Token*> toks, Arg& args)
+    {
+        using Base = detail::ArgTupleBase<Arg>;
+        [&]<size_t... Is>(std::index_sequence<Is...>)
+        {
+            ([&]{
+                if constexpr (std::is_same_v<std::tuple_element_t<Is, Base>, ShowHashes>)
+                    collectShowHashes(toks, std::get<Is>(args));
+            }(), ...);
+        }(std::make_index_sequence<std::tuple_size_v<Base>>{});
     }
 
     /**
