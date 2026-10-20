@@ -207,8 +207,7 @@
         {
             "description": "All features in GDOI",
             "name": "all-features",
-            "subcommands": [
-            ]
+            "subcommands": []
         },
         {
             "description": "GDOI Conditional Debugging",
@@ -225,8 +224,7 @@
                                 {
                                     "description": "Based on Peer",
                                     "name": "peer",
-                                    "subcommands": [
-                                    ]
+                                    "subcommands": []
                                 },
                                 {
                                     "description": "",
@@ -427,6 +425,1064 @@
                             "name": "<ClearCryptoLevels>"
                         }
                     ]
+                }
+            ]
+        }
+    ],
+    "ShowCryptoDatapath": [
+        {
+            "description": "Real-time",
+            "name": "realtime",
+            "subcommands": [
+                {
+                    "description": "All counters including zero valued",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoDatapathMeta>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Non zero value counters",
+                    "name": "non-zero",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoDatapathMeta>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Snapshot",
+            "name": "snapshot",
+            "subcommands": [
+                {
+                    "description": "All counters including zero valued",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoDatapathMeta>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Non zero value counters",
+                    "name": "non-zero",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoDatapathMeta>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowCryptoDatapathMeta": [
+        {
+            "description": "Error Counters",
+            "name": "error",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Traversal Counters",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Punt Counters",
+            "name": "punt",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Success Counters",
+            "name": "success",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowCryptoGroup": [
+        {
+            "description": "Show which devices support a given feature",
+            "name": "feature",
+            "subcommands": [
+                {
+                    "description": "Centralized Key Management & Pairwise Keying",
+                    "name": "ckm",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "CRL checking",
+                    "name": "crl-check",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "CTS SGT inline tagging",
+                    "name": "cts-sgt",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "dataplane recovery",
+                    "name": "dp-recovery",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "GDOI Interoperable Rekey Acknowledgement",
+                    "name": "gdoi-interop-ack",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "GDOI Management Information Base support",
+                    "name": "gdoi-mib",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "G-IKEv2 Registration / Rekey Protocol",
+                    "name": "gikev2",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "RFC defined delete message to remove GM's policy",
+                    "name": "gm-removal",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IP Delivery Delay Protection (IP-D3P) support",
+                    "name": "ip-d3p",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv6 support for the crypto path",
+                    "name": "ipv6-crypto-path",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Support of 30 days SA lifetime",
+                    "name": "long-sa-lifetime",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "PFS(Perfect Forward Secrecy)",
+                    "name": "pfs",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Replace current policy in the rekey message",
+                    "name": "policy-replace",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Support of Suite-B Algorithms",
+                    "name": "suite-b",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Show Group Member infomation",
+            "name": "gm",
+            "subcommands": [
+                {
+                    "description": "Show ACL applied to GKM (Group Key Management) group",
+                    "name": "acl",
+                    "subcommands": [
+                        {
+                            "description": "Show the ACL downloaded from KS",
+                            "name": "download",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Show local configured ACL",
+                            "name": "local",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show GM dataplane information",
+                    "name": "dataplane",
+                    "subcommands": [
+                        {
+                            "description": "Show GM dataplane statistics",
+                            "name": "counters",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Sender ID (SID) information",
+                    "name": "identifier",
+                    "subcommands": [
+                        {
+                            "description": "Show detailed Sender ID (SID) information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display group P2P information",
+                    "name": "p2p",
+                    "subcommands": [
+                        {
+                            "description": "P2P SA related counters for group",
+                            "name": "counters",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Display all P2P peer DB information for group",
+                            "name": "peers",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Display group information for PIP SA",
+                    "name": "pip-sa",
+                    "subcommands": [
+                        {
+                            "description": "PIP SA Related Counters for group",
+                            "name": "counters",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Detailed PIP SA information for group",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show public keys downloaded from KS",
+                    "name": "pubkey",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show rekey information",
+                    "name": "rekey",
+                    "subcommands": [
+                        {
+                            "description": "Show detailed rekey information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display group information for time-based antireplay",
+                    "name": "replay",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show GKM (Group Key Management) IPSEC information",
+            "name": "ipsec",
+            "subcommands": [
+                {
+                    "description": "Show IPsec SA's created by GKM (Group Key Management)",
+                    "name": "sa",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Show Key Server information",
+            "name": "ks",
+            "subcommands": [
+                {
+                    "description": "Show ACL applied to GKM (Group Key Management) group",
+                    "name": "acl",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Cooperative Key Server information",
+                    "name": "coop",
+                    "subcommands": [
+                        {
+                            "description": "Show detailed Cooperative Key Server and client versions",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Show Cooperative KS Sender ID (SID) information",
+                            "name": "identifier",
+                            "subcommands": [
+                                {
+                                    "description": "Show Cooperative KS Sender ID (SID) information",
+                                    "name": "detail",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Show Cooperative Key Server and client versions",
+                            "name": "version",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show detailed KS information",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Sender ID (SID) information",
+                    "name": "identifier",
+                    "subcommands": [
+                        {
+                            "description": "Show detailed Sender ID (SID) information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Registered Group Member information",
+                    "name": "members",
+                    "subcommands": [
+                        {
+                            "description": "Group Member IPv4 address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Show all registered Group Member summary",
+                            "name": "summary",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Show Total group member per KS",
+                            "name": "total",
+                            "subcommands": [
+                                {
+                                    "description": "Show Total group member per KS",
+                                    "name": "detail",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Key Server Policy information",
+                    "name": "policy",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show rekey information",
+                    "name": "rekey",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display group information for time-based antireplay",
+                    "name": "replay",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowCryptoGkm": [
+        {
+            "description": "Show GKM (Group Key Management) debug conditional filters",
+            "name": "debug-condition",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show GKM (Group Key Management) detailed information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<ShowCryptoGroup>"
+        },
+        {
+            "description": "Show GKM (Group Key Management) information for a group",
+            "name": "group",
+            "subcommands": [
+                {
+                    "description": "Group Name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoGroup>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Show GKM (Group Key Management) PIP profiles",
+            "name": "pip",
+            "subcommands": [
+                {
+                    "description": "Display Peer Introduction Protocol (PIP) SA",
+                    "name": "sa",
+                    "subcommands": [
+                        {
+                            "description": "Display detailed PIP SA database information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display Rekey / KEK information",
+            "name": "rekey",
+            "subcommands": [
+                {
+                    "description": "Display Rekey / KEK SA database",
+                    "name": "sa",
+                    "subcommands": [
+                        {
+                            "description": "Display detailed Rekey / KEK SA database information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowCryptoIPv6IPsec": [
+        {
+            "description": "Show IPv6 crypto IPsec SA info",
+            "name": "ipv6",
+            "subcommands": [
+                {
+                    "description": "Show detailed ident error counters info",
+                    "name": "detailed",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show IPSEC IPv6 SA under an interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "subcommands": [
+                                {
+                                    "description": "Show detailed ident error counters info",
+                                    "name": "detailed",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowCryptoSSLVPNProfileName": [
+        {
+            "description": "sslvpn profile stats",
+            "name": "profile",
+            "subcommands": [
+                {
+                    "description": "SSLVPN Profile name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "ssl stats detail",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowCryptoMibTunnel": [
+        {
+            "description": "Show mib tunnel info by index",
+            "name": "index",
+            "subcommands": [
+                {
+                    "description": "Tunnel index",
+                    "name": "<0-65535>",
+                    "subcommands": [
+                        {
+                            "description": "Shows mib tunnel info by vrf",
+                            "name": "vrf",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowCryptoVrf>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Shows mib tunnel info by vrf",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowCryptoVrf>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowCryptoMibPeer": [
+        {
+            "description": "Show mib peer info by index",
+            "name": "index",
+            "subcommands": [
+                {
+                    "description": "Peer index",
+                    "name": "<0-65535>",
+                    "subcommands": [
+                        {
+                            "description": "Shows mib peer info by vrf",
+                            "name": "vrf",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowCryptoVrf>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Shows mib peer info by vrf",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowCryptoVrf>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowCryptoBrief": [
+        {
+            "description": "brief output",
+            "name": "brief",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "detailed output",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowCryptoIKEPortRemote": [
+        {
+            "description": "IKE port for this remote IKE peer",
+            "name": "port",
+            "subcommands": [
+                {
+                    "description": "IKE port number for this remote IKE peer",
+                    "name": "<1-65535>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoBrief>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowCryptoIKEPortRemotePair": [
+        {
+            "description": "remote IKE peer IP address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowCryptoBrief>"
+                },
+                {
+                    "description": "",
+                    "name": "<ShowCryptoIKEPortRemote>"
+                }
+            ]
+        },
+        {
+            "description": "remote IKE peer IPv6 address",
+            "name": "X:X:X:X::X",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowCryptoBrief>"
+                },
+                {
+                    "description": "",
+                    "name": "<ShowCryptoIKEPortRemote>"
+                }
+            ]
+        }
+    ],
+    "ShowCryptoIKEPortLocal": [
+        {
+            "description": "IKE port for this local crypto endpoint",
+            "name": "port",
+            "subcommands": [
+                {
+                    "description": "IKE port number for this local crypto endpoint",
+                    "name": "<1-65535>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoBrief>"
+                        },
+                        {
+                            "description": "Show crypto sessions for a remote IKE peer",
+                            "name": "remote",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowCryptoIKEPortRemotePair>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowCryptoIKEPortLocalPair": [
+        {
+            "description": "local endpoint IP address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowCryptoBrief>"
+                },
+                {
+                    "description": "",
+                    "name": "<ShowCryptoIKEPortLocal>"
+                },
+                {
+                    "description": "Show crypto sessions for a remote IKE peer",
+                    "name": "remote",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoIKEPortRemotePair>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "local endpoint IPv6 address",
+            "name": "X:X:X:X::X",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowCryptoBrief>"
+                },
+                {
+                    "description": "",
+                    "name": "<ShowCryptoIKEPortLocal>"
+                },
+                {
+                    "description": "Show crypto sessions for a remote IKE peer",
+                    "name": "remote",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowCryptoIKEPortRemotePair>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowCryptoLocal": [
+        {
+            "description": "Show detailed information of all ikev2 SAs with local address",
+            "name": "detailed",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowCryptoVrf": [
+        {
+            "description": "Name of the vrf",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
                 }
             ]
         }

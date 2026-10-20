@@ -1,0 +1,545 @@
+{
+    "ShowEventClass": [
+        {
+            "description": "Embedded Event manager scheduling class",
+            "name": "class",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "Class A",
+                    "name": "A",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class B",
+                    "name": "B",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class C",
+                    "name": "C",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class D",
+                    "name": "D",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class E",
+                    "name": "E",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class F",
+                    "name": "F",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class G",
+                    "name": "G",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class H",
+                    "name": "H",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class I",
+                    "name": "I",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class J",
+                    "name": "J",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class K",
+                    "name": "K",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class L",
+                    "name": "L",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class M",
+                    "name": "M",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class N",
+                    "name": "N",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class O",
+                    "name": "O",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class P",
+                    "name": "P",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class Q",
+                    "name": "Q",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class R",
+                    "name": "R",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class S",
+                    "name": "S",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class T",
+                    "name": "T",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class U",
+                    "name": "U",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class V",
+                    "name": "V",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class W",
+                    "name": "W",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class X",
+                    "name": "X",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class Y",
+                    "name": "Y",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Class Z",
+                    "name": "Z",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "default",
+                    "name": "default",
+                    "properties": [
+                        "recurse"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEventPolicyClass>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Embedded Event Manager scheduling class range",
+                    "name": "range",
+                    "subcommands": [
+                        {
+                            "description": "EEM Class range",
+                            "name": "<A-Z>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowEventType": [
+        {
+            "description": "Show policies ordered alphabetically by policy name",
+            "name": "name-ordered",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show system policies",
+            "name": "system",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowEventSystem>"
+                }
+            ]
+        },
+        {
+            "description": "Show policies ordered by time registered",
+            "name": "time-ordered",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show user policies",
+            "name": "user",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowEventSystem>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEventApplet": [
+        {
+            "description": "Show detailed contents of the scheduler",
+            "name": "detailed",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEventDescription": [
+        {
+            "description": "Name of the policy",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEventPolicyClass": [
+        {
+            "description": "Show detailed contents of Embedded event manager policies",
+            "name": "detailed",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "ShowEventQueueTypeApplet": [
+        {
+            "description": "Embedded Event manager scheduling class",
+            "name": "class",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowEventClass>"
+                }
+            ]
+        },
+        {
+            "description": "Show detailed contents of Embedded Event Manager policies",
+            "name": "detailed",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEventShell": [
+        {
+            "description": "",
+            "name": "<ShowEventClass>"
+        },
+        {
+            "description": "Show detailed contents of Embedded Event Manager policies",
+            "name": "detailed",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEventSystem": [
+        {
+            "description": "Show policies ordered alphabetically by policy name",
+            "name": "name-ordered",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show policies ordered by time registered",
+            "name": "time-ordered",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ]
+}

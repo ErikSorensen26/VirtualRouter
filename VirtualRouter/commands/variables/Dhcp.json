@@ -1,0 +1,110 @@
+{
+    "ShowDhcpGlobal": [
+        {
+            "description": "Filter based on Client Id",
+            "name": "client-id",
+            "subcommands": [
+                {
+                    "description": "Client Id value (hexstring)",
+                    "name": "Hex-string",
+                    "subcommands": [
+                        {
+                            "description": "Binding Hash stable contents dump",
+                            "name": "dump",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Binding hash table statistics",
+                            "name": "statistics",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Binding Hash stable contents dump",
+            "name": "dump",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Filter based on client MAC address",
+            "name": "mac-address",
+            "subcommands": [
+                {
+                    "description": "MAC address value",
+                    "name": "H.H.H",
+                    "subcommands": [
+                        {
+                            "description": "Binding Hash stable contents dump",
+                            "name": "dump",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Binding hash table statistics",
+                            "name": "statistics",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Range of hash table indices to consider",
+            "name": "range",
+            "subcommands": [
+                {
+                    "description": "Lower bound of index range",
+                    "name": "<0-1023>"
+                }
+            ]
+        },
+        {
+            "description": "Binding hash table statistics",
+            "name": "statistics",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowDhcpVrf": [
+        {
+            "description": "VRF name",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ]
+}

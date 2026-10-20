@@ -1,0 +1,144 @@
+{
+    "ShowBfdBase": [
+        {
+            "description": "Display all BFD parameters",
+            "name": "details",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display BFD logs history",
+            "name": "history",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowBfd": [
+        {
+            "description": "",
+            "name": "<ShowBfdBase>"
+        },
+        {
+            "description": "Display hardware offloaded sessions",
+            "name": "hardware",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowBfdBase>"
+                }
+            ]
+        },
+        {
+            "description": "Display inactive adjs",
+            "name": "inactive",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowBfdBase>"
+                }
+            ]
+        }
+    ],
+    "ShowBfdMultihopIpv4": [
+        {
+            "description": "Source IPv4 address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowBfd>"
+                }
+            ]
+        },
+        {
+            "description": "Source VPN Routing/Forwarding instance",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "VPN instance name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "Source IPv4 address",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowBfd>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ShowBfd>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<ShowBfd>"
+        }
+    ],
+    "ShowBfdMultihopIpv6": [
+        {
+            "description": "Source IPv4 address",
+            "name": "X:X:X:X::X",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowBfd>"
+                }
+            ]
+        },
+        {
+            "description": "Source VPN Routing/Forwarding instance",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "VPN instance name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "Source IPv4 address",
+                            "name": "X:X:X:X::X",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowBfd>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ShowBfd>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<ShowBfd>"
+        }
+    ]
+}

@@ -1388,5 +1388,3697 @@
                 }
             ]
         }
+    ],
+    "ShowIgmpGroups": [
+        {
+            "description": "",
+            "name": "<interface>",
+            "subcommands": [
+                {
+                    "description": "IP name or group address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "IGMPv3 source information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IGMPv3 source information",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowIgmpMembership": [
+        {
+            "description": "IP name or group address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "Provide detailed membership information (tracked or untracked)",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Provide tracked membership information",
+                    "name": "tracked",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Provide detailed membership information (tracked or untracked)",
+            "name": "all",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Provide tracked membership information",
+            "name": "tracked",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIgmpVrf": [
+        {
+            "description": "GIR related information",
+            "name": "gir",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "IGMP group membership information",
+            "name": "groups",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIgmpGroups>"
+                }
+            ]
+        },
+        {
+            "description": "IGMP interface information",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "IGMP membership information for forwarding",
+            "name": "membership",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIgmpMembership>"
+                }
+            ]
+        },
+        {
+            "description": "Display IGMP SSM mapping info",
+            "name": "ssm-mapping",
+            "subcommands": [
+                {
+                    "description": "IP name or address of multicast group",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Static group",
+            "name": "static-group",
+            "subcommands": [
+                {
+                    "description": "Class map related information",
+                    "name": "class-map",
+                    "subcommands": [
+                        {
+                            "description": "Class map related information",
+                            "name": "interface",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowOspfInterface>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "IGMP unidirectional link multicast routing information",
+            "name": "udlr",
+            "subcommands": [
+                {
+                    "description": "UDLR address information",
+                    "name": "group",
+                    "subcommands": [
+                        {
+                            "description": "IP name or address",
+                            "name": "Hostname or A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "UDLR interface information",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowOspfInterface>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowIpv6MfibGlobal": [
+        {
+            "description": "Source or group IP address",
+            "name": "Hostname or X:X:X:X::X"
+        },
+        {
+            "description": "Group IP address/prefix length",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Active multicast sources",
+            "name": "active",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibActive>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope and non link scope routes",
+            "name": "all",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibAll>"
+                }
+            ]
+        },
+        {
+            "description": "Route and packet count data",
+            "name": "count",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope routes",
+            "name": "linkscope",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibAll>"
+                }
+            ]
+        },
+        {
+            "description": "Display the output without banner",
+            "name": "no-banner",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display routes",
+            "name": "route",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6MfibRoute>"
+                }
+            ]
+        },
+        {
+            "description": "Summary statistics",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibSummary>"
+                }
+            ]
+        },
+        {
+            "description": "Bundle update sets",
+            "name": "update-sets",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibUpdateSets>"
+                }
+            ]
+        },
+        {
+            "description": "Verbose",
+            "name": "verbose",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6MfibRoute": [
+        {
+            "description": "Group IP address",
+            "name": "X:X:X:X::X",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Group IP address/prefix length",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope and non link scope routes",
+            "name": "all",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibSummary>"
+                }
+            ]
+        },
+        {
+            "description": "Display full information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display internal data structures",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope routes",
+            "name": "linkscope",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibSummary>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6MldVrf": [
+        {
+            "description": "ACL database",
+            "name": "acl-db",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "GIR related information",
+            "name": "gir",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "group membership information",
+            "name": "groups",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "Display individual source information",
+                            "name": "detail",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Display explicit tracking information",
+                            "name": "explicit",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "interface information",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "SSM mapped sources for group",
+            "name": "ssm-map",
+            "subcommands": [
+                {
+                    "description": "IP name or group address",
+                    "name": "Hostname or X:X:X:X::X"
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Traffic counters",
+            "name": "traffic",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowIpv6MribRoute": [
+        {
+            "description": "Display shared tree entries",
+            "name": "*",
+            "subcommands": [
+                {
+                    "description": "group IP address",
+                    "name": "Hostname or X:X:X:X::X"
+                },
+                {
+                    "description": "group IP address/prefix length",
+                    "name": "X:X:X:X::X/<0-128>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "source IP address",
+            "name": "X:X:X:X::X",
+            "subcommands": [
+                {
+                    "description": "group IP address",
+                    "name": "Hostname or X:X:X:X::X"
+                },
+                {
+                    "description": "group IP address/prefix length",
+                    "name": "X:X:X:X::X/<0-128>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "group IP address/prefix length",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display Link-local groups",
+            "name": "link-local",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Summary of the Routing DB",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6MrouteLinkLocal": [
+        {
+            "description": "Active multicast sources",
+            "name": "active",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibActive>"
+                }
+            ]
+        },
+        {
+            "description": "Route and packet count data",
+            "name": "count",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMrouteCount>"
+                }
+            ]
+        },
+        {
+            "description": "Display the output without banner",
+            "name": "no-banner",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Pruned routes",
+            "name": "pruned",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Provide abbreviated display",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Provide extra information in display",
+            "name": "verbose",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6MrouteVrf": [
+        {
+            "description": "Source or group IP name or address",
+            "name": "Hostname or X:X:X:X::X"
+        },
+        {
+            "description": "Active multicast sources",
+            "name": "active",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibActive>"
+                }
+            ]
+        },
+        {
+            "description": "Route and packet count data",
+            "name": "count",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMrouteCount>"
+                }
+            ]
+        },
+        {
+            "description": "Link-local groups",
+            "name": "link-local",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6MrouteLinkLocal>"
+                }
+            ]
+        },
+        {
+            "description": "Display the output without banner",
+            "name": "no-banner",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Pruned routes",
+            "name": "pruned",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Provide abbreviated display",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Provide extra information in display",
+            "name": "verbose",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowIpv6PimGroupMap": [
+        {
+            "description": "Group address or name for which mapping is desired",
+            "name": "Hostname or X:X:X:X::X"
+        },
+        {
+            "description": "group prefix/mask",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "Group address or name for which mapping is desired",
+                    "name": "Hostname or X:X:X:X::X"
+                },
+                {
+                    "description": "Display group ranges from given source",
+                    "name": "info-source",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowIpv6PimInfoSource>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display group ranges from given source",
+            "name": "info-source",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6PimInfoSource>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6PimInfoSource": [
+        {
+            "description": "Display group ranges learnt via BSR",
+            "name": "bsr",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display group ranges created by default",
+            "name": "default",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display group ranges learnt via Embedded-RP",
+            "name": "embedded-rp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display group ranges statically configured",
+            "name": "static",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowIpv6PimMdt": [
+        {
+            "description": "MDT updates from bgp",
+            "name": "bgp",
+            "subcommands": [
+                {
+                    "description": "All MDT bgp updates",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display C-Mroutes for bgp overlay",
+                    "name": "c-mroutes",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "Hostname or X:X:X:X::X"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "MDT send updates for bgp",
+                    "name": "send",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display Source Active A-D Routes",
+                    "name": "source-active",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "Hostname or X:X:X:X::X"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "MDT-DATA sending group history",
+            "name": "history",
+            "subcommands": [
+                {
+                    "description": "Interval",
+                    "name": "interval",
+                    "subcommands": [
+                        {
+                            "description": "in minutes, maximum is 71582 minutes (7 weeks)",
+                            "name": "<1-71582>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "MDT-DATA group joined",
+            "name": "receive",
+            "subcommands": [
+                {
+                    "description": "Show associated mroute entries",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "MDT-DATA group for sending",
+            "name": "send",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6PimPfpSa": [
+        {
+            "description": "PFP-SA Announcements",
+            "name": "announcements",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "PFP-SA Cache",
+            "name": "cache",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "PFP-SA Originators",
+            "name": "originator",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowIpv6PimTopology": [
+        {
+            "description": "Group IP name or address",
+            "name": "Hostname or X:X:X:X::X"
+        },
+        {
+            "description": "Link-local groups",
+            "name": "link-local",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Count of routes in PIM topology table",
+            "name": "route-count",
+            "subcommands": [
+                {
+                    "description": "More detailed information",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Verbose output",
+            "name": "verbose",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowIpv6PimVrf": [
+        {
+            "description": "PIM Anycast-RP information",
+            "name": "anycast-rp",
+            "subcommands": [
+                {
+                    "description": "IP address of the Anycast Rendezvous Point",
+                    "name": "Hostname or X:X:X:X::X"
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "PIM Bootstrap router",
+            "name": "bsr",
+            "subcommands": [
+                {
+                    "description": "Candidate RP state machine",
+                    "name": "candidate-rp",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BSR  election state information",
+                    "name": "election",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "PIM BSR Group Cache",
+                    "name": "rp-cache",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Bidir Designated Forwarder",
+            "name": "df",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "Rendezvous Point IP name or address",
+                            "name": "Hostname or X:X:X:X::X"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "PIM DR Load-balancing information",
+            "name": "drlb",
+            "subcommands": [
+                {
+                    "description": "DR Load-balancing Group DR candidates on an interface",
+                    "name": "gdr-candidates",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowOspfInterface>"
+                        }
+                    ]
+                },
+                {
+                    "description": "DR Load-balancing Group DR selected on an interface",
+                    "name": "gdr-selected",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "subcommands": [
+                                {
+                                    "description": "Group address for DR Load-balancing Group DR",
+                                    "name": "X:X:X:X::X"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "GIR related information",
+            "name": "gir",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "PIM group-to-protocol mapping information",
+            "name": "group-map",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6PimGroupMap>"
+                }
+            ]
+        },
+        {
+            "description": "PIM interface information",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "Interface bfd",
+                            "name": "bfd",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "PIM Join/Prune information",
+            "name": "join-prune",
+            "subcommands": [
+                {
+                    "description": "Join/Prune aggregation statistics",
+                    "name": "statistic",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowOspfInterface>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "PIM limit information",
+            "name": "limit",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "PIM MDT information",
+            "name": "mdt",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6PimMdt>"
+                }
+            ]
+        },
+        {
+            "description": "PIM neighbor information",
+            "name": "neighbor",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "PFP-SA",
+            "name": "pfp-sa",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6PimPfpSa>"
+                }
+            ]
+        },
+        {
+            "description": "PIM range-list information",
+            "name": "range-list",
+            "subcommands": [
+                {
+                    "description": "Rendezvous Point IP name or address",
+                    "name": "Hostname or X:X:X:X::X"
+                },
+                {
+                    "description": "PIM CLI range list information",
+                    "name": "config",
+                    "subcommands": [
+                        {
+                            "description": "Rendezvous Point IP name or address",
+                            "name": "Hostname or X:X:X:X::X"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "PIM topology table information",
+            "name": "topology",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6PimTopology>"
+                }
+            ]
+        },
+        {
+            "description": "PIM traffic counters",
+            "name": "traffic",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "List PIM tunnel interfaces",
+            "name": "tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface",
+                    "name": "Tunnel",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface number",
+                            "name": "<0-2147483647>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowIpv6RouteMulticast": [
+        {
+            "description": "Show longer prefixes",
+            "name": "longer-prefixes",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show protocol internal information",
+            "name": "protocol-internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6RouteMulticastBgp": [
+        {
+            "description": "IPv6 prefix",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6RouteMulticast>"
+                }
+            ]
+        },
+        {
+            "description": "BGP routes",
+            "name": "bgp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Connected routes",
+            "name": "connected",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "EIGRP routes",
+            "name": "eigrp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "interface specific routes",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "IS-IS routes",
+            "name": "isis",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Locator/ID Separation Protocol",
+            "name": "lisp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Local routes",
+            "name": "local",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "ND routes",
+            "name": "nd",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP routes",
+            "name": "nhrp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "non stop forwarding state",
+            "name": "nsf",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Overlay Management Protocol",
+            "name": "omp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "OSPFv3 routes",
+            "name": "ospf",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Routes with Repair paths",
+            "name": "repair",
+            "subcommands": [
+                {
+                    "description": "IPv6 name or address",
+                    "name": "Hostname or X:X:X:X::X"
+                },
+                {
+                    "description": "IPv6 prefix",
+                    "name": "X:X:X:X::X/<0-128>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowIpv6RouteMulticast>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "RIPng routes",
+            "name": "rip",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "RPL routes",
+            "name": "rpl",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Routes with Shortcut paths",
+            "name": "shortcut",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Static routes",
+            "name": "static",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Summary display",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show IPv6 RIB table information",
+            "name": "table",
+            "subcommands": [
+                {
+                    "description": "Table id (hex)",
+                    "name": "<0x0-0xFFFFFFFF>"
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Route Tag",
+            "name": "tag",
+            "subcommands": [
+                {
+                    "description": "Tag value",
+                    "name": "<0-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Tag in Dotted Decimal eg, 10.10.10.10",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "Tag Wildcard mask eg, 0.0.0.7",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Show routes with timestamps",
+            "name": "updated",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6RouteUpdated>"
+                }
+            ]
+        },
+        {
+            "description": "Show a specific IPv6 route table",
+            "name": "vrf"
+        },
+        {
+            "description": "route watchers",
+            "name": "watch",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowIpv6StaticMulticast": [
+        {
+            "description": "Detailed display",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Interface",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowIpv6StaticInterface>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Recursive routes",
+            "name": "recursive",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6StaticInterface>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowIpv6StaticMulticastBfd": [
+        {
+            "description": "IPv6 prefix",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6StaticMulticast>"
+                }
+            ]
+        },
+        {
+            "description": "BFD neighbours",
+            "name": "bfd",
+            "subcommands": [
+                {
+                    "description": "Interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "subcommands": [
+                                {
+                                    "description": "IPv6 Address",
+                                    "name": "X:X:X:X::X",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Detailed display",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Interface",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowIpv6StaticInterface>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Recursive routes",
+            "name": "recursive",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6StaticInterface>"
+                }
+            ]
+        },
+        {
+            "description": "IPv6 Routing table",
+            "name": "vrf"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowMfibActive": [
+        {
+            "description": "Rate in kilobits per second",
+            "name": "<0-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMfibAll": [
+        {
+            "description": "Active multicast sources",
+            "name": "active",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Route and packet count data",
+            "name": "count",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display extranet receiver linkage",
+            "name": "extranet",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display the output without banner",
+            "name": "no-banner",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Verbose",
+            "name": "verbose",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMfibGlobal": [
+        {
+            "description": "Group IP address/prefix length",
+            "name": "A.B.C.D/nn",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Source or group IP address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "Group IP address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Active multicast sources",
+            "name": "active",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibActive>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope and non link scope routes",
+            "name": "all",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibAll>"
+                }
+            ]
+        },
+        {
+            "description": "Route and packet count data",
+            "name": "count",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope routes",
+            "name": "linkscope",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibAll>"
+                }
+            ]
+        },
+        {
+            "description": "Display the output without banner",
+            "name": "no-banner",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display routes",
+            "name": "route",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibRoute>"
+                }
+            ]
+        },
+        {
+            "description": "Summary statistics",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibSummary>"
+                }
+            ]
+        },
+        {
+            "description": "Bundle update sets",
+            "name": "update-sets",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibUpdateSets>"
+                }
+            ]
+        },
+        {
+            "description": "Verbose",
+            "name": "verbose",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMfibRoute": [
+        {
+            "description": "Group IP address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Group IP address/prefix length",
+            "name": "A.B.C.D/nn",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope and non link scope routes",
+            "name": "all",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibSummary>"
+                }
+            ]
+        },
+        {
+            "description": "Display full information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display internal data structures",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display link scope routes",
+            "name": "linkscope",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMfibSummary>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMfibSummary": [
+        {
+            "description": "Display full information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display internal data structures",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMfibUpdateSets": [
+        {
+            "description": "Display all update sets",
+            "name": "all",
+            "properties": [
+                "recurse_hide"
+            ],
+            "recurse_exclude": "deferred,ended,open,published,undeferred,unpublished",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display deferred or deferring update sets",
+            "name": "deferred",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display full information",
+            "name": "detail",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display sets that are ended",
+            "name": "ended",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Select update set by remote set ID",
+            "name": "id",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display internal data structures",
+            "name": "internal",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display sets that are open",
+            "name": "open",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display published update sets",
+            "name": "published",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display undeferred update sets",
+            "name": "undeferred",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Display unpublished update sets",
+            "name": "unpublished",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMribClient": [
+        {
+            "description": "show client filter",
+            "name": "filter",
+            "subcommands": [
+                {
+                    "description": "Display specific client",
+                    "name": "name",
+                    "subcommands": [
+                        {
+                            "description": "Client name, eg. <name>[:<id>]",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display specific client",
+            "name": "name",
+            "subcommands": [
+                {
+                    "description": "Client name, eg. <name>[:<id>]",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMribRoute": [
+        {
+            "description": "Display shared tree entries",
+            "name": "*",
+            "subcommands": [
+                {
+                    "description": "group IP address/prefix length",
+                    "name": "A.B.C.D/nn",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "source IP address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "group IP address/prefix length",
+                    "name": "A.B.C.D/nn",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "group IP address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "group IP address/prefix length",
+            "name": "A.B.C.D/nn",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display Reserved groups",
+            "name": "reserved",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Summary of the Routing DB",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMrouteActive": [
+        {
+            "description": "Rate in kilobits per second",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "Interface information",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowOspfInterface>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Interface information",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowMrouteCount": [
+        {
+            "description": "Brief version of the output",
+            "name": "terse",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMrouteVrf": [
+        {
+            "description": "IP name or group address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "Route and packet count data",
+                    "name": "count",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowMrouteCount>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Interface information",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowOspfInterface>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Displays the output without banner",
+                    "name": "no-banner",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "List proxies",
+                    "name": "proxy",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Pruned routes",
+                    "name": "pruned",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Provide abbreviated display",
+                    "name": "summary",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Verbose",
+                    "name": "verbose",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowMrouteVrfActive": [
+        {
+            "description": "Group IP address/prefix length",
+            "name": "A.B.C.D/nn",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMrouteVrf>"
+                }
+            ]
+        },
+        {
+            "description": "Source or group IP name or address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMrouteVrf>"
+                }
+            ]
+        },
+        {
+            "description": "Active multicast sources",
+            "name": "active",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMrouteActive>"
+                }
+            ]
+        },
+        {
+            "description": "Show bidirectional multicast routes",
+            "name": "bidirectional",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Route and packet count data",
+            "name": "count",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMrouteCount>"
+                }
+            ]
+        },
+        {
+            "description": "Show dense multicast routes",
+            "name": "dense",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Interface information",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Displays the output without banner",
+            "name": "no-banner",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "List proxies",
+            "name": "proxy",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Pruned routes",
+            "name": "pruned",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show sparse multicast routes",
+            "name": "sparse",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "show SSM multicast routes",
+            "name": "ssm",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Static multicast routes",
+            "name": "static",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Provide abbreviated display",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Verbose",
+            "name": "verbose",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowMsdpPeer": [
+        {
+            "description": "Peer name or address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "SAs accepted from this peer",
+                    "name": "accepted-SAs",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "SAs advertised to this peer",
+                    "name": "advertised-SAs",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowMsdpSaCache": [
+        {
+            "description": "AS number",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Source or group IP name or address",
+            "name": "Hostname or A.B.C.D"
+        },
+        {
+            "description": "Display rejected SAs",
+            "name": "rejected-SA",
+            "subcommands": [
+                {
+                    "description": "Detail display of rejected-SA cache",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "Do not clear circular buffer of rejected SAs",
+                            "name": "read-only",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Do not clear circular buffer of rejected SAs",
+                    "name": "read-only",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowMsdpVrf": [
+        {
+            "description": "SA count per AS",
+            "name": "count",
+            "subcommands": [
+                {
+                    "description": "AS number",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "MSDP Peer Status",
+            "name": "peer",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMsdpPeer>"
+                }
+            ]
+        },
+        {
+            "description": "MSDP RPF peer",
+            "name": "rpf-peer",
+            "subcommands": [
+                {
+                    "description": "RP name or address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "MSDP Source-Active Cache",
+            "name": "sa-cache",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMsdpSaCache>"
+                }
+            ]
+        },
+        {
+            "description": "MSDP Peer Summary",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowMulticastTopology": [
+        {
+            "description": "Select multicast topology",
+            "name": "multicast",
+            "subcommands": [
+                {
+                    "description": "Routing topology instance name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Select unicast topology",
+            "name": "unicast",
+            "subcommands": [
+                {
+                    "description": "Routing topology instance name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowMulticastVrf": [
+        {
+            "description": "Multicast interface information",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast limit information",
+            "name": "limit",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Show MPLS information",
+            "name": "mpls",
+            "subcommands": [
+                {
+                    "description": "Show virtual interfaces",
+                    "name": "vif",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Show overlay to underlay mapping",
+            "name": "overlay-mapping",
+            "subcommands": [
+                {
+                    "description": "LISP overlay to underlay mapping",
+                    "name": "lisp",
+                    "subcommands": [
+                        {
+                            "description": "Overlay group address",
+                            "name": "A.B.C.D"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Multicast topology information",
+            "name": "topology",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowMulticastTopology>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowPimInterface": [
+        {
+            "description": "",
+            "name": "<interface>",
+            "subcommands": [
+                {
+                    "description": "Interface bfd",
+                    "name": "bfd",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Interface multicast packet count",
+                    "name": "count",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "PIM detailed information",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "BIDIR PIM Designated Forwarder",
+                    "name": "df",
+                    "subcommands": [
+                        {
+                            "description": "RP address of the designated forwarder",
+                            "name": "Hostname or A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Interface multicast packet and octet statistics",
+                    "name": "stats",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "PIM traffic information",
+                    "name": "traffic",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowPimMdt": [
+        {
+            "description": "MDT updates from bgp",
+            "name": "bgp",
+            "subcommands": [
+                {
+                    "description": "All MDT bgp updates",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display C-Mroutes for bgp overlay",
+                    "name": "c-mroutes",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "Hostname or A.B.C.D"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "MDT send updates for bgp",
+                    "name": "send",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display Source Active A-D Routes",
+                    "name": "source-active",
+                    "subcommands": [
+                        {
+                            "description": "Group IP address",
+                            "name": "Hostname or A.B.C.D"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "MDT-DATA sending group history",
+            "name": "history",
+            "subcommands": [
+                {
+                    "description": "Interval",
+                    "name": "interval",
+                    "subcommands": [
+                        {
+                            "description": "in minutes, maximum is 71582 minutes (7 weeks)",
+                            "name": "<1-71582>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "MDT-DATA group joined",
+            "name": "receive",
+            "subcommands": [
+                {
+                    "description": "Show associated mroute entries",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "MDT-DATA group for sending",
+            "name": "send",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowPimMvpn": [
+        {
+            "description": "Multicast BGP C-Route information",
+            "name": "crt",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast GRE information",
+            "name": "gre",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast Ingress-Replication information",
+            "name": "ir",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast Leaf AD information",
+            "name": "leaf-ad",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast MLDP information",
+            "name": "mldp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast PE information",
+            "name": "pe",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast replication information",
+            "name": "replication",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast SRV6 information",
+            "name": "srv6",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast VPN table information",
+            "name": "tdb",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast VxLAN information",
+            "name": "vxlan",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowPimRp": [
+        {
+            "description": "IP name or group address",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show group-to-RP mappings",
+            "name": "mapping",
+            "subcommands": [
+                {
+                    "description": "IP name or group address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show only elected Auto RPs",
+                    "name": "elected",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpReceivers>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show learned RPs in-use",
+                    "name": "in-use",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpReceivers>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show RP RPF metric",
+            "name": "metric",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpReceivers>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowPimTunnel": [
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        },
+        {
+            "description": "Verbose",
+            "name": "verbose",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowPimVrf": [
+        {
+            "description": "Global AutoRP information",
+            "name": "autorp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Debug boundary command",
+            "name": "boundary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "src address",
+                            "name": "Hostname or A.B.C.D"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Bootstrap router (v2)",
+            "name": "bsr-router",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "DR Load-balancing information",
+            "name": "drlb",
+            "subcommands": [
+                {
+                    "description": "DR Load-balancing Group DR candidates on an interface",
+                    "name": "gdr-candidates",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowOspfInterface>"
+                        }
+                    ]
+                },
+                {
+                    "description": "DR Load-balancing Group DR candidate on the interface",
+                    "name": "gdr-selected",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "subcommands": [
+                                {
+                                    "description": "Group address for DR Load-balancing Group DR",
+                                    "name": "A.B.C.D"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "GIR related information",
+            "name": "gir",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "PIM interface information",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowPimInterface>"
+                }
+            ]
+        },
+        {
+            "description": "PIM MDT information",
+            "name": "mdt",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowPimMdt>"
+                }
+            ]
+        },
+        {
+            "description": "Multicast tunnel information",
+            "name": "mvpn",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowPimMvpn>"
+                }
+            ]
+        },
+        {
+            "description": "PIM neighbor information",
+            "name": "neighbor",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "PFP-SA",
+            "name": "pfp-sa",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6PimPfpSa>"
+                }
+            ]
+        },
+        {
+            "description": "PIM Rendezvous Point (RP) information",
+            "name": "rp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowPimRp>"
+                }
+            ]
+        },
+        {
+            "description": "RP to be chosen based on group selected",
+            "name": "rp-hash",
+            "subcommands": [
+                {
+                    "description": "group address",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Register tunnels",
+            "name": "tunnel",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowPimTunnel>"
+                }
+            ]
+        }
+    ],
+    "ShowRpfMetric": [
+        {
+            "description": "IP name or address of multicast group",
+            "name": "Hostname or A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "Metric",
+                    "name": "metric",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Display information for a route distinguisher",
+                    "name": "rd",
+                    "subcommands": [
+                        {
+                            "description": "VPN Route Distinguisher",
+                            "name": "ASN:nn, IP-address:nn or 4BASN:nn"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Metric",
+            "name": "metric",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Autodiscovery1": [
+        {
+            "description": "MVPN Auto-discovery information",
+            "name": "auto-discovery",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "Display detailed information",
+                    "name": "detail",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Intra-AS I-PMSI A-D routes",
+                    "name": "i-pmsi",
+                    "properties": [
+                        "recurse_hide"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Received A-D routes",
+                    "name": "receive",
+                    "recurse_exclude": "send",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "S-PMSI A-D routes",
+                    "name": "s-pmsi",
+                    "properties": [
+                        "recurse_hide"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Originated A-D routes",
+                    "name": "send",
+                    "recurse_exclude": "receive",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Detail31": [
+        {
+            "description": "Show detailed information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Receive1": [
+        {
+            "description": "Received A-D routes",
+            "name": "receive",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Detail45>"
+                }
+            ]
+        }
+    ],
+    "Send1": [
+        {
+            "description": "Originated A-D routes",
+            "name": "send",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Detail45>"
+                }
+            ]
+        }
     ]
 }

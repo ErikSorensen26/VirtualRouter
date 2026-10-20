@@ -65,8 +65,7 @@
         {
             "description": "Autonomous System",
             "name": "<1-65535>",
-            "subcommands": [
-            ]
+            "subcommands": []
         }
     ],
     "DebugEigrpIPv4": [
@@ -169,6 +168,186 @@
                 {
                     "description": "",
                     "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "ShowEigrp": [
+        {
+            "description": "Prefix Accounting",
+            "name": "accounting",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Events logged",
+            "name": "events",
+            "subcommands": [
+                {
+                    "description": "Starting event number",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpEvents>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Events being logged",
+                    "name": "errmsg",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpErrmsg>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show most recent event last",
+                    "name": "reverse",
+                    "subcommands": [
+                        {
+                            "description": "Starting event number",
+                            "name": "<1-4294967295>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowEigrpEvents>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Events being logged",
+                    "name": "sia",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpErrmsg>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Events being logged",
+                    "name": "type",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "interfaces",
+            "name": "interfaces",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Neighbors",
+            "name": "neighbors",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Performance statistics",
+            "name": "perf-stats",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Timers",
+            "name": "timers",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Traffic Statistics",
+            "name": "traffic",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowEigrpErrmsg": [
+        {
+            "description": "Starting event number",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowEigrpEvents>"
+                }
+            ]
+        },
+        {
+            "description": "Show most recent event last",
+            "name": "reverse",
+            "subcommands": [
+                {
+                    "description": "Starting event number",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpEvents>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEigrpEvents": [
+        {
+            "description": "Ending event number",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
                 }
             ]
         }

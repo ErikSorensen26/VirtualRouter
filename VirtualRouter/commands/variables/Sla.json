@@ -164,5 +164,45 @@
             "description": "",
             "name": "<cr>"
         }
+    ],
+    "ShowSlaConfiguration": [
+        {
+            "description": "Entry Number",
+            "name": "<1-2147483647>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowSlaIcmpEcho": [
+        {
+            "description": "Template name",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
     ]
 }
