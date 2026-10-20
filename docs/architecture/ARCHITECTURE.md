@@ -104,8 +104,8 @@ VirtualRouter/src/
 ├── command/                    Command binary: Compiler (compile, link, load), Manager, Image, Storage, FileHeader
 │   ├── tree/                   CommandTree, TreeCompiler (JSON grammar), TreePatch
 │   │   └── nodes/              CommandNode, ModeEntry, GrammarKeys
-│   └── show/                   ShowCompiler (XML formats), Formats (reader)
-│       └── nodes/              Element, Attribute, Format, ElementSchema
+│   └── show/                   ShowCompiler (XML formats), ShowDefines (<define>/<use> expansion), Formats (reader)
+│       └── nodes/              Element, FormatNode, ElementSchema, CmdCondition (if-cmd/unless-cmd syntax)
 │
 ├── cli/
 │   ├── modes/                  Mode enum, path/prompt table, ContextBase
@@ -114,11 +114,12 @@ VirtualRouter/src/
 │   └── terminal/               Console, ConsoleController, FrameBuffer
 │
 ├── registry/
-│   ├── RegistryTypes.hpp       Field types and concepts (shared by config and action)
+│   ├── EnumSchema.hpp          Value enums the grammar can name, and their resolution tables
 │   ├── FieldAccessor.hpp       Typed accessors with live notification
 │   ├── TupleSchema.hpp         Tuple-member schema, shared by config tuples and action Args
 │   ├── config/
-│   │   ├── SubRegistry.hpp             Hierarchical registry with masking
+│   │   ├── ConfigRegistry.hpp          Hierarchical registry with masking
+│   │   ├── ConfigTypes.hpp             Field types, FieldState, and concepts
 │   │   ├── ConfigBuilder.hpp           Field macros (ATOMIC_FIELD, OWNED_LIST_FIELD, ...)
 │   │   ├── ConfigTable.hpp             CONFIG_ID_LIST — registry identity only, no concrete headers
 │   │   ├── ConfigFieldResolver.hpp     Field-name/type resolution — pulls every registry header
@@ -136,11 +137,25 @@ VirtualRouter/src/
 │       ├── ConfigSerializer.hpp    Chain/anchor mechanism, pattern-driven formatting
 │       ├── RunningConfig.{h,cpp}   renderRunningConfig — walks a registry via the config table
 │       └── CommandPath.hpp, ConfigWriter.hpp
+│   └── show/
+│       ├── ShowInterpreter     Walks a format's elements against the values; drives the engine
+│       ├── ShowEngine          Text layout: lines, key/value blocks, tables, legends (ShowSpecs, ShowText)
+│       ├── ShowExpression      The ${...} language, parsed once and evaluated per row
+│       ├── ShowContext         Values a show hands its format, looked up by name; ShowBuilder fills it
+│       ├── ShowViews           Which prop tree backs which format
+│       ├── ShowJson, ShowStructure   The JSON document a show renders alongside its text
+│       └── global/             VersionShow (props for `show version`)
 │
-│   └── show/                   ShowRegistry; ShowInterpreter/Expression/Context (stubs)
-│       └── show/               ShowBuilder engine (text + JSON rendering)
 ├── policy/                     Policy runtime engine (JIT — in design)
-├── transport/tcp/              Tcp, TcpEngine, Connection, TxBuffer, Listener
+│   ├── jit/                    PolicyJit, Evaluator
+│   └── maps/                   RouteMap
+├── transport/
+│   ├── tcp/                    Tcp, TcpEngine, Connection, TxBuffer, Listener
+│   └── udp/                    Udp
+├── services/dhcp/              DHCPv4 and DHCPv6 servers
+├── security/                   Checksums, digests, HMAC, key storage
+├── packet/                     Header structures and TLV option helpers
+├── web/                        Web and Unix-socket session front ends
 ├── hardware/
 │   ├── ingress/                IngressBase, IngressXdp, IngressPacket
 │   └── egress/                 EgressBase, EgressPacket, EgressSend
@@ -820,7 +835,7 @@ rather than per access.
 The state is stored atomically on the field itself. Inheritance traversal needs
 no lock and no allocation.
 
-**General parent-child masking** (`SubRegistry::setMask(parent)`): Links one
+**General parent-child masking** (`ConfigRegistry::setMask(parent)`): Links one
 registry to another of the same type. Every field in the child points to the
 corresponding parent field for traversal. This works the same way for every use:
 
@@ -847,7 +862,7 @@ writes to the registry; it never calls protocol code directly.
 synchronously inside `set()`, before the value is committed and before the
 applier fires. Returning `false` rejects the write outright — the field's
 state and value are left unchanged, and `set()` reports failure to the caller.
-Like appliers, a validator only runs once its `SubRegistry` has a bound
+Like appliers, a validator only runs once its `ConfigRegistry` has a bound
 `ContextProvider`; an unbound field accepts any value of the right type, same
 as one with no applier. This is the mechanism behind CLI-level rejections that
 the type system can't express on its own — a range check or a policy
@@ -1083,7 +1098,9 @@ instead of from code. That is two vocabularies: the **grammar tree**, meaning ev
 command, argument placeholder, help string and mode transition an operator
 can reach, and the **show formats**, which describe how each `show` command
 lays out its output. The grammar is authored as JSON under
-`VirtualRouter/commands/` and the formats as XML under `VirtualRouter/show/`.
+`VirtualRouter/commands/` and the formats as XML in `VirtualRouter/show/formats/`
+(`SHOW_FORMATS`), a flat directory of bundle files and unique files; the
+per-command sources and tooling that produce them live under `VirtualRouter/show/show/`.
 `command::compile` compiles both into one fixed-record binary
 (`Commands.bin`), and `command::Manager` maps it read-only at runtime.
 
@@ -1157,7 +1174,11 @@ fourth. There was no room for it without contending with an enum or tuple
 binding on the same node.
 
 **Show formats are validated at compile time and stored decoded.** Each
-`.xml` file under the show directory is one format, named by its file stem.
+`.xml` file under the show directory (read recursively) is one format, named by
+its file stem. A file is either one command's layout or a bundle: the shared
+body of several commands, with `if-cmd`/`unless-cmd` marking what differs
+between them. Bundling is for compression, and `VirtualRouter/show/show-commands.tsv`
+records which file serves each command.
 An empty file is a placeholder and compiles to nothing. A missing directory
 compiles no formats. The compiler checks every element and attribute against
 the schema tables in `command/show/nodes/ElementSchema.hpp`, which mirror
@@ -1170,11 +1191,69 @@ rejected. An attribute left at its schema default is not stored, because
 `attrRule` supplies it. Attribute runs are sorted by key, and identical
 element and attribute runs are shared across every format. `${...}`
 expressions are stored as interned text with `Form::EXPR`, and are parsed
-and evaluated at execution by the show interpreter (`registry/show/`,
-currently stubs). `Format` records are sorted by name hash for a binary
+and evaluated at execution by the show interpreter (`registry/show/`:
+`ShowInterpreter` walks the elements, `ShowExpression` evaluates the text, and
+`ShowEngine` lays the result out). `Format` records are sorted by name hash for a binary
 search, and two format names with the same hash fail compilation instead of
-leaving one unreachable. Every `<fragment>` reference must name a format
-that exists.
+leaving one unreachable.
+
+**`cmd` selects; `if-cmd` and `unless-cmd` only condition.** Once words
+follow the show action's own, `cmd` prunes every element that is not, or does
+not lead to, a match, and a matching `cmd` consumes its words. That is
+selection, and it cannot express "this title, unless the operator typed
+`connected`", because with no words typed every `cmd` sibling shows. For
+that, any element takes `if-cmd` or `unless-cmd`, siblings of `if` and
+`unless` in the `cond` group. The value is a condition over the typed words
+no enclosing `cmd` has consumed yet. A condition is paths joined by `&&` and
+`||`, negated by `!` and grouped by `( )`; a path holds when its words appear
+among the typed words in order, other words allowed between. `^` pins a path
+to the first typed word and `$` to the last, so `^all$` is `all` and nothing
+else and `^$` is no word at all:
+
+| condition | holds when |
+|---|---|
+| `connected` | `connected` was typed |
+| `vrf connected` | `vrf` was typed, then `connected` later |
+| `bmp \|\| sr-policy` | either was typed |
+| `ipv4 && !summary` | `ipv4` without `summary` |
+| `^all$` | the only word typed was `all` |
+| `^all` / `summary$` | `all` first / `summary` last |
+| `^$` | nothing was typed |
+
+The syntax is checked when the format compiles; `&&` is written `&amp;&amp;` in
+the XML. Neither attribute consumes words, prunes siblings or counts toward
+`leadsTo`. `unless-cmd="X"` is `if-cmd="!X"`; both exist because one element
+may carry one of each. Several titles in one section pick the first that
+shows, so two formats that differ only in a title merge into one with a
+shared body:
+
+```xml
+<section>
+    <title if-cmd="connected">Connected routes</title>
+    <title unless-cmd="connected">Routing table</title>
+    <table>...</table>
+</section>
+```
+
+A column, a cell, a `kv` entry and a legend entry take the same attributes,
+so a table that differs between two commands by one column or one column
+title is written once, the variants guarded by the words that tell the
+commands apart.
+
+**`<define>` and `<use>` repeat a run of blocks.**
+`<define name="x">` sits at the top level of a format file and holds blocks;
+it is not shown where it stands. `<use name="x"/>` places those blocks at
+that spot. A use finds the define of its name in its own file first, and
+otherwise the one other file that declares it, so a file holding only defines
+works as a library for every format; a name declared by several other files
+is an error naming them. The compiler expands every use before emitting, so
+the compiled format holds ordinary elements and the identical runs are shared
+the way every identical run is. A `use` may carry `if`, `unless`, `if-cmd`,
+`unless-cmd` or `cmd`, which then apply to all of the blocks: they are
+placed inside a neutral `<section indent="0">` carrying the attributes. A
+define may use another; a define that uses itself, a use of an unknown name,
+a duplicate name within a file and a define below the top level are compile
+errors.
 
 Rejected alternative: validating formats when a show runs. A misspelled
 attribute would then appear as wrong output the first time an operator ran
@@ -1223,8 +1302,8 @@ cannot exist.
 - Grammar string ids fit in 16 bits. The tree compiler interns before
   anything else does, and rejects a grammar with more than `ID_BIAS` strings.
 - Every show format that compiles conforms to the element schema. An unknown
-  element or attribute, a malformed value, a duplicate format name, or a
-  dangling `<fragment>` fails compilation and names the file.
+  element or attribute, a malformed value, or a duplicate format name
+  fails compilation and names the file.
 
 ---
 
@@ -1285,7 +1364,7 @@ escape, and moves field resolution to a runtime string lookup on every command.
 >
 > Mechanism: Every config field carries a `uint32_t commandIndex` (`NO_COMMAND_INDEX` when unwritten), set to the flat index of the tree node that wrote it. The value is runtime-only and never persisted, so it cannot disagree with a rebuilt tree. A bitmap flag run records the node that opened the run, since the run is one command however many flags it spells.
 >
-> Trade-offs: Four bytes per field, and every write path must thread the index through to the accessor. Reversing this means restoring the reverse-lookup slot table in the flattener and the staleness class that came with it. It touches `RegistryTypes.hpp`, `FieldAccessor.hpp`, and every write path in `cli/execution`.
+> Trade-offs: Four bytes per field, and every write path must thread the index through to the accessor. Reversing this means restoring the reverse-lookup slot table in the flattener and the staleness class that came with it. It touches `ConfigTypes.hpp`, `FieldAccessor.hpp`, and every write path in `cli/execution`.
 
 **One walk serves execution, help, and tab.** `TraversalContext` is the cursor
 for a single line. A word resolves against the current node's children in two

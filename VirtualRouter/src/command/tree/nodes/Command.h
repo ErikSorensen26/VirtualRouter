@@ -21,6 +21,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <vector>
 
 namespace cli::tree
 {
@@ -64,9 +65,6 @@ struct CommandNode
         AMBIGUOUS_TUPLE     = 1u << 23, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
         MODE_CHANGE_CARRIES_SCOPE = 1u << 24, // Qualifies MODE_CHANGE: enters the mode with the caller's current scope, binding no field.
         RECURSE_INCLUDE     = 1u << 25, // Qualifies RECURSE_EXCLUDE: recurseExcludeId names the siblings to KEEP, not drop.
-        COMPRESS            = 1u << 26, // The grammar's "compress": every node below this one may share its child runs.
-        COMPRESSED          = 1u << 27, // Set by the compiler below a COMPRESS node: shared, so parentIndex is NODE_NONE.
-        SHOW                = 1u << 28, // reserved holds the tokenHash of this node's `show` string; see showHash().
     };
 
     /**
@@ -107,9 +105,6 @@ struct CommandNode
     /// @brief Id of an interned string that is absent rather than empty.
     static constexpr uint16_t STR_NONE = 0xFFFFu;
 
-    /// @brief Value of parentIndex for a node with no recorded parent: a mode's root, or a compressed node.
-    static constexpr uint32_t NODE_NONE = 0xFFFFFFFFu;
-
     uint32_t subcmdOff;               ///< Index of the first child node.
     uint32_t regId = REGISTRY_NONE;  ///< Packed registry id and field index.
     uint32_t flags = 0;               ///< Property bits.
@@ -119,16 +114,10 @@ struct CommandNode
     uint16_t regExt = REGISTRY_EXT_NONE;
     uint16_t deferKeyId = REGISTRY_EXT_NONE;
     uint16_t recurseExcludeId = STR_NONE; ///< CSV of sibling names; dropped, or kept when RECURSE_INCLUDE qualifies it.
-    uint32_t parentIndex = NODE_NONE; ///< Index of the node this one is a child of; NODE_NONE for a mode's root or a compressed node.
-    uint32_t reserved = 0;            ///< Growth slot; holds the show hash while SHOW is set.
+    uint32_t expanded = 1;            ///< Nodes in this subtree counting itself, as if no subtree were shared; numbers the tree's virtual indices.
+    uint32_t reserved = 0;            ///< Growth slot.
 
     bool has(Property o) const { return flags & o; }
-
-    /// @brief True when this node records its parent; false at a mode's root and inside a compressed branch.
-    bool hasParent() const { return parentIndex != NODE_NONE; }
-
-    /// @brief True below a `compress` node: its run may be shared, so it records no parent and parent() stops here.
-    bool isCompressed() const { return flags & COMPRESSED; }
 
     /**
      * @brief True when this command writes a config field.
@@ -347,17 +336,6 @@ struct CommandNode
     bool hasRecurseInclude() const { return (flags & RECURSE_INCLUDE) && hasRecurseExclude(); }
 
     /**
-     * @brief True when this node carries a `show` hash.
-     *
-     * The node sits below a show action; resolving that action's Arg collects
-     * every such hash on the line into its @c action::ShowHashes.
-     */
-    bool hasShow() const { return flags & SHOW; }
-
-    /// @brief tokenHash of the `show` string; only with hasShow().
-    uint32_t showHash() const { return reserved; }
-
-    /**
      * @brief Registry id of the bound field; meaningless unless hasConfig().
      */
     uint16_t fieldRegistryId() const { return static_cast<uint16_t>(regId >> REGISTRY_FIELD_ENUM_BITS); }
@@ -402,20 +380,23 @@ public:
     /**
      * @brief This cursor's node index, for callers storing a node compactly.
      *
-     * A @ref Token keeps one of these rather than a whole cursor: every token on
-     * a line resolves against the same tree, so the tree pointer would be the
-     * same eight bytes repeated. Pair it back with the tree via @ref rebind.
+     * The index is the node's pre-order position in the tree as if no subtree
+     * were shared, so two cursors reached by different paths never share one even
+     * when they read the same stored record. A @ref Token keeps one of these
+     * rather than a whole cursor: every token on a line resolves against the same
+     * tree, so the tree pointer would be the same eight bytes repeated. Pair it
+     * back with the tree via @ref rebind.
      */
     uint32_t nodeIndex() const { return index; }
 
     /**
      * @brief Rebuilds a cursor from an index this tree produced.
      *
-     * The inverse of @ref nodeIndex. Only meaningful for an index that came from
-     * a cursor over @p tr; an index from another tree resolves to whatever node
-     * happens to sit at that offset.
+     * The inverse of @ref nodeIndex, found by walking down from the mode roots.
+     * Only meaningful for an index that came from a cursor over @p tr; any other
+     * index yields an invalid cursor when it is out of range.
      */
-    static Command rebind(const CommandTree* tr, uint32_t idx) { return Command(tr, idx); }
+    static Command rebind(const CommandTree* tr, uint32_t idx);
 
     /// @brief True when this node carries a property flag; false when unbound.
     bool hasProp(CommandNode::Property) const;
@@ -444,8 +425,20 @@ public:
     /// @brief A cursor on the nth child; invalid when @p i is out of range.
     Command at(size_t i) const;
 
-    /// @brief A cursor on this node's parent; invalid at a mode's synthetic root and inside a compressed branch.
-    Command parent() const;
+    /// @brief This node followed by every ancestor up to the mode's synthetic root, nearest first; the root's name is empty.
+    std::vector<Command> path() const;
+
+    /// @brief Every ancestor up to the mode's synthetic root, nearest first; empty at the root.
+    std::vector<Command> ancestors() const;
+
+    /// @brief Nodes on path(), without building it.
+    size_t depth() const;
+
+    /// @brief True when @p other is this node or lies below it.
+    bool contains(const Command& other) const
+    {
+        return tree && tree == other.tree && other.index >= index && other.index - index < resolveNode().expanded;
+    }
 
     /// @brief Ordinal of the child named @p childName, or NPOS when absent.
     size_t find(std::string_view childName) const;
@@ -456,28 +449,36 @@ public:
     class Iterator
     {
     public:
-        Iterator(const Command* parent, uint32_t i) : parent(parent), i(i) {}
-        Command operator*() const { return parent->at(i); }
-        Iterator& operator++() { ++i; return *this; }
+        Iterator(const Command* parent, uint32_t i, uint32_t virt) : parent(parent), i(i), virt(virt) {}
+        Command operator*() const;
+        Iterator& operator++();
         bool operator!=(const Iterator& o) const { return i != o.i; }
     private:
         const Command* parent;
         uint32_t i;
+        uint32_t virt; ///< Index of child i; advanced by each child's expanded size.
     };
 
-    Iterator begin() const { return Iterator(this, 0); }
-    Iterator end()   const { return Iterator(this, static_cast<uint32_t>(size())); }
+    Iterator begin() const { return Iterator(this, 0, index + 1); }
+    Iterator end()   const { return Iterator(this, static_cast<uint32_t>(size()), 0); }
 
 private:
     friend class CommandTree;
     friend class ModeEntry;
-    Command(const CommandTree* tree, uint32_t index);
+    Command(const CommandTree* tree, uint32_t index, uint32_t physical);
 
     const CommandNode& resolveNode() const;
 
+    /// @brief Stored position of this node's nth child.
+    uint32_t childPhysical(uint32_t ordinal) const;
+
+    /// @brief Size of the nth child's subtree, counted as if nothing were shared.
+    uint32_t childExpanded(uint32_t ordinal) const;
+
 protected:
     const CommandTree* tree = nullptr;
-    uint32_t index = 0;
+    uint32_t index = 0;    ///< Pre-order position as if nothing were shared; what nodeIndex() returns.
+    uint32_t physical = 0; ///< Where the record is stored; several indices may share one.
 };
 }
 

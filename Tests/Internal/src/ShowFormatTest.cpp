@@ -2,7 +2,9 @@
 
 #include <gtest/gtest.h>
 #include <command/Compiler.hpp>
-#include <command/show/Formats.hpp>
+#include <command/show/Formats.h>
+#include <registry/action/global/PrivilegedActions.h>
+#include <registry/show/ShowViews.h>
 #include <utils/TokenHash.hpp>
 
 #include <atomic>
@@ -175,28 +177,20 @@ TEST_F(Internal_ShowFormatTest, RejectsMalformedFormats)
 {
     EXPECT_NE(compileError("<show><nope/></show>").find("unknown element"), std::string::npos);
     EXPECT_NE(compileError(R"(<show><line colour="RED"/></show>)").find("unknown attribute 'colour'"), std::string::npos);
-    EXPECT_NE(compileError("<show><table/></show>").find("missing required attribute 'label'"), std::string::npos);
+    EXPECT_NE(compileError("<show><line><pad/></line></show>").find("missing required attribute 'width'"), std::string::npos);
     EXPECT_NE(compileError(R"(<show><blank count="0"/></show>)").find("not a positive integer"), std::string::npos);
     EXPECT_NE(compileError("<show><e/></show>").find("only an entry of"), std::string::npos);
     EXPECT_NE(compileError("<show><kv>text</kv></show>").find("holds text"), std::string::npos);
-    EXPECT_NE(compileError(R"(<show><fragment name="ghost"/></show>)").find("no file defines"), std::string::npos);
     EXPECT_NE(compileError("<line/>").find("root must be <show>"), std::string::npos);
 }
 
-TEST_F(Internal_ShowFormatTest, FragmentsResolveAcrossFiles)
+TEST(Internal_ShowViewsTest, EveryShowActionHasAView)
 {
-    TempSources src;
-    src.format("outer", R"(<show><fragment name="inner" HOST="${NAME}"/></show>)");
-    src.format("inner", "<show><line>hi</line></show>");
-
-    command::Image image = src.compile();
-    show::Formats formats(image);
-    ASSERT_NE(formats.find("outer"), nullptr);
-    ASSERT_NE(formats.find("inner"), nullptr);
-
-    const show::Element& frag = formats.children(*formats.find("outer"))[0];
-    const show::Attribute* host = formats.attribute(frag, static_cast<show::Attr>("HOST"_tok));
-    ASSERT_NE(host, nullptr);
-    EXPECT_EQ(host->form, show::Form::EXPR);
-    EXPECT_EQ(formats.str(host->value), "NAME");
+    constexpr size_t entries = static_cast<size_t>(action::PrivExec::COUNT);
+    for (size_t i = 0; i < entries; ++i)
+    {
+        const std::string_view format = action::showFormat(static_cast<action::PrivExec>(i));
+        if (format.empty()) continue;
+        EXPECT_TRUE(show::hasView(format)) << "show action " << i << " renders '" << format << "' but no view backs it";
+    }
 }

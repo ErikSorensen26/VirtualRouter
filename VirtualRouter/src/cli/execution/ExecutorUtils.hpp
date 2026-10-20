@@ -392,10 +392,8 @@ inline uint32_t deeperNode(const Token* t1, const Token* t2)
     if (!t1) return t2 ? t2->node.nodeIndex() : config::NO_COMMAND_INDEX;
     if (!t2) return t1->node.nodeIndex();
 
-    size_t depth1 = 0;
-    for (cli::tree::Command c = t1->node; c; c = c.parent()) ++depth1;
-    size_t depth2 = 0;
-    for (cli::tree::Command c = t2->node; c; c = c.parent()) ++depth2;
+    const size_t depth1 = t1->node.depth();
+    const size_t depth2 = t2->node.depth();
 
     return (depth2 > depth1 ? t2 : t1)->node.nodeIndex();
 }

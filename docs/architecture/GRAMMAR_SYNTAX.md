@@ -312,7 +312,6 @@ the double-write warning.
 | `recurse_hide` | Within a `recursive` set, this member drops out of the re-offer once any other sibling has been used |
 | `recurse_show_all` | Within a `recursive` set, using this member waives every sibling's `recurse_hide` for the rest of the line |
 | `mode_exit` | Leaves the current mode, as `exit` does |
-| `compress` | Shares identical command nodes everywhere below this one; those nodes lose their parent link (see below) |
 
 Any other property name is an error.
 
@@ -327,30 +326,18 @@ a CSV payload and so sits beside `name` rather than inside `properties`.
 A member carries at most one of the two — naming both what survives and what
 does not is rejected by the flattener.
 
-### `compress` shares a branch, at the cost of walking back up
+### Identical branches are stored once
 
-`"properties": ["compress"]` on a command lets the compiler reuse command
-nodes anywhere below it. Two child lists below a `compress` node that are
-identical all the way down — the usual result of expanding one shared
-definition in many places — are stored once, and every parent points at the
-same run.
+The compiler stores every distinct subtree once. Two nodes that are equal in
+every field and in everything below them — the usual result of expanding one
+shared definition in many places — become one record, and every parent points
+at the same child list. Nothing in the grammar asks for this.
 
-Once a run is shared, its nodes sit under several parents, so none is
-recorded: every node below a `compress` node has no parent link and is flagged
-`COMPRESSED`. `Command::parent()` returns an invalid cursor there, exactly as
-it does at a mode's root. The node carrying `compress` itself keeps its parent;
-only what is below it is shared.
-
-That is the whole cost, and it is real: anything that walks a line back up
-from its last node stops at the first compressed one. The config serializer
-spells a line by walking up from the node that wrote it, so a field written
-from inside a compressed branch exports as a truncated line. Mark `compress`
-on branches whose nodes are matched going down — `show`, `debug`, `clear`,
-long keyword lists — not on branches whose writes need to be exported.
-
-Only runs made entirely of compressed nodes are shared, and never a run
-holding a port placeholder (`<0>`): those are renumbered per interface type
-after loading, by node index.
+A node's index (`Command::nodeIndex()`) counts the tree as if nothing were
+shared, so two paths to the same record still have different indices, and
+`Command::path()` recovers the exact words of either one. A subtree holding a
+port placeholder (`<0>`) is never shared: those are renumbered per interface
+type after loading, by the stored record.
 
 ### `recursive` marks the parent; siblings are spent as used
 

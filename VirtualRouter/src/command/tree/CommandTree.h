@@ -12,7 +12,9 @@
  * into the mapping, and every string is a @c string_view pointing at the blob.
  *
  * Children are laid out contiguously by the flattener, so a node locates them
- * with an offset and a count. Every accessor here bounds-checks against the
+ * with an offset and a count. Identical subtrees are stored once, so one record
+ * can sit at several places in the tree; a cursor's node index counts the tree as
+ * if nothing were shared, which keeps it unique to one path. Every accessor here bounds-checks against the
  * header's counts, because a bad index would otherwise read a valid but
  * unrelated record instead of failing.
  *
@@ -136,13 +138,26 @@ private:
      */
     std::string_view strText(uint16_t id) const;
 
-    /// @brief The node at a flat index, patched if it has an override.
+    /// @brief The node stored at @p idx, patched if it has an override.
     const CommandNode& nodeAt(uint32_t idx) const;
+
+    /// @brief The cursor for a node index, or an invalid one when it names no node.
+    Command locate(uint32_t virt) const;
+
+    /// @brief The node at @p virt followed by each ancestor up to its mode's root, nearest first; empty when out of range.
+    std::vector<Command> pathTo(uint32_t virt) const;
+
+    /// @brief Length of pathTo(@p virt), without building it.
+    size_t depthOf(uint32_t virt) const;
+
+    /// @brief Walks down from the mode root that owns @p virt, calling @p visit with each cursor on the way, root first; false when out of range.
+    template <class Visit>
+    bool descend(uint32_t virt, Visit&& visit) const;
 
     /// @brief The mode entry at a flat index.
     const ModeEntryNode& modeAt(uint32_t idx) const;
 
-    /// @brief Flat index of a parent's nth child; children are contiguous.
+    /// @brief Stored index of a parent's nth child; children are contiguous.
     uint32_t childIndex(const CommandNode& parent, uint32_t ordinal) const;
 
     command::Image owned;                     ///< Filled only by the constructors that load their own binary.
@@ -150,6 +165,7 @@ private:
     TreePatch patch; ///< Runtime name overrides layered over the mapping.
     std::span<const ModeEntryNode> baseModes;
     std::span<const CommandNode> baseNodes;
+    std::vector<uint32_t> modeBase; ///< Index of each mode's root; the roots' subtrees follow one another.
 };
 }
 

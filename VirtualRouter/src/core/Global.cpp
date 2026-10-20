@@ -31,6 +31,7 @@ void Global::loadStartupConfig()
 Global::Global(GlobalProperties& props)
     : fileSystem(props.fileSystem),
       stfs(props.stfs),
+      formats(props.formats),
       threadPool(props.threadPoolCoreCount, props.threadPoolCapacity),
       timeManager(threadPool),
       scheduler(threadPool, timeManager),

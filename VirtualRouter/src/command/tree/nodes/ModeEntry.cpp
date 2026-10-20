@@ -52,6 +52,6 @@ size_t ModeEntry::size() const
 
 Command ModeEntry::commands() const
 {
-    return Command(tree, node().cmdOff);
+    return Command(tree, tree->modeBase[index], node().cmdOff);
 }
 }

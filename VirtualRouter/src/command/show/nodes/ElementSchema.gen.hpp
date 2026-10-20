@@ -4,17 +4,22 @@
 #define ELEMENT_SCHEMA_GEN_HPP_
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
 #include "utils/TokenHash.hpp"
 
 namespace show
 {
 enum class Attr : uint32_t
 {
-    SHOW = "show"_tok,
     IF = "if"_tok,
     UNLESS = "unless"_tok,
+    IF_CMD = "if-cmd"_tok,
+    UNLESS_CMD = "unless-cmd"_tok,
+    CMD = "cmd"_tok,
     COLOR = "color"_tok,
     LABEL = "label"_tok,
     INDENT = "indent"_tok,
@@ -122,7 +127,13 @@ enum class HeadAlign : uint32_t
     RIGHT = "right"_tok,
     CENTER = "center"_tok,
     TOP = "top"_tok,
-    BOTTOM = "bottom"_tok
+    BOTTOM = "bottom"_tok,
+    LEFT_TOP = "left top"_tok,
+    LEFT_BOTTOM = "left bottom"_tok,
+    RIGHT_TOP = "right top"_tok,
+    RIGHT_BOTTOM = "right bottom"_tok,
+    CENTER_TOP = "center top"_tok,
+    CENTER_BOTTOM = "center bottom"_tok
 };
 
 enum class DurationStyle : uint32_t
@@ -171,7 +182,8 @@ enum class ElementType : uint32_t
     LEGEND = "legend"_tok,
     REPEAT = "repeat"_tok,
     LIST = "list"_tok,
-    FRAGMENT = "fragment"_tok,
+    DEFINE = "define"_tok,
+    USE = "use"_tok,
 
     // inline nodes
     SPAN = "span"_tok,
@@ -212,8 +224,84 @@ enum class ElementType : uint32_t
     PREFIX = "prefix"_tok,
     CELL = "cell"_tok,
     SUFFIX = "suffix"_tok,
-    DETAIL = "detail"_tok
+    DETAIL = "detail"_tok,
+
+    // a run of text between elements; not an XML element
+    TEXT = "#text"_tok
 };
+
+constexpr std::string_view attrName(Attr a)
+{
+    switch (a)
+    {
+        case Attr::IF: return "if";
+        case Attr::UNLESS: return "unless";
+        case Attr::IF_CMD: return "if-cmd";
+        case Attr::UNLESS_CMD: return "unless-cmd";
+        case Attr::CMD: return "cmd";
+        case Attr::COLOR: return "color";
+        case Attr::LABEL: return "label";
+        case Attr::INDENT: return "indent";
+        case Attr::CENTER: return "center";
+        case Attr::COUNT: return "count";
+        case Attr::WIDTH: return "width";
+        case Attr::INDENTED: return "indented";
+        case Attr::LINENO: return "lineno";
+        case Attr::LINENO_WIDTH: return "lineno-width";
+        case Attr::SEP: return "sep";
+        case Attr::SEP_FIRST: return "sep-first";
+        case Attr::VALUE_COL: return "value-col";
+        case Attr::KEY_WIDTH: return "key-width";
+        case Attr::GAP: return "gap";
+        case Attr::BLANK_BEFORE: return "blank-before";
+        case Attr::BLANK_AFTER: return "blank-after";
+        case Attr::ON_EMPTY: return "on-empty";
+        case Attr::EMPTY_TEXT: return "empty-text";
+        case Attr::BY: return "by";
+        case Attr::ABS: return "abs";
+        case Attr::NO_HEADER: return "no-header";
+        case Attr::HEADER_WHEN_EMPTY: return "header-when-empty";
+        case Attr::HEADER_OVER_PREFIX: return "header-over-prefix";
+        case Attr::FIT: return "fit";
+        case Attr::PREFIX: return "prefix";
+        case Attr::SUFFIX_GAP: return "suffix-gap";
+        case Attr::FILL: return "fill";
+        case Attr::JOINT: return "joint";
+        case Attr::GAP_FILL: return "gap-fill";
+        case Attr::HEADING: return "heading";
+        case Attr::INLINE: return "inline";
+        case Attr::VERTICAL: return "vertical";
+        case Attr::PER_LINE: return "per-line";
+        case Attr::CONT: return "cont";
+        case Attr::HEADING_ALONE: return "heading-alone";
+        case Attr::ALIGN_CODES: return "align-codes";
+        case Attr::TRAILING_JOINER: return "trailing-joiner";
+        case Attr::KEEP_HEADING_IF_EMPTY: return "keep-heading-if-empty";
+        case Attr::WRAP_OPEN: return "wrap-open";
+        case Attr::WRAP_CLOSE: return "wrap-close";
+        case Attr::IN: return "in";
+        case Attr::NAME: return "name";
+        case Attr::COL: return "col";
+        case Attr::STYLE: return "style";
+        case Attr::DIGITS: return "digits";
+        case Attr::UPPER: return "upper";
+        case Attr::PRECISION: return "precision";
+        case Attr::DOT: return "dot";
+        case Attr::KEY: return "key";
+        case Attr::TITLE: return "title";
+        case Attr::ALIGN: return "align";
+        case Attr::H_ALIGN: return "h-align";
+        case Attr::W: return "w";
+        case Attr::MIN: return "min";
+        case Attr::MAX: return "max";
+        case Attr::WRAP: return "wrap";
+        case Attr::TRUNCATE: return "truncate";
+        case Attr::ELLIPSIS: return "ellipsis";
+        case Attr::HEADER_COUNTS: return "header-counts";
+        case Attr::CODE: return "code";
+    }
+    return {};
+}
 
 enum class Kind : uint8_t
 {
@@ -224,6 +312,8 @@ enum class Kind : uint8_t
     NCNAME,
     EXPR,
     SHOW_LIST,
+    CMD_PATH,
+    CMD_EXPR,
     JSON_KEY,
     COLOR,
     BASE_COLOR,
@@ -241,9 +331,10 @@ namespace group
 enum : uint8_t
 {
     COND = 1,
-    STYLE = 2,
-    JSON = 4,
-    INDENT = 8
+    SELECT = 2,
+    STYLE = 4,
+    JSON = 8,
+    INDENT = 16
 };
 }
 
@@ -264,7 +355,6 @@ struct ElementSpec
     uint8_t groups;
     uint8_t content;
     std::span<const ElementType> children;
-    bool openAttrs;
 };
 
 struct AttrSpec
@@ -290,10 +380,9 @@ using namespace content;
 
 constexpr ElementSpec node(
     ElementType type, std::string_view name, uint8_t groups,
-    uint8_t content = 0, std::span<const ElementType> children = {},
-    bool openAttrs = false)
+    uint8_t content = 0, std::span<const ElementType> children = {})
 {
-    return {type, name, groups, content, children, openAttrs};
+    return {type, name, groups, content, children};
 }
 
 constexpr AttrSpec opt(ElementType e, Attr k, Kind kind)
@@ -330,19 +419,20 @@ inline constexpr ElementSpec kElements[] =
     node(ElementType::SHOW, "show", 0, BLOCK),
 
     // block nodes
-    node(ElementType::LINE, "line", COND | STYLE | INDENT, INLINE, kLineKids),
-    node(ElementType::PROSE, "prose", COND | STYLE | INDENT, INLINE, kProseKids),
-    node(ElementType::BLANK, "blank", COND),
-    node(ElementType::SEP, "sep", COND | STYLE | INDENT, TEXT),
-    node(ElementType::RAW, "raw", COND | STYLE | JSON, TEXT),
-    node(ElementType::KV, "kv", COND | INDENT, 0, kKvKids),
-    node(ElementType::SECTION, "section", COND | JSON, BLOCK, kSectionKids),
-    node(ElementType::INDENT, "indent", COND, BLOCK),
-    node(ElementType::TABLE, "table", COND | INDENT, 0, kTableKids),
-    node(ElementType::LEGEND, "legend", COND | INDENT, 0, kLegendKids),
-    node(ElementType::REPEAT, "repeat", COND | INDENT, BLOCK, kRepeatKids),
-    node(ElementType::LIST, "list", COND | STYLE | INDENT, INLINE, kListKids),
-    node(ElementType::FRAGMENT, "fragment", COND | INDENT, 0, {}, true),
+    node(ElementType::LINE, "line", COND | SELECT | STYLE | INDENT, INLINE, kLineKids),
+    node(ElementType::PROSE, "prose", COND | SELECT | STYLE | INDENT, INLINE, kProseKids),
+    node(ElementType::BLANK, "blank", COND | SELECT),
+    node(ElementType::SEP, "sep", COND | SELECT | STYLE | INDENT, TEXT),
+    node(ElementType::RAW, "raw", COND | SELECT | STYLE | JSON, TEXT),
+    node(ElementType::KV, "kv", COND | SELECT | INDENT, 0, kKvKids),
+    node(ElementType::SECTION, "section", COND | SELECT | JSON, BLOCK, kSectionKids),
+    node(ElementType::INDENT, "indent", COND | SELECT, BLOCK),
+    node(ElementType::TABLE, "table", COND | SELECT | INDENT, 0, kTableKids),
+    node(ElementType::LEGEND, "legend", COND | SELECT | INDENT, 0, kLegendKids),
+    node(ElementType::REPEAT, "repeat", COND | SELECT | INDENT, BLOCK, kRepeatKids),
+    node(ElementType::LIST, "list", COND | SELECT | STYLE | INDENT, INLINE, kListKids),
+    node(ElementType::DEFINE, "define", 0, BLOCK),
+    node(ElementType::USE, "use", COND | SELECT),
 
     // inline nodes
     node(ElementType::SPAN, "span", COND | STYLE | JSON, INLINE),
@@ -369,7 +459,7 @@ inline constexpr ElementSpec kElements[] =
 
     // children
     node(ElementType::HANG, "hang", 0),
-    node(ElementType::KV_E, "kv/e", COND | STYLE, INLINE),
+    node(ElementType::KV_E, "kv/e", COND | SELECT | STYLE, INLINE),
     node(ElementType::TITLE, "title", COND | STYLE, INLINE),
     node(ElementType::THEAD, "thead", COND | STYLE, INLINE),
     node(ElementType::COL, "col", COND),
@@ -377,7 +467,7 @@ inline constexpr ElementSpec kElements[] =
     node(ElementType::ROWS, "rows", COND, 0, kRowsKids),
     node(ElementType::ROW, "row", COND | JSON, 0, kRowKids),
     node(ElementType::EMPTY, "empty", 0, BLOCK),
-    node(ElementType::LEGEND_E, "legend/e", COND | STYLE, INLINE),
+    node(ElementType::LEGEND_E, "legend/e", COND | SELECT | STYLE, INLINE),
     node(ElementType::BREAK, "break", COND),
     node(ElementType::SKIP, "skip", COND),
     node(ElementType::PREFIX, "prefix", COND | STYLE, INLINE),
@@ -388,9 +478,11 @@ inline constexpr ElementSpec kElements[] =
 
 inline constexpr GroupAttrSpec kGroupAttrs[] =
 {
-    {COND, Attr::SHOW, Kind::SHOW_LIST},
     {COND, Attr::IF, Kind::EXPR},
     {COND, Attr::UNLESS, Kind::EXPR},
+    {COND, Attr::IF_CMD, Kind::CMD_EXPR},
+    {COND, Attr::UNLESS_CMD, Kind::CMD_EXPR},
+    {SELECT, Attr::CMD, Kind::CMD_PATH},
     {STYLE, Attr::COLOR, Kind::COLOR},
     {JSON, Attr::LABEL, Kind::JSON_KEY},
     {INDENT, Attr::INDENT, Kind::COUNT}
@@ -431,7 +523,7 @@ inline constexpr AttrSpec kAttrs[] =
     opt(ElementType::INDENT, Attr::ABS, Kind::COUNT),
 
     // table
-    req(ElementType::TABLE, Attr::LABEL, Kind::JSON_KEY),
+    opt(ElementType::TABLE, Attr::LABEL, Kind::JSON_KEY),
     dflt(ElementType::TABLE, Attr::NO_HEADER, Kind::BOOL, "false"),
     dflt(ElementType::TABLE, Attr::HEADER_WHEN_EMPTY, Kind::BOOL, "true"),
     dflt(ElementType::TABLE, Attr::HEADER_OVER_PREFIX, Kind::BOOL, "false"),
@@ -460,14 +552,17 @@ inline constexpr AttrSpec kAttrs[] =
 
     // repeat
     req(ElementType::REPEAT, Attr::IN, Kind::EXPR),
-    req(ElementType::REPEAT, Attr::LABEL, Kind::JSON_KEY),
+    opt(ElementType::REPEAT, Attr::LABEL, Kind::JSON_KEY),
 
     // list
     req(ElementType::LIST, Attr::IN, Kind::EXPR),
-    req(ElementType::LIST, Attr::LABEL, Kind::JSON_KEY),
+    opt(ElementType::LIST, Attr::LABEL, Kind::JSON_KEY),
 
-    // fragment
-    req(ElementType::FRAGMENT, Attr::NAME, Kind::NCNAME),
+    // define
+    req(ElementType::DEFINE, Attr::NAME, Kind::NCNAME),
+
+    // use
+    req(ElementType::USE, Attr::NAME, Kind::NCNAME),
 
     // bt
     req(ElementType::BT, Attr::COLOR, Kind::BASE_COLOR),
@@ -517,11 +612,11 @@ inline constexpr AttrSpec kAttrs[] =
 
     // kv/e
     req(ElementType::KV_E, Attr::KEY, Kind::TEXT),
-    req(ElementType::KV_E, Attr::LABEL, Kind::JSON_KEY),
+    opt(ElementType::KV_E, Attr::LABEL, Kind::JSON_KEY),
     opt(ElementType::KV_E, Attr::SEP, Kind::TEXT),
 
     // col
-    req(ElementType::COL, Attr::LABEL, Kind::JSON_KEY),
+    opt(ElementType::COL, Attr::LABEL, Kind::JSON_KEY),
     opt(ElementType::COL, Attr::TITLE, Kind::TEXT),
     dflt(ElementType::COL, Attr::ALIGN, Kind::ALIGN, "left"),
     opt(ElementType::COL, Attr::H_ALIGN, Kind::HEAD_ALIGN),
@@ -563,7 +658,8 @@ constexpr bool isBlock(ElementType t)
         case ElementType::LEGEND:
         case ElementType::REPEAT:
         case ElementType::LIST:
-        case ElementType::FRAGMENT:
+        case ElementType::DEFINE:
+        case ElementType::USE:
             return true;
         default:
             return false;
@@ -648,7 +744,13 @@ inline constexpr std::array kHeadAlign =
     HeadAlign::RIGHT,
     HeadAlign::CENTER,
     HeadAlign::TOP,
-    HeadAlign::BOTTOM
+    HeadAlign::BOTTOM,
+    HeadAlign::LEFT_TOP,
+    HeadAlign::LEFT_BOTTOM,
+    HeadAlign::RIGHT_TOP,
+    HeadAlign::RIGHT_BOTTOM,
+    HeadAlign::CENTER_TOP,
+    HeadAlign::CENTER_BOTTOM
 };
 
 inline constexpr std::array kDurationStyle =

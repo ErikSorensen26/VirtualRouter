@@ -7,7 +7,7 @@
 
 #include "Image.hpp"
 #include "command/tree/CommandTree.h"
-#include "command/show/Formats.hpp"
+#include "command/show/Formats.h"
 
 namespace command
 {

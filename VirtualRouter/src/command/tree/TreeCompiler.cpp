@@ -137,7 +137,6 @@ uint32_t propertyFlag(std::string_view p)
     if (p == "recurse_show_all")     return CommandNode::RECURSE_SHOW_ALL;
     if (p == "mode_exit")            return CommandNode::MODE_EXIT;
     if (p == "carries_scope")        return CommandNode::MODE_CHANGE_CARRIES_SCOPE;
-    if (p == "compress")             return CommandNode::COMPRESS;
     throw std::runtime_error("cli::grammar: unknown property '" + std::string(p) + "'");
 }
 
@@ -272,6 +271,10 @@ struct TreeEmitter
     std::vector<ModeEntryNode>& modes;
     std::vector<CommandNode>& nodes;
 
+    // A node's parent, by index, while the tree is still being built; the binary records none.
+    static constexpr uint32_t NO_PARENT = 0xFFFFFFFFu;
+    std::vector<uint32_t> parents;
+
     std::unordered_map<std::string, const ::utils::json::JsonNode*> variables;
     std::deque<Args> argStore;
 
@@ -387,8 +390,7 @@ struct TreeEmitter
         std::vector<const ::utils::json::JsonNode*> cont; // Site subcommands to graft at a dead-end.
         const Args* args;     // What the call site passed in, if anything.
         uint16_t expect = REGISTRY_ANY;
-        uint32_t parent = CommandNode::NODE_NONE;
-        bool underShow = false; // The nearest action above takes show hashes.
+        uint32_t parent = NO_PARENT;
     };
 
     // No ancestor has rescoped, so any registry is in scope.
@@ -436,7 +438,7 @@ struct TreeEmitter
     // Reserves a contiguous run for one node's children and queues them.
     void emitChildren(std::deque<Frame>& queue, CommandNode& n, uint32_t nIdx,
                       const std::vector<const ::utils::json::JsonNode*>& kids, const std::vector<const ::utils::json::JsonNode*>& cont,
-                      const Args* args, uint16_t expect, bool underShow)
+                      const Args* args, uint16_t expect)
     {
         std::vector<const ::utils::json::JsonNode*> active;
         std::vector<Slot> slots;
@@ -463,11 +465,12 @@ struct TreeEmitter
 
         uint32_t firstChild = static_cast<uint32_t>(nodes.size());
         nodes.resize(nodes.size() + count);
+        parents.resize(nodes.size(), NO_PARENT);
         n.subcmdOff = firstChild;
         n.subcmdSiz = static_cast<uint16_t>(count);
         for (uint32_t i = 0; i < count; ++i)
             queue.push_back({firstChild + i, slots[i].src,
-                             slots[i].cont, slots[i].args, expect, nIdx, underShow});
+                             slots[i].cont, slots[i].args, expect, nIdx});
     }
 
     /**
@@ -803,15 +806,13 @@ struct TreeEmitter
      * @param expect In/out. On entry, the registry this node must bind to, or
      *               `REGISTRY_ANY`. Narrowed to the mode's registry when the
      *               node is a mode boundary, constraining its whole subtree.
-     * @param underShow In/out. On entry, whether the nearest action above takes
-     *               show hashes; reset by an action node for its own subtree.
      * @return The node's `subcommands` array, or `nullptr` if it is a leaf.
      * @throws std::runtime_error On any malformed or contradictory grammar
      *         object; the message names the offending command.
      */
     const ::utils::json::JsonNode* emitCommand(CommandNode& n,
                                 const ::utils::json::JsonNode& src, const Args* args,
-                                uint16_t& expect, bool& underShow)
+                                uint16_t& expect)
     {
         rejectUnknownKeys(src);
 
@@ -923,32 +924,6 @@ struct TreeEmitter
         if (const std::string* csv = keyValue(KEY_RECURSE_INCLUDE))
             bindRecurseExclude(n, *csv, emitName, true);
 
-        // The enclosing show action's Arg collects this string's tokenHash.
-        if (const std::string* sh = keyValue(KEY_SHOW))
-        {
-            if (sh->empty())
-                throw std::runtime_error("cli::grammar: '" + emitName
-                    + "' has an empty " + std::string(KEY_SHOW));
-
-            if (n.hasAction())
-                throw std::runtime_error("cli::grammar: '" + emitName
-                    + "' names both " + std::string(KEY_ACTION) + " and "
-                    + std::string(KEY_SHOW) + "; the action's own word is not part"
-                    " of its Arg, so put the " + std::string(KEY_SHOW) + " below it");
-
-            if (!underShow)
-                throw std::runtime_error("cli::grammar: '" + emitName
-                    + "' names " + std::string(KEY_SHOW) + " but the nearest "
-                    + std::string(KEY_ACTION) + " above it takes no ShowHashes");
-
-            n.reserved = ::utils::tokenHash(*sh);
-            n.flags |= CommandNode::SHOW;
-        }
-
-        if (n.hasAction())
-            underShow = action::actionTakesShowIn(action::RegistryEntries{},
-                n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()));
-
         // "prompt/variant" makes this command enter that mode.
         if (const std::string* md = keyValue(KEY_MODE))
         {
@@ -1026,27 +1001,28 @@ struct TreeEmitter
     {
         uint32_t rootIdx = static_cast<uint32_t>(nodes.size());
         nodes.emplace_back();
+        parents.resize(nodes.size(), NO_PARENT);
 
         std::deque<Frame> queue;
         queue.push_back({rootIdx, &array, {}, nullptr});
 
         while (!queue.empty())
         {
-            auto [idx, src, cont, args, expect, parent, underShow] = queue.front();
+            auto [idx, src, cont, args, expect, parent] = queue.front();
             queue.pop_front();
 
             CommandNode n{};
-            n.parentIndex = parent;
+            parents[idx] = parent;
 
             // Synthetic array roots carry no grammar of their own.
             std::vector<const ::utils::json::JsonNode*> subs = src->type == ::utils::json::JsonNode::ARRAY
                                  ? sortChildren(src)
-                                 : sortChildren(emitCommand(n, *src, args, expect, underShow));
+                                 : sortChildren(emitCommand(n, *src, args, expect));
 
             if (!subs.empty())
-                emitChildren(queue, n, idx, subs, cont, args, expect, underShow);
+                emitChildren(queue, n, idx, subs, cont, args, expect);
             else if (!cont.empty())
-                emitChildren(queue, n, idx, cont, {}, nullptr, expect, underShow);
+                emitChildren(queue, n, idx, cont, {}, nullptr, expect);
 
             nodes[idx] = n;
         }
@@ -1222,12 +1198,13 @@ struct TreeEmitter
      *   config-less child of a config-bearing node), so the shape is safe
      *   to trust.
      */
-    bool endsOnConfig(const CommandNode& n) const
+    bool endsOnConfig(size_t idx) const
     {
+        const CommandNode& n = nodes[idx];
         if (n.hasConfig() || n.hasResolver()) return true;
-        if (!n.hasParent()) return false;
+        if (parents[idx] == NO_PARENT) return false;
 
-        const CommandNode& parent = nodes[n.parentIndex];
+        const CommandNode& parent = nodes[parents[idx]];
         return parent.subcmdSiz == 1 && parent.hasConfig();
     }
 
@@ -1259,7 +1236,7 @@ struct TreeEmitter
 
             if (n.subcmdSiz == 0)
             {
-                if (endsOnConfig(n)) n.flags |= CommandNode::SUPPORTED;
+                if (endsOnConfig(ri)) n.flags |= CommandNode::SUPPORTED;
                 continue;
             }
 
@@ -1273,7 +1250,7 @@ struct TreeEmitter
                 bool full, partial;
                 if (strAt(child.nameId) == "<cr>")
                 {
-                    full = endsOnConfig(n);
+                    full = endsOnConfig(ri);
                     partial = false;
                 }
                 else
@@ -1292,86 +1269,101 @@ struct TreeEmitter
                 n.flags |= CommandNode::PARTIALLY_SUPPORTED;
         }
     }
-    // Shares identical child runs below `compress` nodes, drops parent links there, then compacts what is left.
-    void compressBranches()
+    // Stores each distinct subtree once: nodes equal in every field and in everything below them become one record.
+    void shareSubtrees()
     {
-        bool any = false;
-        for (size_t i = 0; i < nodes.size(); ++i)
+        const size_t total = nodes.size();
+
+        // A port placeholder is renamed per interface type at load, by the index of the node holding it, so everything above one stays unshared.
+        std::vector<char> numbered(total, 0);
+        for (size_t i = total; i-- > 0; )
         {
             const CommandNode& n = nodes[i];
-            if (!n.has(CommandNode::COMPRESS) && !n.has(CommandNode::COMPRESSED)) continue;
-
-            any = true;
-            for (uint32_t c = 0; c < n.subcmdSiz; ++c)
-            {
-                CommandNode& child = nodes[n.subcmdOff + c];
-                child.flags |= CommandNode::COMPRESSED;
-                child.parentIndex = CommandNode::NODE_NONE;
-            }
+            bool hit = n.nameId != CommandNode::STR_NONE && portPlaceholderBase(strAt(n.nameId));
+            for (uint32_t c = 0; !hit && c < n.subcmdSiz; ++c)
+                hit = numbered[n.subcmdOff + c];
+            numbered[i] = hit;
         }
-        if (!any) return;
 
-        auto shareable = [&](uint32_t off, uint16_t siz)
+        // Children follow their parent, so a back to front sweep has met every child before the node holding it.
+        struct Shape
         {
-            for (uint32_t c = off; c < off + siz; ++c)
-            {
-                if (!nodes[c].has(CommandNode::COMPRESSED)) return false;
-                if (portPlaceholderBase(strAt(nodes[c].nameId))) return false;
-            }
-            return true;
+            CommandNode record; // subcmdOff holds a run id until the runs are placed.
+            uint32_t expanded;
+        };
+        std::vector<Shape> shapes;
+        std::vector<std::vector<uint32_t>> runs;
+        std::unordered_map<std::string, uint32_t> shapeIds;
+        std::unordered_map<std::string, uint32_t> runIds;
+        std::vector<uint32_t> shapeOf(total, 0);
+
+        auto internRun = [&](std::vector<uint32_t> members)
+        {
+            std::string key(reinterpret_cast<const char*>(members.data()), members.size() * sizeof(uint32_t));
+            auto [it, fresh] = runIds.emplace(std::move(key), static_cast<uint32_t>(runs.size()));
+            if (fresh) runs.push_back(std::move(members));
+            return it->second;
         };
 
-        // CommandNode has no padding, so equal bytes are equal records.
-        std::unordered_map<std::string, uint32_t> runs;
-        for (size_t ri = nodes.size(); ri-- > 0; )
+        for (size_t i = total; i-- > 0; )
         {
-            CommandNode& n = nodes[ri];
-            if (n.subcmdSiz == 0 || !shareable(n.subcmdOff, n.subcmdSiz)) continue;
-
-            std::string key(reinterpret_cast<const char*>(&nodes[n.subcmdOff]),
-                            n.subcmdSiz * sizeof(CommandNode));
-            auto [it, fresh] = runs.emplace(std::move(key), n.subcmdOff);
-            if (!fresh) n.subcmdOff = it->second;
-        }
-
-        // Keep what the mode roots still reach, in order, so every child still follows its parent.
-        std::vector<char> reached(nodes.size(), 0);
-        std::vector<uint32_t> stack;
-        for (const ModeEntryNode& m : modes)
-        {
-            reached[m.cmdOff] = 1;
-            stack.push_back(m.cmdOff);
-        }
-        while (!stack.empty())
-        {
-            const CommandNode& n = nodes[stack.back()];
-            stack.pop_back();
-            for (uint32_t c = n.subcmdOff; c < n.subcmdOff + n.subcmdSiz; ++c)
-                if (!reached[c])
+            CommandNode rec = nodes[i];
+            uint32_t expanded = 1;
+            if (rec.subcmdSiz)
+            {
+                std::vector<uint32_t> members(rec.subcmdSiz);
+                for (uint32_t c = 0; c < rec.subcmdSiz; ++c)
                 {
-                    reached[c] = 1;
-                    stack.push_back(c);
+                    members[c] = shapeOf[rec.subcmdOff + c];
+                    expanded += shapes[members[c]].expanded;
                 }
+                rec.subcmdOff = internRun(std::move(members));
+            }
+            else
+                rec.subcmdOff = 0;
+            rec.expanded = expanded;
+
+            // CommandNode has no padding, so equal bytes are equal records.
+            std::string key(reinterpret_cast<const char*>(&rec), sizeof rec);
+            if (numbered[i]) key.append(reinterpret_cast<const char*>(&i), sizeof i);
+
+            auto [it, fresh] = shapeIds.emplace(std::move(key), static_cast<uint32_t>(shapes.size()));
+            if (fresh) shapes.push_back({rec, expanded});
+            shapeOf[i] = it->second;
         }
 
-        std::vector<uint32_t> remap(nodes.size(), CommandNode::NODE_NONE);
-        uint32_t kept = 0;
-        for (size_t i = 0; i < nodes.size(); ++i)
-            if (reached[i]) remap[i] = kept++;
-
+        // Lay the runs out depth first from the mode roots, each run contiguous so a node still finds its children by offset and count.
         std::vector<CommandNode> packed;
-        packed.reserve(kept);
-        for (size_t i = 0; i < nodes.size(); ++i)
-        {
-            if (!reached[i]) continue;
+        std::vector<uint32_t> runStart(runs.size(), UINT32_MAX);
+        std::vector<uint32_t> pending;
 
-            CommandNode n = nodes[i];
-            n.subcmdOff = n.subcmdSiz ? remap[n.subcmdOff] : 0;
-            if (n.hasParent()) n.parentIndex = remap[n.parentIndex];
-            packed.push_back(n);
+        auto place = [&](auto&& self, uint32_t run) -> void
+        {
+            if (runStart[run] != UINT32_MAX) return;
+
+            runStart[run] = static_cast<uint32_t>(packed.size());
+            for (uint32_t shape : runs[run])
+                packed.push_back(shapes[shape].record);
+
+            const uint32_t first = runStart[run];
+            for (size_t k = 0; k < runs[run].size(); ++k)
+            {
+                const CommandNode& n = packed[first + k];
+                if (n.subcmdSiz) self(self, n.subcmdOff);
+            }
+        };
+
+        for (ModeEntryNode& m : modes)
+        {
+            const uint32_t root = internRun({shapeOf[m.cmdOff]});
+            if (root >= runStart.size()) runStart.resize(runs.size(), UINT32_MAX);
+            place(place, root);
+            m.cmdOff = runStart[root];
         }
 
-        for (ModeEntryNode& m : modes) m.cmdOff = remap[m.cmdOff];
+        for (CommandNode& n : packed)
+            if (n.subcmdSiz) n.subcmdOff = runStart[n.subcmdOff];
+
         nodes = std::move(packed);
     }
 };
@@ -1516,7 +1508,7 @@ Output compile(command::CompileContext& ctx, const std::string& dir)
     em.checkDeferKeys();
     em.reportSharedFields();
     em.computeSupport();
-    em.compressBranches();
+    em.shareSubtrees();
 
     if (out.modes.size() > UINT32_MAX)
         throw std::runtime_error("cli::grammar: mode count exceeds uint32");

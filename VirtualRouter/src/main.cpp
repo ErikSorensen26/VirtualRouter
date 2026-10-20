@@ -3,11 +3,17 @@
 #include <Logger.h>
 #include <Global.h>
 #include <getopt.h>
+#include <chrono>
+#include <filesystem>
 #include <iostream>
+#include <optional>
+#include <string>
+#include <vector>
 #include <CrashHandler.hpp>
 #include <RCU.hpp>
 
 #include "cli/session/CliEngine.h"
+#include "command/Manager.hpp"
 #include "cli/session/CliSession.h"
 
 #ifdef VR_ENABLE_WEB
@@ -25,7 +31,7 @@ struct StartupArgs
     bool startupFile = false;
     bool routerConfigFile = false;
     bool hwConfigFile = false;
-    cli::StartupFiles fs;
+    core::StartupFiles fs;
 };
 
 void printHelp(const char* prog)
@@ -114,18 +120,19 @@ int main(int argc, char* argv[])
     StartupArgs opts;
     if (!handleArgs(argc, argv, opts)) return 0;
 
-
     if (opts.debug) {
         utils::setupCrashLogging();
     }
 
     utils::Logger::getInstance().initialize(true, /*isolateMode*/false);
 
-    cli::FileSystem fs;
+    utils::FileSystem fs;
     core::GlobalProperties props(fs);
     props.enableRouting = true;
     props.stfs = opts.fs;
-    props.tree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
+    command::Manager* commands = new command::Manager(COMMAND_TREE, SHOW_FORMATS, COMMAND_BIN);
+    props.tree = &commands->tree();
+    props.formats = &commands->formats();
 
     core::Global* global = new core::Global(props);
 

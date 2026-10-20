@@ -4,6 +4,8 @@
 #include "tree/TreeCompiler.hpp"
 #include "show/ShowCompiler.hpp"
 #include "registry/config/ConfigFieldHash.h"
+#include "registry/action/ActionTable.hpp"
+#include "cli/session/Token.hpp"
 #include "security/crypto/digest/Xxh3.hpp"
 
 #include <algorithm>
@@ -11,8 +13,10 @@
 #include <filesystem>
 #include <fstream>
 #include <numeric>
+#include <set>
 #include <sstream>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace command
 {
@@ -143,6 +147,98 @@ uint32_t hashDir(const std::string& dir, std::string_view ext)
 
 namespace
 {
+// One cmd path's words, and which of them begin an element's cmd.
+struct CmdWords
+{
+    std::vector<std::string_view> words;
+    std::vector<bool> starts;
+};
+
+CmdWords splitCmdPath(std::string_view path)
+{
+    CmdWords out;
+    bool start = true;
+    size_t from = 0;
+    while (from <= path.size())
+    {
+        size_t to = path.find_first_of(" /", from);
+        if (to == std::string_view::npos) to = path.size();
+        if (to > from)
+        {
+            out.words.push_back(path.substr(from, to - from));
+            out.starts.push_back(start);
+            start = false;
+        }
+        if (to < path.size() && path[to] == '/') start = true;
+        from = to + 1;
+    }
+    return out;
+}
+
+// Walks the grammar the way the interpreter consumes words: one cmd's words back to back, anything typed between two cmds.
+struct CmdPathWalker
+{
+    const StringPool& strings;
+    const std::vector<cli::tree::CommandNode>& nodes;
+    const CmdWords& path;
+    std::set<std::pair<uint32_t, size_t>> seen;
+
+    bool reach(uint32_t at, size_t k)
+    {
+        if (k == path.words.size()) return true;
+        if (!seen.emplace(at, k).second) return false;
+
+        const cli::tree::CommandNode& n = nodes[at];
+        for (uint32_t i = 0; i < n.subcmdSiz; ++i)
+        {
+            const uint32_t c = n.subcmdOff + i;
+            const uint16_t nameId = nodes[c].nameId;
+            const std::string_view name = nameId == cli::tree::CommandNode::STR_NONE ? std::string_view{} : strings.text(nameId);
+
+            // A recursive set re-offers its siblings, so the next word may also be one of them.
+            if (name == path.words[k]
+                && (reach(c, k + 1) || (n.has(cli::tree::CommandNode::RECURSIVE) && reach(at, k + 1))))
+                return true;
+
+            // Values never reach the interpreter's words; another keyword only between two cmds.
+            const bool value = cli::matchVolatilePattern(name) != cli::P_NONE;
+            if ((value || path.starts[k]) && reach(c, k)) return true;
+        }
+        return false;
+    }
+};
+
+// Every cmd path in a format must be typeable after an action that renders it; a format no action renders is left alone.
+void checkCmdPaths(const StringPool& strings, const cli::tree::compiler::Output& tree,
+                   const show::compiler::Output& shows)
+{
+    std::unordered_map<std::string_view, std::vector<uint32_t>> renderers;
+    for (uint32_t i = 0; i < tree.nodes.size(); ++i)
+    {
+        const cli::tree::CommandNode& n = tree.nodes[i];
+        if (!n.hasAction()) continue;
+
+        const std::string_view format = action::actionShowFormatIn(action::RegistryEntries{},
+            n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()));
+        if (!format.empty()) renderers[format].push_back(i);
+    }
+
+    for (const show::compiler::CmdPaths& f : shows.cmdPaths)
+    {
+        auto it = renderers.find(f.format);
+        if (it == renderers.end()) continue;
+
+        for (const std::string& p : f.paths)
+        {
+            const CmdWords path = splitCmdPath(p);
+            CmdPathWalker walker{ strings, tree.nodes, path, {} };
+            if (std::none_of(it->second.begin(), it->second.end(), [&](uint32_t a) { return walker.reach(a, 0); }))
+                throw std::runtime_error("command::compile: show format '" + f.format + "': cmd '" + p
+                    + "' is not on any line of an action that renders it");
+        }
+    }
+}
+
 // Lays every section out behind one header, in the order FileHeader.hpp documents.
 std::vector<std::byte> link(const StringPool& strings, const cli::tree::compiler::Output& tree,
                             const show::compiler::Output& shows)
@@ -203,6 +299,7 @@ std::vector<std::byte> compile(const Sources& sources)
     CompileContext ctx;
     const cli::tree::compiler::Output tree = cli::tree::compiler::compile(ctx, sources.grammarDir);
     const show::compiler::Output shows = show::compiler::compile(ctx, sources.showDir);
+    checkCmdPaths(ctx.strings, tree, shows);
     return link(ctx.strings, tree, shows);
 }
 

@@ -124,6 +124,7 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
     using n##_ctx = T; \
     std::string get_##n(p##_ctx&); \
     T& parent_##n(p##_ctx&); \
+    inline void n##_inner(std::vector<uint32_t>& s) { p##_inner(s); } \
     PROP_RUN_SCALAR(n, p) \
     PROP_UP_SCALAR(n, p)
 
@@ -135,6 +136,7 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
     using n##_ctx = T; \
     std::vector<std::string> get_##n(p##_ctx&); \
     std::vector<T*> parent_##n(p##_ctx&); \
+    inline void n##_inner(std::vector<uint32_t>& s) { p##_inner(s); s.push_back(utils::tokenHash(#n)); } \
     PROP_RUN_LIST(n, p) \
     PROP_UP_LIST(n, p)
 
@@ -154,6 +156,16 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
 #define PROP_VISIT_2(p, n)      PROP_VISIT_CASE(n)
 #define PROP_VISIT_3(p, n, T)   PROP_VISIT_CASE(n)
 
+// The list parents a prop's value is nested under, outermost first.
+#define PROP_SCOPE_CASE(p, n) \
+    case utils::tokenHash(#n): p##_inner(out); return;
+
+#define PROP_SCOPE_0(p, n)      PROP_SCOPE_CASE(p, n)
+#define PROP_SCOPE_1(p, n, T)   PROP_SCOPE_CASE(p, n)
+#define PROP_SCOPE_2(p, n)      PROP_SCOPE_CASE(p, n)
+#define PROP_SCOPE_3(p, n, T)   PROP_SCOPE_CASE(p, n)
+
+// Tree is the namespace as a type, for ShowContext::of; a namespace cannot be a template argument.
 #define DEFINE_PROP_TREE(NAME, TREE, TYPE) \
     namespace NAME \
     { \
@@ -161,6 +173,7 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
         using PROPROOT_ctx = TYPE; \
         struct PROPROOT_up \
         { template <class F> static auto collect(Root& r, F&& f) { return f(r); } }; \
+        inline void PROPROOT_inner(std::vector<uint32_t>&) {} \
         template <uint32_t H> \
         auto get(Root& root) { static_assert(propUnknownKey<H>, "unknown prop"); } \
         SHOW_PP_EVAL(SHOW_PP_APPLY_TOP(SHOW_MAP, (PROPROOT, TREE(PROP_GEN)))) \
@@ -172,7 +185,20 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
             { SHOW_PP_EVAL(SHOW_PP_APPLY_TOP(SHOW_MAP, (PROPROOT, TREE(PROP_VISIT)))) } \
             return false; \
         } \
-    } \
+        inline void scopeOf(uint32_t tok, std::vector<uint32_t>& out) \
+        { \
+            switch (tok) \
+            { SHOW_PP_EVAL(SHOW_PP_APPLY_TOP(SHOW_MAP, (PROPROOT, TREE(PROP_SCOPE)))) } \
+        } \
+        struct Tree \
+        { \
+            using Root = TYPE; \
+            template <typename F> \
+            static bool visitProp(uint32_t tok, Root& root, F&& visitor) \
+            { return NAME::visitProp(tok, root, std::forward<F>(visitor)); } \
+            static void scopeOf(uint32_t tok, std::vector<uint32_t>& out) { NAME::scopeOf(tok, out); } \
+        }; \
+    }
 
 namespace show
 {
@@ -187,29 +213,12 @@ struct FnTraits<R(*)(T&)>
 };
 }
 
-namespace show
-{
-struct User {};
-struct Group {};
-
-#define DEVICE_TREE(X)                                   \
-    PROP(X, name),                                       \
-    PROP(X, owner, User,                                 \
-        PROP(X, email),                                  \
-        PROP_LIST(X, groups, Group,                      \
-            PROP(X, groupName))),                        \
-    PROP_LIST(X, tags)
-
-struct Buh {} b;
-DEFINE_PROP_TREE(buh, DEVICE_TREE, Buh)
-}
-
 #define DEFINE_PROP_FETCHER(NAME, PROP, CTX) \
-    using FnCtx = FnTraits<decltype(&NAME::get_##PROP)>; \
-    FnCtx::Return NAME::get_##PROP(FnCtx::Ctx& CTX)
+    show::FnTraits<decltype(&NAME::get_##PROP)>::Return \
+    NAME::get_##PROP(show::FnTraits<decltype(&NAME::get_##PROP)>::Ctx& CTX)
 
 #define DEFINE_PARENT_FETCHER(NAME, PROP, CTX) \
-    using FnCtx = FnTraits<decltype(&NAME::parent_##PROP)>; \
-    FnCtx::Return NAME::parent_##PROP(FnCtx::Ctx& CTX)
+    show::FnTraits<decltype(&NAME::parent_##PROP)>::Return \
+    NAME::parent_##PROP(show::FnTraits<decltype(&NAME::parent_##PROP)>::Ctx& CTX)
 
 #endif // SHOW_BUILDER_HPP

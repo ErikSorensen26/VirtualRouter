@@ -2,6 +2,7 @@
 
 #include "CommandTree.h"
 #include "command/Compiler.hpp"
+#include <algorithm>
 #include <Json.hpp>
 
 namespace cli::tree
@@ -40,6 +41,7 @@ CommandTree& CommandTree::operator=(CommandTree&& other) noexcept
     patch = std::move(other.patch);
     baseModes = other.baseModes;
     baseNodes = other.baseNodes;
+    modeBase = std::move(other.modeBase);
 
     other.compiled = nullptr;
     other.baseModes = {};
@@ -114,6 +116,19 @@ void CommandTree::bindBase()
 
     baseModes = compiled->modes();
     baseNodes = compiled->nodes();
+
+    // Each mode's subtree is numbered right after the previous one's.
+    modeBase.clear();
+    modeBase.reserve(baseModes.size());
+    uint32_t next = 0;
+    for (const ModeEntryNode& m : baseModes)
+    {
+        if (m.cmdOff >= baseNodes.size())
+            throw std::runtime_error("cli::tree::CommandTree: mode root out of range");
+
+        modeBase.push_back(next);
+        next += baseNodes[m.cmdOff].expanded;
+    }
 }
 
 ModeEntry CommandTree::getMode(CliMode mode) const
@@ -186,6 +201,69 @@ const CommandNode& CommandTree::nodeAt(uint32_t idx) const
         if (const CommandNode* patched = patch.find(idx)) return *patched;
 
     return baseNodes[idx];
+}
+
+template <class Visit>
+bool CommandTree::descend(uint32_t virt, Visit&& visit) const
+{
+    // The last mode whose root starts at or before virt owns it.
+    const auto owner = std::upper_bound(modeBase.begin(), modeBase.end(), virt);
+    if (owner == modeBase.begin()) return false;
+
+    const size_t mode = static_cast<size_t>(owner - modeBase.begin()) - 1;
+    uint32_t phys = baseModes[mode].cmdOff;
+    uint32_t at = modeBase[mode];
+    if (virt - at >= baseNodes[phys].expanded) return false;
+
+    visit(Command(this, at, phys));
+    while (at != virt)
+    {
+        const CommandNode& n = baseNodes[phys];
+        uint32_t childVirt = at + 1;
+        bool found = false;
+        for (uint32_t k = 0; k < n.subcmdSiz; ++k)
+        {
+            const uint32_t child = n.subcmdOff + k;
+            if (child >= baseNodes.size()) return false;
+
+            // virt is at or past childVirt here: it starts past the node and only moves on after skipping a whole sibling.
+            const uint32_t span = baseNodes[child].expanded;
+            if (virt - childVirt < span)
+            {
+                phys = child;
+                at = childVirt;
+                found = true;
+                break;
+            }
+            childVirt += span;
+        }
+        if (!found) return false;
+        visit(Command(this, at, phys));
+    }
+    return true;
+}
+
+Command CommandTree::locate(uint32_t virt) const
+{
+    Command found;
+    descend(virt, [&](const Command& c) { found = c; });
+    return found;
+}
+
+std::vector<Command> CommandTree::pathTo(uint32_t virt) const
+{
+    std::vector<Command> chain;
+    if (!descend(virt, [&](const Command& c) { chain.push_back(c); })) return {};
+
+    std::reverse(chain.begin(), chain.end());
+    return chain;
+}
+
+size_t CommandTree::depthOf(uint32_t virt) const
+{
+    size_t depth = 0;
+    if (!descend(virt, [&](const Command&) { ++depth; })) return 0;
+    return depth;
 }
 
 uint32_t CommandTree::childIndex(const CommandNode& parent, uint32_t ordinal) const

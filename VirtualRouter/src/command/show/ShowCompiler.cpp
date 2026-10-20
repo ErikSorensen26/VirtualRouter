@@ -1,6 +1,8 @@
 // ShowCompiler.cpp
 
 #include "ShowCompiler.hpp"
+#include "ShowDefines.hpp"
+#include "nodes/CmdCondition.hpp"
 #include "nodes/ElementSchema.hpp"
 #include "utils/TokenHash.hpp"
 #include <utils/Xml.hpp>
@@ -17,8 +19,6 @@ namespace show::compiler
 {
 namespace
 {
-using Source = ::utils::xml::Element;
-
 constexpr std::string_view ROOT_TAG = "show";
 constexpr std::string_view ENTRY_TAG = "e";
 
@@ -30,19 +30,6 @@ bool isExpr(std::string_view v)
 std::string_view exprBody(std::string_view v)
 {
     return v.substr(2, v.size() - 3);
-}
-
-bool isNcName(std::string_view v)
-{
-    if (v.empty()) return false;
-    const unsigned char first = static_cast<unsigned char>(v.front());
-    if (!std::isalpha(first) && first != '_') return false;
-    for (char c : v)
-    {
-        const unsigned char u = static_cast<unsigned char>(c);
-        if (!std::isalnum(u) && c != '_' && c != '-' && c != '.') return false;
-    }
-    return true;
 }
 
 // [a-z0-9]+(-[a-z0-9]+)*
@@ -100,11 +87,6 @@ std::string normalizeText(std::string_view v)
     return out;
 }
 
-bool onlyWhitespace(std::string_view s)
-{
-    return std::all_of(s.begin(), s.end(), [](char c) { return std::isspace(static_cast<unsigned char>(c)); });
-}
-
 // What an attribute of each kind must look like, for the error when it does not.
 const char* expected(Kind kind)
 {
@@ -117,6 +99,8 @@ const char* expected(Kind kind)
         case Kind::TEXT:           return "text";
         case Kind::JSON_KEY:       return "a JSON key (lowercase words joined by -)";
         case Kind::SHOW_LIST:      return "a space-separated list of show names";
+        case Kind::CMD_PATH:       return "a space-separated list of command words";
+        case Kind::CMD_EXPR:       return "a command condition of words, ^ $ ! && || and parentheses";
         case Kind::NCNAME:         return "a name";
         case Kind::EXPR:           return "an expression ${...}";
         case Kind::ALIGN:          return "left, right or center";
@@ -131,20 +115,30 @@ const char* expected(Kind kind)
     return "valid";
 }
 
-// Whether the schema declares this attribute for the element, as opposed to a fragment's free parameter.
-bool declared(Element::Type type, uint8_t groups, uint32_t key)
-{
-    for (const AttrSpec& a : tables::kAttrs)
-        if (a.element == type && static_cast<uint32_t>(a.key) == key) return true;
-    for (const GroupAttrSpec& g : tables::kGroupAttrs)
-        if ((groups & g.group) && static_cast<uint32_t>(g.key) == key) return true;
-    return false;
-}
-
 struct Encoded
 {
     uint32_t value;
     Form form;
+};
+
+// Keeps the cmd path stack in step with the element being emitted: whatever way emit() returns, its own path is popped.
+class CmdScope
+{
+public:
+    explicit CmdScope(std::vector<std::string>& stack) : stack(stack) {}
+    CmdScope(const CmdScope&) = delete;
+    CmdScope& operator=(const CmdScope&) = delete;
+    ~CmdScope() { if (pushed) stack.pop_back(); }
+
+    void push(std::string path)
+    {
+        stack.push_back(std::move(path));
+        pushed = true;
+    }
+
+private:
+    std::vector<std::string>& stack;
+    bool pushed = false;
 };
 
 // Emits every format into one Output, sharing identical element and attribute runs across all of them.
@@ -156,9 +150,11 @@ struct FormatEmitter
     std::unordered_map<std::string, uint32_t> elementRuns; ///< Run bytes to their offset.
     std::unordered_map<std::string, uint32_t> attrRuns;
 
-    std::vector<std::pair<std::string, std::string>> fragmentRefs; ///< Fragment name and the file using it, checked last.
 
     std::string origin; ///< The file being compiled, for diagnostics.
+
+    std::vector<std::string> cmdStack; ///< The cmd paths of the element being emitted and its ancestors.
+    std::vector<std::string>* cmdPaths = nullptr; ///< Where the current format's full cmd paths go.
 
     FormatEmitter(command::CompileContext& ctx, Output& out) : ctx(ctx), out(out) {}
 
@@ -270,6 +266,7 @@ struct FormatEmitter
                 return Encoded{ intern(v), Form::LITERAL };
 
             case Kind::SHOW_LIST:
+            case Kind::CMD_PATH:
             {
                 const std::vector<std::string_view> names = splitSpaces(v);
                 if (names.empty()) return std::nullopt;
@@ -283,6 +280,13 @@ struct FormatEmitter
                 return Encoded{ intern(joined), Form::LITERAL };
             }
 
+            case Kind::CMD_EXPR:
+            {
+                try { cmdcond::validate(v); }
+                catch (const std::runtime_error&) { return std::nullopt; }
+                return Encoded{ intern(v), Form::LITERAL };
+            }
+
             case Kind::EXPR:           return std::nullopt;
             case Kind::ALIGN:          return keyword(domain::kAlign, v);
             case Kind::ON_EMPTY:       return keyword(domain::kOnEmpty, v);
@@ -291,13 +295,7 @@ struct FormatEmitter
             case Kind::HEAD_ALIGN:     return headAlign(v);
             case Kind::COLOR:          return keyword(domain::kColor, v);
 
-            case Kind::BASE_COLOR:
-            {
-                const uint32_t tok = utils::tokenHash(v);
-                for (size_t i = 0; i < domain::kBaseColorCount; ++i)
-                    if (static_cast<uint32_t>(domain::kColor[i]) == tok) return Encoded{ tok, Form::KEYWORD };
-                return std::nullopt;
-            }
+            case Kind::BASE_COLOR:     return keyword(domain::kBaseColor, v);
 
             case Kind::WIDTH:
                 if (auto k = keyword(domain::kWidthKeyword, v)) return k;
@@ -321,16 +319,6 @@ struct FormatEmitter
             Attribute a{};
             a.key = key;
 
-            // A fragment's own parameters are free text, or an expression to pass along.
-            if (spec.openAttrs && !declared(type, spec.groups, key))
-            {
-                const bool expr = isExpr(value);
-                a.value = intern(expr ? exprBody(value) : std::string_view(value));
-                a.form = expr ? Form::EXPR : Form::LITERAL;
-                attrs.push_back(a);
-                continue;
-            }
-
             // The name is checked as well as its hash, so a misspelling that hashes alike is still unknown.
             const std::optional<AttrRule> rule = attrRule(type, key);
             if (!rule || attrName(static_cast<Attr>(key)) != name)
@@ -345,9 +333,6 @@ struct FormatEmitter
             a.value = enc->value;
             a.form = enc->form;
             attrs.push_back(a);
-
-            if (type == Element::Type::FRAGMENT && key == static_cast<uint32_t>(Attr::NAME))
-                fragmentRefs.emplace_back(value, origin);
         }
 
         for (const AttrSpec& a : tables::kAttrs)
@@ -383,6 +368,24 @@ struct FormatEmitter
         rec.type = type;
 
         const std::vector<Attribute> attrs = encodeAttributes(src, type, spec);
+
+        // Nested cmds continue their ancestors' path, one / per element; the whole path is what the grammar must hold.
+        CmdScope cmdScope(cmdStack);
+        if (const auto cmd = std::find_if(src.attributes.begin(), src.attributes.end(),
+                [](const auto& a) { return a.first == attrName(Attr::CMD); });
+            cmd != src.attributes.end())
+        {
+            std::string path = cmdStack.empty() ? std::string() : cmdStack.back() + "/";
+            bool first = true;
+            for (std::string_view w : splitSpaces(cmd->second))
+            {
+                path += (first ? "" : " ") + std::string(w);
+                first = false;
+            }
+            cmdScope.push(std::move(path));
+            if (cmdPaths) cmdPaths->push_back(cmdStack.back());
+        }
+
         rec.attrOff = place(out.attributes, attrRuns, attrs, "attribute");
         rec.attrSiz = static_cast<uint16_t>(attrs.size());
 
@@ -446,41 +449,66 @@ Output compile(command::CompileContext& ctx, const std::string& dir)
     FormatEmitter em(ctx, out);
     std::unordered_map<std::string, std::string> names; // Format name to the file that defined it.
 
+    struct Loaded
+    {
+        std::string origin, name;
+        Source root;
+        Defines defs;
+    };
+    std::vector<Loaded> files;
+
     for (const std::string& path : command::sourceFiles(dir, command::SHOW_EXT))
     {
         const fs::path p(path);
-        em.origin = p.filename().string();
+        const std::string origin = p.filename().string();
 
         const std::string text = ::utils::readFile(path, "show::compiler");
 
         // An empty file is a placeholder, not a format.
         if (onlyWhitespace(text)) continue;
 
-        Source root;
+        Loaded f;
+        f.origin = origin;
+        f.name = p.stem().string();
         try
         {
-            root = ::utils::xml::parse(text);
+            f.root = ::utils::xml::parse(text);
         }
         catch (const std::exception& e)
         {
-            throw std::runtime_error("show::compiler: '" + em.origin + "': " + e.what());
+            throw std::runtime_error("show::compiler: '" + origin + "': " + e.what());
         }
 
-        // Keyed by file name, which is what <fragment name="..."> refers to.
-        const std::string name = p.stem().string();
+        f.defs = takeDefines(f.root, origin);
+        files.push_back(std::move(f));
+    }
+
+    // Every define by name, with the file declaring it; a use falls back to these when its own file has none.
+    std::unordered_map<std::string, std::vector<std::pair<std::string, const Source*>>> everywhere;
+    for (const Loaded& f : files)
+        for (const auto& [defName, def] : f.defs)
+            everywhere[defName].emplace_back(f.origin, &def);
+
+    for (Loaded& f : files)
+    {
+        em.origin = f.origin;
+
+        const DefineLookup lookup{ f.defs, everywhere, f.origin };
+        std::vector<std::string> stack;
+        expandUses(f.root, lookup, stack, f.origin);
+
+        const std::string& name = f.name;
         auto [it, fresh] = names.emplace(name, em.origin);
         if (!fresh)
             throw std::runtime_error("show::compiler: '" + em.origin + "' and '" + it->second
                 + "' both define format '" + name + "'");
 
-        const uint32_t rootIdx = em.emitFormat(root);
+        out.cmdPaths.push_back({ name, {} });
+        em.cmdPaths = &out.cmdPaths.back().paths;
+
+        const uint32_t rootIdx = em.emitFormat(f.root);
         out.formats.push_back({ utils::tokenHash(name), ctx.strings.intern(name), rootIdx });
     }
-
-    for (const auto& [name, origin] : em.fragmentRefs)
-        if (!names.contains(name))
-            throw std::runtime_error("show::compiler: '" + origin + "': <fragment> names format '"
-                + name + "', which no file defines");
 
     // Sorted by hash for a binary search; two names sharing one would make one unreachable.
     std::sort(out.formats.begin(), out.formats.end(),

@@ -36,8 +36,6 @@ constexpr std::string_view KEY_RESOLVER    = "resolver";
 constexpr std::string_view KEY_RECURSE_EXCLUDE = "recurse_exclude";
 /// @brief CSV of the only sibling names this `recurse_include` member leaves on offer.
 constexpr std::string_view KEY_RECURSE_INCLUDE = "recurse_include";
-/// @brief String whose tokenHash the enclosing show action receives in its ShowHashes.
-constexpr std::string_view KEY_SHOW        = "show";
 
 /// @brief Marks a value that names an argument rather than being one.
 constexpr char ARG_SIGIL = '$';
@@ -57,7 +55,7 @@ constexpr std::string_view COMMAND_KEYS[] = {
     KEY_NAME, KEY_DESCRIPTION, KEY_SUBCOMMANDS, KEY_PROPERTIES,
     KEY_SUPPORT, KEY_CONFIG, KEY_ENUM, KEY_MODE, KEY_ARGS,
     KEY_DEFERRED, KEY_RESOLVER, KEY_RECURSE_EXCLUDE, KEY_RECURSE_INCLUDE,
-    KEY_ACTION, KEY_SHOW,
+    KEY_ACTION,
 };
 
 // Keys of a per-mode grammar file. Each file is one mode.

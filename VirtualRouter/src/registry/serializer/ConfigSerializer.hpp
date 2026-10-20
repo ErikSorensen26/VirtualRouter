@@ -672,7 +672,7 @@ private:
         std::vector<std::string> reversed;
         uint16_t lastTupleMember = cli::tree::CommandNode::REGISTRY_EXT_NONE;
         uint16_t lastTupleEnumIdx = cli::tree::CommandNode::REGISTRY_EXT_NONE;
-        for (cli::tree::Command c = node; c; c = c.parent())
+        for (const cli::tree::Command& c : node.path())
         {
             if (c.node().hasTuple())
             {
@@ -725,7 +725,7 @@ private:
 
         if (words.node)
         {
-            for (cli::tree::Command c = words.node.parent(); c; c = c.parent())
+            for (const cli::tree::Command& c : words.node.ancestors())
             {
                 auto it = std::find_if(anchors.begin(), anchors.end(),
                     [&](const ChainAnchor& a) { return a.node.nodeIndex() == c.nodeIndex(); });
@@ -947,11 +947,10 @@ private:
         if (words.node && !chainAnchors.empty())
         {
             for (const ChainAnchor& a : chainAnchors)
-                for (cli::tree::Command c = a.node; c; c = c.parent())
-                    if (c.nodeIndex() == words.node.nodeIndex())
-                        return;
+                if (words.node.contains(a.node))
+                    return;
 
-            for (cli::tree::Command c = words.node.parent(); c; c = c.parent())
+            for (const cli::tree::Command& c : words.node.ancestors())
             {
                 auto it = std::find_if(chainAnchors.begin(), chainAnchors.end(),
                     [&](const ChainAnchor& a) { return a.node.nodeIndex() == c.nodeIndex(); });

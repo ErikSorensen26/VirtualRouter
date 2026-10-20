@@ -101,8 +101,7 @@ uint32_t deepestTupleNode(const config::serializer::CommandPathIndex& index,
         config::serializer::CommandWords words = index.lookupTupleMember(fieldId, member);
         if (!words.node) continue;
 
-        size_t depth = 0;
-        for (cli::tree::Command c = words.node; c; c = c.parent()) ++depth;
+        const size_t depth = words.node.depth();
 
         if (best == config::NO_COMMAND_INDEX || depth > bestDepth)
         {
@@ -112,6 +111,20 @@ uint32_t deepestTupleNode(const config::serializer::CommandPathIndex& index,
     }
 
     return best;
+}
+
+// The node at @p path below the first mode's root, by name; children are sorted, so a test names its path rather than counting.
+uint32_t nodeByPath(const cli::tree::CommandTree& tree, std::initializer_list<std::string_view> path)
+{
+    cli::tree::Command at = tree.modeEntry(0).commands();
+    for (std::string_view word : path)
+    {
+        size_t i = 0;
+        while (i < at.size() && at.at(i).name() != word) ++i;
+        if (i == at.size()) return config::NO_COMMAND_INDEX;
+        at = at.at(i);
+    }
+    return at.nodeIndex();
 }
 }
 
@@ -342,7 +355,7 @@ TEST(Internal_CommandPathIndexTest, FirstSeenWinsOnDuplicateBinding)
     auto [tree, index] = buildIndexed(R"([
         { "name": "nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
           "subcommands": [ { "name": "<cr>", "description": "" } ] },
-        { "name": "alias-nssa-default-originate", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
+        { "name": "nssa-default-originate-alias", "description": "", "config": "OspfArea::NSSA_DEFAULT_ORIGINATE",
           "subcommands": [ { "name": "<cr>", "description": "" } ] }
     ])");
 
@@ -631,7 +644,7 @@ TEST(Internal_ConfigSerializerTest, TupleListPrintsOneLinePerEntry)
     config::OspfAreaRegistry chained;
     chained.get<config::OspfArea::RANGE>().add(
         config::OspfAreaRange{types::IPv4Prefix(0xC0A80000, 16), true, std::optional<uint32_t>{100}},
-        deepestTupleNode(index, fieldId, { static_cast<uint16_t>(config::OspfAreaRange::Index::Index_cost) }));
+        nodeByPath(*tree, { "range", "A.B.C.D/nn", "not-advertise", "cost", "<0-16777215>" }));
 
     config::serializer::ConfigWriter writer;
     config::serializer::ConfigSerializer ser(index, writer);

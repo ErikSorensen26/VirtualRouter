@@ -12,8 +12,8 @@ set(CMAKE_BUILD_PARALLEL_LEVEL 8)
 add_compile_options(-Wall -Wno-unused-parameter -fno-strict-aliasing)
 add_link_options(-fuse-ld=mold -Wl,--thread-count=8)
 
-option(BUILD_STATIC_ROUTER "Build only a full static VirtualRouterExec" OFF)
-option(ENABLE_DEBUG_SYMBOLS "Include -g and -rdynamic for crash backtrace" ON)
+option(BUILD_STATIC_ROUTER "Build only a full static VirtualRouterExec" ON)
+option(ENABLE_DEBUG_SYMBOLS "Include -g and -rdynamic for crash backtrace" OFF)
 option(ENABLE_BUILD_PROFILE "Enabled GCC template time-trace and time-report" OFF)
 
 # SCRIPTS
@@ -88,7 +88,6 @@ else()
         -fno-omit-frame-pointer
         #-fno-ident
         -ftemplate-backtrace-limit=0
-        -w
         -fno-strict-aliasing
         -Wall -Wextra -Wpedantic -Wshadow -Wcast-align -Wconversion -Wsign-conversion
     )

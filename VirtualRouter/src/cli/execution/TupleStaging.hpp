@@ -173,13 +173,11 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
 inline Token* deepestMember(std::span<Token*> members)
 {
     Token* deepest = members[0];
-    size_t deepestDepth = 0;
-    for (cli::tree::Command c = deepest->node; c; c = c.parent()) ++deepestDepth;
+    size_t deepestDepth = deepest->node.depth();
 
     for (size_t i = 1; i < members.size(); ++i)
     {
-        size_t depth = 0;
-        for (cli::tree::Command c = members[i]->node; c; c = c.parent()) ++depth;
+        const size_t depth = members[i]->node.depth();
 
         if (depth > deepestDepth) { deepest = members[i]; deepestDepth = depth; }
     }

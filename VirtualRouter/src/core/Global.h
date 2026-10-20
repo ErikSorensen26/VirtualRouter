@@ -36,6 +36,7 @@ namespace config { class GlobalRegistry; struct VrfRegistry; struct InterfaceReg
 namespace routing::bgp { class BgpProcess; }
 
 namespace interface { class Interface; }
+namespace show { class Formats; }
 namespace hardware { struct HwIfaceInfo; }
 namespace cli { class CliEngine; }
 namespace cli::tree { class CommandTree; }
@@ -85,6 +86,7 @@ struct GlobalProperties
 
     // Configs
     cli::tree::CommandTree* tree = nullptr;
+    const show::Formats* formats = nullptr; ///< Compiled show formats; show actions render nothing without them.
     config::GlobalRegistry* registry = nullptr;
 
     // Threading
@@ -390,6 +392,7 @@ public:
 
     utils::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties.
     core::StartupFiles stfs;            ///< Startup/config file paths, retained for the same reason.
+    const show::Formats* formats;       ///< Compiled show formats, retained from GlobalProperties; may be null.
 
     core::ThreadPool threadPool;       ///< Global thread pool for off-loading.
     core::TimeManager timeManager;     ///< Global time manager for time keeping.
@@ -464,6 +467,7 @@ public:
 
     utils::FileSystem& getFileSystem() { return fileSystem; } ///< Filesystem backend for config persistence.
     const core::StartupFiles& getStartupFiles() const { return stfs; } ///< Startup/config file paths.
+    const show::Formats* getShowFormats() const { return formats; } ///< Compiled show formats, or null when none were given.
 
     cli::CliEngine* engine = nullptr;            ///< Global CLI engine for user interface.
 

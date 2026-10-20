@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 #include <type_traits>
 
 #include "registry/action/ActionBuilder.hpp"
@@ -103,18 +104,17 @@ constexpr uint16_t findActionIn(RegistryIdList<Ts...>, uint16_t registry, uint32
     return found;
 }
 
-/// @brief True when an entry's Arg takes show hashes, in a registry known only at runtime.
+/// @brief The show format an entry renders, in a registry known only at runtime; empty for one that is not a show.
 template <typename... Ts>
-constexpr bool actionTakesShowIn(RegistryIdList<Ts...>, uint16_t registry, uint16_t entry)
+constexpr std::string_view actionShowFormatIn(RegistryIdList<Ts...>, uint16_t registry, uint16_t entry)
 {
     uint16_t i = 0;
-    bool takes = false;
+    std::string_view format;
     ([&]{
-        if (i++ != registry) return;
-        if constexpr (hasActionRegistryV<typename Ts::type>)
-            takes = ActionRegistryOfT<typename Ts::type>::takesShow(entry);
+        if (i++ != registry || entry >= registrySlotsV<typename Ts::type>) return;
+        format = showFormat(static_cast<typename Ts::type>(entry));
     }(), ...);
-    return takes;
+    return format;
 }
 }
 

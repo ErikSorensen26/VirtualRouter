@@ -2,5 +2,17 @@
   "python.pythonPath": "./Tests/Routing/.venv/bin/python",
   "python.analysis.diagnosticMode": "workspace",
   "python.analysis.useLibraryCodeForTypes": true,
-  "python.analysis.extraPaths": ["./Tests/Routing"]
+  "python.analysis.extraPaths": ["./Tests/Routing"],
+  "json.schemas": [
+    {
+      "fileMatch": ["./VirtualRouter/commands/**/*.json"],
+      "url": "./VirtualRouter/comamnds/CommandsSchema.json"
+    }
+  ],
+  "xml.fileAssociations": [
+    {
+      "pattern": "**/VirtualRouter/show/**.xml",
+      "systemId": "VirtualRouter/show/show.xsd"
+    }
+  ]
 }

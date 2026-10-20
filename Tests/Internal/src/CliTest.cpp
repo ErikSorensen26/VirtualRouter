@@ -70,7 +70,7 @@ protected:
         props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
-        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
+        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_BIN);
         props.tree = commandTree;
 
         global = new core::Global(props);

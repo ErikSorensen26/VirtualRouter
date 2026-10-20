@@ -17,7 +17,9 @@
 
 #include <atomic>
 #include <filesystem>
+#include <functional>
 #include <fstream>
+#include <set>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -263,7 +265,7 @@ cli::tree::CommandTree buildWithVariables(const std::string& commandsArray,
                                const std::string& variablesObject)
 {
     TempGrammarDir dir;
-    dir.write("Variables", variablesObject);
+    dir.write("variables", variablesObject);
     dir.write("Mode0",
         "{\n  \"prompt\": \"(config-router)#\",\n"
         "  \"commands\": " + commandsArray + "\n}");
@@ -273,6 +275,19 @@ cli::tree::CommandTree buildWithVariables(const std::string& commandsArray,
 cli::tree::Command commandAt(const cli::tree::CommandTree& t, size_t i)
 {
     return t.modeEntry(0).commands().at(i);
+}
+
+// Children are sorted by name with <cr> last, so a test finds a child by name rather than by where the grammar listed it.
+cli::tree::Command childNamed(const cli::tree::Command& c, std::string_view name)
+{
+    for (size_t i = 0; i < c.size(); ++i)
+        if (c.at(i).name() == name) return c.at(i);
+    throw std::runtime_error("no child named '" + std::string(name) + "'");
+}
+
+cli::tree::Command commandNamed(const cli::tree::CommandTree& t, std::string_view name)
+{
+    return childNamed(t.modeEntry(0).commands(), name);
 }
 
 constexpr uint16_t ospfAreaRegistryId()
@@ -429,11 +444,8 @@ TEST_F(Internal_CliTreeTest, CommandsExposeNameAndDescription)
 
     cli::tree::Command c = t.modeEntry(0).commands();
     ASSERT_EQ(c.size(), 2u);
-    EXPECT_EQ(c.at(0).name(), "hostname");
-    EXPECT_EQ(c.at(0).desc(), "Set hostname");
-
-    EXPECT_EQ(c.at(1).name(), "bare");
-    EXPECT_EQ(c.at(1).desc(), "");
+    EXPECT_EQ(childNamed(c, "hostname").desc(), "Set hostname");
+    EXPECT_EQ(childNamed(c, "bare").desc(), "");
 }
 
 TEST_F(Internal_CliTreeTest, SubcommandsNestToArbitraryDepth)
@@ -790,11 +802,10 @@ TEST_F(Internal_CliTreeTest, PatchingLeavesSiblingNamesIntact)
     cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}, {"FastEthernet", 4}});
 
-    cli::tree::Command iface = t.modeEntry(0).commands().at(0);
-    EXPECT_EQ(iface.name(), "interface");
-    EXPECT_EQ(iface.at(0).name(), "GigabitEthernet");
-    EXPECT_EQ(iface.at(0).desc(), "Gigabit port");
-    EXPECT_EQ(iface.at(1).name(), "FastEthernet");
+    cli::tree::Command iface = commandNamed(t, "interface");
+    ASSERT_EQ(iface.size(), 2u);
+    EXPECT_EQ(childNamed(iface, "GigabitEthernet").desc(), "Gigabit port");
+    EXPECT_NO_THROW(childNamed(iface, "FastEthernet"));
 }
 
 TEST_F(Internal_CliTreeTest, ExistingRangeIsNotAPlaceholder)
@@ -828,14 +839,14 @@ TEST_F(Internal_CliTreeTest, TheKeywordWritesItsEnumIntoTheEntry)
     Fixture f(DISTRIBUTE_GRAMMAR);
 
     cli::tree::Command dl   = f.cmd(0);
-    cli::tree::Command word = dl.at(0);
-    cli::tree::Command acl  = word.at(0);
+    cli::tree::Command word = childNamed(dl, "WORD");
+    cli::tree::Command acl  = childNamed(word, "acl");
 
     Line line;
     line.push("distribute-list", dl);
     line.push("FILTER", word);
     line.push("acl", acl);
-    line.pushCr(acl.at(0));
+    line.pushCr(childNamed(acl, "<cr>"));
 
     ASSERT_TRUE(f.exec.execute(line.tokens()));
 
@@ -851,14 +862,14 @@ TEST_F(Internal_CliTreeTest, TheSiblingKeywordWritesTheOtherValue)
     Fixture f(DISTRIBUTE_GRAMMAR);
 
     cli::tree::Command dl   = f.cmd(0);
-    cli::tree::Command word = dl.at(0);
-    cli::tree::Command rm   = word.at(1);
+    cli::tree::Command word = childNamed(dl, "WORD");
+    cli::tree::Command rm   = childNamed(word, "route-map");
 
     Line line;
     line.push("distribute-list", dl);
     line.push("FILTER", word);
     line.push("route-map", rm);
-    line.pushCr(rm.at(0));
+    line.pushCr(childNamed(rm, "<cr>"));
 
     ASSERT_TRUE(f.exec.execute(line.tokens()));
 
@@ -873,10 +884,10 @@ TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
     Fixture f(DISTRIBUTE_GRAMMAR);
 
     cli::tree::Command dl    = f.cmd(0);
-    cli::tree::Command word  = dl.at(0);
-    cli::tree::Command acl   = word.at(0);
-    cli::tree::Command mels  = acl.at(1);
-    cli::tree::Command size  = mels.at(0);
+    cli::tree::Command word  = childNamed(dl, "WORD");
+    cli::tree::Command acl   = childNamed(word, "acl");
+    cli::tree::Command mels  = childNamed(acl, "max-event-log-size");
+    cli::tree::Command size  = childNamed(mels, "<1-4294967295>");
 
     Line line;
     line.push("distribute-list", dl);
@@ -884,7 +895,7 @@ TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
     line.push("acl", acl);
     line.push("max-event-log-size", mels);
     line.push("900", size);
-    line.pushCr(size.at(0));
+    line.pushCr(childNamed(size, "<cr>"));
 
     ASSERT_TRUE(f.exec.execute(line.tokens()));
 
@@ -901,20 +912,22 @@ TEST_F(Internal_CliTreeTest, DifferentEnumValuesAreDifferentEntries)
     Fixture f(DISTRIBUTE_GRAMMAR);
 
     cli::tree::Command dl   = f.cmd(0);
-    cli::tree::Command word = dl.at(0);
+    cli::tree::Command word = childNamed(dl, "WORD");
+    cli::tree::Command acl  = childNamed(word, "acl");
+    cli::tree::Command rm   = childNamed(word, "route-map");
 
     Line first;
     first.push("distribute-list", dl);
     first.push("FILTER", word);
-    first.push("acl", word.at(0));
-    first.pushCr(word.at(0).at(0));
+    first.push("acl", acl);
+    first.pushCr(childNamed(acl, "<cr>"));
     ASSERT_TRUE(f.exec.execute(first.tokens()));
 
     Line second;
     second.push("distribute-list", dl);
     second.push("FILTER", word);
-    second.push("route-map", word.at(1));
-    second.pushCr(word.at(1).at(0));
+    second.push("route-map", rm);
+    second.pushCr(childNamed(rm, "<cr>"));
     ASSERT_TRUE(f.exec.execute(second.tokens()));
 
     const auto entries = entriesOf(f.reg);
@@ -927,8 +940,8 @@ TEST_F(Internal_CliTreeTest, TheSameLineTwiceLeavesOneEntry)
     Fixture f(DISTRIBUTE_GRAMMAR);
 
     cli::tree::Command dl   = f.cmd(0);
-    cli::tree::Command word = dl.at(0);
-    cli::tree::Command acl  = word.at(0);
+    cli::tree::Command word = childNamed(dl, "WORD");
+    cli::tree::Command acl  = childNamed(word, "acl");
 
     for (int i = 0; i < 2; ++i)
     {
@@ -936,7 +949,7 @@ TEST_F(Internal_CliTreeTest, TheSameLineTwiceLeavesOneEntry)
         line.push("distribute-list", dl);
         line.push("FILTER", word);
         line.push("acl", acl);
-        line.pushCr(acl.at(0));
+        line.pushCr(childNamed(acl, "<cr>"));
         ASSERT_TRUE(f.exec.execute(line.tokens()));
     }
 
@@ -1115,12 +1128,12 @@ TEST_F(Internal_CliTreeTest, TupleMembersResolveToTheirOwnPositions)
         { "name": "cost", "description": "", "config": "OspfArea::RANGE::cost" }
     ])");
 
-    EXPECT_EQ(commandAt(t, 0).node().regExt, 0u);
-    EXPECT_EQ(commandAt(t, 1).node().regExt, 1u);
-    EXPECT_EQ(commandAt(t, 2).node().regExt, 2u);
+    EXPECT_EQ(commandNamed(t, "prefix").node().regExt, 0u);
+    EXPECT_EQ(commandNamed(t, "not-advertise").node().regExt, 1u);
+    EXPECT_EQ(commandNamed(t, "cost").node().regExt, 2u);
 
     // All three name the same field; only the member differs.
-    EXPECT_EQ(commandAt(t, 0).node().regId, commandAt(t, 2).node().regId);
+    EXPECT_EQ(commandNamed(t, "prefix").node().regId, commandNamed(t, "cost").node().regId);
 }
 
 TEST_F(Internal_CliTreeTest, TupleMembersShareOneFieldWithoutColliding)
@@ -1284,12 +1297,12 @@ TEST_F(Internal_CliTreeTest, BindingsSurviveSerialization)
 
     cli::tree::CommandTree t(flattenCommands(grammar));
 
-    const cli::tree::Command ec = commandAt(t, 0);
+    const cli::tree::Command ec = commandNamed(t, "stub");
     const cli::tree::CommandNode& en = ec.node();
     EXPECT_TRUE(en.hasEnumChange());
     EXPECT_EQ(en.regExt, static_cast<uint8_t>(config::OspfAreaType::STUB));
 
-    const cli::tree::Command tc = commandAt(t, 1);
+    const cli::tree::Command tc = commandNamed(t, "cost");
     const cli::tree::CommandNode& tup = tc.node();
     EXPECT_TRUE(tup.hasTuple());
     EXPECT_EQ(tup.regExt, 2u);
@@ -1559,11 +1572,11 @@ TEST_F(Internal_CliTreeTest, BitMapMembersShareOneFieldWithoutColliding)
           "config": "Eigrp::STUB", "enum": "EigrpStub::STATIC" }
     ])");
 
-    EXPECT_EQ(commandAt(t, 0).node().regExt,
+    EXPECT_EQ(commandNamed(t, "connected").node().regExt,
               static_cast<uint8_t>(config::EigrpStub::CONNECTED));
-    EXPECT_EQ(commandAt(t, 1).node().regExt,
+    EXPECT_EQ(commandNamed(t, "summary").node().regExt,
               static_cast<uint8_t>(config::EigrpStub::SUMMARY));
-    EXPECT_EQ(commandAt(t, 2).node().regExt,
+    EXPECT_EQ(commandNamed(t, "static").node().regExt,
               static_cast<uint8_t>(config::EigrpStub::STATIC));
 }
 
@@ -1716,11 +1729,11 @@ TEST_F(Internal_CliTreeTest, NewFlagsSurviveSerialization)
         { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS" }
     ])"));
 
-    const cli::tree::CommandNode& flag = commandAt(t, 0).node();
+    const cli::tree::CommandNode& flag = commandNamed(t, "connected").node();
     EXPECT_TRUE(flag.hasEnumBitMap());
     EXPECT_EQ(flag.regExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
 
-    EXPECT_TRUE(commandAt(t, 1).node().hasRegistryChange());
+    EXPECT_TRUE(commandNamed(t, "area").node().hasRegistryChange());
 }
 
 // DEFERRED VALUES AND RESOLVERS
@@ -1733,7 +1746,7 @@ TEST_F(Internal_CliTreeTest, DeferredKeepsItsFieldAndCarriesTheKey)
         { "name": "compute", "description": "", "resolver": "auto_cost" }
     ])");
 
-    const cli::tree::CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandNamed(t, "cost").node();
 
     ASSERT_TRUE(d.hasDeferred());
     EXPECT_FALSE(d.hasResolver());
@@ -1749,8 +1762,8 @@ TEST_F(Internal_CliTreeTest, OneKeyNumbersTheSameOnBothSides)
         { "name": "compute", "description": "", "resolver": "auto_cost" }
     ])");
 
-    const cli::tree::CommandNode& d = commandAt(t, 0).node();
-    const cli::tree::CommandNode& r = commandAt(t, 1).node();
+    const cli::tree::CommandNode& d = commandNamed(t, "cost").node();
+    const cli::tree::CommandNode& r = commandNamed(t, "compute").node();
 
     ASSERT_TRUE(d.hasDeferred());
     ASSERT_TRUE(r.hasResolver());
@@ -1769,10 +1782,10 @@ TEST_F(Internal_CliTreeTest, DistinctKeysGetDistinctIds)
         { "name": "rb", "description": "", "resolver": "key_b" }
     ])");
 
-    EXPECT_EQ(commandAt(t, 0).node().deferKey(), 0u);
-    EXPECT_EQ(commandAt(t, 1).node().deferKey(), 0u);
-    EXPECT_EQ(commandAt(t, 2).node().deferKey(), 1u);
-    EXPECT_EQ(commandAt(t, 3).node().deferKey(), 1u);
+    EXPECT_EQ(commandNamed(t, "a").node().deferKey(), 0u);
+    EXPECT_EQ(commandNamed(t, "ra").node().deferKey(), 0u);
+    EXPECT_EQ(commandNamed(t, "b").node().deferKey(), 1u);
+    EXPECT_EQ(commandNamed(t, "rb").node().deferKey(), 1u);
 }
 
 TEST_F(Internal_CliTreeTest, SeveralDeferredCommandsMayShareOneField)
@@ -1837,7 +1850,7 @@ TEST_F(Internal_CliTreeTest, DeferredAlongsideAnEnumMemberIsAccepted)
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
-    const cli::tree::CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandNamed(t, "x").node();
 
     EXPECT_TRUE(d.hasDeferred());
     EXPECT_TRUE(d.hasEnumChange());
@@ -1851,7 +1864,7 @@ TEST_F(Internal_CliTreeTest, DeferredAlongsideAModeChangeIsAccepted)
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
-    const cli::tree::CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandNamed(t, "x").node();
 
     EXPECT_TRUE(d.hasDeferred());
     EXPECT_TRUE(d.hasModeChange());
@@ -1865,7 +1878,7 @@ TEST_F(Internal_CliTreeTest, DeferredOnAContainerIsAccepted)
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
-    const cli::tree::CommandNode& d = commandAt(t, 0).node();
+    const cli::tree::CommandNode& d = commandNamed(t, "x").node();
 
     ASSERT_TRUE(d.hasDeferred());
     EXPECT_TRUE(d.hasConfig());
@@ -1917,8 +1930,8 @@ TEST_F(Internal_CliTreeTest, DeferralSurvivesSerialization)
         { "name": "compute", "description": "", "resolver": "auto_cost" }
     ])"));
 
-    const cli::tree::CommandNode& d = commandAt(t, 0).node();
-    const cli::tree::CommandNode& r = commandAt(t, 1).node();
+    const cli::tree::CommandNode& d = commandNamed(t, "cost").node();
+    const cli::tree::CommandNode& r = commandNamed(t, "compute").node();
 
     EXPECT_TRUE(d.hasDeferred());
     EXPECT_TRUE(r.hasResolver());
@@ -2119,81 +2132,144 @@ TEST_F(Internal_CliTreeTest, AResolverNamingTheSameFieldAgreesRatherThanConflict
     EXPECT_EQ(f.reg.get<config::Ospf::REFERENCE_BANDWIDTH>().load(), 250u);
 }
 
-// COMPRESSED BRANCHES
+// SHARED SUBTREES
 
 namespace
 {
-std::string twinBranches(bool compress)
+std::string twinBranches(bool identical)
 {
     return std::string(R"({
     "(config)#": [
-        { "name": "show", "description": "")") + (compress ? R"(, "properties": ["compress"])" : "") + R"(, "subcommands": [
+        { "name": "show", "description": "", "subcommands": [
             { "name": "ip", "description": "", "subcommands": [
                 { "name": "brief", "description": "" },
                 { "name": "detail", "description": "" }
             ]},
             { "name": "ipv6", "description": "", "subcommands": [
                 { "name": "brief", "description": "" },
-                { "name": "detail", "description": "" }
+                { "name": ")") + (identical ? "detail" : "verbose") + R"(", "description": "" }
             ]}
         ]}
     ]
 })";
 }
+
+// Visits every node below @p c, root first, handing each its expected ancestor names nearest first.
+void forEachWithLineage(const cli::tree::Command& c, std::vector<std::string>& lineage,
+                        const std::function<void(const cli::tree::Command&, const std::vector<std::string>&)>& visit)
+{
+    visit(c, lineage);
+    lineage.insert(lineage.begin(), std::string(c.name()));
+    for (cli::tree::Command child : c)
+        forEachWithLineage(child, lineage, visit);
+    lineage.erase(lineage.begin());
+}
 }
 
-TEST_F(Internal_CliTreeTest, CompressSharesIdenticalChildRuns)
+TEST_F(Internal_CliTreeTest, IdenticalSubtreesShrinkTheBinary)
+{
+    EXPECT_LT(flattenLiteral(twinBranches(true)).size(), flattenLiteral(twinBranches(false)).size());
+}
+
+TEST_F(Internal_CliTreeTest, SharedNodesKeepDistinctIndices)
 {
     cli::tree::CommandTree t = build(twinBranches(true));
-    const cli::tree::Command show = t.modeEntry(0).commands().at(0);
-    const cli::tree::Command ip = show.at(show.find("ip"));
-    const cli::tree::Command ipv6 = show.at(show.find("ipv6"));
-
-    EXPECT_EQ(ip.at(0).nodeIndex(), ipv6.at(0).nodeIndex());
-    EXPECT_EQ(ip.at(1).nodeIndex(), ipv6.at(1).nodeIndex());
-    EXPECT_EQ(ipv6.at(ipv6.find("detail")).name(), "detail");
-}
-
-TEST_F(Internal_CliTreeTest, CompressedNodesRecordNoParent)
-{
-    cli::tree::CommandTree t = build(twinBranches(true));
-    const cli::tree::Command show = t.modeEntry(0).commands().at(0);
-    const cli::tree::Command ip = show.at(show.find("ip"));
-
-    // The node declaring the branch keeps its parent; everything below it is shared and keeps none.
-    EXPECT_TRUE(show.node().hasParent());
-    EXPECT_FALSE(show.node().isCompressed());
-    EXPECT_TRUE(ip.node().isCompressed());
-    EXPECT_FALSE(ip.parent().valid());
-    EXPECT_FALSE(ip.at(0).parent().valid());
-}
-
-TEST_F(Internal_CliTreeTest, UncompressedTwinsStaySeparate)
-{
-    cli::tree::CommandTree t = build(twinBranches(false));
     const cli::tree::Command show = t.modeEntry(0).commands().at(0);
     const cli::tree::Command ip = show.at(show.find("ip"));
     const cli::tree::Command ipv6 = show.at(show.find("ipv6"));
 
     EXPECT_NE(ip.at(0).nodeIndex(), ipv6.at(0).nodeIndex());
-    EXPECT_EQ(ip.at(0).parent().nodeIndex(), ip.nodeIndex());
+    EXPECT_NE(ip.at(1).nodeIndex(), ipv6.at(1).nodeIndex());
+    EXPECT_EQ(ipv6.at(ipv6.find("detail")).name(), "detail");
 }
 
-TEST_F(Internal_CliTreeTest, CompressShrinksTheBinary)
+TEST_F(Internal_CliTreeTest, SharedNodesRecoverTheirOwnAncestors)
 {
-    EXPECT_LT(flattenLiteral(twinBranches(true)).size(), flattenLiteral(twinBranches(false)).size());
+    cli::tree::CommandTree t = build(twinBranches(true));
+    const cli::tree::Command show = t.modeEntry(0).commands().at(0);
+    const cli::tree::Command ip = show.at(show.find("ip"));
+    const cli::tree::Command ipv6 = show.at(show.find("ipv6"));
+
+    const std::vector<cli::tree::Command> viaIp = ip.at(0).path();
+    const std::vector<cli::tree::Command> viaIpv6 = ipv6.at(0).path();
+
+    ASSERT_EQ(viaIp.size(), 4u);
+    ASSERT_EQ(viaIpv6.size(), 4u);
+    EXPECT_EQ(viaIp[0].name(), "brief");
+    EXPECT_EQ(viaIp[1].name(), "ip");
+    EXPECT_EQ(viaIpv6[1].name(), "ipv6");
+    EXPECT_EQ(viaIp[2].name(), "show");
+    EXPECT_EQ(viaIp[1].nodeIndex(), ip.nodeIndex());
+    EXPECT_EQ(viaIpv6[1].nodeIndex(), ipv6.nodeIndex());
+    EXPECT_EQ(ip.at(0).ancestors().size(), 3u);
+    EXPECT_EQ(ip.at(0).depth(), 4u);
+    EXPECT_TRUE(t.modeEntry(0).commands().ancestors().empty());
 }
 
-TEST_F(Internal_CliTreeTest, CompressedPortPlaceholdersAreStillNumberedPerType)
+TEST_F(Internal_CliTreeTest, ContainsIsPathAncestry)
 {
-    std::string grammar = PORT_GRAMMAR;
-    const std::string anchor = R"("name": "interface", "description": "")";
-    grammar.replace(grammar.find(anchor), anchor.size(), anchor + R"(, "properties": ["compress"])");
+    cli::tree::CommandTree t = build(twinBranches(true));
+    const cli::tree::Command show = t.modeEntry(0).commands().at(0);
+    const cli::tree::Command ip = show.at(show.find("ip"));
+    const cli::tree::Command ipv6 = show.at(show.find("ipv6"));
 
-    cli::tree::CommandTree t = build(grammar);
+    EXPECT_TRUE(show.contains(ip.at(1)));
+    EXPECT_TRUE(ip.contains(ip.at(1)));
+    EXPECT_TRUE(ip.contains(ip));
+    EXPECT_FALSE(ip.contains(ipv6.at(1)));
+    EXPECT_FALSE(ip.at(1).contains(ip));
+}
+
+TEST_F(Internal_CliTreeTest, EveryIndexRebindsToItsOwnPath)
+{
+    cli::tree::CommandTree t = build(twinBranches(true));
+
+    size_t seen = 0;
+    for (size_t m = 0; m < t.modeCount(); ++m)
+    {
+        std::vector<std::string> lineage;
+        forEachWithLineage(t.modeEntry(m).commands(), lineage,
+            [&](const cli::tree::Command& c, const std::vector<std::string>& expected)
+            {
+                ++seen;
+                const cli::tree::Command again = cli::tree::Command::rebind(&t, c.nodeIndex());
+                ASSERT_TRUE(again.valid());
+                EXPECT_EQ(again.nodeIndex(), c.nodeIndex());
+                EXPECT_EQ(again.name(), c.name());
+
+                const std::vector<cli::tree::Command> up = c.ancestors();
+                ASSERT_EQ(up.size(), expected.size());
+                for (size_t i = 0; i < up.size(); ++i)
+                    EXPECT_EQ(std::string(up[i].name()), expected[i]);
+            });
+    }
+    EXPECT_EQ(seen, 8u);
+}
+
+TEST_F(Internal_CliTreeTest, IndicesAreUniqueAndDense)
+{
+    cli::tree::CommandTree t = build(twinBranches(true));
+
+    std::set<uint32_t> indices;
+    std::function<void(const cli::tree::Command&)> walk = [&](const cli::tree::Command& c)
+    {
+        EXPECT_TRUE(indices.insert(c.nodeIndex()).second);
+        for (cli::tree::Command child : c) walk(child);
+    };
+    for (size_t m = 0; m < t.modeCount(); ++m) walk(t.modeEntry(m).commands());
+
+    ASSERT_FALSE(indices.empty());
+    EXPECT_EQ(*indices.begin(), 0u);
+    EXPECT_EQ(*indices.rbegin(), indices.size() - 1);
+    EXPECT_FALSE(cli::tree::Command::rebind(&t, static_cast<uint32_t>(indices.size())).valid());
+}
+
+TEST_F(Internal_CliTreeTest, PortPlaceholdersAreNumberedPerTypeNotShared)
+{
+    cli::tree::CommandTree t = build(PORT_GRAMMAR);
     t.applyPortCounts({{"GigabitEthernet", 10}, {"FastEthernet", 4}});
 
-    // Placeholder runs are never shared, so each type keeps its own count.
+    // Subtrees holding a placeholder are never shared, so each type keeps its own count.
     EXPECT_EQ(portNode(t, "GigabitEthernet").name(), "<0-9>");
     EXPECT_EQ(portNode(t, "FastEthernet").name(), "<0-3>");
 }

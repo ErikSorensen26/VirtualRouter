@@ -17,6 +17,18 @@
         <xs:list itemType="xs:NCName"/>
     </xs:simpleType>
 
+    <!-- Command words after the show action's own, space separated, matched in order -->
+    <xs:simpleType name="cmdPath">
+        <xs:list itemType="xs:NCName"/>
+    </xs:simpleType>
+
+    <!-- A condition over the typed command words: paths joined by && || !, grouped with ( ), where ^ pins a path to the first word and $ to the last -->
+    <xs:simpleType name="cmdExpr">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[A-Za-z0-9_.:^$|&amp;!() -]+"/>
+        </xs:restriction>
+    </xs:simpleType>
+
     <!-- JSON key -->
     <xs:simpleType name="jsonKey">
         <xs:restriction base="xs:string">
@@ -145,11 +157,17 @@
     <!-- Global attributes                                                     -->
     <!-- ===================================================================== -->
 
-    <!-- Every element: which commands it belongs to and its data condition -->
+    <!-- Every element: its data condition, and whether command words were typed -->
     <xs:attributeGroup name="cond">
-        <xs:attribute name="show" type="showList"/>
         <xs:attribute name="if" type="expr"/>
         <xs:attribute name="unless" type="expr"/>
+        <xs:attribute name="if-cmd" type="cmdExpr"/>
+        <xs:attribute name="unless-cmd" type="cmdExpr"/>
+    </xs:attributeGroup>
+
+    <!-- Blocks and entries: the command words that select this element; see the interpreter -->
+    <xs:attributeGroup name="select">
+        <xs:attribute name="cmd" type="cmdPath"/>
     </xs:attributeGroup>
 
     <!-- Elements that produce text -->
@@ -370,7 +388,8 @@
             <xs:element name="legend" type="legend"/>
             <xs:element name="repeat" type="repeat"/>
             <xs:element name="list" type="list"/>
-            <xs:element name="fragment" type="fragment"/>
+            <xs:element name="define" type="define"/>
+            <xs:element name="use" type="use"/>
         </xs:choice>
     </xs:group>
 
@@ -382,6 +401,7 @@
         <xs:complexContent>
             <xs:extension base="hangContent">
                 <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
                 <xs:attributeGroup ref="style"/>
                 <xs:attributeGroup ref="indent"/>
                 <xs:attribute name="center" type="xs:nonNegativeInteger"/>
@@ -394,6 +414,7 @@
         <xs:complexContent>
             <xs:extension base="hangContent">
                 <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
                 <xs:attributeGroup ref="style"/>
                 <xs:attributeGroup ref="indent"/>
             </xs:extension>
@@ -402,6 +423,7 @@
 
     <xs:complexType name="blank">
         <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attribute name="count" type="xs:positiveInteger" default="1"/>
     </xs:complexType>
 
@@ -410,6 +432,7 @@
         <xs:simpleContent>
             <xs:extension base="xs:string">
                 <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
                 <xs:attributeGroup ref="style"/>
                 <xs:attributeGroup ref="indent"/>
                 <xs:attribute name="width" type="width" use="required"/>
@@ -422,6 +445,7 @@
         <xs:simpleContent>
             <xs:extension base="xs:string">
                 <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
                 <xs:attributeGroup ref="style"/>
                 <xs:attributeGroup ref="json"/>
                 <xs:attribute name="indented" type="xs:boolean" default="false"/>
@@ -438,6 +462,7 @@
             <xs:element name="line" type="line"/>
         </xs:choice>
         <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attributeGroup ref="indent"/>
         <xs:attribute name="sep" type="xs:string"/>
         <xs:attribute name="sep-first" type="xs:boolean" default="false"/>
@@ -451,21 +476,23 @@
         <xs:complexContent>
             <xs:extension base="inlineContent">
                 <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
                 <xs:attributeGroup ref="style"/>
                 <xs:attribute name="key" type="xs:string" use="required"/>
-                <xs:attribute name="label" type="jsonKey" use="required"/>
+                <xs:attribute name="label" type="jsonKey"/>
                 <xs:attribute name="sep" type="xs:string"/>
             </xs:extension>
         </xs:complexContent>
     </xs:complexType>
 
-    <!-- indent is the body's indent (default 2); empty-text replaces on-empty with a message -->
+    <!-- indent is the body's indent (default 2); empty-text replaces on-empty with a message; several titles are for if-cmd/unless-cmd, the first one shown is used -->
     <xs:complexType name="section">
         <xs:sequence>
-            <xs:element name="title" type="title" minOccurs="0"/>
+            <xs:element name="title" type="title" minOccurs="0" maxOccurs="unbounded"/>
             <xs:group ref="block" minOccurs="0" maxOccurs="unbounded"/>
         </xs:sequence>
         <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attributeGroup ref="json"/>
         <xs:attribute name="indent" type="xs:nonNegativeInteger" default="2"/>
         <xs:attribute name="blank-before" type="xs:boolean" default="false"/>
@@ -488,6 +515,7 @@
         <xs:complexContent>
             <xs:extension base="blocks">
                 <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
                 <xs:attribute name="by" type="xs:nonNegativeInteger"/>
                 <xs:attribute name="abs" type="xs:nonNegativeInteger"/>
             </xs:extension>
@@ -512,8 +540,9 @@
             <xs:element name="empty" type="blocks" minOccurs="0"/>
         </xs:sequence>
         <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attributeGroup ref="indent"/>
-        <xs:attribute name="label" type="jsonKey" use="required"/>
+        <xs:attribute name="label" type="jsonKey"/>
         <xs:attribute name="no-header" type="xs:boolean" default="false"/>
         <xs:attribute name="header-when-empty" type="xs:boolean" default="true"/>
         <xs:attribute name="header-over-prefix" type="xs:boolean" default="false"/>
@@ -540,7 +569,7 @@
     <!-- wrap, truncate, ellipsis: at most one -->
     <xs:complexType name="col">
         <xs:attributeGroup ref="cond"/>
-        <xs:attribute name="label" type="jsonKey" use="required"/>
+        <xs:attribute name="label" type="jsonKey"/>
         <xs:attribute name="title" type="xs:string"/>
         <xs:attribute name="align" type="align" default="left"/>
         <xs:attribute name="h-align" type="headAlign"/>
@@ -636,6 +665,7 @@
             <xs:element name="break" type="legendBreak"/>
         </xs:choice>
         <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attributeGroup ref="indent"/>
         <xs:attribute name="heading" type="xs:string" use="required"/>
         <xs:attribute name="inline" type="xs:string"/>
@@ -655,6 +685,7 @@
         <xs:complexContent>
             <xs:extension base="inlineContent">
                 <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
                 <xs:attributeGroup ref="style"/>
                 <xs:attribute name="code" type="xs:string" use="required"/>
             </xs:extension>
@@ -677,9 +708,10 @@
             <xs:element name="empty" type="blocks" minOccurs="0"/>
         </xs:sequence>
         <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attributeGroup ref="indent"/>
         <xs:attribute name="in" type="expr" use="required"/>
-        <xs:attribute name="label" type="jsonKey" use="required"/>
+        <xs:attribute name="label" type="jsonKey"/>
     </xs:complexType>
 
     <!-- LIST: one line per item; the content is that line -->
@@ -689,18 +721,27 @@
             <xs:element name="skip" type="skip"/>
         </xs:choice>
         <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attributeGroup ref="style"/>
         <xs:attributeGroup ref="indent"/>
         <xs:attribute name="in" type="expr" use="required"/>
-        <xs:attribute name="label" type="jsonKey" use="required"/>
+        <xs:attribute name="label" type="jsonKey"/>
     </xs:complexType>
 
-    <!-- Renders another show in place; extra attributes are its parameters -->
-    <xs:complexType name="fragment">
+    <!-- A named run of blocks, declared at the top level of a format file and placed by use; it is not shown where it stands. Any file's use can find it unless its own file has one of that name -->
+    <xs:complexType name="define">
+        <xs:complexContent>
+            <xs:extension base="blocks">
+                <xs:attribute name="name" type="xs:NCName" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- Places the blocks of the define of this name here; a condition on it applies to all of them -->
+    <xs:complexType name="use">
         <xs:attributeGroup ref="cond"/>
-        <xs:attributeGroup ref="indent"/>
+        <xs:attributeGroup ref="select"/>
         <xs:attribute name="name" type="xs:NCName" use="required"/>
-        <xs:anyAttribute processContents="skip"/>
     </xs:complexType>
 
     <!-- ===================================================================== -->

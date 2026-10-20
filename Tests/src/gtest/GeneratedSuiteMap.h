@@ -38,8 +38,13 @@ inline const std::map<std::string, std::string>& getSuiteGeneratedMap() {
         {"Internal_TimeManagerTest", "Internal"},
         {"Internal_ControlSchedulerTest", "Internal"},
         {"Internal_ControlSchedulerLifecycleTest", "Internal"},
+        {"Internal_ShowFormatTest", "Internal"},
+        {"Internal_ShowViewsTest", "Internal"},
+        {"Internal_ShowInterpreterTest", "Internal"},
         {"Internal_TcpUnitTest", "Internal"},
         {"Internal_TcpTest", "Internal"},
+        {"Internal_XmlTest", "Internal"},
+        {"Internal_XmlLoadTest", "Internal"},
 };
     return suiteToDir;
 }

@@ -18,6 +18,9 @@
 #include "registry/action/ActionTraits.hpp" // IWYU pragma: keep
 #include "utils/TokenHash.hpp" // IWYU pragma: keep
 
+#include <cstddef>
+#include <string_view>
+
 #define ACTION_CAT_(a, b) a##b
 #define ACTION_CAT(a, b) ACTION_CAT_(a, b)
 
@@ -37,7 +40,7 @@
 #define SIMPLE_ACTION(X, T, NAME)              X(T, NAME, 0, ~, ~)
 #define COMPLEX_ACTION(X, T, NAME, ARG)        X(T, NAME, 1, ARG, ~)
 #define TRAVERSAL_ACTION(X, T, NAME, ARG, REG) X(T, NAME, 2, ARG, REG)
-#define SHOW_ACTION(X, T, NAME)                COMPLEX_ACTION(X, T, NAME, action::ShowHashes)
+#define SHOW_ACTION(X, T, NAME, FORMAT)        X(T, NAME, 3, action::ShowHashes, FORMAT)
 
 #define ACTION_ENUM_ENTRY(T, NAME, KIND, ARG, REG) NAME,
 #define ACTION_HASH_ENTRY(T, NAME, KIND, ARG, REG) utils::tokenHash(#NAME),
@@ -50,6 +53,8 @@
     REG::ctx* NAME##_FN(std::span<cli::Token*>&, T&, ARG&); \
     inline void NAME##_HELPER(std::span<cli::Token*>& toks, T& ctx, ARG& args) \
     { REG::ctx* t = NAME##_FN(toks, ctx, args); REG::dispatch(toks, *t); }
+#define ACTION_ENTRY_3(T, NAME, KIND, ARG, FORMAT) \
+    inline void NAME##_FN(T& ctx, ARG& words) { action::runShow(ctx, FORMAT, words); }
 
 #define ACTION_ENTRY(T, NAME, KIND, ARG, REG) \
     ACTION_CAT(ACTION_ENTRY_, KIND)(T, NAME, KIND, ARG, REG)
@@ -59,6 +64,14 @@
 #define ACTION_ENTRY_FN_0(NAME) NAME##_FN
 #define ACTION_ENTRY_FN_1(NAME) NAME##_FN
 #define ACTION_ENTRY_FN_2(NAME) NAME##_HELPER
+#define ACTION_ENTRY_FN_3(NAME) NAME##_FN
+
+// A show names the format it renders, in REG's slot; every other kind renders none.
+#define ACTION_FORMAT_0(REG) std::string_view{},
+#define ACTION_FORMAT_1(REG) std::string_view{},
+#define ACTION_FORMAT_2(REG) std::string_view{},
+#define ACTION_FORMAT_3(FORMAT) std::string_view{FORMAT},
+#define ACTION_FORMAT_ENTRY(T, NAME, KIND, ARG, REG) ACTION_CAT(ACTION_FORMAT_, KIND)(REG)
 
 #define ACTION_ENTRY_TYPE(T, NAME, KIND, ARG, REG) \
     , &ACTION_HANDLERS(ACTION_GET_NAME(T))::ACTION_CAT(ACTION_ENTRY_FN_, KIND)(NAME)
@@ -79,6 +92,10 @@
     } \
     inline constexpr uint32_t NAME##Hashes[] = \
     { LIST(ACTION_HASH_ENTRY, NAME) utils::tokenHash("COUNT") }; \
+    inline constexpr std::string_view NAME##Formats[] = \
+    { LIST(ACTION_FORMAT_ENTRY, NAME) std::string_view{} }; \
+    constexpr std::string_view showFormat(NAME entry) \
+    { return NAME##Formats[static_cast<std::size_t>(entry)]; } \
     template <> \
     struct HashActionRegistry<NAME> \
     { static constexpr decltype(NAME##Hashes)& hashes = NAME##Hashes; }; \

@@ -12,12 +12,20 @@
 
 namespace show::compiler
 {
+/// @brief One format's cmd paths, its ancestors' cmds in front and a / between elements; not linked, only checked against the grammar.
+struct CmdPaths
+{
+    std::string format;
+    std::vector<std::string> paths;
+};
+
 /// @brief What the show compiler emits: its three sections and the hash of the sources they came from.
 struct Output
 {
     std::vector<Format> formats;
     std::vector<Element> elements;
     std::vector<Attribute> attributes;
+    std::vector<CmdPaths> cmdPaths;
     uint32_t sourceHash = 0;
 };
 

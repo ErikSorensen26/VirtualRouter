@@ -285,8 +285,7 @@ public:
         if (resolverNodeIndex == config::NO_COMMAND_INDEX || !sourceTree) return reversed;
 
         bool first = true;
-        for (cli::tree::Command c = cli::tree::Command::rebind(sourceTree, resolverNodeIndex);
-             c; c = c.parent())
+        for (const cli::tree::Command& c : cli::tree::Command::rebind(sourceTree, resolverNodeIndex).path())
         {
             if (!first && (c.node().hasDeferred() || c.node().hasConfig())) break;
             first = false;
@@ -388,7 +387,7 @@ private:
         std::vector<std::string_view> reversed;
         uint16_t deferredKeyFound = cli::tree::CommandNode::REGISTRY_EXT_NONE;
         size_t deferredValueAtFromLeaf = std::string_view::npos;
-        for (cli::tree::Command c = out.node; c; c = c.parent())
+        for (const cli::tree::Command& c : out.node.path())
         {
             std::string_view name = c.name();
             const bool isPlaceholder = cli::matchVolatilePattern(name) != cli::P_NONE;
