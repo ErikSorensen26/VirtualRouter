@@ -821,8 +821,6 @@ inline std::vector<Token*> pairDeferredTokens(std::span<Token> tokens)
     std::vector<Token*> toks;
     toks.reserve(tokens.size());
 
-    std::vector<Token*> tail;   // deferred words that index at the end of the line
-
     std::vector<bool> resolverClaimed(tokens.size(), false);
 
     for (size_t i = 0; i < tokens.size(); i++)
@@ -894,7 +892,6 @@ inline std::vector<Token*> pairDeferredTokens(std::span<Token> tokens)
         }
     }
 
-    toks.insert(toks.end(), tail.begin(), tail.end());
     return toks;
 }
 

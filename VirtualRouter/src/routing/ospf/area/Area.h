@@ -138,9 +138,11 @@ CalcResults runLsaCalculations(const LsaHeader& hdr, const LsaKey& key, const Ls
  *
  * ## Concurrency Model
  * All mutable Area state is accessed on the owning OspfProcess scheduler
- * thread.  The `options` and `dcCompatible` members are atomic because they
- * may be read from the Hello-send path which runs on the same scheduler but
- * can race with config-change callbacks.
+ * thread.  `dcCompatible` is atomic because `runDCIntegrityScan()` and reads
+ * of it both run on that scheduler but need an acquire/release handoff
+ * around the demand-circuit-compatibility flip. `options` is also atomic by
+ * the same pattern but currently has no writer in the tree -- Hello/DD
+ * options actually come from @ref AreaFlagManager.
  *
  * @warning `releaseMemory()` must only be called when the LSDB is quiescent
  * (no outstanding LsaRecordRef objects held by flood or retransmission queues).
@@ -666,7 +668,7 @@ private:
          */
         bool compareLsaBody(const LsaBody& a, const LsaBody& b);
 
-        std::atomic<uint8_t> options; ///< Area options byte advertised in Hello and DD packets; updated atomically.
+        std::atomic<uint8_t> options; ///< @warning No writer found anywhere in the tree; Hello/DD options actually come from AreaFlagManager (see FlagManager.hpp). Appears to be dead state.
         std::atomic<config::OspfAreaType> type;        ///< Area type (backbone, stub, NSSA, etc.); updated via reloadType().
         std::unordered_map<types::IPPrefix, AreaRange> ranges; ///< Active area-range entries keyed by aggregate prefix.
         std::unordered_set<types::IPPrefix> rangePrefixes;     ///< Fast-lookup set of all configured range prefixes.
@@ -675,7 +677,7 @@ private:
         Area& area;
     } priv;
 };
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // OSPF_AREA_H
 

@@ -105,7 +105,6 @@ struct StaticHeader
     /**
      * @brief Move assignment: transfers ownership of the buffer.
      *
-     * Deallocates existing buffer and takes ownership from source.
      * Source is left with nullptr buffer and 0 length. Safe to assign to self (no-op).
      *
      * @param other Source StaticHeader to move from (will be emptied).
@@ -114,7 +113,7 @@ struct StaticHeader
     StaticHeader& operator=(StaticHeader&& other) noexcept
     {
         if (this == &other) return *this;
-        if (other.buffer) std::free(buffer);
+        std::free(buffer);
         buffer = other.buffer;
         totalLen = other.totalLen;
         other.buffer = nullptr;

@@ -103,8 +103,12 @@ private:
      *
      * @param entryPtr Topology entry to process; returns nullptr if null.
      * @param scale    RIB-scale multiplier applied to the EIGRP feasible distance.
-     * @return Pointer to the best @ref RouteInfo that was installed, or nullptr
-     *         on withdrawal or failure.
+     * @return Pointer to the best @ref RouteInfo, or nullptr on withdrawal.
+     *
+     * TODO: rib.addRoute() is void and does not report failure; if the
+     * RIB's scheduler queue is full it silently drops (and leaks) the
+     * heap-allocated RibEntry built here, with no way for this caller to
+     * detect it. See core::Rib::addRoute's own @warning.
      */
     template <typename AddrType>
     const RouteInfo* syncRoute(const TopologyEntry* entryPtr, uint8_t scale)

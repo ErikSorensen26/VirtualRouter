@@ -4,4 +4,5 @@ Utils/
 .cache/
 Tests/Routing/src2
 docs/doxy/
+.session.vim
 \'

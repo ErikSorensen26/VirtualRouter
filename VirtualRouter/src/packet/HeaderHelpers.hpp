@@ -33,12 +33,13 @@
         trailing = std::span<uint8_t>(reinterpret_cast<uint8_t*>(raw) + fixedSize, 0);              \
     }                                                                                               \
                                                                                                     \
-    bool parse(uint8_t* data, size_t len, size_t headerSize, size_t startIndex = 0)                 \
+    bool parse(const uint8_t* data, size_t len, size_t headerSize, size_t startIndex = 0)           \
     {                                                                                               \
         if (!data || len < startIndex + headerSize || len < startIndex + fixedSize) return false;   \
-        raw = reinterpret_cast<RAWTYPE*>(const_cast<uint8_t*>(data + startIndex));                  \
+        uint8_t* bytes = const_cast<uint8_t*>(data + startIndex);                                   \
+        raw = reinterpret_cast<RAWTYPE*>(bytes);                                                    \
         size_t remaining = headerSize - fixedSize;                                                  \
-        trailing = std::span<uint8_t>(data + startIndex + fixedSize, remaining);                    \
+        trailing = std::span<uint8_t>(bytes + fixedSize, remaining);                                \
         return true;                                                                                \
     }                                                                                               \
                                                                                                     \

@@ -34,9 +34,11 @@ enum class LocRibType
  * @brief Primary template (incomplete): select a specialization via LocRibType.
  * @ingroup BGP_RIB
  *
- * AddressFamilyInstance selects the appropriate backend through the NLRI policy
- * type's `LocRib` typedef. All concrete storage and lookup operations live in
- * the partial specializations below.
+ * TODO: Not currently used: `AddressFamilyInstance` stores its Loc-RIB in its
+ * own `LocRibTable<NlriT>` member instead of reading the NLRI policy's `LocRib`
+ * typedef. The `NlriPolicy` contract still requires `LocRib` to be defined
+ * (see `validateNlriPolicy` in Nlri.hpp), so `ExampleNlriType` instantiates this
+ * template, but its methods are never called.
  *
  * @tparam N  Prefix type (e.g. types::IPv4Prefix). Must match the NLRI type of
  *             the owning AddressFamilyInstance.
