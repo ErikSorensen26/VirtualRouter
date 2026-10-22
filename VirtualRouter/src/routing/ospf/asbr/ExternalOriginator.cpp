@@ -548,4 +548,4 @@ template void ExternalOriginator::translateNssaToExternal<PolicyV3>(OriginatorCo
 
 template void ExternalOriginator::syncSummarySuppression<PolicyV2>(std::unordered_map<types::IPPrefix, OspfSummaryAddress>&);
 template void ExternalOriginator::syncSummarySuppression<PolicyV3>(std::unordered_map<types::IPPrefix, OspfSummaryAddress>&);
-}
+} // namespace routing::ospf

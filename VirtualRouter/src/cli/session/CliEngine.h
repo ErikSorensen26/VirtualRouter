@@ -1,10 +1,7 @@
 /**
  * @file CliEngine.h
  * @brief CLI engine: centralized command-tree, session, and configuration management.
- *
- * Owns and manages the global command tree, configuration schema, active sessions,
- * and integration with the router's persistent state. Serves as the top-level
- * orchestration layer for all CLI subsystems.
+ * @ingroup CLI_RUNTIME
  */
 
 /**
@@ -48,21 +45,7 @@ struct ModeConfig;
 
 /**
  * @enum RoutingMode
- * @brief Identifies all routing-protocol domains that the CLI can expose for configuration.
- *
- * This enumeration is used by higher-level CLI subsystems and the routing infrastructure
- * to determine which semantic domain a command applies to. Each value corresponds to a
- * distinct protocol with its own configuration schema, operational state, and internal
- * constraints.
- *
- * The enumeration is intentionally flat; each protocol manages its own internal mode
- * transitions using the CLI’s mode engine. These values are used primarily to gate
- * protocol-specific configuration under the correct CLI subtrees, as the command tree
- * and configuration schema are both generated dynamically at runtime.
- *
- * All routing modes listed here correspond to subsystems maintained within the virtual
- * router. Configuration for each mode typically affects persistent state, routing
- * instances, interface roles, and protocol adjacency formation.
+ * @brief Identifies which routing-protocol domain a command applies to, for gating config under the right CLI subtree.
  */
 enum class RoutingMode
 {
@@ -77,49 +60,30 @@ enum class RoutingMode
  * @class CliEngine
  * @brief Centralized command-tree manager and multi-session orchestration layer for the CLI subsystem.
  *
- * The `CliEngine` owns and manages:
- * - The global command tree (compiled from grammar JSON into a binary format and mmap’d at runtime)
- * - The configuration schema used for validation and mode enforcement
- * - The lifecycle of all active CLI sessions (`CliSession`)
- * - Integration points with the router’s persistent configuration and boot-up sequence
+ * Owns the global command tree (compiled from grammar JSON into a binary
+ * format and mmap'd at runtime), the lifecycle of every active `CliSession`,
+ * and the integration points with the router's persistent configuration and
+ * boot-up sequence (`StartupFiles`, `recoverState()`). Sessions reach
+ * `CommandProcessor` and the `Mode` subsystem through the tree this engine
+ * loads, so it is the authoritative root of all CLI structural information.
  *
- * ### Architectural Role
- * - Acts as the authoritative root of all CLI structural information.
- * - Loads and validates the pre-compiled command tree; regenerates from source if stale or invalid.
- * - Serves as the synchronization point between the configuration subsystem (`Configs`),
- *   routing instances, and CLI sessions.
- * - Provides helpers to determine legal command paths, numeric parsing, directory validity,
- *   and masking behavior for partial commands.
+ * ## Ownership & Lifecycle
+ * Owns the dynamically allocated `CliSession` objects, destroyed in
+ * `clearSessions()` or the destructor -- every session created must be
+ * tracked in `sessions` so neither path leaks one. Also owns a memory-mapped
+ * `CommandTree`, compiled once from grammar sources and cached in
+ * `Commands.bin`; its content hash is checked against the grammar source
+ * hash, and a mismatch regenerates it automatically. The tree is immutable
+ * and memory-mapped for the rest of the process's life, which is what lets
+ * `getCommandTree()` and `getCommandPathIndex()` hand out bare references:
+ * nothing after initialization ever invalidates them.
  *
- * ### Memory & Ownership Model
- * - Owns the dynamically allocated `CliSession` objects and is responsible for destroying them.
- * - Owns a memory-mapped `CommandTree` (compiled binary from grammar sources) for the lifetime
- *   of the process. The tree is immutable after initialization and safe for concurrent reads.
- * - Uses `Configs` (its base class) to manage persistent configuration lifecycle and recovery.
- *
- * ### Concurrency Model
- * - CLI sessions may perform reads of the command tree concurrently; the tree is loaded once
- *   at initialization and is not mutated thereafter.
- * - `recoverState()` executes sequentially during engine initialization; sessions are not active yet.
- * - Condition variables (`stateCondition`) support future synchronization between CLI and other
- *   subsystems, though in the current implementation they are used minimally.
- *
- * ### Interaction With Subsystems
- * - Interfaces with router boot logic through `StartupFiles` and persistent configuration restore.
- * - Provides session instances which interact with `CommandProcessor` and `Mode` subsystems.
- * - Uses the compiled command tree to enforce grammar, help generation, and mode transitions.
- *
- * ### Invariants
- * - `commandTree` must be a valid, memory-mapped command tree built from grammar JSON sources.
- * - The tree’s content hash must match the grammar source hash, or regeneration occurs automatically.
- * - All sessions created must be tracked in `sessions` and destroyed inside `clearSessions()` or
- *   the destructor.
- *
- * ### Performance Notes
- * - Grammar compilation happens once during tree setup and is cached in `Commands.bin`.
- * - The tree is memory-mapped for fast startup; staleness is detected via content hashing.
- * - Session creation is lightweight and context-bound; tree traversal is offloaded to
- *   `CommandProcessor` and runtime modes.
+ * ## Concurrency Model
+ * Sessions may read the command tree concurrently once it is loaded; nothing
+ * mutates it afterward. `recoverState()` runs sequentially during engine
+ * initialization, before any session is active, so it needs no locking of
+ * its own. `stateCondition` is reserved for future cross-subsystem
+ * synchronization and is not yet exercised by anything in this class.
  */
 class CliEngine
 {
@@ -135,36 +99,19 @@ public:
     core::Global& global; ///< Reference to the system wide global instance.
 
     /**
-     * @brief Constructs the CLI engine with a custom filesystem backend.
+     * @brief Constructs the engine, binding it to @p global and the command tree already loaded from @p stfs.
      *
-     * This overload allows injection of virtual/redirected file systems for testing,
-     * embedded deployments, or alternate persistence layers.
-     *
-     * If `test` is false, the function performs full engine initialization:
-     * - Loads startup configs
-     * - Parses JSON command tree
-     * - Loads schema definitions
-     * - Restores configuration state from persistent history
+     * Applies the hardware port counts read from `stfs.hwConfigFile` onto
+     * @p tree, so port-range placeholders in the grammar expand to this
+     * router's actual interface count.
      *
      * @param global Reference to the global router manager/root routing instance registry.
      * @param stfs   Startup file collection describing command tree, schema, and recovery files.
-     * @param fs     Custom file-system interface used for all CLI-related persistence.
-     * @param tree   Command tree.
-     * @param test   Disable initialization logic when true.
+     * @param tree   Command tree to bind; its port counts are applied from @p stfs.
      */
     CliEngine(core::Global& global, const core::StartupFiles& stfs, tree::CommandTree& tree);
 
-    /**
-     * @brief Destroys the CLI engine and all active sessions.
-     *
-     * This destructor:
-     * - Iterates through all owned `CliSession*` instances
-     * - Safely deletes them
-     * - Clears the session list
-     *
-     * All JSON structures, configuration schema, and global references remain valid until the
-     * surrounding router context is torn down.
-     */
+    /// @brief Deletes every session still in @ref sessions; `global` and the command tree outlive this call.
     ~CliEngine();
 
     // SESSION MANAGEMENT
@@ -206,9 +153,9 @@ public:
     /**
      * @brief Returns the global command tree used by all CLI sessions.
      *
-     * This JSON object is immutable after initialization and therefore safe to return by const reference.
+     * The tree is immutable after initialization, which is what lets this hand out a bare reference safely.
      *
-     * @return The loaded command map.
+     * @return The loaded command tree.
      */
     tree::CommandTree& getCommandTree() const { return commandTree; }
 
@@ -227,13 +174,7 @@ public:
     // UTILITIES
 
     /**
-     * @brief Checks whether a given string represents a numeric integer literal.
-     *
-     * Accepts:
-     * - Optional leading '+' or '-'
-     * - Digits thereafter
-     *
-     * Used by CLI argument parsing to differentiate numeric tokens from keywords.
+     * @brief True when @p input is a whole decimal integer (optional leading `+`/`-`), used to tell numeric tokens from keywords while parsing.
      *
      * @param input Input string.
      * @return True if numeric, false otherwise.
@@ -241,16 +182,13 @@ public:
     bool isNumeric(const std::string& input);
 
     /**
-     * @brief Masks the prefix string over the original input.
+     * @brief Overwrites the first `prefix.length()` characters of @p original with @p prefix, in place.
      *
-     * This operation is used by the CLI editor to preserve user input while substituting
-     * auto-completed prefixes or template expansions.
+     * A no-op (returns @p original unchanged) when @p prefix is longer than @p original.
      *
-     * If the prefix is longer than the original, the original is returned unchanged.
-     *
-     * @param prefix   The prefix to apply.
-     * @param original The original input string.
-     * @return New string with prefix applied over the first N characters.
+     * @param prefix   The characters to write over the start of @p original.
+     * @param original The string to overwrite; also the return value.
+     * @return @p original, after being overwritten.
      */
     std::string& maskInput(std::string_view prefix, std::string& original);
 
@@ -259,12 +197,7 @@ private:
 
 
     /**
-     * @brief Reverses previously applied configuration commands.
-     *
-     * Used for `no <command>` semantics:
-     * - Parses the previously executed command
-     * - Generates the appropriate negated structure
-     * - Replays it to revert configuration state
+     * @brief Declared but not defined anywhere in CliEngine.cpp; calling this would fail to link.
      *
      * @param command       The command string to undo.
      * @param executionMode The mode in which the command should be interpreted.

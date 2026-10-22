@@ -15,6 +15,7 @@ namespace cli
 {
 namespace utils
 {
+    /// @brief Whether @p text is a numeric range placeholder such as `<0-255>`.
     bool isNumericRange(std::string_view);
 }
 
@@ -31,7 +32,7 @@ enum Pattern : uint8_t
 {
     P_WORD,          ///< Matches the `WORD` placeholder (hostname, name, identifier).
     P_LINE,          ///< Matches the `LINE` placeholder; value contains the full remainder of the input.
-    P_HEX,           ///< Matches the 'Hex-String' placehodler; value must be hex.
+    P_HEX,           ///< Matches the 'Hex-String' placeholder; value must be hex.
     P_IPV4,          ///< Matches the `A.B.C.D` placeholder.
     P_IPV6,          ///< Matches the `X:X:X:X::X` placeholder.
     P_IPV6PFX,       ///< Matches the `X:X:X:X::X/<0-128>` placeholder.
@@ -93,6 +94,7 @@ inline Pattern matchVolatilePattern(std::string_view p)
  */
 struct Token
 {
+    /// @brief A word resolved to node @p n; the placeholder pattern, enum index and node index are read from it once.
     Token(std::string_view token, tree::Command& n)
         : value(token), node(n), pattern(matchVolatilePattern(n.name())),
           enumIdx(n.enumIdx()), nodeIdx(n.nodeIndex())
@@ -110,19 +112,36 @@ struct Token
     std::string_view value;
     tree::Command node;
     Pattern pattern = P_NONE;
-    uint32_t enumIdx;
-    uint32_t nodeIdx;
-    uint32_t resolvedRegId = tree::CommandNode::REGISTRY_NONE;
-    bool deferredWrite = false;
+    uint32_t enumIdx;  ///< Copy of node.node().enumIdx(), or REGISTRY_EXT_NONE when @ref node carries no enum change.
+    uint32_t nodeIdx;  ///< Copy of node.node().nodeIndex(); kept alongside @ref node for fast equality/ordering checks.
+    uint32_t resolvedRegId = tree::CommandNode::REGISTRY_NONE; ///< Override regId for an ambiguous tuple write; see @ref effectiveRegId.
+    bool deferredWrite = false; ///< Set by pairDeferredTokens() (ExecutorUtils.hpp) when this deferred token is paired with a resolver that itself binds no field, so this token's own write must still run.
 
+    /// @brief True when this token is the collapsed LINE argument (see the class doc).
     bool isLine()     const { return pattern == P_LINE; }
+
+    /// @brief True when @ref node is valid and has a field bound to write into.
     bool hasNode()    const { return node.valid() && node.node().hasConfig(); }
+
+    /// @brief True when @ref node is valid and triggers an action rather than (or in addition to) a config write.
     bool isAction()   const { return node.valid() && node.node().hasAction(); }
+
+    /// @brief True when @ref node is valid and enters a CLI mode with a bound field (see @ref modeFlagged for the unconditional flag).
     bool modeChange() const { return node.valid() && node.node().hasModeChange(); }
+
+    /// @brief True when @ref node is valid and writes into one member of a tuple-typed field.
     bool tupChange()  const { return node.valid() && node.node().hasTuple(); }
+
+    /// @brief True when @ref node is valid and its write should be deferred rather than applied immediately.
     bool deferred()   const { return node.valid() && node.node().hasDeferred(); }
+
+    /// @brief True when @ref node is valid and needs a runtime resolver to pick its actual target field.
     bool resolver()   const { return node.valid() && node.node().hasResolver(); }
+
+    /// @brief True when this token selected an enum value, keyed by @ref enumIdx rather than a parsed value.
     bool enumChange() const { return node.valid() && enumIdx != tree::CommandNode::REGISTRY_EXT_NONE; }
+
+    /// @brief True when @ref node is valid and its tuple member assignment is ambiguous without @ref resolvedRegId.
     bool ambiguousTuple() const { return node.valid() && node.node().hasAmbiguousTuple(); }
 
     /// @brief regId to write into: the resolved override for an ambiguous tuple write, else the node's own.

@@ -238,4 +238,4 @@ template std::pair<types::IPPrefix, std::optional<OspfPath>> ExternalRouteManage
 
 template std::vector<std::pair<types::IPPrefix, OspfPath>> ExternalRouteManager::deriveExternalRoutes<PolicyV2>();
 template std::vector<std::pair<types::IPPrefix, OspfPath>> ExternalRouteManager::deriveExternalRoutes<PolicyV3>();
-}
+} // namespace routing::ospf

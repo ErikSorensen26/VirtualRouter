@@ -1,7 +1,7 @@
 // ShowFormatTest.cpp
 
 #include <gtest/gtest.h>
-#include <command/Compiler.hpp>
+#include <command/Compiler.h>
 #include <command/show/Formats.h>
 #include <registry/action/global/PrivilegedActions.h>
 #include <registry/show/ShowViews.h>

@@ -285,4 +285,4 @@ uint8_t* TLVBuilder::calculateParameters(uint8_t* out, const eigrp::KValue& kval
 
     return out;
 }
-} // namespace routing
+} // namespace routing::eigrp

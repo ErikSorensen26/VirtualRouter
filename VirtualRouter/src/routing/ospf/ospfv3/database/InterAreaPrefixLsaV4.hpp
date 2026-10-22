@@ -105,7 +105,7 @@ struct InterAreaPrefixLsaV4
         check.add(options);
 
         uint8_t prefixBytes = ((prefix.prefixLength + 31) / 32) * 4;
-        for (size_t i = 0; i < 4 || i < prefixBytes; ++i)
+        for (size_t i = 0; i < prefixBytes; ++i)
         {
             check.add(prefix.raw()[i]);
         }

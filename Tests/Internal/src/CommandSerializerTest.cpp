@@ -11,7 +11,7 @@
 #include <vector>
 
 #include <command/tree/CommandTree.h>
-#include <command/tree/TreeCompiler.hpp>
+#include <command/tree/TreeCompiler.h>
 #include <command/tree/nodes/Command.h>
 #include <registry/config/interface/NdpRegistry.h>
 #include <registry/config/router/BgpRegistry.h>

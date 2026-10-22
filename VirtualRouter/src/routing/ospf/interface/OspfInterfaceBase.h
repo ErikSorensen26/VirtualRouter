@@ -499,4 +499,4 @@ private:
 };
 } // namespace routing::ospf
 
-#endif // OSPF_INTERFACE_H
+#endif // OSPF_INTERFACE_BASE_H

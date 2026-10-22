@@ -1298,4 +1298,4 @@ bool BgpRx::checkMandatoryAttributes(const IncomingUpdate& uinfo, Notification& 
 
     return true;
 }
-} // namespace routing
+} // namespace routing::bgp

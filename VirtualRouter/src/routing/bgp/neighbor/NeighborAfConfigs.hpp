@@ -171,7 +171,7 @@ private:
     PeerPolicyTemplate* peerPolicy = nullptr;  ///< Non-owning; set when a policy template is applied.
     config::BgpNeighborRegistry& configs; ///< Per-neighbor AF config registry (owned reference).
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_AF_CONFIGS_HPP
 

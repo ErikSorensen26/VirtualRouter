@@ -104,7 +104,7 @@ private:
     friend class BgpRx; // resolves findAddressFamily() while dispatching inbound UPDATEs
 
     AttributeManager attrMgr;     ///< Flyweight store for path attributes shared across all sessions.
-    PeerTemplateTable peerTemplates; ///< Peer groups and session/policy templates for this scope.
+    PeerTemplateTable peerTemplates; ///< Peer groups and session/policy templates for this process.
 
     const config::BgpRegistry& configs;         ///< Process-level BGP configuration.
 
@@ -112,6 +112,6 @@ private:
 
     uint32_t rid;
 };
-}
+} // namespace routing::bgp
 
 #endif // BGP_PROCESS_H

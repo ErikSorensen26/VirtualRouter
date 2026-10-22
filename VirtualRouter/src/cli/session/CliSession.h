@@ -45,7 +45,7 @@ class ConfigLoader;
  *
  * One `CliSession` exists per connected user. It owns the full pipeline from
  * raw terminal input to mode-specific command execution:
- * - Tokenizing and resolving user input against the JSON command tree
+ * - Tokenizing and resolving user input against the compiled command tree
  * - Driving tab-completion and inline help (`?`)
  * - Tracking the active CLI mode and navigating the mode stack
  * - Dispatching resolved token lists to the active mode parser
@@ -120,17 +120,17 @@ public:
 
     // MODE MANAGEMENT (forwards to the navigation stack; called by command handlers)
 
-    /// Enters a sub-mode, pushing the current one so `popMode` can return here.
+    /// @brief Enters a sub-mode, pushing the current one so `popMode` can return here.
     template <typename S>
     requires config::IsConfigRegistryWrapper<S>
     bool changeMode(CliMode mode, S& configs) { return nav.changeMode(mode, configs); }
 
-    /// Jumps to a fixed mode and clears the nav stack (`end`, Ctrl-Z).
+    /// @brief Jumps to a fixed mode and clears the nav stack (`end`, Ctrl-Z).
     template <typename S>
     requires config::IsConfigRegistryWrapper<S>
     bool resetAndChangeMode(CliMode mode, S& configs) { return nav.resetAndChangeMode(mode, configs); }
 
-    /// Returns to the previous mode; false if already at the bottom.
+    /// @brief Returns to the previous mode; false if already at the bottom.
     bool popMode() { return nav.popMode(); }
 
     // PUBLIC STATE (read by command handlers after execution)
@@ -145,9 +145,10 @@ public:
     CliEngine& engine;
 
 private:
-    /// Outcome of one @ref parseInput call, carrying everything @ref executeCommand needs.
+    /// @brief Outcome of one @ref parseInput call, carrying everything @ref executeCommand needs.
     struct ParseResult
     {
+        /// @brief What parseInput decided should happen to the line.
         enum class Status
         {
             EMPTY,      ///< Nothing to process (blank input).
@@ -210,7 +211,7 @@ private:
 
     // PARSING
 
-    /// Parse rawInput against the current command tree.
+    /// @brief Parse rawInput against the current command tree.
     ParseResult parseInput(std::string& rawInput);
 
     /**
@@ -223,23 +224,38 @@ private:
      */
     bool executeCommand(std::string& command, bool quiet = false);
 
-    /// Dispatch a token vector to the active mode parser.
-
     // SPECIAL COMMAND FLOWS
 
-    /// Execute remainder in privileged mode, then restore previous mode.
+    /// @brief Execute remainder in privileged mode, then restore previous mode.
     bool tryDoCommand(const std::string& remainder);
 
-    /// Re-attempt a failed command in GlobalConfiguration, then restore.
+    /// @brief Re-attempt a failed command in GlobalConfiguration, then restore.
     bool tryGlobalCommand(const std::string& rawInput);
 
     // MODE MANAGEMENT
 
+    /// @brief Returns the CLI mode for the navigation stack's current entry.
     CliMode getMode();
 
     // DISPLAY
 
+    /**
+     * @brief Begins paginating @p list, printing as many entries fit before the first page break.
+     *
+     * Takes ownership of @p list into @ref paginationList; @ref handlePagination
+     * advances through the remainder on each subsequent keypress.
+     */
     void displayCommands(std::vector<tree::Command>& list);
+
+    /**
+     * @brief Prints the next page of @ref paginationList, or ends pagination.
+     *
+     * Called with `'\0'` right after @ref displayCommands queues the list (no
+     * key pressed yet, nothing to print), and again on each subsequent
+     * keypress to advance; space pages forward, any other key ends it.
+     *
+     * @param ch Key that triggered the call, or '\0' for the initial call.
+     */
     bool handlePagination(char ch = '\0');
 
     Context context; ///< Carries the active mode's config pointer.
@@ -247,7 +263,7 @@ private:
     // CONFIG-TREE TRACKING
 
     tree::Command prevConfig; ///< Command-tree root before the last tryGlobalCommand detour.
-    tree::CommandTree& commandTree; ///< Root node of the engine's full command tree.
+    tree::CommandTree& commandTree; ///< The engine's compiled command tree.
     TreeNavigator nav;
 
     // EXECUTION

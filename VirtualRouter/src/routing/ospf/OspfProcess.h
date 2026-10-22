@@ -35,7 +35,7 @@ namespace config { struct OspfRegistry; }
  * @brief OSPFv2/v3 protocol implementation: processes, areas, interfaces, neighbors, LSDB, and SPF.
  *
  * The top-level entry point is @ref OspfProcess.  OSPFv3 dual-stack operation
- * is coordinated through @ref OspfV3Instance, which owns one OspfProcess per
+ * is coordinated through @ref Ospfv3Instance, which owns one OspfProcess per
  * address family.  All SPF and LSA work is serialized through each process's
  * internal scheduler (@ref core::ProcessQueue).
  */
@@ -425,7 +425,7 @@ inline Ospfv3Instance::~Ospfv3Instance()
     if (ipv4) delete ipv4;
     if (ipv6) delete ipv6;
 }
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // OSPF_H
 

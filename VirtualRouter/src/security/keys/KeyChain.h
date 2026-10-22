@@ -87,7 +87,7 @@ public:
          */
         bool acceptsNow(std::chrono::steady_clock::time_point now) const noexcept
         {
-            return now >= acceptEnd;
+            return now >= acceptStart && now <= acceptEnd;
         }
 
         /**

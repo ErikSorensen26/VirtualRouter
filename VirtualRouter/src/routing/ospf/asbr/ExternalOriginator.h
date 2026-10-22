@@ -215,6 +215,6 @@ private:
 
     OspfProcess& process;
 };
-}
+} // namespace routing::ospf
 
 #endif // OSPF_EXTERNAL_ORIGINATOR_H

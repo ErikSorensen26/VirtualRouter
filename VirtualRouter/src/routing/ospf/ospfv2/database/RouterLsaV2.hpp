@@ -109,7 +109,7 @@ struct RouterLsaV2
 
             RouterLinkV2 link;
             link.linkId = utils::read<uint32_t>(buf + offset); offset += 4;
-            link.linkData = utils::read<uint16_t>(buf + offset); offset += 4;
+            link.linkData = utils::read<uint32_t>(buf + offset); offset += 4;
 
             link.type = buf[offset++];
             uint8_t tosCount = buf[offset++];

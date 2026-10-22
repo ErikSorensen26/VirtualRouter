@@ -285,4 +285,4 @@ void OspfProcess::handleIncomingPacket(uint32_t ospfIfaceId, uint32_t areaId,
         }
     });
 }
-} // namespace routing
+} // namespace routing::ospf

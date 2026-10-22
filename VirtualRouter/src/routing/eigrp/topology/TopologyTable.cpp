@@ -118,4 +118,4 @@ void TopologyTable::pruneNeighbor(const types::IPAddress& neighborIp)
 
     pruneExpired();
 }
-} // namespace routing
+} // namespace routing::eigrp

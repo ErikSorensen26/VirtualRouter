@@ -792,4 +792,4 @@ void BgpTx::buildRouteRefresh(transport::tcp::Connection& connection, Session& s
     rr[3] = family.safi;
     connection.commit(packet::BgpHeader::fixedSize + 4);
 }
-} // namespace routing
+} // namespace routing::bgp

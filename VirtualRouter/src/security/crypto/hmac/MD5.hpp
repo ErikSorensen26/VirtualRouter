@@ -134,6 +134,6 @@ struct Md5
         for (int i = 0; i < 4; ++i) std::memcpy(out + i * 4, &h[i], sizeof(uint32_t));
     }
 };
-}
+} // namespace security::hmac
 
 #endif // HMAC_MD5_HPP

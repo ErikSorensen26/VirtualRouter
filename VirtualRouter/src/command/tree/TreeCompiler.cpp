@@ -1,7 +1,7 @@
 // TreeCompiler.cpp
 
 #include <utils/Json.hpp>
-#include "TreeCompiler.hpp"
+#include "TreeCompiler.h"
 #include "CommandTree.h"
 #include "nodes/Command.h"
 #include "command/tree/nodes/GrammarKeys.h"

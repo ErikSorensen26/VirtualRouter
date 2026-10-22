@@ -51,6 +51,7 @@ public:
 
     const T& get() const noexcept { assert(ptr); return *ptr; }
 
+    /// @brief Replaces the contained registry with a freshly default-constructed one, discarding its prior state.
     void init() {
         delete ptr; // the ctor already allocated; don't orphan it
         ptr = new T();
@@ -93,28 +94,39 @@ public:
     OptionalRegistryContainer(const OptionalRegistryContainer&) = delete;
     OptionalRegistryContainer& operator=(const OptionalRegistryContainer&) = delete;
 
+    /**
+     * @brief Records the owner to wire into the contained `T` once it is allocated.
+     *
+     * Stored rather than applied immediately because allocation itself is
+     * deferred to the first non-const @ref get(); @p owner reaches the
+     * contained registry via `setParent()` at that point, from @ref ensureAllocated.
+     */
     void setOwner(utils::Any owner) noexcept
     {
         ownerBack = owner;
     }
 
+    /// @brief Allocates the contained registry on first use, then returns it.
     T& get() noexcept
     {
         ensureAllocated();
         return *owned;
     }
 
+    /// @brief Returns the contained registry; asserts it was already allocated by a prior non-const @ref get().
     const T& get() const noexcept
     {
         assert(owned);
         return *owned;
     }
 
+    /// @brief True once the first non-const @ref get() has allocated the contained registry.
     bool hasValue() const noexcept
     {
         return owned != nullptr;
     }
 
+    /// @brief Frees the contained registry, if allocated; the next @ref get() allocates a fresh one.
     void reset() noexcept
     {
         delete owned;
@@ -122,6 +134,11 @@ public:
     }
 
 private:
+    /**
+     * @brief Allocates `owned` on first call and applies the owner recorded by @ref setOwner, if any.
+     * @warning utils::Any::ptr has no default initializer (see Any.hpp), so `ownerBack.hasValue()` reads
+     * uninitialized memory if this runs before @ref setOwner ever does.
+     */
     void ensureAllocated()
     {
         if (!owned)

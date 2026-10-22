@@ -96,6 +96,6 @@ public:
      */
     static core::ProcessQueue& getScheduler(BgpScope& scope);
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_SCOPE_ACCESSOR_H

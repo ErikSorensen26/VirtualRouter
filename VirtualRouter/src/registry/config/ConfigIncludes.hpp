@@ -8,6 +8,8 @@
 #include "interface/ArpRegistry.h" // IWYU pragma: keep
 #include "interface/InterfaceRegistry.h" // IWYU pragma: keep
 #include "interface/NdpRegistry.h" // IWYU pragma: keep
+#include "policy/AccessListRegistry.h" // IWYU pragma: keep
+#include "policy/PrefixListRegistry.h" // IWYU pragma: keep
 #include "policy/RouteMapRegistry.h" // IWYU pragma: keep
 #include "router/BgpRegistry.h" // IWYU pragma: keep
 #include "router/EigrpInterfaceRegistry.h" // IWYU pragma: keep

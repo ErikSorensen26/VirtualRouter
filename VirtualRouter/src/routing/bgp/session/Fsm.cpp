@@ -562,4 +562,4 @@ void Fsm::handleEstablished(FsmEvent event)
         }
     }
 }
-} // namespace routing
+} // namespace routing::bgp

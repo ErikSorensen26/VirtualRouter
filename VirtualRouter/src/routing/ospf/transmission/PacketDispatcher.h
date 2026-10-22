@@ -386,7 +386,7 @@ protected:
     // GRACEFUL RESTART (RFC 3623)
     void handleGraceLsaReceived(uint32_t advertisingRouter, const GraceLsaTlv& tlv) { iface.handleGraceLsaReceived(advertisingRouter, tlv); }
 };
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // PACKET_DISPATCHER_H
 

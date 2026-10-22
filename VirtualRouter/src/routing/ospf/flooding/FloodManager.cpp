@@ -72,4 +72,4 @@ void FloodManager::cancel()
     }
     timerActive.store(false, std::memory_order_relaxed);
 }
-} // namespace routing
+} // namespace routing::ospf

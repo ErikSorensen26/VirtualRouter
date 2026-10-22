@@ -1,6 +1,6 @@
 /**
- * @file Mac.hpp
- * @brief Mac address (Mainly for config parsing)
+ * @file Mac.h
+ * @brief A MAC address, used chiefly for config parsing and display.
  * @ingroup TYPES
  */
 
@@ -14,6 +14,7 @@
 
 namespace types
 {
+/// @brief A 48-bit MAC address held in the low bytes of a uint64_t; converts to and from that integer.
 struct Mac
 {
     Mac() = default;
@@ -51,6 +52,7 @@ struct Mac
      */
     std::string toString() const;
 
+    /// @brief Raw 48-bit address in the low bytes. @c Mac() leaves this uninitialized, unlike the sibling IP address types, which zero it.
     uint64_t mac;
 };
 }

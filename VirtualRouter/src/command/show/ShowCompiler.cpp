@@ -1,8 +1,8 @@
 // ShowCompiler.cpp
 
-#include "ShowCompiler.hpp"
-#include "ShowDefines.hpp"
-#include "nodes/CmdCondition.hpp"
+#include "ShowCompiler.h"
+#include "ShowDefines.h"
+#include "nodes/CmdCondition.h"
 #include "nodes/ElementSchema.hpp"
 #include "utils/TokenHash.hpp"
 #include <utils/Xml.hpp>

@@ -2,7 +2,7 @@
 
 #include <EnumBitMap.hpp>
 
-#include "EigrpTypes.hpp"
+#include "EigrpTypes.h"
 #include "registry/config/router/EigrpRegistry.h"
 #include "registry/FieldAccessor.hpp"
 

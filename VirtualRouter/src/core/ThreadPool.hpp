@@ -136,7 +136,7 @@ public:
     /**
      * @brief Constructs the pool and starts `numThreads` worker threads.
      *
-     * @param numThreads  Number of worker threads.  Defaults to `max(4, hardware_concurrency)`.
+     * @param numThreads  Number of worker threads; no default (e.g. Global uses a fixed count of 5).
      * @param capacity    Ring buffer capacity.  Must be a power of two and ≥ 2.
      *
      * @warning If `capacity` is not a power of two, the constructor throws `std::runtime_error`.

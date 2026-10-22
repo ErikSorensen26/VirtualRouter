@@ -227,7 +227,7 @@ struct PathAttribute
     Attributes attrs;   ///< Full decoded path attributes for this route.
     Path path;          ///< Resolved next-hop and address-family context.
 };
-} // namespace routing
+} // namespace routing::bgp
 
 namespace std
 {

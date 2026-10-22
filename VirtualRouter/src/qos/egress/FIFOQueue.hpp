@@ -1,9 +1,8 @@
 /**
  * @file FIFOQueue.hpp
+ * @brief Lock-free MPSC ring-buffer implementation of BaseQueue.
  * @ingroup QOS_EGRESS
  */
-
-// FIFOQueue.hpp
 
 #ifndef FIFO_QUEUE_HPP
 #define FIFO_QUEUE_HPP
@@ -17,9 +16,25 @@
 
 namespace qos::egress
 {
+
+/**
+ * @brief Default BaseQueue implementation: a bounded, lock-free, multi-producer/single-consumer ring.
+ *
+ * Uses the same Vyukov sequence-number protocol as ThreadPool/ControlScheduler
+ * (`seq == pos` free, `seq == pos + 1` full, `seq == pos + capacity` recycled):
+ * producers claim a slot via CAS on `tail`, the single consumer (BaseQueue's
+ * runLoop thread) advances `head` with a plain increment since only it ever
+ * reads or writes that cursor.
+ */
 class FIFOQueue : public BaseQueue
 {
 public:
+    /**
+     * @brief Constructs the ring with `capacity` slots backed by `egress`.
+     * @param capacity Ring size; must be a non-zero power of two.
+     * @param egress   Hardware send path this queue drains into.
+     * @throws std::runtime_error if `capacity` is zero or not a power of two.
+     */
     FIFOQueue(uint32_t capacity, EgressBase& egress)
         : BaseQueue(egress)
         , cap(capacity)

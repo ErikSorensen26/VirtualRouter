@@ -1,6 +1,6 @@
 // PrefixListRegistry.cpp
 
-#include "PrefixListRegistry.hpp"
+#include "PrefixListRegistry.h"
 #include "registry/FieldAccessor.hpp"
 #include "registry/serializer/ConfigSerializer.hpp"
 #include <Any.hpp>

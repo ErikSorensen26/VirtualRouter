@@ -1,9 +1,14 @@
-// ShowContext.hpp: the values a show hands its format, looked up by the names its ${...} expressions use.
+/**
+ * @file ShowContext.hpp
+ * @brief The values a show hands its format, looked up by the names its ${...} expressions use.
+ * @ingroup SHOW
+ */
 
 #ifndef SHOW_CONTEXT_HPP
 #define SHOW_CONTEXT_HPP
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -12,6 +17,12 @@
 
 namespace show
 {
+/**
+ * @brief A prop's value as a format sees it.
+ *
+ * Either a piece of text, or, when @c isList is set, a list whose @c items are themselves Values (nested lists
+ * come from props under more than one list parent). @c text is unused for a list.
+ */
 struct Value
 {
     std::string text;
@@ -19,15 +30,38 @@ struct Value
     bool isList = false;
 };
 
+/**
+ * @brief The values one show hands its format, looked up by the names its ${...} expressions use.
+ * @ingroup SHOW
+ *
+ * Wraps a prop tree's root behind function pointers so the interpreter needs no template parameter. Each prop is
+ * fetched once and cached, because a render reads the same prop for every row and the data does not change under it.
+ * Items of a list parent must be stable across fetches, since a prop nested under a list is matched to its parent by index.
+ */
 class ShowContext
 {
 public:
+    /**
+     * @brief A context that reads props from @p root through the prop tree @p TREE.
+     *
+     * @tparam TREE Prop tree type (the `Tree` struct DEFINE_PROP_TREE declares) whose Root is the type of @p root.
+     * @param root  The object the tree's fetchers read; it must outlive the context.
+     * @return A context bound to @p root.
+     */
     template <typename TREE>
     static ShowContext of(typename TREE::Root& root);
 
-    // A prop under a list parent yields one item per parent item; each list parent being iterated narrows it to the current one.
-    // Each prop is fetched once and kept: a render reads the same prop for every row, and the data does not change under it.
-    // The value is read in place; the pointer holds until the next enter() or leave().
+    /**
+     * @brief Reads a prop in place, without copying it.
+     *
+     * Each prop is fetched on first use and cached, so a render that reads the same prop for every row calls its
+     * fetcher once. A prop under a list parent holds one item per parent item; each list being iterated narrows the
+     * result to the current item.
+     *
+     * @param tok Token hash of the prop's name, or of `ITEM` for the item of the innermost list being iterated.
+     * @return The value, or null when neither this context nor its fallback knows the name (or no list is open for ITEM).
+     *         The pointer is valid until the next enter() or leave().
+     */
     const Value* peek(uint32_t tok) const
     {
         if (tok == "ITEM"_tok) return frames.empty() ? nullptr : &frames.back().item;
@@ -47,6 +81,13 @@ public:
         return at;
     }
 
+    /**
+     * @brief Copies a prop's value out; use peek() when the copy is not needed.
+     *
+     * @param tok Token hash of the prop's name.
+     * @param out Receives the value when the prop exists; untouched otherwise.
+     * @return True when the prop exists.
+     */
     bool lookup(uint32_t tok, Value& out) const
     {
         const Value* v = peek(tok);
@@ -55,10 +96,24 @@ public:
         return true;
     }
 
-    // Names this context lacks are looked up in @p other instead; @p other must outlive every lookup.
+    /**
+     * @brief Makes @p other answer for names this context does not have.
+     *
+     * Lets a format render with real values where they exist and stand-ins elsewhere (see PlaceholderScope).
+     *
+     * @param other The context to fall back to; it must outlive every lookup on this one.
+     */
     void fallBackTo(const ShowContext& other) { fallback = &other; }
 
-    // Iterating the list @p list at @p index; ITEM is @p item until the matching leave().
+    /**
+     * @brief Starts iterating a list: props nested under it narrow to @p index, and `ITEM` reads @p item.
+     *
+     * Every enter() must be paired with a leave(). Frames nest, and the innermost one wins for `ITEM`.
+     *
+     * @param list  Token hash of the list prop's name.
+     * @param index Position of the current item in the list.
+     * @param item  Value of the current item, returned for `ITEM` until leave().
+     */
     void enter(uint32_t list, size_t index, Value item) { frames.push_back({list, index, std::move(item)}); }
     void leave() { frames.pop_back(); }
 
@@ -66,6 +121,7 @@ private:
     using LookupFn = bool(*)(uint32_t tok, void* root, Value& out);
     using ScopeFn = void(*)(uint32_t tok, void* root, std::vector<uint32_t>& out);
 
+    /// @brief One list being iterated: which list, the current position in it and the item there.
     struct Frame
     {
         uint32_t list;
@@ -73,6 +129,7 @@ private:
         Value item;
     };
 
+    /// @brief A prop fetched once and cached for the rest of the render.
     struct Fetched
     {
         Value value;                 ///< The prop's whole value, every item of every list parent.

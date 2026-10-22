@@ -1,5 +1,7 @@
 /**
  * @file EthernetHeader.hpp
+ * @brief Ethernet (Layer 2) header parser/encoder and EtherType constants.
+ * @ingroup PACKET_HEADERS
  */
 
 // EthernetHeader.hpp

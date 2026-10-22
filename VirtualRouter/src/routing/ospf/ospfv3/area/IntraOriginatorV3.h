@@ -259,7 +259,7 @@ private:
     void addVirtualLink(LsaBody& router, const OspfInterfaceBase& iface, const Neighbor& vNbr) override;
 };
 
-} // namespace routing
+} // namespace routing::ospf
 
-#endif // OSPF_ORIGINATOR_V3_H
+#endif // OSPF_INTRA_ORIGINATOR_V3_H
 

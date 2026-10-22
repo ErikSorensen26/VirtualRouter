@@ -2,10 +2,6 @@
  * @file BgpRegistry.h
  * @brief BGP configuration registry: scope, neighbor, AF, and transport settings.
  * @ingroup BGP
- *
- * Defines the configuration schema for BGP including scope-level parameters,
- * address-family activation and policy, per-neighbor session tuning, peer-group
- * and peer-template inheritance, and transport (keepalive, hold-time) settings.
  */
 
 #ifndef BGP_REGISTRY_H

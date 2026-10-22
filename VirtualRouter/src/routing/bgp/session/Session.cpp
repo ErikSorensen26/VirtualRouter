@@ -581,4 +581,4 @@ void Session::negotiateCapabilities()
         }
     }
 }
-} // namespace routing
+} // namespace routing::bgp

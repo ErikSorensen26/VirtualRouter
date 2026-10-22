@@ -167,7 +167,7 @@ private:
         uint32_t maxPfxRestartTimerId = 0; ///< Scheduler timer ID for the max-prefix restart delay.
     } priv;
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_AF_H
 

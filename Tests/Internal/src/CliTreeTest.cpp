@@ -8,7 +8,7 @@
 #include <cli/session/Token.hpp>
 #include <cli/session/TreeNavigator.hpp>
 #include <command/tree/CommandTree.h>
-#include <command/tree/TreeCompiler.hpp>
+#include <command/tree/TreeCompiler.h>
 #include <command/tree/nodes/Command.h>
 #include <command/tree/nodes/ModeEntry.h>
 #include <command/tree/nodes/GrammarKeys.h>

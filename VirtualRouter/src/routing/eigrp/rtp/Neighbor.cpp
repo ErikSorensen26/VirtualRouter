@@ -136,4 +136,4 @@ void Neighbor::clearReliable()
     activeConditions.clear();
     receivedConditions.clear();
 }
-} // namespace routing
+} // namespace routing::eigrp

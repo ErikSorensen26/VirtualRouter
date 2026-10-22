@@ -69,4 +69,4 @@ void RouteManager::synchronizeRoute(const TopologyEntry& entry)
             process.broadcastRouteChanges({r});
     }
 }
-} // namespace routing
+} // namespace routing::eigrp

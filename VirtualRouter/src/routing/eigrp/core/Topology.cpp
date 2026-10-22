@@ -119,4 +119,4 @@ void EigrpTopology::clearConnected(EigrpInterface& iface)
     dual.updateSuccessors(updates);
     process.routeManager.synchronizeRoutes(updates);
 }
-} // namespace routing
+} // namespace routing::eigrp

@@ -42,13 +42,7 @@
 
 /**
  * @namespace config
- * @brief Typed, hierarchical configuration storage for all protocol and system scopes.
- *
- * Holds the field types (`AtomicField`, `ValueField`, `ListField`, etc.), the
- * `ConfigRegistry` template that owns a fixed set of those fields, and the
- * accessor classes that expose live-notification and validation semantics to
- * the CLI and protocol engines. See @ref CONFIG for the full subsystem
- * description.
+ * @brief Typed, hierarchical configuration storage for all protocol and system scopes; see @ref CONFIG.
  */
 namespace config
 {

@@ -2,25 +2,6 @@
  * @file Executor.hpp
  * @brief Turns a resolved command into the config write it stands for.
  * @ingroup CLI_PARSER
- *
- * Parsing answers "which command is this, and what are its arguments". Running
- * it is a separate question, and this is the only place that answers it: given
- * the node the parse landed on plus that command's value tokens, find what is
- * bound to the node and call it.
- *
- * Three things can be bound, and all go through the same regId. Most commands
- * write a field. A few enter a mode, and those resolve the same binding to a
- * child registry rather than to a value -- `interface Vlan 10` looks 10 up in the
- * owned list the field names, and the instance it finds becomes the context the
- * next line writes to. A rescope resolves exactly as a mode change does but stops
- * there, moving the write scope for the rest of the line while the session stays
- * where it was standing.
- *
- * The split matters because parsing is entangled with the terminal -- help
- * listings, tab completion, caret markers, pagination -- and running a command
- * is not. Nothing here prints, reads input, or knows a console exists. The
- * matched tokens carry only what execution needs, so the parse outcomes that
- * exist purely to be *displayed* never reach this far.
  */
 
 #ifndef CLI_EXECUTOR_HPP
@@ -47,25 +28,28 @@ namespace cli::execution
 
 /**
  * @brief Runs resolved commands against the live config.
+ * @ingroup CLI_PARSER
  *
- * Holds no state between lines: the mode stack and the context outlive it and
- * carry everything a command needs, so one instance serves the whole session.
+ * Parsing answers which command matched and what its arguments are. Execution resolves the
+ * binding for the matched node through its regId and applies it.
  *
- * A line is not run in the order it was typed. It is first grouped into the
- * scopes its commands write to -- see @ref orderByScope -- so that what a
- * command targets does not depend on where the phrasing happened to put a
- * rescope. Within a block the typed order stands, because the binding rides the
- * keyword token rather than the value that follows it.
+ * Bindings may write a field, enter a mode by resolving a child registry, or rescope writes
+ * for the remainder of the line without changing the session's mode. For example,
+ * `interface Vlan 10` resolves an instance from the list owned by the field, making it the
+ * context for subsequent commands.
  *
- * The walk then consumes one run at a time and dispatches on what opened it:
- * entering a mode, leaving one, rescoping the rest of the line, staging a tuple
- * member, applying a run of bitmap flags, writing a field, or nothing at all
- * for a keyword that only routed the parse.
+ * Execution is separate from terminal interaction: it handles no input, output, help, or
+ * completion. It holds no state between lines; the session's mode stack and context carry
+ * everything needed.
  *
- * Staged tuple members are the exception to running as it walks: a tuple entry
- * is assembled from members named across a block and cannot be written until
- * that block ends, so those are collected and committed at every boundary that
- * moves the write scope, and once more when the line runs out.
+ * Commands are grouped by write scope before execution (see @ref orderByScope), so targets
+ * do not depend on where a rescope appeared in the input. Typed order is preserved within
+ * each group because bindings belong to keyword tokens.
+ *
+ * Each run dispatches according to its binding: mode changes, rescoping, field writes,
+ * staged tuple members, bitmap flags, or no operation for routing-only keywords. Tuple
+ * members are collected until their scope block ends, then committed at each scope
+ * boundary and at the end of the line.
  */
 class Executor
 {
@@ -417,9 +401,7 @@ private:
     {
         if (t && t->node.name() != "end")
         {
-            const bool popped = nav.popMode();
-            if (!popped) Token* one[1] = {t};
-            return popped;
+            return nav.popMode();
         }
 
         while (isConfigurationMode(nav.getMode()) && nav.popMode()) {}

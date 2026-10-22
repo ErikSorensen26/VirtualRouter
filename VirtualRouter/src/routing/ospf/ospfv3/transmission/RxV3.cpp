@@ -587,4 +587,4 @@ std::optional<LsaBody> PacketDispatcherV3::buildLsaBody(uint16_t type, const uin
     }
     return std::nullopt;
 }
-} // namespace routing
+} // namespace routing::ospf

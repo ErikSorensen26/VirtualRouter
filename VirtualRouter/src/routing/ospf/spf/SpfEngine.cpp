@@ -650,4 +650,4 @@ template void SpfEngine::relaxEdgeRepair<PQ>(const Vertex&, const Vertex&, uint6
 
 template void SpfEngine::expandAndRelax<PolicyV2, PQ>(SpfTopology<PolicyV2>&, const Vertex&, RelaxInfo<PQ>&);
 template void SpfEngine::expandAndRelax<PolicyV3, PQ>(SpfTopology<PolicyV3>&, const Vertex&, RelaxInfo<PQ>&);
-} // namespace routing
+} // namespace routing::ospf

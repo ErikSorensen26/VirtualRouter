@@ -75,7 +75,7 @@ bool ConfigLoader::loadText(const std::string& text)
     {
         ++lineno;
         const std::string trimmed = trim(line);
-        if (trimmed.empty() || trimmed[0] == '!') continue; // '!' is the Cisco comment marker
+        if (trimmed.empty() || trimmed[0] == '!') continue; // '!' marks a comment line in this config syntax
 
         if (!executeLine(line))
         {
@@ -115,7 +115,7 @@ bool ConfigLoader::loadTextCollecting(const std::string& text, std::vector<std::
     while (std::getline(iss, line))
     {
         const std::string trimmed = trim(line);
-        if (trimmed.empty() || trimmed[0] == '!') continue; // '!' is the Cisco comment marker
+        if (trimmed.empty() || trimmed[0] == '!') continue; // '!' marks a comment line in this config syntax
 
         if (!executeLine(line))
             failed.push_back(trimmed);

@@ -88,8 +88,7 @@ struct SummaryRouterLsa
      */
     void appendChecksum(ChecksumFletcher& check) const
     {
-        uint32_t metricWord = metric;
-        metricWord |= 0x00FFFFFF;
+        uint32_t metricWord = metric & 0x00FFFFFF;
         check.addU32(metricWord);
     }
 

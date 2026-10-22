@@ -2,10 +2,6 @@
  * @file ConsoleController.hpp
  * @brief Console control interface: terminal output, colors, and cursor manipulation.
  * @ingroup CLI_RUNTIME
- *
- * Provides an abstraction for console-level operations including text output,
- * color/styling, cursor positioning, and terminal feature detection.
- * Can be mocked for testing.
  */
 
 #ifndef CONSOLE_CONTROLLER_HPP
@@ -26,7 +22,7 @@
 #define ENABLE_CUSTOM_CONSOLE 1
 #endif
 
-#if defined(ENABLE_MOCK) || ENABLE_CUSTOM_CONFIG
+#if defined(ENABLE_MOCK) || ENABLE_CUSTOM_CONSOLE
     #define CONSOLE_MOCK virtual
 #else
     #define CONSOLE_MOCK
@@ -68,7 +64,7 @@ namespace cli
 
 /**
  * @struct CursorPosition
- * @brief Represents the cursor's position in terms of row and comumn.
+ * @brief Represents the cursor's position in terms of row and column.
  */
 struct CursorPosition 
 {
@@ -76,6 +72,13 @@ struct CursorPosition
     int col = 0; ///< The column position of the cursor.
 };
 
+/**
+ * @brief Writes to the terminal with ANSI escapes; the base for every console a session can run on.
+ * @ingroup CLI_RUNTIME
+ *
+ * Every operation is virtual when mocking is enabled, so tests and non-terminal front ends (see rest::RestConsole)
+ * replace the output without touching the CLI. The cursor query reads from stdin, so it is only for a real terminal.
+ */
 class ConsoleController
 {
 public:

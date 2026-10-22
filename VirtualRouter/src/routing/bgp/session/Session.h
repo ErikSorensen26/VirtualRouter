@@ -21,7 +21,7 @@
 #include "bgp/rib/RibTypes.hpp"
 #include "bgp/session/Fsm.h"
 #include "bgp/session/SessionTimers.h"
-#include "Capabilities.hpp"
+#include "Capabilities.h"
 #include "MultiSession.h"
 
 namespace processing { class PacketBuilder; }
@@ -51,7 +51,7 @@ class MultiSession;
  *   derived after OPEN exchange.
  * - A `std::variant<AfiSafi, MultiSession>` that tracks either the single
  *   negotiated AFI/SAFI or the full multi-session state when the peer
- *   supports RFC 8277-style multi-session.
+ *   supports multi-session BGP.
  *
  * ## Architectural Role
  * `Session` is the boundary between the transport layer (TCP) and the BGP
@@ -118,6 +118,14 @@ public:
      */
     ~Session();
 
+    /**
+     * @brief Finishes setting up the session: attribute ranges, timers, and local capabilities.
+     *
+     * Called once the neighbor is ready (separately from construction since it depends on the
+     * neighbor's attribute ranges, which are not yet built at `Session(Neighbor&, BgpScope&)` time).
+     * Builds `neighbor`'s attribute ranges, derives `holdTime`/`keepaliveInterval` from the base
+     * config, and calls `buildLocalCapabilities()`.
+     */
     void initialize();
 
     // NEIGHBOR
@@ -453,6 +461,6 @@ private:
     uint32_t peerRouterId = 0;          ///< Router ID extracted from the peer's OPEN message; 0 before OPEN is received.
     std::vector<uint8_t> updateSentQueue; ///< Accumulation buffer for UPDATE bytes awaiting transmission.
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_SESSION_H

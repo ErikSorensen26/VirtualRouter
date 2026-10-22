@@ -20,4 +20,4 @@ uint16_t CollisionDetector::collisionNotificationCode() noexcept
 {
     return BGP_NOTIFICATION_CEASE_COLLISION_RESOLUTION;
 }
-} // namespace routing
+} // namespace routing::bgp

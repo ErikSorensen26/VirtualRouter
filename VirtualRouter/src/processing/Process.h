@@ -28,16 +28,20 @@ namespace processing
 using PacketInfo = packet::PacketInfo;
 
 /**
- * @class ProcessPacket
- * @brief Handles processing of captured network packets across various protocol layers.
+ * @brief Dispatch an already-parsed packet across its protocol layers.
  *
- * The `ProcessPacket` class is responsible for analyzing and handling network packets
- * by examining different protocol headers (Layer 2 to Layer 5). It interacts with
- * the `interface::Interface` class to manage ARP replies, update routing tables, and handle DHCP
- * and EIGRP operations.
+ * Walks @p packet's header entries (as filled in by processing::inspect()/
+ * decapsulate()) and handles each recognized protocol in turn: replies to
+ * ARP requests and feeds ARP/NDP replies to @p interface, hands EIGRP/OSPF
+ * payloads to the matching routing process on @p vrf, and routes DHCP
+ * packets to the client/server path based on port direction. Protocols with
+ * no handling yet (TCP, ICMP, DHCPv6, ESP/AH, ...) are skipped.
  *
- * @note Ensure that the `interface::Interface` object provided is valid and properly initialized
- *       before using the `ProcessPacket` class to avoid undefined behavior.
+ * @param data Raw frame bytes that @p packet's header offsets index into.
+ * @param len  Length of @p data in bytes.
+ *
+ * @note @p interface must be valid and properly initialized; several
+ *       branches dereference it unconditionally.
  */
 void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::VirtualRouter* vrf, interface::Interface* interface);
 

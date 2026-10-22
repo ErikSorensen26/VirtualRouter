@@ -196,4 +196,4 @@ public:
 };
 } // namespace routing::eigrp
 
-#endif // EIGRP_NEIGHBOR_TABLE
+#endif // EIGRP_NEIGHBOR_TABLE_H

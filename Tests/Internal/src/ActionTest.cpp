@@ -14,7 +14,7 @@ class Internal_ActionTest;
 #include <registry/action/ActionBuilder.hpp>
 #include <cli/execution/ActionExecutor.hpp>
 #include <command/tree/CommandTree.h>
-#include <command/tree/TreeCompiler.hpp>
+#include <command/tree/TreeCompiler.h>
 #include <command/tree/nodes/Command.h>
 #include <command/tree/nodes/ModeEntry.h>
 

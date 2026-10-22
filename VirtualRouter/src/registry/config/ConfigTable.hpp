@@ -66,6 +66,7 @@
 
 namespace config
 {
+/// @brief One registry's enum type paired with the hash of its name; one row of @ref RegistryEntries.
 template <typename T, uint32_t H>
 struct RegistryIdEntry
 {
@@ -73,6 +74,7 @@ struct RegistryIdEntry
     static constexpr uint32_t hash = H;
 };
 
+/// @brief A type list of RegistryIdEntry, whose order fixes every registry id.
 template <typename... Ts>
 struct RegistryIdList {};
 
@@ -86,6 +88,7 @@ using RegistryEntries = RegistryIdList<
     CONFIG_STRIP_LEADING_COMMA(CONFIG_ID_LIST(CONFIG_ID_ENTRY))
 >;
 
+/// @brief Calls @p f once per registry entry, as `f.template operator()<Ts>()`, in list order.
 template <typename... Ts, typename F>
 constexpr void forEachRegistryId(RegistryIdList<Ts...>, F&& f)
 {

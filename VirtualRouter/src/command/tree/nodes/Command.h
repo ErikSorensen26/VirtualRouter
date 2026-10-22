@@ -1,23 +1,11 @@
 /**
  * @file Command.h
  * @brief A node in the flattened command tree, and a cursor over it.
- * @ingroup CLI_RUNTIME
- *
- * @c CommandNode is the packed on-disk record: ids into the string tables for
- * its name and description, the span of its children, and its property flags.
- *
- * @c Command is the cursor callers hold — a tree pointer plus an index, cheap to
- * copy, owning nothing. Names and descriptions come back as @c string_view
- * pointing into the mapped blob, so traversal allocates nothing and stays valid
- * only as long as the tree does.
- *
- * A default-constructed @c Command is the @c <cr> leaf: it has a null tree,
- * reports @c "<cr>" as its name, and has no children. Help output pushes one to
- * mark a point where the command may end.
+ * @ingroup COMMAND_TREE
  */
 
-#ifndef GRAMMAR_COMMAND_H
-#define GRAMMAR_COMMAND_H
+#ifndef COMMAND_TREE_NODE_H
+#define COMMAND_TREE_NODE_H
 
 #include <cstdint>
 #include <string_view>
@@ -35,6 +23,19 @@ constexpr size_t MAX_TRACKED_SIBLINGS = 64;
 
 class CommandTree;
 
+/**
+ * @brief The packed on-disk record for one node of the flattened command tree.
+ * @ingroup COMMAND_TREE
+ *
+ * Holds everything about one keyword: ids into the string tables for its name and description, the span of its
+ * children (an offset and a count into the shared node array, since identical subtrees are stored once), its
+ * property @c flags, and the config field, action, mode or other binding those flags describe. The accessors below
+ * decode that binding; most state is meaningless unless the matching `has...()` says it applies. The layout is the
+ * on-disk format, so a field cannot be added, removed or resized without a FileHeader::CT_VERSION bump.
+ *
+ * Callers normally read a node through a Command cursor rather than directly; direct access is for code (such as
+ * CommandTree itself) that already holds a validated reference.
+ */
 struct CommandNode
 {
     enum Property : uint32_t
@@ -87,7 +88,7 @@ struct CommandNode
     }
 
     /**
-     * @brief regId packs the config field this command writes into 32 bits: the
+     * @brief RegId packs the config field this command writes into 32 bits: the
      * high 12 bits are the registry id, the low 20 bits the enum index within
      * that registry.
      *
@@ -362,12 +363,27 @@ struct CommandNode
 static_assert(sizeof(CommandNode) == 32, "CommandNode layout is the on-disk format");
 static_assert(alignof(CommandNode) == 4, "CommandNode must stay 4-byte aligned in the mapping");
 
+/**
+ * @brief A cursor over one node of a CommandTree.
+ * @ingroup COMMAND_TREE
+ *
+ * Pairs a tree pointer with two indices: @c index, the node's position as if no subtree were shared (so two cursors
+ * reached by different paths never collide, even when they read the same stored CommandNode), and @c physical, where
+ * that record actually lives. Every read goes through the tree, so a Command allocates nothing, is cheap to copy,
+ * and must not outlive the tree it was taken from. A default-constructed Command is invalid and reads as the
+ * synthetic `<cr>` leaf: see valid().
+ */
 class Command
 {
 public:
     Command() = default;
 
-    /// @brief False for a default constructed cursor, e.g. an unbound config field.
+    /**
+     * @brief False for a default-constructed cursor, e.g. an unbound config field.
+     *
+     * An invalid Command still reads as the synthetic `<cr>` leaf rather than failing: name() reports "<cr>",
+     * size() is 0, and it has no children. Help output pushes one of these to mark a point where the command may end.
+     */
     bool valid() const { return tree != nullptr; }
     explicit operator bool() const { return valid(); }
 
@@ -482,4 +498,4 @@ protected:
 };
 }
 
-#endif // GRAMMAR_COMMAND_H
+#endif // COMMAND_TREE_NODE_H

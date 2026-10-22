@@ -399,6 +399,6 @@ private:
     AreaFlagManager& areaFlags;      ///< The flag manager in the area that this interface is apart of.
     std::atomic<uint32_t> flags;     ///< Packed options and interface-type flags.
 };
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // OSPF_FLAG_MANAGER_HPP

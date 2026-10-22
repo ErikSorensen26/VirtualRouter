@@ -139,4 +139,4 @@ std::optional<std::pair<uint64_t, OspfNextHop>> RouteManagerUtility::resolveVirt
 
     return std::make_pair(resolved->first, resolved->second.front());
 }
-}
+} // namespace routing::ospf

@@ -1,7 +1,7 @@
 /**
  * @file GrammarKeys.h
  * @brief The vocabulary of a grammar file: every key the flattener recognises.
- * @ingroup CLI_RUNTIME
+ * @ingroup COMMAND_TREE
  *
  * These name things in the JSON source, not in the tree built from it. Once
  * @ref cli::tree::compiler::compile has run, nothing here is meaningful --

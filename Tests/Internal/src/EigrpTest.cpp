@@ -22,6 +22,16 @@
 #include <registry/config/interface/NdpRegistry.h>
 #include <registry/FieldAccessor.hpp>
 #include <registry/config/global/GlobalRegistry.h>
+#include <cli/session/CliEngine.h>
+#include <command/Compiler.h>
+#include <command/show/Formats.h>
+#include <registry/show/ShowInterpreter.h>
+#include <registry/show/ShowEngine.h>
+#include <registry/show/global/EigrpShow.h>
+#include <utils/TokenHash.hpp>
+#include <filesystem>
+#include <fstream>
+#include <unistd.h>
 
 #include "mocks/MockInterface.hpp"
 #include "mocks/MockFileSystem.hpp"
@@ -4393,3 +4403,127 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
     utils::RCU::Guard guard;
     EXPECT_FALSE(vrf->getRib().lookup<uint32_t>(prefix.addr, guard));
 }
+
+#pragma region Show
+
+namespace
+{
+// One real format file compiled on its own, so a show renders the way the router would.
+std::string renderEigrpFormat(core::Global& global, const std::string& format,
+                              const std::vector<const char*>& typed,
+                              const std::vector<std::pair<const char*, const char*>>& values = {})
+{
+    namespace fs = std::filesystem;
+    static unsigned counter = 0;
+    const fs::path root = fs::temp_directory_path() / ("eigrp-show-test-" + std::to_string(::getpid()) + "-" + std::to_string(counter++));
+    fs::create_directories(root / "grammar");
+    fs::create_directories(root / "show");
+    std::ofstream(root / "grammar" / "Mode0.json") << R"({ "prompt": "(config)#", "commands": [
+        { "name": "show", "description": "", "subcommands": [ { "name": "<cr>", "description": "" } ] } ] })";
+    fs::copy_file(fs::path(SHOW_FORMATS) / (format + ".xml"), root / "show" / (format + ".xml"));
+
+    std::string out;
+    {
+        command::Image image(command::Storage(command::compile({ (root / "grammar").string(), (root / "show").string() })));
+        show::Formats formats(image);
+
+        action::ShowHashes words;
+        for (const char* w : typed) words.push_back(utils::tokenHash(w));
+        for (const auto& [after, text] : values)
+            words.values.push_back(action::ShowValue{utils::tokenHash(after), text});
+
+        show::ShowContext context = show::ShowContext::owning<show::eigrp::Tree>(show::EigrpView::make(global, words));
+        show::formatter::Builder builder;
+        show::Interpreter(builder, context).render(show::Node(formats, *formats.find(format)), words);
+        out = builder.finish().str();
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    return out;
+}
+
+bool contains(const std::string& text, const std::string& piece)
+{
+    return text.find(piece) != std::string::npos;
+}
+}
+
+TEST_F(Internal_EigrpTest, Snapshot_ListsOnlyAdjacenciesThatAreUp)
+{
+    types::IPAddress up = uint32_t{0xC0A80102};
+    types::IPAddress pending = uint32_t{0xC0A80103};
+    addNeighbor(up);
+    getNTable().createNeighbor(pending, routing::eigrp::Neighbor::Version::LEGACY); // Stays DOWN.
+
+    const routing::eigrp::EigrpSnapshot snap = eigrpInstance->takeSnapshot();
+    ASSERT_EQ(snap.neighbors.size(), 1u);
+    EXPECT_EQ(snap.neighbors[0].address, up.toString());
+    EXPECT_EQ(snap.asNumber, asNumber);
+    EXPECT_EQ(snap.family, types::AddressFamily::IPv4);
+    ASSERT_EQ(snap.interfaces.size(), 1u);
+    EXPECT_EQ(snap.interfaces[0].peers, 1u);
+}
+
+TEST_F(Internal_EigrpTest, Snapshot_NumbersAdjacenciesInTheOrderTheyCameUpAndListsTheNewestFirst)
+{
+    types::IPAddress first = uint32_t{0xC0A80102};
+    types::IPAddress second = uint32_t{0xC0A80103};
+    addNeighbor(first);
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    addNeighbor(second);
+
+    const routing::eigrp::EigrpSnapshot snap = eigrpInstance->takeSnapshot();
+    ASSERT_EQ(snap.neighbors.size(), 2u);
+    EXPECT_EQ(snap.neighbors[0].address, second.toString());
+    EXPECT_EQ(snap.neighbors[0].handle, 1u);
+    EXPECT_EQ(snap.neighbors[1].address, first.toString());
+    EXPECT_EQ(snap.neighbors[1].handle, 0u);
+}
+
+TEST_F(Internal_EigrpTest, Show_NeighborsRendersTheRealFormatWithTheLiveAdjacency)
+{
+    types::IPAddress neighbor = uint32_t{0xC0A80102};
+    addNeighbor(neighbor);
+
+    const std::string out = renderEigrpFormat(*global, "eigrp", {"ipv4", "neighbors"});
+    EXPECT_TRUE(contains(out, "EIGRP-IPv4 VR(default) Address-Family Neighbors for AS(1)")) << out;
+    EXPECT_TRUE(contains(out, neighbor.toString())) << out;
+    EXPECT_TRUE(contains(out, "GigabitEthernet")) << out;
+}
+
+TEST_F(Internal_EigrpTest, Show_NeighborsAreNarrowedByFamilyAndAsNumber)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv6", "neighbors"}), "EIGRP is not running"));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "neighbors"}, {{"ipv4", "2"}}), "EIGRP is not running"));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "neighbors"}, {{"ipv4", "1"}}), "for AS(1)"));
+}
+
+TEST_F(Internal_EigrpTest, Show_NeighborsOfAnotherVrfOrMulticastFindNoProcess)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "vrf", "neighbors"}, {{"vrf", "BLUE"}}), "EIGRP is not running"));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "multicast", "neighbors"}), "EIGRP is not running"));
+}
+
+TEST_F(Internal_EigrpTest, Show_InterfacesListsTheInterfaceWithItsPeerCount)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    const std::string out = renderEigrpFormat(*global, "eigrp", {"ipv4", "interfaces"});
+    EXPECT_TRUE(contains(out, "Address-Family Interfaces for AS(1)")) << out;
+    EXPECT_TRUE(contains(out, "GigabitEthernet")) << out;
+}
+
+TEST_F(Internal_EigrpTest, Show_KindsWithoutCollectedDataSayWhatTheyLack)
+{
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "traffic"}), "Traffic counters are not collected."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "timers"}), "Timer expirations are not collected."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "events"}), "Event log is empty."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "perf-stats"}), "Performance statistics are not collected."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "accounting"}), "Accounting for AS(1)"));
+}
+
+#pragma endregion

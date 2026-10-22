@@ -17,7 +17,7 @@
 #include <atomic>
 #include <ThreadPool.hpp>
 #include <TimeManager.h>
-#include <Mac.hpp>
+#include <Mac.h>
 
 #include "interface/configs/InterfaceType.hpp"
 #include "qos/egress/TxQueueManager.h"
@@ -59,20 +59,14 @@ class VirtualRouter;
 
 /**
  * @struct GlobalProperties
- * @brief Property object holding global properties.
- * @ingroup Core
+ * @brief Construction-time options for @ref Global: filesystem, command tree, registry, and thread/queue sizing.
+ * @ingroup CORE
  *
- * This property object is used for setting specific options for @ref Global
- * to use during its lifetime, it holds options like core pools, queue policies 
- * that should probably be set somewhere else, the file system, command tree,
- * and a couple of other options that can be played with.
+ * Passed once to @ref Global's constructor. A derived type, or a struct built with a custom @ref fileSystem or
+ * pre-populated @ref registry, lets a caller substitute test doubles without changing @ref Global itself.
  *
- * You can do fun things like using a derived class that always points to only
- * one file, or adding your own pre-configuration for the global registry. This
- * mostly gives flexability for testing.
- *
- * @note If you don't provide a command tree, the user interface will be disabled,
- * you could probably still use the API if I set that up correctly. 
+ * @note Leaving @ref tree null disables both the CLI and the REST API, which drives its commands through
+ * a non-interactive CliSession and so needs the same compiled tree.
  */
 struct GlobalProperties
 {
@@ -98,10 +92,10 @@ struct GlobalProperties
     qos::egress::CpuPolicy txQueuePolicy = qos::egress::CpuPolicy::EqualShare;
     qos::ingress::CpuPolicy rxQueuePolicy = qos::ingress::CpuPolicy::EqualShare;
 
-    bool txQdiscBypass = false;  ///< Whether or not qdisk is bypassed in the kernel, you wont see packets in wireshark if this is disabled.
-    bool enableRouting = false;  ///< Whether routing is enabled, this is mostly for testing purposes.
-    bool enableDummies = false;  ///< Whether or not dummy interfaces can dynamically be created.
-    bool test = false;           ///< I guess this means I'm running tests, so don't worry about it.
+    bool txQdiscBypass = false;  ///< True bypasses the kernel qdisc layer on TX sockets; packets then will not appear in a capture tool.
+    bool enableRouting = false;  ///< True enables packet routing; false is used by tests that only need config/CLI behavior.
+    bool enableDummies = false;  ///< True allows dummy interfaces to be created dynamically.
+    bool test = false;           ///< Set when constructing a Global for tests, as opposed to a real router process.
 };
 
 /**
@@ -117,16 +111,15 @@ struct GlobalProperties
  * - Virtual routing instances (VRFs)
  * - DHCPv4 / DHCPv6 server instances
  * - Thread pools and timing subsystem
- * - CLI engine (if you didn't forget the command tree)
+ * - CLI engine (only when @ref GlobalProperties::tree is given)
  * - Hardware TX/RX queue managers
  * - Authentication key-chain infrastructure
  * - A single global BGP instance.
  *
  * ## Design Role
- * Global serves as the “system controller” of the router, analogous to the process-level
- * management layer in a real network OS (e.g., Cisco IOS-XE system controller, JunOS MGMTD).
- * It is never copied, never moved, and is intended to remain alive for the entire lifetime
- * of the application.
+ * Global is the router process's system controller: the one object every subsystem that needs
+ * cross-component state or coordination reaches through. It is never copied, never moved, and is
+ * intended to remain alive for the entire lifetime of the application.
  *
  * All subsystems that require access to global state or cross-component coordination
  * interact with this class. This includes:
@@ -138,80 +131,45 @@ struct GlobalProperties
  * - ARP/NDP resolution layers referencing global neighbor limits and policy
  *
  * ## Concurrency Model
- * Global is heavily multi-threaded by design. Key aspects include:
+ * Global is multi-threaded by design, with fine-grained locking rather than one global lock:
  *
- * - Hostname protection via std::shared_mutex
+ * - Hostname protected by a std::shared_mutex
  * - interface::Interface list protected by a dedicated std::mutex
  * - Routing instance map protected by a dedicated std::mutex
  * - Atomic values for fast-path configuration flags (IPv6, AAA, NSF)
- * - utils::ThreadPool and core::TimeManager used for protocol timers and async tasks
+ * - utils::ThreadPool and core::TimeManager run protocol timers and async tasks
  *
- * Global does **not** attempt to serialize all operations.  
- * Instead, it exposes fine-grained locking for high-throughput data-plane and control-plane behavior.
+ * ## Scope
+ * Global owns lifecycle and configuration control; packet forwarding, protocol-specific logic (EIGRP, OSPF, BGP,
+ * DHCP, NDP), and per-interface packet IO live in VirtualRouter, interface::Interface, and the protocol-specific
+ * subsystems instead.
  *
- * ## Responsibilities vs Non-Responsibilities
- * Global **does** own lifecycle and configuration control.
- * Global **does not** handle:
- * - Packet forwarding
- * - Protocol-specific logic (EIGRP, OSPF, BGP, DHCP, NDP)
- * - Per-interface packet IO
- *
- * Those live in VirtualRouter, interface::Interface, and protocol-specific subsystems.
- *
- * ## Lifetime
- * Global is constructed once at program start and destroyed only at shutdown.  
- * When destroyed, it is responsible for releasing all dynamically allocated:
- * - VirtualRouter instances
- * - interface::Interface objects
- * - DHCPv4 / DHCPv6 server instances
- *
- * Configuration and runtime state **must not outlive Global**.
+ * Constructed once at program start and destroyed only at shutdown, at which point it releases every VirtualRouter
+ * instance, interface::Interface object, and DHCPv4/DHCPv6 server it owns. No configuration or runtime state may
+ * outlive it.
  */
 class Global 
 {
 public:
     /**
-     * @brief Construct a Global system controller using standard OS-based startup files.
+     * @brief Constructs the system controller from @p props: thread pools, timing, queue managers, and (if a tree was given) the CLI engine.
      *
-     * This constructor initializes every global subsystem required for virtual router
-     * operation:
+     * Allocates the thread pool and @ref core::TimeManager, configures the TX/RX queue managers per @p props's CPU
+     * policy, and constructs the CLI engine when @ref GlobalProperties::tree is non-null -- passing this object to
+     * it by reference, since the engine needs it during construction. Routing is enabled from the start only if
+     * @ref GlobalProperties::enableRouting was set.
      *
-     * - Allocates and configures the global thread pool.
-     * - Creates the core::TimeManager used by all periodic or deadline-based operations.
-     * - Initializes the CLI engine, which may load startup configuration.
-     * - Configures TX/RX queue managers according to CPU policy.
-     * - Optionally enables routing subsystems before any interface is created.
-     *
-     * @param fs         File system object for file system access.
-     * @param stfs       Structured set of startup files (.json startup, configs, etc.)
-     * @param enableRouting If true, routing is enabled at boot (used for testing purposes)
-     * @param test       Enables deterministic testing mode (no hardware initialization).
-     *
-     * In normal operation, this constructor triggers engine.initEngine(), which loads and
-     * parses startup configuration files. In testing mode, initialization is deferred so
-     * hardware and driver layers are not touched.
-     *
-     * @note The CLI engine *requires* access to Global during construction, therefore
-     * this object passes a reference to itself into `CliEngine`.
+     * @param props Construction-time options; see @ref GlobalProperties.
      */
     Global(GlobalProperties& props);
 
     /**
-     * @brief Destructor for the Global system controller.
-     *
-     * Ensures clean teardown of all global subsystems:
-     * - DHCPv4 / DHCPv6 servers
-     * - All routing instances (VRFs)
-     * - All interfaces
-     *
-     * The destructor acquires all appropriate locks before destroying shared data structures.
-     * Subsystems must not attempt to access Global during teardown.
+     * @brief Tears down every DHCPv4/DHCPv6 server, routing instance (VRF), and interface this Global owns.
+     * @warning No subsystem may access this Global once teardown has begun.
      */
     ~Global();
 
-    /**
-     * TODO add doxy comment
-     */
+    /// @brief Creates the global config registry, owned by this Global, unless one was already supplied.
     void initConfigs();
 
     // Hostname Management
@@ -241,8 +199,7 @@ public:
     /**
      * @brief Enable or disable IPv6 unicast routing globally.
      *
-     * Equivalent to IOS command `ipv6 unicast-routing`.  
-     * Routing protocols check this flag before installing IPv6 routes.
+     * Set by the `ipv6 unicast-routing` command. Routing protocols check this flag before installing IPv6 routes.
      *
      * @param enable True to enable, false to disable.
      */
@@ -284,7 +241,7 @@ public:
      *        registry slot and inserts it into `interfaceList`.
      *
      * Called by the INTERFACE applier once the Executor (or startup-config
-     * load) has created the registry slot;
+     * load) has created the registry slot.
      *
      * @param key Interface lookup key; must not already have a live instance.
      * @param cfg Registry slot to bind the new Interface to.
@@ -365,14 +322,15 @@ public:
     routing::bgp::BgpProcess* addBgp(config::BgpRegistry& reg, uint32_t as);
 
     /**
-     * @brief Looks up an existing BGP process.
-     * @param as BGP autonomous system number.
-     * @return Pointer to the process, or `nullptr` if none is registered.
+     * @brief The registered BGP process, if any.
+     *
+     * @return Pointer to the process, or `nullptr` if none is registered. There is at most one, despite @ref addBgp
+     *         and @ref removeBgp taking an AS number.
      */
     routing::bgp::BgpProcess* getBgp();
 
     /**
-     * @brief Tears down and unregisters a BGP process.
+     * @brief Tears down and unregisters the BGP process.
      * @param as BGP autonomous system number.
      * @return `true` if a matching process was found and removed.
      */
@@ -380,14 +338,10 @@ public:
 
     // DHCP
 
-    /**
-     * TODO add doxy comment
-     */
+    /// @brief The DHCPv4 server; null while none has been created.
     services::dhcp::DhcpServer* getDhcpServer();
 
-    /**
-     * TODO add doxy comment
-     */
+    /// @brief The DHCPv6 server; null while none has been created.
     services::dhcp::Dhcpv6Server* getDhcpv6Server();
 
     utils::FileSystem& fileSystem;       ///< Filesystem backend, retained from GlobalProperties.
@@ -438,7 +392,7 @@ private:
     std::unordered_map<std::string, VirtualRouter> routingInstances; ///< All VRF instances. Owned by Global.
 
     // BGP Processes
-    routing::bgp::BgpProcess* bgpProcess = nullptr; ///< BGP process instances. Keyed by AS number. Owned by Global.
+    routing::bgp::BgpProcess* bgpProcess = nullptr; ///< The single registered BGP process, if any; owned by Global.
 
     // DHCP SERVERS
     services::dhcp::DhcpServer* dhcpServer = nullptr;     ///< Global IPv4 DHCP Server.

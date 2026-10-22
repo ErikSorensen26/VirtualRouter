@@ -112,4 +112,4 @@ void IntraOriginator::addRouterLink(LsaBody& router, const OspfInterfaceBase& if
         return;
     }
 }
-} // namespace routing
+} // namespace routing::ospf

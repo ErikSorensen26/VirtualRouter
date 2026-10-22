@@ -125,7 +125,7 @@ private:
     PeerSessionTemplate* peerSession = nullptr; ///< Non-owning; set when a session template is applied.
     config::BgpNeighborSessionRegistry& configs; ///< Per-neighbor session config registry (owned reference).
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_CONFIGS_HPP
 

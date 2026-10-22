@@ -107,7 +107,7 @@ protected:
     core::VirtualRouter& vrf;     ///< The VRF / platform router (provides RIB access).
     BgpScope&          scope;   ///< The owning BGP scope (provides AS number, etc.).
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NLRI_POLICY_HPP
 

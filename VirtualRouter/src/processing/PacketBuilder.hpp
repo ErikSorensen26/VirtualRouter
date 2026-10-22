@@ -1,5 +1,7 @@
 /**
  * @file PacketBuilder.hpp
+ * @brief RAII TX-frame builder and its heap-snapshot counterpart, StaticPacket.
+ * @ingroup PROCESSING
  */
 
 #ifndef PACKET_BUILDER_HPP
@@ -21,12 +23,15 @@ namespace processing
 
 constexpr size_t MaxPacketSize = 2048;
 
+/**
+ * @brief One header's record within a PacketBuilder/StaticPacket build sequence.
+ */
 struct BuildEntry
 {
-    packet::HeaderType type;
-    uint8_t*           buffer;
-    size_t             length;
-    packet::HeaderType next = packet::HeaderType::NONE;
+    packet::HeaderType type;               ///< Header type this entry describes.
+    uint8_t*           buffer;             ///< Start of this header's bytes in the frame/snapshot buffer.
+    size_t             length;             ///< Byte length, including any trailing TLV/options data.
+    packet::HeaderType next = packet::HeaderType::NONE;  ///< Header that follows, filled in once reserved.
 };
 
 class StaticPacket;
@@ -52,8 +57,13 @@ class PacketBuilder
 public:
     // CONSTRUCTION
 
+    /// @brief Construct an inert builder holding no frame.
     PacketBuilder() = default;
 
+    /**
+     * @brief Acquire a fresh TX frame from @p iface and start a new build.
+     * @throws std::runtime_error if the interface's TX queue has no free frame.
+     */
     PacketBuilder(interface::Interface* iface,
                            qos::egress::TxDistPolicy policy   = qos::egress::TxDistPolicy::FLOW_HASH,
                            uint32_t                 flowHash  = 0)
@@ -64,12 +74,16 @@ public:
         clearBuild();
     }
 
-    // Rebuild a previously saved packet template into a fresh frame.
+    /**
+     * @brief Acquire a fresh TX frame and stamp a previously saved StaticPacket into it.
+     * @throws std::runtime_error if the interface's TX queue has no free frame.
+     */
     PacketBuilder(interface::Interface* iface,
                   const StaticPacket& saved,
                   qos::egress::TxDistPolicy policy  = qos::egress::TxDistPolicy::FLOW_HASH,
                   uint32_t              flowHash = 0);
 
+    /// @brief Wrap an already-acquired frame; this builder does not own a TX distributor to release it through.
     explicit PacketBuilder(hardware::FrameHandle& existingFrame)
         : frame(existingFrame) {}
 
@@ -114,14 +128,17 @@ public:
 
     // SUBMISSION
 
+    /// @brief Submit the frame to the TX distributor; a no-op if already sent or cancelled.
     void send()
     {
         if (!tx || !frame.slot) return;
         tx->send(frame);   // sets frame.slot = nullptr
     }
 
+    /// @brief Mark the frame as sent without submitting it, e.g. when another path already did.
     void markSent() noexcept { frame.slot = nullptr; }
 
+    /// @brief Release the frame back to the TX free ring without sending it.
     void cancel() noexcept { cancelFrame(); }
 
     bool empty() noexcept { return headerCount == 0; }
@@ -130,6 +147,15 @@ public:
 
     // HEADER BUILDING
 
+    /**
+     * @brief Reserve @p size bytes for a new header at the current write offset.
+     *
+     * Links the previous entry's BuildEntry::next to @p type and advances the
+     * frame's buffer offset and length by @p size.
+     *
+     * @return Pointer to the new entry, or nullptr if the header table is full
+     *         or @p size would overflow MaxPacketSize.
+     */
     BuildEntry* reserveHeader(packet::HeaderType type, size_t size)
     {
         if (headerCount >= packet::MaxHeaders || bufferOffset + size > MaxPacketSize)
@@ -147,6 +173,10 @@ public:
         return &entry;
     }
 
+    /**
+     * @brief Reserve space sized to @c T::fixedSize and bind a header view onto it.
+     * @return A default-constructed @c T if the reservation fails (see reserveHeader()).
+     */
     template <typename T>
     T reserveAndBuildHeader(packet::HeaderType type)
     {
@@ -159,6 +189,10 @@ public:
         return hdr;
     }
 
+    /**
+     * @brief Copy a previously-saved raw header (packet::StaticHeader) into the frame.
+     * @return The new entry, or nullptr if @p saved is empty or the reservation fails.
+     */
     BuildEntry* addHeader(const packet::StaticHeader& saved, packet::HeaderType type)
     {
         if (!saved.buffer || saved.totalLen == 0) return nullptr;
@@ -169,6 +203,13 @@ public:
         return entry;
     }
 
+    /**
+     * @brief Extend the most recently built header's length by @p tlvSize bytes.
+     *
+     * For headers with variable-length trailing TLV/options data, written
+     * directly into the buffer after the fixed part; this call accounts for
+     * those extra bytes in the frame length and the current BuildEntry.
+     */
     void addTLVSize(size_t tlvSize)
     {
         bufferOffset += tlvSize;
@@ -176,6 +217,7 @@ public:
         currentBuildHeader()->length += tlvSize;
     }
 
+    /// @brief Find an already-reserved entry of @p type, scanning in reservation order.
     BuildEntry* getHeader(packet::HeaderType type)
     {
         for (auto& h : headers)
@@ -183,12 +225,14 @@ public:
         return nullptr;
     }
 
+    /// @copydoc getHeader(packet::HeaderType)
     template <typename T>
     T getHeader(packet::HeaderType type)
     {
         return extractHeader<T>(getHeader(type));
     }
 
+    /// @brief Bytes of @p mtu still free after the next unconsumed header, for sizing the one after it.
     size_t getMaxHeaderSize(size_t mtu)
     {
         if (auto* next = previewNextBuildHeader())
@@ -196,24 +240,36 @@ public:
         return mtu;
     }
 
+    /**
+     * @brief Advance the build cursor and return the next unconsumed header, outermost first.
+     *
+     * The cursor walks @c headers back-to-front (reservation order is
+     * innermost-first, so index 0 is the innermost/last-reserved header);
+     * each call consumes one entry. Returns nullptr once every reserved
+     * header has been consumed.
+     */
     BuildEntry* nextBuildHeader()
     {
         if (buildIndex >= headerCount) return nullptr;
         return &headers[headerCount - (++buildIndex)];
     }
 
+    /// @copydoc nextBuildHeader()
     template <typename T>
     T nextBuildHeader() { return extractHeader<T>(nextBuildHeader()); }
 
+    /// @brief Like nextBuildHeader(), but without consuming the entry.
     BuildEntry* previewNextBuildHeader()
     {
         if (buildIndex >= headerCount) return nullptr;
         return &headers[headerCount - (buildIndex + 1)];
     }
 
+    /// @copydoc previewNextBuildHeader()
     template <typename T>
     T previewNextBuildHeader() { return extractHeader<T>(previewNextBuildHeader()); }
 
+    /// @brief The header most recently returned by nextBuildHeader().
     BuildEntry* currentBuildHeader()
     {
         return &headers[headerCount - buildIndex];
@@ -222,6 +278,7 @@ public:
     template <typename T>
     T currentBuildHeader() { return extractHeader<T>(previewNextBuildHeader()); }
 
+    /// @brief Reset the build state to empty, keeping the already-acquired frame.
     void clear() { clearBuild(); }
 
     const BuildEntry* getHeaders() const    { return headers; }
@@ -234,6 +291,12 @@ public:
     size_t                bufferOffset = 0;
 
 private:
+    /**
+     * @brief Bind a header view of type @c T onto @p entry's buffer.
+     *
+     * If @c T supports trailing data (has a getTrail() member), also binds
+     * the bytes beyond @c T::fixedSize as that trail.
+     */
     template <typename T>
     T extractHeader(BuildEntry* entry)
     {
@@ -272,17 +335,28 @@ private:
 };
 
 /**
- * @ingroup PROCESSING
- * @class StaticPacket
  * @brief Heap-allocated snapshot of a built packet (without owning a TX frame).
  *
  * Used to pre-build packet templates that can be stamped into fresh frames.
+ * @ingroup PROCESSING
  */
 class StaticPacket
 {
 public:
+    /// @brief Construct an empty snapshot holding no buffer.
     StaticPacket() = default;
 
+    /**
+     * @brief Copy @p builder's current build into a heap buffer, detached from any TX frame.
+     *
+     * @note While held by a StaticPacket, each BuildEntry::buffer is
+     *       reinterpreted as a byte offset into getBuffer() rather than a
+     *       real pointer, since the snapshot's buffer can be reallocated by
+     *       copies/assignment; the PacketBuilder(interface::Interface*, const
+     *       StaticPacket&, ...) constructor re-bases these back into real
+     *       pointers when stamping the snapshot into a fresh frame.
+     * @throws std::bad_alloc if the snapshot buffer cannot be allocated.
+     */
     explicit StaticPacket(const PacketBuilder& builder)
     {
         bufferOffset = builder.bufferOffset;

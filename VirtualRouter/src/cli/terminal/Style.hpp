@@ -19,8 +19,14 @@ namespace cli
 {
 
 /**
- * @enum Color
- * @brief Represents all available terminal colors.
+ * @brief A colour a run of text may be drawn in, as either a real ANSI code or a terminal-default marker.
+ * @ingroup CLI_RUNTIME
+ *
+ * The eight base colours and their bright variants carry the actual ANSI SGR code as their value, sent as written
+ * by ConsoleController::print(). TERMINAL, PROMPT and NONE carry no ANSI code at all: the console recognizes them
+ * and emits nothing for the colour, leaving the terminal's own default. The distinction between TERMINAL and
+ * PROMPT exists only for a consumer such as rest::RestConsole that wants to keep ordinary output text but drop
+ * the interactive prompt.
  */
 enum class Color : uint8_t
 {
@@ -42,15 +48,13 @@ enum class Color : uint8_t
     BRIGHT_CYAN = 96,
     BRIGHT_WHITE = 97,
 
-    TERMINAL,
-    PROMPT,
+    TERMINAL, ///< Ordinary output text in the terminal's own default colour; carries no ANSI code.
+    PROMPT,   ///< The interactive prompt's colour; carries no ANSI code, and is what a non-interactive console drops.
 
-    NONE = 0,
+    NONE = 0, ///< No colour named at all, same as leaving the field at its default.
 };
 
-/**
- * TODO add doxy comment
- */
+/// @brief A text attribute, one bit in a Style's modifier set; COUNT is the number of attributes, not a value.
 enum class Modifier
 {
     BOLD, FAINT, ITALIC, UNDERLINE,
@@ -58,9 +62,7 @@ enum class Modifier
     COUNT
 };
 
-/**
- * TODO add doxy comment
- */
+/// @brief How a run of text is drawn: text colour (@c color), background colour (@c fg, sent as the ANSI +10 code) and attributes.
 struct Style
 {
     Color color = Color::NONE;

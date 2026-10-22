@@ -164,4 +164,4 @@ bool AuthHandler::appendAuthHMAC(core::Global& global, const std::string& chainN
     }
     return true;
 }
-} // namespace routing
+} // namespace routing::eigrp

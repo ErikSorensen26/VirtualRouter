@@ -1,5 +1,7 @@
 /**
  * @file UdpHeader.hpp
+ * @brief UDP header parser/encoder and well-known port constants.
+ * @ingroup PACKET_HEADERS
  */
 
 // UdpHeader.hpp

@@ -215,4 +215,4 @@ void IntraRouteManager::deriveIntraAreaRoutes(const SpfResult& spf, std::vector<
 
 template void IntraRouteManager::deriveIntraAreaRoutes<PolicyV2>(const SpfResult&, std::vector<std::pair<types::IPPrefix, OspfPath>>&);
 template void IntraRouteManager::deriveIntraAreaRoutes<PolicyV3>(const SpfResult&, std::vector<std::pair<types::IPPrefix, OspfPath>>&);
-}
+} // namespace routing::ospf

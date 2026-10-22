@@ -44,10 +44,12 @@ inline constexpr size_t toIndex = static_cast<size_t>(E);
  */
 struct ConfigRegistryFlag {};
 
+/// @brief True for any ConfigRegistry specialization, detected through ConfigRegistryFlag.
 template <typename T>
 concept IsConfigRegistry =
     std::derived_from<T, ConfigRegistryFlag>;
 
+/// @brief True when T is itself the ENUM/Fields that make up a ConfigRegistry<T, ENUM, Fields...>, i.e. T wraps its own registry.
 template <typename T>
 concept IsConfigRegistryWrapper =
     requires(T& object) {
@@ -55,6 +57,7 @@ concept IsConfigRegistryWrapper =
         (ConfigRegistry<T, ENUM, Fields...>&) {}(object);
     };
 
+/// @brief True for any FieldTuple specialization, so a registry's declared field list can be recognized generically.
 template <typename T>
 concept IsFieldTuple =
     requires(T* obj) { []<typename... Fields>(FieldTuple<Fields...>*){}(obj); };
@@ -83,23 +86,23 @@ struct FieldTuple
  * Supports parent-child relationships where children inherit parent field values
  * via masking. All fields are stored in a tuple and accessed by enum constant.
  *
- * ## Architecture
- * - **Field tuple**: Each enum value corresponds to one field in the tuple
- * - **Inheritance**: Child registries can inherit from parent, with fields masked
- * - **Placement-constructed storage**: Fields are non-movable (they hold
- *   `std::atomic` members), so the tuple is placement-constructed directly
- *   into raw storage rather than built as a temporary; see @ref makeFields
- * - **Thread-safe**: Mutex protects concurrent field access/modification
+ * Each enum value corresponds to one field in the tuple (`ENUM` must end in
+ * `COUNT`, and `Fields...` -- AtomicField, OptionalAtomicField, etc. -- must
+ * number exactly `ENUM::COUNT`). Defaults for AtomicFields come from the
+ * `Entry` specializations DEFINE_CONFIG_REGISTRY generates (see
+ * ConfigDefaultTable.hpp).
  *
- * ## Type requirements
- * - `ENUM`: Enum class with `COUNT` as last value (field count)
- * - `Fields...`: Variadic field types (AtomicField, OptionalAtomicField, etc.)
+ * ## Architectural Role
+ * Child registries inherit from a parent via masking: an `INHERIT`-state
+ * field defers to the mask's value until locally overridden.
  *
- * ## Compile-time checks
- * - Number of Fields must equal ENUM::COUNT
+ * ## Lifecycle & Ownership
+ * Field types hold `std::atomic` members and are non-movable, so the tuple
+ * is placement-constructed directly into raw storage rather than built as a
+ * temporary; see @ref makeFields.
  *
- * Defaults for AtomicFields come from the `Entry` specializations that
- * DEFINE_CONFIG_REGISTRY generates (see ConfigDefaultTable.hpp).
+ * ## Concurrency Model
+ * `mu` protects concurrent field access/modification.
  *
  * @tparam Base   The registry type deriving from this one (CRTP).
  * @tparam ENUM   Enum type for field indexing.
@@ -315,6 +318,13 @@ public:
         parent = p;
     }
 
+    /**
+     * @brief Recovers the owning object pointer stashed by @ref setParent (or set at construction).
+     *
+     * @tparam P Expected owner type; must match the type the pointer was stored as.
+     * @return Pointer to the owner, cast back to `P*`.
+     * @throws std::runtime_error if @p P does not match the stored type.
+     */
     template <typename P>
     P* resolveParent()
     {
@@ -500,6 +510,12 @@ private:
         }.template operator()<I>(), ...);
     }
 
+    /**
+     * @brief Builds the constructor argument tuple that @ref constructField applies for field `EF`.
+     *
+     * @tparam F  Field type stored at `EF`, deduced by the caller.
+     * @tparam EF Enum constant identifying the field's position.
+     */
     template <typename F, ENUM EF>
     static auto createField()
     {
@@ -609,26 +625,31 @@ private:
         ));
     }
 
-    /// Visit
+    /**
+     * @brief Expands the index pack and dispatches to whichever `Is` matches `idx`.
+     *
+     * Backs the public @ref visit(); the ternary fold is what turns a runtime
+     * index into a call against the matching compile-time `get<ENUM>()`.
+     */
     template <typename F, std::size_t... Is>
     void visitImpl(size_t idx, F&& f, std::index_sequence<Is...>)
     {
         ((idx == Is ? (void)f(this->template get<static_cast<ENUM>(Is)>()) : void()), ...);
     }
 
-    /// Context provider notified by field appliers; see @ref context().
+    /// @brief Context provider notified by field appliers; see @ref context().
     mutable utils::Any ctxProvider;
 
-    /// Raw storage the field tuple is placement-constructed into; see @ref fields.
+    /// @brief Raw storage the field tuple is placement-constructed into; see @ref fields.
     alignas(FieldTuple) unsigned char fieldStorage[sizeof(FieldTuple)];
 
-    /// Reference to the field tuple, laundered out of its raw storage above.
+    /// @brief Reference to the field tuple, laundered out of its raw storage above.
     FieldTuple& fields;
 
-    /// Parent pointer, must point to the parent object
+    /// @brief Type-erased pointer to the owning object, resolved back via @ref resolveParent.
     utils::Any parent;
 
-    /// Pointer to parent registry for field inheritance (nullptr if root).
+    /// @brief Pointer to parent registry for field inheritance (nullptr if root).
     ConfigRegistry* inherited{nullptr};
     std::vector<ConfigRegistry*> derived;
 

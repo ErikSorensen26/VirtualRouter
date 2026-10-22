@@ -31,36 +31,30 @@ namespace transport::udp
 {
 
 /**
- * @brief Reserves space for a UDP header in the given packet builder.
+ * @brief Reserves space for the enclosing IP header and a UDP header in the given packet builder.
  *
- * Advances the packet builder's write cursor by the size of a UDP header so
- * that subsequent layers (payload, IP) can be appended or prepended without
- * reallocation.
+ * Reserves an IPv4 or IPv6 header (via infrastructure::ippacket::reserveIpv4
+ * /reserveIpv6) followed by a UDP header, so the two are adjacent for
+ * @ref buildUdp to fill in later.
  *
  * @param packetInfo The packet builder whose buffer will be advanced.
- * @param af         Address family (`IPv4` or `IPv6`), used to determine any
- *                   AF-specific alignment or pseudo-header requirements.
+ * @param af         Address family selecting IPv4 or IPv6 reservation.
  */
 void reserveUDP(processing::PacketBuilder& packetInfo, types::AddressFamily af);
 
 /**
- * @brief Fills in the UDP header fields within an in-progress IP packet build.
- *
- * Writes the source port, destination port, length, and checksum fields into
- * the UDP header region previously reserved by @ref reserveUDP. The checksum
- * is computed from the IP pseudo-header embedded in @p ipBuild.
+ * @brief Fills in the UDP source/destination port and builds the enclosing IP header.
  *
  * @param af              Address family of the enclosing IP packet.
  * @param ipBuild         In-progress IP packet build context that holds the
  *                        pseudo-header and buffer.
  * @param sourcePort      UDP source port in host byte order.
  * @param destinationPort UDP destination port in host byte order.
- * @param fragmentOffset  IP fragment offset, used when the caller pre-fragments
- *                        large datagrams; defaults to 0 for unfragmented sends.
+ * @param fragmentOffset  Unused by the current implementation.
  *
- * @note Checksum computation accounts for the IPv4 or IPv6 pseudo-header
- * depending on @p af. Pass `fragmentOffset != 0` only for intermediate
- * fragments — the UDP length field is still set relative to the full payload.
+ * @note The length and checksum fields are left as placeholders here;
+ * processing::encapsulate() fills both in on the send path, where the enclosing
+ * IP header's source address is available for the pseudo-header.
  */
 void buildUdp(
     types::AddressFamily af,

@@ -303,6 +303,6 @@ private:
         std::deque<std::chrono::steady_clock::time_point> routeChangeTimes; ///< Timestamps of recent route change events.
     } priv;
 };
-} // namespace routing
+} // namespace routing::eigrp
 
 #endif // EIGRP_INTERFACE_H

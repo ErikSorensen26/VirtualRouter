@@ -147,7 +147,7 @@ void Arp::completeArpEntry(std::pair<const types::IPv4Address, ArpCacheEntry>& e
 
     // Update the data-plane table
     arpTable.insert(entry.first, targetMac);
-    cache.renewalTime = now + std::chrono::seconds((configs.get<config::Arp::TIMEOUT>().load() * 10) / 8); // Renewal is 80 percent
+    cache.renewalTime = now + std::chrono::seconds((configs.get<config::Arp::TIMEOUT>().load() * 8) / 10); // Renewal is 80 percent
 
     // Refresh vs expire logic
     cache.requestTimerId = scheduler.postAfter(

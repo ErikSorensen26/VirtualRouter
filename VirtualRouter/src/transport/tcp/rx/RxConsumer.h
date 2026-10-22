@@ -113,4 +113,4 @@ private:
 };
 } // namespace transport::tcp
 
-#endif // TCP_CONSUMER_H
+#endif // TCP_RX_CONSUMER_H

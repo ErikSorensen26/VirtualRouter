@@ -1,9 +1,9 @@
 /**
  * @file Digest.hpp
  * @brief Stateless non-cryptographic hashing helpers (content hashing, cache
- * @ingroup SECURITY
  *        staleness checks) — the security::digest counterpart to
  *        security::authentication's HMAC helpers in Encryption.hpp.
+ * @ingroup SECURITY
  */
 
 #ifndef SECURITY_DIGEST_HPP

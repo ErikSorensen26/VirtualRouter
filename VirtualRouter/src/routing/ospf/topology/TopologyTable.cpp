@@ -178,4 +178,4 @@ bool TopologyTable::mergeCanidates(uint32_t area, const std::vector<OspfRouter>&
 
     return change;
 }
-} // namespace routing
+} // namespace routing::ospf

@@ -327,4 +327,4 @@ AttributeManager& BgpScope::getAttrMgr()
 {
     return process.attrMgr;
 }
-} // namespace routing
+} // namespace routing::bgp

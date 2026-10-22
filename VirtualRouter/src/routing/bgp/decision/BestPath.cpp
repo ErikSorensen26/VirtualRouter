@@ -121,4 +121,4 @@ bool BestPathComparator::better(const InboundRouteBase& lhs, const types::IPAddr
     // Final) Lowest neighbor address
     return lhsNbr < rhsNbr;
 }
-} // namespace routing
+} // namespace routing::bgp

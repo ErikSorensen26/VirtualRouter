@@ -1,6 +1,6 @@
 // Image.cpp
 
-#include "Image.hpp"
+#include "Image.h"
 #include "registry/config/ConfigFieldHash.h"
 
 #include <stdexcept>

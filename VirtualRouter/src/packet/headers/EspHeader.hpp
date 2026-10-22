@@ -35,8 +35,13 @@ struct EspHeader
 {
     DEFINE_FIXED_HEADER(EspHeaderRaw);
 
-    void setSpi() {}
-    void setSequence() {}
+    uint32_t getSpi() const { return raw->spi; }
+    uint32_t getSequence() const { return raw->sequence; }
+
+    void setSpi(uint32_t val)
+        { raw->spi = val; }
+    void setSequence(uint32_t val)
+        { raw->sequence = val; }
 };
 
 } // namespace packet

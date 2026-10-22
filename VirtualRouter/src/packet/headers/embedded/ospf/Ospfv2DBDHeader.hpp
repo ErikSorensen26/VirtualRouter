@@ -1,5 +1,6 @@
 /**
  * @file Ospfv2DBDHeader.hpp
+ * @brief OSPFv2 Database Description (DBD) packet header parser/encoder.
  * @ingroup PACKET_HEADERS_OSPF
  */
 

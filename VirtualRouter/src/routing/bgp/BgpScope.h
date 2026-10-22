@@ -178,7 +178,8 @@ public:
     void unshutdownNeighbor(Neighbor& nbr);
 
     // ADDRESS FAMILIES
-/**
+
+    /**
      * @brief Looks up an address-family instance by AFI/SAFI at runtime.
      *
      * @return Pointer to the variant wrapper, or `nullptr` if the AF has not
@@ -213,13 +214,14 @@ public:
     const typename AddressFamily<AF>::type* findAddressFamily();
 
     /**
-     * @brief Enables and returns an address-family instance, creating it if needed.
+     * @brief Enables an address-family instance, creating it if needed.
      *
-     * Idempotent: if the AF is already enabled the existing instance is
-     * returned.  The new instance subscribes to the appropriate network-command
-     * RIB watches inside its constructor.
+     * Idempotent: a no-op if `af` is already enabled. The new instance
+     * subscribes to the appropriate network-command RIB watches inside its
+     * constructor.
      *
-     * @tparam AF  AFI/SAFI constant.  Must satisfy `hasAddressFamily<AF>()`.
+     * @param af    AFI/SAFI to enable.
+     * @param cfgs  Address-family configuration registry for the new instance.
      */
     void enableAddressFamily(const AfiSafi& af, config::BgpAddressFamilyRegistry& cfgs);
 
@@ -276,6 +278,6 @@ const typename AddressFamily<AF>::type* BgpScope::findAddressFamily()
         return &std::get<typename AddressFamily<AF>::type>(it->second);
     return nullptr;
 }
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_SCOPE_H

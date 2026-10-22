@@ -2,19 +2,6 @@
  * @file ExecutorUtils.hpp
  * @brief Token-to-field translation helpers used by the executor.
  * @ingroup CLI_PARSER
- *
- * Four layers, each built on the one above:
- *
- * - Concepts naming which field shapes can be written from tokens at all, and
- *   which values are spelled with two words rather than one.
- * - @ref translateValue and friends, turning a token's text into a typed value.
- * - The setters, applying a translated value to a field while honouring the
- *   negate and default flags the context carries.
- * - @ref visitBound, which turns the runtime registry and field ids a
- *   @ref cli::tree::CommandNode carries back into a typed accessor.
- *
- * Everything here is stateless and header-only: a field's type is known only
- * through the templates, so there is nothing to instantiate ahead of a call.
  */
 
 #ifndef EXECUTOR_UTILS_HPP
@@ -36,12 +23,26 @@
  *
  * Provides stateless template utilities that convert raw CLI tokens into
  * typed config field values, and that apply negate/default semantics to
- * registry fields.  Command handler implementations call these instead of
+ * registry fields. Command handler implementations call these instead of
  * parsing tokens directly.
+ *
+ * Four layers, each built on the one above:
+ *
+ * - Concepts naming which field shapes can be written from tokens at all, and
+ *   which values are spelled with two words rather than one.
+ * - @ref translateValue and friends, turning a token's text into a typed value.
+ * - The setters, applying a translated value to a field while honouring the
+ *   negate and default flags the context carries.
+ * - @ref visitBound, which turns the runtime registry and field ids a
+ *   @ref cli::tree::CommandNode carries back into a typed accessor.
+ *
+ * Everything here is stateless and header-only: a field's type is known only
+ * through the templates, so there is nothing to instantiate ahead of a call.
  */
 namespace cli::execution::utils
 {
 
+/// @brief True when T is a tuple-schema type or a bare std::tuple (see the specialization below).
 template <typename T>
 struct IsTuple : std::bool_constant<config::hasTupleSchemaV<T>> {};
 

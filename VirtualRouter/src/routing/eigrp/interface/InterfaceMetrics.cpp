@@ -5,7 +5,7 @@
 #include "interface/configs/InterfaceConfigs.h"
 #include "hardware/HardwareManager.h"
 #include "eigrp/core/Eigrp.h"
-#include "eigrp/EigrpTypes.hpp"
+#include "eigrp/EigrpTypes.h"
 #include "eigrp/rtp/Neighbor.h"
 
 namespace routing::eigrp
@@ -130,4 +130,4 @@ void InterfaceMetrics::updateRTTEstimate(Neighbor& neighbor, std::chrono::steady
     neighbor.srtt.store(srtt, std::memory_order_release);
     neighbor.rto.store(rto, std::memory_order_release);
 }
-} // namespace routing
+} // namespace routing::eigrp

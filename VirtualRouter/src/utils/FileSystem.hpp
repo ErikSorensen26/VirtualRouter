@@ -37,6 +37,10 @@ class FileSystem
 public:
     MOCK ~FileSystem() = default;
 
+    /**
+     * @brief Reads the whole file into @p content; false when it cannot be opened or mapped (an empty file cannot be mapped).
+     * TODO: Leaks the open file descriptor on the mmap-failure path: `fd` is never closed before that `return false`.
+     */
     MOCK bool readFile(const std::string& path, std::string& content)
     {
         int fd = open(path.c_str(), O_RDONLY);
@@ -54,6 +58,7 @@ public:
         return true;
     }
 
+    /// @brief Replaces the file with @p content, creating it if needed; false when it cannot be opened for writing.
     MOCK bool writeFile(const std::string& path, const std::string& content)
     {
         std::ofstream file(path, std::ios::out | std::ios::trunc);
@@ -67,11 +72,13 @@ public:
         return true;
     }
 
+    /// @brief Whether @p path exists, of any file type.
     MOCK bool fileExists(const std::string& path)
     {
         return std::filesystem::exists(path);
     }
 
+    /// @brief Meant to delete @p path; the body is empty, so it currently does nothing.
     MOCK void removeFile(const std::string& path)
     {
 

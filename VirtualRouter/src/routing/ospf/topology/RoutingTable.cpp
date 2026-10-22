@@ -683,4 +683,4 @@ bool OspfRib::validateInterAreaSummaryEligibility(const types::IPPrefix& prefix)
 
     return globalRibContains(prefix);
 }
-} // namespace routing
+} // namespace routing::ospf

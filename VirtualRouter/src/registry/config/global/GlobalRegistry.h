@@ -19,9 +19,9 @@
 #include "registry/TupleSchema.hpp"
 #include "registry/EnumSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/config/policy/AccessListRegistry.hpp"
+#include "registry/config/policy/AccessListRegistry.h"
 #include "registry/config/policy/RouteMapRegistry.h"
-#include "registry/config/policy/PrefixListRegistry.hpp"
+#include "registry/config/policy/PrefixListRegistry.h"
 
 namespace config {
 struct InterfaceRegistry;

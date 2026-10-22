@@ -233,4 +233,4 @@ const config::BgpRegistry& NeighborTable::getConfigs() const
 {
     return scope.configs();
 }
-} // namespace routing
+} // namespace routing::bgp

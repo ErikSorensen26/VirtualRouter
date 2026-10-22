@@ -127,6 +127,6 @@ private:
      */
     static std::optional<std::pair<uint64_t, OspfNextHop>> resolveVirtualLinkPath(Area& transitArea, uint32_t remoteRid);
 };
-}
+} // namespace routing::ospf
 
 #endif // OSPF_ROUTE_MANAGER_UTILITY_H

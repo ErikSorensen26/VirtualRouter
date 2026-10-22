@@ -247,4 +247,4 @@ private:
 
 } // namespace web
 
-#endif // MOCK_CONSOLE_HPP
+#endif // WEB_CONSOLE_HPP

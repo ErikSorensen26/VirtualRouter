@@ -25,7 +25,7 @@ void buildUdp(
 )
 {
     processing::BuildEntry* nextHeader = ipBuild.packetInfo.nextBuildHeader();
-    if (!nextHeader || nextHeader->type != packet::HeaderType::IPV6)
+    if (!nextHeader || (nextHeader->type != packet::HeaderType::IPV4 && nextHeader->type != packet::HeaderType::IPV6))
         return; // Drop Packet
 
     packet::UdpHeader udp;

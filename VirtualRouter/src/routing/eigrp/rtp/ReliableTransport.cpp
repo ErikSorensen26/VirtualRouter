@@ -228,4 +228,4 @@ bool ReliableTransport::verifyNeighborAS(const packet::EigrpHeader& hdr)
 {
     return hdr.getAutonomousSystem() == as;
 }
-} // namespace routing
+} // namespace routing::eigrp

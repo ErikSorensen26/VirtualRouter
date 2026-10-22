@@ -3,7 +3,7 @@
 #include "EigrpPacketBuilder.h"
 #include "eigrp/core/Eigrp.h"
 #include "processing/PacketBuilder.hpp"
-#include "eigrp/EigrpTypes.hpp"
+#include "eigrp/EigrpTypes.h"
 #include "eigrp/interface/AuthHandler.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/topology/TopologyTable.h"
@@ -138,4 +138,4 @@ bool EigrpPacketBuilder::appendMulticastSeqTLV(packet::TLV16BufferManager& tlv, 
     utils::write<uint32_t>(val, seq);
     return tlv.append(EIGRP_OPTION_MULTICAST_SEQUENCE, 8, nullptr, 4);
 }
-} // namespace routing
+} // namespace routing::eigrp

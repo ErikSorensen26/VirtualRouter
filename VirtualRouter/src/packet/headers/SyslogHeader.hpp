@@ -1,5 +1,7 @@
 /**
  * @file SyslogHeader.hpp
+ * @brief Syslog message header parser/encoder (PRI field only).
+ * @ingroup PACKET_HEADERS
  */
 
 // SyslogHeader.hpp

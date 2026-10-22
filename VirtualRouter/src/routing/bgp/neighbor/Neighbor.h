@@ -251,7 +251,7 @@ void Neighbor::forEachAfNeighbor(F&& fn)
     for (auto& [_, nbr] : priv.afNeighbors)
         fn(nbr);
 }
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_H
 

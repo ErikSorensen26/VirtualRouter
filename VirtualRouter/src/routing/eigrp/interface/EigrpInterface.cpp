@@ -297,4 +297,4 @@ void EigrpInterface::onDampeningIntervalExpire()
         tmgr.restartDampeningResetTimer();
     }
 }
-} // namespace routing
+} // namespace routing::eigrp

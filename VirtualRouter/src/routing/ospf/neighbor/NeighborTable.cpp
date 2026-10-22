@@ -177,4 +177,4 @@ std::vector<uint32_t> NeighborTable::getNeighborRIDs() const
         rids.push_back(rid);
     return rids;
 }
-} // namespace routing
+} // namespace routing::ospf

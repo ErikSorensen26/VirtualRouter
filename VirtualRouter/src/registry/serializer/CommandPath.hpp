@@ -2,22 +2,6 @@
  * @file CommandPath.hpp
  * @brief Maps a config field back to the canonical keyword path that writes it.
  * @ingroup CONFIG_SERIALIZER
- *
- * Execution goes tree -> field: a matched @c CommandNode carries a regId and
- * writes whatever it names. Serialization needs the other direction -- a field
- * the caller already has, and the words that would set it -- which is not a
- * question the grammar tree answers on its own, since several nodes can bind
- * the same regId (aliases, `no` forms, a value form and an enum form).
- *
- * @c CommandPathIndex resolves that ambiguity once, at load time, rather than
- * on every field printed: it walks every mode's command list and keeps the
- * first node it meets for each key, so the same field always serializes to the
- * same words regardless of which phrasing a session actually used to set it.
- * "First seen" is a deliberate, cheap tie-break -- see the class doc below --
- * not a claim that it is the best of the candidates.
- *
- * A key is a config field, optionally qualified by which tuple member or enum
- * member it names; see @ref CommandKey.
  */
 
 #ifndef CONFIG_SERIALIZER_COMMAND_PATH_HPP
@@ -149,6 +133,13 @@ struct GatheredKey
 
 /**
  * @brief Reverse index from a config field to the node that names it canonically.
+ * @ingroup CONFIG_SERIALIZER
+ *
+ * Execution goes tree -> field: a matched @c CommandNode carries a regId and writes whatever it names.
+ * Serialization needs the other direction — a field the caller already has, and the words that would set it —
+ * which is not a question the grammar tree answers on its own, since several nodes can bind the same regId
+ * (aliases, `no` forms, a value form and an enum form). A key is a config field, optionally qualified by which
+ * tuple member or enum member it names; see @ref CommandKey.
  *
  * Built once from a @ref cli::tree::CommandTree and kept for the process
  * lifetime; nothing here mutates after @ref build returns. Cursors borrowed
@@ -177,6 +168,7 @@ public:
         build(tree);
     }
 
+    /// @brief (Re)indexes from @p tree, discarding whatever this index held before.
     void build(const cli::tree::CommandTree& tree)
     {
         table.clear();
@@ -317,6 +309,7 @@ public:
     }
 
 private:
+    /// @brief Shared implementation of lookup(), lookupTupleMember() and lookupEnumMember(); looks @p key up in the table and builds its words.
     CommandWords lookupKey(const CommandKey& key, std::span<const GatheredKey> gathered = {}) const
     {
         auto it = table.find(key);

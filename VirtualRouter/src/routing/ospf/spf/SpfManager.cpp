@@ -145,4 +145,4 @@ uint32_t SpfManager::computeNextDelay()
 
 template void SpfManager::runSpf<PolicyV2>();
 template void SpfManager::runSpf<PolicyV3>();
-} // namespace routing
+} // namespace routing::ospf

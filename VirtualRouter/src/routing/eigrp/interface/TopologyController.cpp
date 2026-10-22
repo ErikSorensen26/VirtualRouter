@@ -7,7 +7,7 @@
 #include "EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
 #include "registry/config/router/EigrpInterfaceRegistry.h"
-#include "eigrp/EigrpTypes.hpp"
+#include "eigrp/EigrpTypes.h"
 
 namespace routing::eigrp
 {
@@ -179,4 +179,4 @@ TopologyEntry& TopologyController::ensure(const types::IPPrefix& prefix)
 {
     return dual.topologyTable.ensure(prefix);
 }
-} // namespace routing
+} // namespace routing::eigrp

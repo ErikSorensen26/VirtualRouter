@@ -93,4 +93,4 @@ void PacketDispatcherV3::onDbdRetransmissionTimer(Neighbor& nbr)
         ? infrastructure::ippacket::buildIpv4(build)
         : infrastructure::ippacket::buildIpv6(build);
 }
-} // namespace routing
+} // namespace routing::ospf

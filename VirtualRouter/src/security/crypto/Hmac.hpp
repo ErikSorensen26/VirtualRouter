@@ -105,6 +105,6 @@ void hmac(uint8_t* out, const uint8_t* data, size_t dataSize,
     o.update(inner, H::DIGEST);
     o.final(out);
 }
-}
+} // namespace security::hmac
 
 #endif // SECURITY_HMAC_HPP

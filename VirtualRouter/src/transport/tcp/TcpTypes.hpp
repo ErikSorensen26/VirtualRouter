@@ -499,7 +499,7 @@ struct TcpIpAdapter final
         }
     }
 };
-}
+} // namespace tcp
 
 } // namespace transport
 

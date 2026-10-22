@@ -126,6 +126,10 @@ public:
      * asynchronously on the scheduler thread.
      *
      * @param es Vector of heap-allocated `RibEntry` pointers; cleared on return.
+     * TODO: The post's success is not checked: if the scheduler's queue
+     * ring is full, this silently drops and leaks every entry in `es` instead
+     * of installing them. One post() call per batch still has this risk, but
+     * far fewer times than calling addRoute() per entry for the same volume.
      */
     void addRoutes(std::vector<RibEntry<AddrType>*>& es)
     {
@@ -143,6 +147,11 @@ public:
      * Takes ownership of `e`.  The actual insertion happens asynchronously.
      *
      * @param e Heap-allocated route entry.
+     * TODO: The post's success is not checked: if the scheduler's queue
+     * ring is full (its per-queue capacity, separate from threadPoolCapacity),
+     * this silently drops and leaks `e` instead of installing it. Prefer the
+     * batch addRoutes() overload, which has the same gap but amortizes the
+     * risk across fewer post() calls for the same route volume.
      */
     void addRoute(const RibEntry<AddrType>* e)
     {
@@ -272,7 +281,7 @@ public:
     }
 
     /**
-     * @brief Returns the amount of active routes in the RIB
+     * @brief Returns the number of active routes in the RIB.
      */
     size_t size() const
     {

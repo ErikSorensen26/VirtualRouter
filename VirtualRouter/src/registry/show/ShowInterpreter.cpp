@@ -4,7 +4,7 @@
 
 #include <charconv>
 
-#include "command/show/nodes/CmdCondition.hpp"
+#include "command/show/nodes/CmdCondition.h"
 #include "command/show/nodes/ElementSchema.hpp"
 #include "utils/TokenHash.hpp"
 #include "ShowEngine.h"

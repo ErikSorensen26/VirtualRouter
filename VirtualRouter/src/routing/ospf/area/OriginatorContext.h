@@ -328,6 +328,6 @@ private:
 
     Area& area; ///< Owning OSPF area; provides the scheduler, configuration, and the `processLsa` install path.
 };
-}
+} // namespace routing::ospf
 
 #endif // OSPF_ORIGINATION_CONTEXT_H

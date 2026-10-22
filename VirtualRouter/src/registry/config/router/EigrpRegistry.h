@@ -2,10 +2,6 @@
  * @file EigrpRegistry.h
  * @brief EIGRP configuration registry: process, AF, and interface settings.
  * @ingroup EIGRP
- *
- * Defines the configuration schema for EIGRP including process parameters,
- * address-family configuration, metric tuning, stub mode, and per-interface
- * EIGRP settings (bandwidth, delay, reliability, timers).
  */
 
 #ifndef EIGRP_REGISTRY_H

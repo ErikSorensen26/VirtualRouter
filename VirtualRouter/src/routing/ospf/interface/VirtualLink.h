@@ -107,6 +107,6 @@ private:
     mutable types::IPPrefix transmitAddress; ///< Last-resolved unicast next hop toward the remote endpoint; updated by resolveTransitPath().
     mutable uint16_t transmitCost = 0;       ///< Last-resolved transit-area intra-area cost to the remote endpoint; updated by resolveTransitPath().
 };
-}
+} // namespace routing::ospf
 
 #endif // OSPF_VIRTUAL_LINK_H

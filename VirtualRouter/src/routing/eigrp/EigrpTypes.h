@@ -1,5 +1,5 @@
 /**
- * @file EigrpTypes.hpp
+ * @file EigrpTypes.h
  * @brief Shared EIGRP value types: composite-metric K-values and stub configuration.
  */
 
@@ -30,7 +30,7 @@ namespace routing::eigrp
  * A K-value mismatch causes the neighbor to be rejected at the PENDING state.
  *
  * Default values (K1=1, K2=0, K3=1, K4=0, K5=0, K6=0) produce a metric
- * based solely on bandwidth and delay, which is the Cisco IOS default.
+ * based solely on bandwidth and delay.
  *
  * @see StubConfig
  */

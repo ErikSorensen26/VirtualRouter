@@ -149,4 +149,4 @@ void EgressSend::cancel(uint32_t index)
         pushFree(index);
 }
 
-} // namespace hardware
+} // namespace hardware::egress

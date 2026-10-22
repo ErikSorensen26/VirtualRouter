@@ -31,8 +31,9 @@ constexpr uint32_t tokenHash(std::string_view sv)
     }
     return h;
 }
-}
+} // namespace utils
 
+/// @brief Literal suffix for @ref utils::tokenHash, e.g. `"show"_tok`.
 constexpr uint32_t operator""_tok(const char* str, size_t len)
 {
     std::string_view sv(str, len);

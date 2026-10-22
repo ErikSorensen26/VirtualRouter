@@ -1,7 +1,7 @@
 // Manager.cpp
 
-#include "Manager.hpp"
-#include "Compiler.hpp"
+#include "Manager.h"
+#include "Compiler.h"
 
 namespace command
 {

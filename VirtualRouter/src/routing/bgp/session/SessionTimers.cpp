@@ -120,4 +120,4 @@ void SessionTimers::cancelAll() noexcept
     cancel(keepaliveTimerId);
     cancel(idleHoldTimerId);
 }
-} // namespace routing
+} // namespace routing::bgp

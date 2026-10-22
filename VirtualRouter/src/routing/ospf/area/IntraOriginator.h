@@ -259,6 +259,6 @@ void IntraOriginator::uniqueLinks(std::vector<RouterLink>& links)
 {
     links.erase(std::unique(links.begin(), links.end()), links.end());
 }
-} // namespace routing
+} // namespace routing::ospf
 
 #endif

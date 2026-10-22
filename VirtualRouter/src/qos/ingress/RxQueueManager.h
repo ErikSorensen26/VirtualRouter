@@ -96,20 +96,20 @@ public:
     void setCpuPolicy(CpuPolicy p);
 
     /**
-     * @brief Starts RX queues for an interface.
+     * @brief Starts every already-allocated RX queue for an interface.
      *
-     * Allocates queues according to policy, pins to CPUs, and initializes ingress backends.
-     * Called when interface is brought up.
+     * No-op if @p iface was never added via @ref addInterface. Does not allocate queues
+     * or initialize ingress backends; that happens in @ref addInterface and @ref reoptimize.
      *
      * @param iface Interface to start RX queues for.
      */
     void start(interface::Interface* iface);
 
     /**
-     * @brief Stops RX queues for an interface.
+     * @brief Stops every RX queue for an interface without deallocating them.
      *
-     * Stops packet reception, deallocates queues, and releases resources.
-     * Called when interface is brought down.
+     * No-op if @p iface was never added via @ref addInterface. The queue objects and
+     * ingress backends remain allocated; use @ref removeInterface to release them.
      *
      * @param iface Interface to stop RX queues for.
      */
@@ -139,6 +139,7 @@ public:
      */
     void updateInterfacePolicy(interface::Interface& iface, const IfacePolicy& policy);
 
+    /// @brief Stops and deallocates every queue on every interface, then clears the interface map.
     void shutdown();
 
 private:
@@ -185,7 +186,7 @@ private:
     std::vector<int> buildCoreOrder(const IfState& st) const;
 };
 
-} // namespace qos
+} // namespace qos::ingress
 
 #endif // RX_QUEUE_MANAGER_H
 

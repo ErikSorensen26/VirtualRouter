@@ -2,41 +2,6 @@
  * @file Json.hpp
  * @brief A small recursive-descent JSON reader, with a builder and writer.
  * @ingroup UTILS
- *
- * Self-contained: text goes in, a @ref utils::json::JsonNode tree comes out.
- * Trees can also be built in code through the JsonNode factories and
- * @ref utils::json::JsonNode::set / @ref utils::json::JsonNode::push, and
- * written back to text with @ref utils::json::JsonNode::dump.
- *
- * ## Ownership
- * A node owns its children by value and copies every string it parses, so the
- * tree outlives the text it came from. That costs a copy per string, which is
- * the right trade here: @ref utils::json::load reads a file into a temporary
- * buffer and returns the tree, and a borrowing parser would hand back views into
- * a buffer that had already gone. It is also why the grammar is flattened into
- * @ref cli::tree::CommandTree once and cached — a 25 MB document is expensive to
- * hold this way, so the tree form exists to avoid re-parsing it per startup.
- *
- * ## Objects keep their order
- * Object members are stored in a vector in document order, not a map. Lookup by
- * key is therefore linear, which is fine at these sizes and buys two things the
- * grammar depends on: members stay in the order the file lists them, and
- * duplicate keys are preserved rather than silently collapsing.
- *
- * ## Errors
- * Anything malformed throws @c std::runtime_error naming the byte offset. There
- * is no error-code path and no partially built tree: a document either parses
- * completely or the call throws.
- *
- * Known deviations from the spec, none of which either input document reaches:
- * - Surrogate pairs are only recombined when the high half is at most 0xD8FF,
- *   short of the real 0xDBFF bound, so a `\\u` pair above that is emitted as two
- *   separately encoded halves instead of one code point. Reachable only from
- *   U+90000 up.
- * - A high surrogate followed by a `\\u` escape that is not a low half consumes
- *   that second escape without emitting it, so its code point is lost.
- * - Unescaped control characters inside strings are accepted rather than
- *   rejected.
  */
 
 #ifndef JSON_HPP
@@ -58,19 +23,25 @@ namespace utils::json
 {
 /**
  * @brief One parsed JSON value, of any type.
+ * @ingroup UTILS
  *
- * A single struct covers all six types rather than a variant or a class
- * hierarchy: @ref type says which of the value fields is meaningful, and the
- * rest sit unused. That trades memory per node for a uniform, copyable value
- * type with no indirection.
+ * Self-contained: text parses into a tree of these through @ref parse or @ref load, and a tree can also be built
+ * in code through the factories below and @ref set / @ref push, then written back to text with @ref dump. A node
+ * owns its children by value and copies every string it parses, so the tree outlives the text it came from — which
+ * costs a copy per string, the right trade here since @ref load reads a file into a temporary buffer and returns
+ * the tree, and a borrowing parser would hand back views into a buffer that had already gone.
  *
- * Containers own their children directly, so a node is self-contained and
- * outlives the text it was parsed from.
+ * A single struct covers all six JSON types rather than a variant or a class hierarchy: @ref type says which of
+ * the value fields is meaningful, and the rest sit unused. That trades memory per node for a uniform, copyable
+ * value type with no indirection.
  *
- * Accessors come in two kinds. The `is*` predicates only ever answer the
- * question. The `as*` accessors assert the type and throw on mismatch, so
- * reading a value the document did not contain fails loudly rather than
- * returning a default that silently propagates.
+ * Object members are stored in @ref children in document order, not a map, so lookup by key is linear — fine at
+ * the sizes this is used on, and it buys two things callers depend on: members stay in the order the file lists
+ * them, and duplicate keys are preserved rather than silently collapsing (@ref find returns the first).
+ *
+ * Accessors come in two kinds. The `is*` predicates only ever answer the question. The `as*` accessors assert the
+ * type and throw on mismatch, so reading a value the document did not contain fails loudly rather than returning
+ * a default that silently propagates.
  */
 struct JsonNode
 {
@@ -92,17 +63,40 @@ struct JsonNode
     bool boolValue = false;         ///< Boolean value; valid when @ref type is BOOL.
     std::vector<JsonNode> children; ///< Members or elements; valid for OBJECT and ARRAY.
 
-    /// @brief True when this node is a JSON object.
+    /**
+     * @brief Tells whether this node holds a JSON object.
+     * @return True when @ref type is OBJECT, in which case @ref children holds its members, each carrying its name.
+     */
     bool isObject() const { return type == OBJECT; }
-    /// @brief True when this node is a JSON array.
+
+    /**
+     * @brief Tells whether this node holds a JSON array.
+     * @return True when @ref type is ARRAY, in which case @ref children holds its elements, in order.
+     */
     bool isArray()  const { return type == ARRAY; }
-    /// @brief True when this node is a JSON string.
+
+    /**
+     * @brief Tells whether this node holds a JSON string.
+     * @return True when @ref type is STRING; use @ref asString to read the value.
+     */
     bool isString() const { return type == STRING; }
-    /// @brief True when this node is a JSON number.
+
+    /**
+     * @brief Tells whether this node holds a JSON number.
+     * @return True when @ref type is NUMBER; use @ref asNumber to read the value.
+     */
     bool isNumber() const { return type == NUMBER; }
-    /// @brief True when this node is a JSON boolean.
+
+    /**
+     * @brief Tells whether this node holds a JSON boolean.
+     * @return True when @ref type is BOOL; use @ref asBool to read the value.
+     */
     bool isBool()   const { return type == BOOL; }
-    /// @brief True when this node is JSON null, or was never parsed into.
+
+    /**
+     * @brief Tells whether this node holds JSON null.
+     * @return True when @ref type is NILL, which is also the type of a default-constructed node.
+     */
     bool isNull()   const { return type == NILL; }
 
     /**
@@ -241,7 +235,12 @@ struct JsonNode
         return nullptr;
     }
 
-    /// @brief True when this node is an object holding @p key.
+    /**
+     * @brief Tells whether this node is an object with a given member.
+     *
+     * @param key The member's key.
+     * @return True when this node is an object and @ref find(key) succeeds.
+     */
     bool contains(std::string_view key) const { return find(key) != nullptr; }
 
     /**
@@ -269,7 +268,8 @@ struct JsonNode
      * @ref name. A scalar iterates zero times rather than failing.
      */
     std::vector<JsonNode>::const_iterator begin() const { return children.begin(); }
-    /// @brief End of the child range. @see begin
+
+    /// @brief The end of the const child range begin() starts.
     std::vector<JsonNode>::const_iterator end()   const { return children.end(); }
 
     /**
@@ -279,24 +279,65 @@ struct JsonNode
      * a whole node through the iterator would overwrite a member's @ref name.
      */
     std::vector<JsonNode>::iterator begin() { return children.begin(); }
-    /// @brief End of the mutable child range. @see begin()
+
+    /// @brief The end of the mutable child range begin() starts.
     std::vector<JsonNode>::iterator end()   { return children.end(); }
 
-    /// @brief An empty object, to be filled with @ref set.
+    /**
+     * @brief Builds an empty object.
+     * @return A node of type OBJECT with no members; fill it with @ref set.
+     */
     static JsonNode object() { JsonNode n; n.type = OBJECT; return n; }
-    /// @brief An empty array, to be filled with @ref push.
+
+    /**
+     * @brief Builds an empty array.
+     * @return A node of type ARRAY with no elements; fill it with @ref push.
+     */
     static JsonNode array() { JsonNode n; n.type = ARRAY; return n; }
-    /// @brief A string node holding a copy of @p v.
+
+    /**
+     * @brief Builds a string value.
+     * @param v The text, copied into the node.
+     * @return A node of type STRING holding a copy of @p v.
+     */
     static JsonNode string(std::string_view v) { JsonNode n; n.type = STRING; n.strValue = v; return n; }
-    /// @brief A number node; integers are exact only up to 2^53.
+
+    /**
+     * @brief Builds a numeric value.
+     *
+     * JSON has one numeric type, so an integer passed here is exact only up to 2^53, past which a double
+     * can no longer represent every integer.
+     *
+     * @param v The value.
+     * @return A node of type NUMBER.
+     */
     static JsonNode number(double v) { JsonNode n; n.type = NUMBER; n.numValue = v; return n; }
-    /// @brief A bool node.
+
+    /**
+     * @brief Builds a boolean value.
+     * @param v The value.
+     * @return A node of type BOOL.
+     */
     static JsonNode boolean(bool v) { JsonNode n; n.type = BOOL; n.boolValue = v; return n; }
-    /// @brief A null node.
+
+    /**
+     * @brief Builds a null value.
+     * @return A node of type NILL, the same as a default-constructed JsonNode.
+     */
     static JsonNode null() { return JsonNode{}; }
 
-    /// @brief Wraps a native value as a node: JsonNode, string, bool, arithmetic, or nullptr.
+    /**
+     * @brief Converts a native value into a node, for @ref set and @ref push to call on whatever they are given.
+     *
+     * Overloaded on every type @ref set and @ref push accept: an existing JsonNode (its name is cleared, since
+     * the caller supplies the key or position instead), a string, a bool, any other arithmetic type (dispatched
+     * to @ref number), and nullptr.
+     *
+     * @param v The value to wrap.
+     * @return The equivalent node.
+     */
     static JsonNode from(JsonNode v) { v.name.clear(); return v; }
+
     /// @copydoc from(JsonNode)
     static JsonNode from(std::string_view v) { return string(v); }
     /// @copydoc from(JsonNode)
@@ -324,7 +365,16 @@ struct JsonNode
         return *this;
     }
 
-    /// @brief Rvalue overload of @ref set so a chain on a temporary moves instead of copying.
+    /**
+     * @brief Same as @ref set, for a temporary.
+     *
+     * Lets a chain such as `JsonNode::object().set(...).set(...)` move the node along instead of copying it at
+     * each step.
+     *
+     * @param key The member's key.
+     * @param v   The value, wrapped through @ref from.
+     * @return This node, moved.
+     */
     template <typename T>
     JsonNode&& set(std::string_view key, T&& v) && { set(key, std::forward<T>(v)); return std::move(*this); }
 
@@ -340,7 +390,12 @@ struct JsonNode
         return *this;
     }
 
-    /// @brief Rvalue overload of @ref push so a chain on a temporary moves instead of copying.
+    /**
+     * @brief Same as @ref push, for a temporary; see @ref set's rvalue overload for why.
+     *
+     * @param v The value, wrapped through @ref from.
+     * @return This node, moved.
+     */
     template <typename T>
     JsonNode&& push(T&& v) && { push(std::forward<T>(v)); return std::move(*this); }
 
@@ -351,14 +406,30 @@ struct JsonNode
     std::string dump(int indent = -1) const;
 };
 
-/// @brief Serializes a @ref JsonNode tree; used through @ref JsonNode::dump.
+/**
+ * @brief Serializes a @ref JsonNode tree to text.
+ * @ingroup UTILS
+ *
+ * Used through @ref JsonNode::dump rather than directly. One instance accumulates one document into @c out.
+ */
 class JsonWriter
 {
 public:
-    /// @param indent Spaces per level; negative means compact.
+    /**
+     * @brief An empty writer at indentation level 0.
+     * @param spaces Spaces per level; negative means compact (everything on one line).
+     */
     explicit JsonWriter(int spaces) : indent(spaces) {}
 
-    /// @brief Appends @p n to the output, recursing into containers.
+    /**
+     * @brief Writes one node and, recursively, everything under it.
+     *
+     * An object or array is written with its children indented one level deeper, each on its own line (or run
+     * together with no whitespace in compact mode); every other type writes its scalar value directly.
+     *
+     * @param n     The node to write.
+     * @param depth Indentation level of @p n itself, in units of the constructor's @c spaces.
+     */
     void write(const JsonNode& n, int depth = 0)
     {
         switch (n.type)
@@ -390,14 +461,27 @@ public:
         }
     }
 
-    /// @brief The text written so far.
+    /**
+     * @brief Takes the finished document out of the writer.
+     *
+     * Moves rather than copies, since the writer has no further use for its buffer once the caller has it; the
+     * writer is empty afterwards and ready to accumulate a fresh document if write() is called again.
+     *
+     * @return The text written so far.
+     */
     std::string take() { return std::move(out); }
 
 private:
     int indent;      ///< Spaces per level, or negative for compact output.
     std::string out; ///< Accumulated text.
 
-    /// @brief Breaks the line and indents to @p depth; no-op in compact mode.
+    /**
+     * @brief Starts a new line, indented for a given nesting depth.
+     *
+     * In compact mode (negative @c indent) this does nothing, which is what keeps compact output on one line.
+     *
+     * @param depth Nesting level to indent to, in units of @c indent.
+     */
     void newline(int depth)
     {
         if (indent < 0) return;
@@ -405,7 +489,15 @@ private:
         out.append(static_cast<size_t>(depth) * static_cast<size_t>(indent), ' ');
     }
 
-    /// @brief Quotes and escapes @p v; bytes at or above 0x80 pass through as UTF-8.
+    /**
+     * @brief Writes a quoted, escaped JSON string.
+     *
+     * The named escapes (`"`, `\\`, and the control characters JSON names) are written as their short form; any
+     * other byte below 0x20 becomes a `\u00xx` escape. Bytes at or above 0x80 pass through unescaped, since they
+     * are already valid UTF-8 and JSON strings are UTF-8 text.
+     *
+     * @param v The text to quote and escape.
+     */
     void writeString(std::string_view v)
     {
         static constexpr char hex[] = "0123456789abcdef";
@@ -434,7 +526,15 @@ private:
         out.push_back('"');
     }
 
-    /// @brief Integral values within 2^53 print without a fraction; NaN and infinity become null.
+    /**
+     * @brief Writes a numeric value.
+     *
+     * A value that is a whole number within 2^53, the range a double represents integers exactly in, is written
+     * without a decimal point, so round-tripping an integer gives back the same text rather than "5" becoming
+     * "5.0". JSON has no representation for NaN or infinity, so std::isfinite() values become literal `null`.
+     *
+     * @param d The value to write.
+     */
     void writeNumber(double d)
     {
         if (!std::isfinite(d)) { out += "null"; return; }
@@ -457,6 +557,7 @@ inline std::string JsonNode::dump(int indent) const
 
 /**
  * @brief Recursive-descent parser turning JSON text into a @ref JsonNode tree.
+ * @ingroup UTILS
  *
  * One instance parses one document: it holds a cursor into the text and is
  * consumed by the parse, so it is built, used once, and discarded. Callers
@@ -473,6 +574,14 @@ inline std::string JsonNode::dump(int indent) const
  *
  * The text is borrowed, not copied, and must outlive the parse. Parsed strings
  * are copied out into their nodes, so the resulting tree does not.
+ *
+ * Known deviations from the spec, none of which either input document this parses reaches:
+ * - Surrogate pairs are only recombined when the high half is at most 0xD8FF, short of the real 0xDBFF bound, so
+ *   a `\u` pair above that is emitted as two separately encoded halves instead of one code point. Reachable only
+ *   from U+90000 up.
+ * - A high surrogate followed by a `\u` escape that is not a low half consumes that second escape without
+ *   emitting it, so its code point is lost.
+ * - Unescaped control characters inside strings are accepted rather than rejected.
  */
 class JsonParser : TextCursor
 {

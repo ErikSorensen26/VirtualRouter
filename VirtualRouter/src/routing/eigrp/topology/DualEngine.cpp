@@ -463,4 +463,4 @@ void DualEngine::concludeActive(ActiveRoute& activeRoute)
     activeRoutes.erase(activeRoute.activePrefix);
     process.routeManager.synchronizeRoute(*entry);
 }
-} // namespace routing
+} // namespace routing::eigrp

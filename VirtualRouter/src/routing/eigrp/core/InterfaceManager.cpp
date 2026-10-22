@@ -62,4 +62,4 @@ void InterfaceManager::deactivateAll()
 {
     eigrpInterfaceList.clear();
 }
-} // namespace routing
+} // namespace routing::eigrp

@@ -1,5 +1,6 @@
 /**
  * @file InterfaceManager.h
+ * @brief Per-VRF interface store and lifecycle/IP event bus.
  * @ingroup INTERFACE
  */
 
@@ -23,13 +24,7 @@ namespace interface
 
 class Interface;
 
-/**
- * @enum IfEvent
- * @brief Interface lifecycle events delivered to registered callbacks.
- *
- * Deletion is treated as DOWN — the interface fires DOWN before being removed.
- */
-enum class InterfaceType : uint8_t;
+enum class InterfaceType : uint8_t; ///< Forward declaration; see interface/configs/InterfaceType.hpp.
 
 /**
  * @class InterfaceManager
@@ -48,10 +43,9 @@ enum class InterfaceType : uint8_t;
  * - The order in which callbacks fire for a single event is unspecified.
  *
  * ## Thread safety
- * - `mutex`  guards `interfaces` — use a shared_lock to read, unique_lock to write.
- * - An internal `cbMutex` guards callback registrations.
- * - `notify()` copies the relevant callbacks before invoking them, so no
- *   lock is held while protocol code runs.
+ * - `mutex` guards `interfaces`; every access takes an exclusive lock, including reads.
+ * - `notify()` copies the relevant callbacks (via the owning `EventManager`) before
+ *   invoking them, so no lock is held while protocol code runs.
  */
 class InterfaceManager
 {
@@ -81,9 +75,7 @@ public:
      */
     bool remove(InterfaceKey key);
 
-    /**
-     * @brief return true if empty, otherwise false.
-     */
+    /// @brief True if this VRF currently has no interfaces.
     bool empty() const noexcept;
 
     /**
@@ -92,10 +84,9 @@ public:
     std::unordered_map<InterfaceKey, Interface*> snapshot() const;
 
     /**
-     * @brief Subscribe to an interface lifecycle event.
-     *  
+     * @brief Subscribes to an administrative interface state change (@ref interface::StateChange::IF_READY / IF_DOWN).
      *
-     * @param event  The event to subscribe to (UP or DOWN).
+     * @param event  The event to subscribe to.
      * @param ctx    Pointer to context object used in callback.
      * @param cb     Callback invoked with the affected interface and event.
      * @return       An opaque ID that can be passed to `unsubscribe()` to unsubscribe.
@@ -103,12 +94,15 @@ public:
     StateEventMgr::Id subscribe(StateChange event, void* ctx, StateEventMgr::Callback cb);
 
     /**
-     * @brief Subscribe to an interface IP event.
+     * @brief Subscribes to an IPv4/IPv6 address lifecycle event (@ref interface::IPEvent).
      *
-     * @param event  The event to subscribe to (IP add, IP del)
+     * Covers primary/secondary add and delete for IPv4, link-local and routable add/delete
+     * for IPv6, and the conflict (duplicate address) variant of each.
+     *
+     * @param event  The event to subscribe to.
      * @param ctx    Pointer to context object used in callback.
-     * @param cb     Callback invoked with the affected interface and event.
-     * @return       An opaque ID that can be passed to `unubscribe()` to unsubscribe.
+     * @param cb     Callback invoked with the affected interface, prefix, and event.
+     * @return       An opaque ID that can be passed to `unsubscribe()` to unsubscribe.
      */
     IPEventMgr::Id subscribe(IPEvent event, void* ctx, IPEventMgr::Callback cb);
 

@@ -228,6 +228,7 @@ public:
 
     std::atomic<uint32_t> holdTimerId{0};     ///< Timer ID for the hold timer; 0 means no timer armed.
     std::atomic<uint32_t> gracefulTimerId{0}; ///< Timer ID for the graceful-restart window; 0 if not in graceful restart.
+    std::atomic<int64_t> upSince{0};          ///< steady_clock ticks when the adjacency last came UP; 0 if it never has.
     std::atomic<uint16_t> holdTime{0};        ///< Hold time (seconds) advertised by this neighbor; refreshed on each HELLO.
     std::atomic<bool> isGraceful{false};      ///< True while this neighbor is in the graceful-restart window.
     std::atomic<bool> secondHello{false};     ///< True after the second HELLO is received; guards against premature adjacency formation.
@@ -235,11 +236,11 @@ public:
     std::atomic<uint32_t> recvInitSeq{0}; ///< Sequence number of the INIT UPDATE received from this neighbor.
     std::atomic<uint32_t> sentInitSeq{0}; ///< Sequence number of the INIT UPDATE sent to this neighbor.
 
-    /// Smoothed round-trip time estimate (seconds) used to compute the retransmission timeout.
+    /// @brief Smoothed round-trip time estimate (seconds) used to compute the retransmission timeout.
     std::atomic<double> srtt{1.0};
-    /// Round-trip time variance estimate; contributes to RTO calculation.
+    /// @brief Round-trip time variance estimate; contributes to RTO calculation.
     std::atomic<double> rttvar{0.5};
-    /// Retransmission timeout (seconds) derived from SRTT and RTTVAR.
+    /// @brief Retransmission timeout (seconds) derived from SRTT and RTTVAR.
     std::atomic<double> rto{1.5};
 
     std::atomic<uint32_t> currentReliable{0}; ///< Sequence number of the reliable packet currently pending ACK from this neighbor.

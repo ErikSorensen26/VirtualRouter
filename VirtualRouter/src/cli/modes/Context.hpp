@@ -1,10 +1,6 @@
 /**
  * @file Context.hpp
  * @brief Execution context for a CLI mode.
- *
- * Carries the minimum state shared by every mode: a reference to the owning
- * `CliSession`, the type-erased pointer to the mode's config registry, and
- * the negation flag set when the user prefixes a command with `no`.
  */
 
 /**

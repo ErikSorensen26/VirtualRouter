@@ -1,5 +1,7 @@
 /**
  * @file TcpHeader.hpp
+ * @brief TCP header parser/encoder and TCP option parsing.
+ * @ingroup PACKET_HEADERS
  */
 
 // TcpHeader.hpp

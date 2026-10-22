@@ -130,5 +130,5 @@ private:
 };
 } // namespace routing::eigrp
 
-#endif // INTERFACE_MANAGER_H
+#endif // EIGRP_INTERFACE_MANAGER_H
 

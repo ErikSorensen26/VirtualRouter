@@ -1,5 +1,5 @@
 /**
- * @file Capabilities.hpp
+ * @file Capabilities.h
  * @brief BGP session capabilities: multiprotocol, graceful restart, add-path, etc.
  */
 

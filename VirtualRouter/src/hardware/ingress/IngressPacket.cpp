@@ -332,4 +332,4 @@ void IngressPacket::waitUntilAllFramesReleased()
     }
 }
 
-} // namespace hardware
+} // namespace hardware::ingress

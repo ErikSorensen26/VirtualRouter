@@ -33,8 +33,10 @@
 
 namespace config
 {
+/// @brief Sentinel for a tuple member name that does not resolve.
 inline constexpr uint16_t TUPLE_NOT_FOUND = 0xFFFFu;
 
+/// @brief True when a type is a DEFINE_TUPLE_SCHEMA-generated schema, as opposed to a bare std::tuple.
 template <typename T, typename = void>
 inline constexpr bool hasTupleSchemaV = false;
 
@@ -85,6 +87,7 @@ struct TupleBase<T, std::enable_if_t<hasTupleSchemaV<T>>> { using type = typenam
 template <typename T>
 using TupleBaseOf = typename ts::TupleBase<T>::type;
 
+/// @brief The index of the member of tuple schema @p T whose name hashes to @p nameHash (open-addressed lookup), or TUPLE_NOT_FOUND.
 template <typename T>
 constexpr uint16_t findTupleMember(uint32_t nameHash)
 {
@@ -105,6 +108,7 @@ constexpr uint16_t findTupleMember(uint32_t nameHash)
     return TUPLE_NOT_FOUND;
 }
 
+/// @brief The name of member @p index of schema @p T; empty when @p T has no schema or the index is out of range.
 template <typename T>
 constexpr std::string_view tupleMemberName(uint16_t index)
 {
@@ -116,6 +120,7 @@ constexpr std::string_view tupleMemberName(uint16_t index)
     return {};
 }
 
+/// @brief Number of named members of schema @p T; 0 when @p T has no schema.
 template <typename T>
 constexpr size_t tupleMemberCount()
 {
@@ -125,6 +130,7 @@ constexpr size_t tupleMemberCount()
         return 0;
 }
 
+/// @brief The result of resolving a tuple member by name: the schema's type name, whether its hash matched, and the member index (set only on a match).
 struct TupleResolution
 {
     uint16_t index = TUPLE_NOT_FOUND;
@@ -132,6 +138,7 @@ struct TupleResolution
     std::string_view typeName;
 };
 
+/// @brief Resolves a "Type::member" name against one known schema type, checking the type name as well as the member.
 template <typename T>
 constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberHash)
 {
@@ -170,7 +177,7 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
         enum class Index : std::size_t { FIELD_LIST(TS_INDEX_ELEM) Count };               \
         static constexpr size_t count = static_cast<size_t>(Index::Count);                \
         static constexpr std::string_view typeName = std::string_view(#SCHEMA);           \
-        static constexpr uint32_t typeHash = utils::tokenHash(#SCHEMA);                \
+        static constexpr uint32_t typeHash = utils::tokenHash(#SCHEMA);                   \
         static constexpr std::array<uint32_t, count> members =                            \
             { FIELD_LIST(TS_HASH_ELEM) };                                                 \
         static constexpr std::array<std::string_view, count> names =                      \

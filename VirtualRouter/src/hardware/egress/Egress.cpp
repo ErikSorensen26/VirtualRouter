@@ -21,4 +21,4 @@ EgressBase* create(interface::Interface* iface, const qos::egress::TxQueueOpts& 
     }
 }
 
-} // namespace hardware
+} // namespace hardware::egress

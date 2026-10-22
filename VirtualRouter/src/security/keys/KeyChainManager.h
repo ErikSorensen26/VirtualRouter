@@ -61,30 +61,27 @@ public:
     ~KeyChainManager();
 
     /**
-     * @brief Creates a new key chain with the given name and adds it to the registry.
+     * @brief Returns the existing chain named @p name, or creates and registers one if none exists.
      *
-     * The returned pointer is owned by this manager; do not delete it. If a
-     * chain with the same name already exists, behavior is undefined — callers
-     * should check via @ref lookup before calling @ref create.
-     *
-     * @param name  Human-readable name for the new chain; used for CLI lookups.
-     * @return Pointer to the newly created @ref KeyChain.
+     * @param name  Human-readable name for the chain; used for CLI lookups.
+     * @return Pointer to the (possibly pre-existing) @ref KeyChain; owned by this manager.
      */
     KeyChain* create(const std::string& name);
 
     /**
-     * @brief Validates an HMAC tag by delegating to the key chain identified by @p keyId.
+     * @brief Validates an HMAC tag against every registered chain in turn.
      *
-     * Looks up the chain whose @ref KeyChain::chainID equals @p keyId, then
-     * calls @ref KeyChain::validate. Returns false if no matching chain exists.
+     * Tries @ref KeyChain::validate on each chain until one succeeds; @p keyId
+     * is the per-chain key identifier passed through to that call, not a
+     * chain ID. Returns false if no chain's current send key matches.
      *
      * @param hmac      Received HMAC tag to verify.
      * @param computed  Scratch buffer for local digest recomputation.
-     * @param keyId     Chain ID to look up.
+     * @param keyId     Key identifier passed to each chain's KeyChain::validate.
      * @param data      Authenticated data.
      * @param size      Length of @p data in bytes.
      * @param type      Hash algorithm and tag length selector.
-     * @return True if the tag is valid; false if the chain is not found or the tag mismatches.
+     * @return True if some chain's tag matches; false otherwise.
      */
     bool validate(const uint8_t* hmac, uint8_t* computed, uint32_t keyId, const uint8_t* data, size_t size, const HmacType& type) const;
 

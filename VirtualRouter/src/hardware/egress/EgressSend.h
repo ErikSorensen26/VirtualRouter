@@ -17,7 +17,7 @@ namespace hardware::egress
  * @brief Fallback egress backend that transmits each frame with a single @c AF_PACKET @c sendto().
  * @ingroup HARDWARE_EGRESS
  *
- * `EgressSend` is used when TPACKET_V2 mmap ring support is unavailable. Each call to
+ * `EgressSend` would be used when TPACKET_V2 mmap ring support is unavailable. Each call to
  * @ref send() results in one @c sendto() system call, which has higher per-packet overhead
  * than @ref EgressPacket but requires no special kernel support beyond @c AF_PACKET.
  *
@@ -96,7 +96,7 @@ private:
     sockaddr_ll addr{};             ///< Pre-built destination address used in every @c sendto().
 };
 
-} // namespace hardware
+} // namespace hardware::egress
 
 #endif // EGRESS_SEND_H
 

@@ -18,7 +18,7 @@
 #include <cstring>
 #include <unordered_set>
 #include <IPAddress.h>
-#include <Mac.hpp>
+#include <Mac.h>
 #include <optional>
 
 #include "InterfaceType.hpp"
@@ -129,11 +129,7 @@ public:
      */
     uint8_t* getMac(uint8_t* mac);
 
-    /**
-     * @brief Gets the interface MAC address.
-     *
-     * @return Mac
-     */
+    /// @brief Returns the interface MAC address.
     types::Mac getMac();
 
     // Getters
@@ -158,48 +154,6 @@ public:
      * without a lock.
      */
     void syncMac();
-
-    /**
-     * @brief Re-reads the primary IPv4 address from config and updates the atomic.
-     *
-     * Must be called after any change to the primary address field in the
-     * interface registry so that the data-plane fast path and ARP see the
-     * current address immediately.
-     */
-    void syncPrimaryIP();
-
-    /**
-     * @brief Re-reads all secondary IPv4 addresses from config and updates
-     *        the secondary address list.
-     */
-    void syncSecondaryIP();
-
-    /**
-     * @brief Re-reads the IPv6 link-local address from config and updates
-     *        the link-local state.
-     *
-     * Triggers DAD for the new link-local address if one is configured.
-     */
-    void syncLocalLink();
-
-    /**
-     * @brief Re-reads all global IPv6 addresses from config and reconciles
-     *        the global address list.
-     *
-     * Adds newly configured addresses (triggering DAD) and removes any that
-     * have been deleted from config. Called when the IPv6 address config
-     * changes on the interface.
-     */
-    void syncIPv6();
-
-    /**
-     * @brief Re-reads dhcpv6 from config and reconciles
-     *        the global dhcp state.
-     *
-     * Adds dhcp client and removes old primary address.
-     * changes on the interface.
-     */
-    void syncDhcpv6();
 
     float         id;            ///< Interface number, including sub-interface fraction.
     InterfaceType interfaceType; ///< Logical interface type.
@@ -301,17 +255,17 @@ public:
         bool hasSecondaryAddress(const uint8_t* addr, uint8_t mask) const;
 
         /**
-         * @brief Writes the primary prefix length into @p out and returns it.
+         * @brief Writes the primary address into @p out and returns its prefix length.
          *
-         * @param out  Output byte for the prefix length.
+         * @param out  4-byte output buffer for the address, in network order.
          * @return The primary prefix length in bits.
          */
         uint8_t getPrimaryPrefix(uint8_t* out) const;
 
         /**
-         * @brief Writes the first secondary prefix length into @p out.
+         * @brief Writes the first secondary address into @p out and returns its prefix length.
          *
-         * @param out  Output byte for the prefix length.
+         * @param out  4-byte output buffer for the address, in network order.
          * @return The prefix length if a secondary exists, otherwise `std::nullopt`.
          */
         std::optional<uint8_t> getSecondaryPrefix(uint8_t* out) const;
@@ -567,26 +521,26 @@ public:
         bool hasLocalUnicast(const types::IPv6Prefix& prefix) const;
 
         /**
-         * @brief Writes the link-local prefix length into @p out and returns it.
+         * @brief Writes the link-local address into @p out and returns its prefix length.
          *
-         * @param out  Output byte for the prefix length.
-         * @return The link-local prefix length in bits.
+         * @param out  16-byte output buffer for the address, in network order.
+         * @return The link-local prefix length in bits, or 0 if no link-local address is set.
          */
         uint8_t getLocalPrefix(uint8_t* out) const;
 
         /**
-         * @brief Writes the first global unicast prefix length into @p out.
+         * @brief Writes the first global unicast address into @p out and returns its prefix length.
          *
-         * @param out  Output byte for the prefix length.
-         * @return The global unicast prefix length in bits.
+         * @param out  16-byte output buffer for the address, in network order.
+         * @return The global unicast prefix length in bits, or 0 if none is configured.
          */
         uint8_t getGlobalUnicastPrefix(uint8_t* out) const;
 
         /**
-         * @brief Writes the first unique-local prefix length into @p out.
+         * @brief Writes the first unique-local address into @p out and returns its prefix length.
          *
-         * @param out  Output byte for the prefix length.
-         * @return The ULA prefix length in bits.
+         * @param out  16-byte output buffer for the address, in network order.
+         * @return The ULA prefix length in bits, or 0 if none is configured.
          */
         uint8_t getLocalUnicastPrefix(uint8_t* out) const;
 

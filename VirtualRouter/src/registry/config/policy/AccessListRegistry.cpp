@@ -1,6 +1,6 @@
 // AccessListRegistry.cpp
 
-#include "AccessListRegistry.hpp"
+#include "AccessListRegistry.h"
 #include "registry/serializer/ConfigSerializer.hpp"
 
 DEFINE_CONFIG_REGISTRY_INSTANTIATE(StandardACE, STANDARD_ACE_FIELD_LIST);

@@ -86,4 +86,4 @@ void PacketDispatcherV2::onDbdRetransmissionTimer(Neighbor& nbr)
 
     infrastructure::ippacket::buildIpv4(build);
 }
-} // namespace routing
+} // namespace routing::ospf

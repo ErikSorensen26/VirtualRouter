@@ -340,6 +340,6 @@ void NeighborTable::forEachSession(F&& fn) const
         if (nbr->session)
             fn(*nbr->session);
 }
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_TABLE_H

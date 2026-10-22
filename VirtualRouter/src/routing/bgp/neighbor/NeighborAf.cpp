@@ -207,4 +207,4 @@ NeighborAf::~NeighborAf()
 {
     cancelPfxRestart();
 }
-} // namespace routing
+} // namespace routing::bgp

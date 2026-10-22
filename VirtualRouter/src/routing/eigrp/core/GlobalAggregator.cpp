@@ -82,4 +82,4 @@ void GlobalAggregator::recomputeAutoSummaries()
         iface.aggregator.updateAllSummaryRoutes(true);
     }
 }
-} // namespace routing
+} // namespace routing::eigrp

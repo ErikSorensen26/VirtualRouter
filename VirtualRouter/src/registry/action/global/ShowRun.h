@@ -1,4 +1,8 @@
-// ShowRun.h: the one handler every SHOW_ACTION entry runs.
+/**
+ * @file ShowRun.h
+ * @brief The one handler every SHOW_ACTION entry runs.
+ * @ingroup ACTION
+ */
 
 #ifndef ACTION_SHOW_RUN_H
 #define ACTION_SHOW_RUN_H

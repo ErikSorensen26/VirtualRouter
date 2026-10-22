@@ -77,7 +77,7 @@ private:
     config::EigrpInterfaceRegistry& configs; ///< Interface EIGRP configuration registry.
     security::authentication::KeyChainManager& keyMgr; ///< Key-chain manager for key retrieval.
 };
-} // namespace routing
+} // namespace routing::eigrp
 
 #endif // EIGRP_AUTH_HANDLER_H
 

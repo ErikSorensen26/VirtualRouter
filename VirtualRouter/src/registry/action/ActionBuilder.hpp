@@ -109,6 +109,7 @@
 
 namespace action
 {
+/// @brief Recovers an action handler's parameter and return types from its function-pointer type, for DEFINE_ACTION.
 template <typename T>
 struct FnTraits;
 
@@ -147,6 +148,17 @@ struct FnTraits<R(*)(std::span<cli::Token*>&, T&, Arg&)>
         typename action::FnTraits<TYPE>::T2 V2, \
         typename action::FnTraits<TYPE>::T3 V3)
 
+/**
+ * @brief Declares an action handler's signature, dispatched by how many of @p ... are given.
+ *
+ * The handler's actual parameter and return types come from `FnTraits<decltype(&REG##Handlers::NAME##_FN)>`,
+ * which @ref DEFINE_ACTION_REGISTRY already fixed from the action's kind (`ACTION_ENTRY_0`..`_3`); this macro
+ * only supplies the function name and the parameter names the definition uses.
+ *
+ * @param REG  Action registry the entry belongs to.
+ * @param NAME Entry name within that registry.
+ * @param ...  Parameter names for the generated signature, one per non-void `FnTraits` slot.
+ */
 #define DEFINE_ACTION(REG, NAME, ...) \
     ACTION_EXPAND(ACTION_VA_INVOKE( \
         ACTION_EXPAND(ACTION_GET_MACRO(__VA_ARGS__, ACTION_DISPATCH_3, ACTION_DISPATCH_2, ACTION_DISPATCH_1)), \

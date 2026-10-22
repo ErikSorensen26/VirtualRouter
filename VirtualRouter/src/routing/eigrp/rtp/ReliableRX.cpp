@@ -5,7 +5,7 @@
 #include "TLVBuilder.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
-#include "eigrp/EigrpTypes.hpp"
+#include "eigrp/EigrpTypes.h"
 #include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/Interface.h"
 
@@ -471,4 +471,4 @@ void ReliableTransport::processSIAReply(RTPInfo& info)
     iface.topology.processSIAReply(*info.neighbor, seq);
     attemptSendAck(*info.neighbor, seq);
 }
-} // namespace routing
+} // namespace routing::eigrp

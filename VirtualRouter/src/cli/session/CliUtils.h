@@ -12,7 +12,7 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <Mac.hpp>
+#include <Mac.h>
 #include <charconv>
 #include "interface/configs/InterfaceType.hpp"
 
@@ -116,12 +116,12 @@ bool stoint(T& val, std::string_view sv)
 
 
 /**
- * @brief Converts the tokens and sets the interface id.
+ * @brief Resolves an interface type name and number into an @ref interface::InterfaceKey.
  *
- * @param type  token pointer for interface type.
- * @param id    token pointer for interface number.
- * @param[out] key populated with the resolved interface key on success.
- * @return True if the id was successfully calculated, false otherwise.
+ * @param[in]  type  Interface type name, matched exactly against the type's CLI label (e.g. "GigabitEthernet").
+ * @param[in]  id    Interface number, as a float (sub-interfaces use the fractional part, e.g. "0.1").
+ * @param[out] key   Populated with the resolved interface key on success.
+ * @return True if `type` named a known interface type and `id` parsed, false otherwise.
  */
 bool extractInterfaceId(std::string_view type, std::string_view id, interface::InterfaceKey& key);
 

@@ -2,10 +2,6 @@
  * @file TextCursor.hpp
  * @brief The pieces shared by the hand-written text parsers in Json.hpp and Xml.hpp.
  * @ingroup UTILS
- *
- * A read cursor over borrowed text, UTF-8 encoding of a decoded code point, and
- * whole-file reading. Only what both formats do identically lives here; their
- * grammars, node types, escaping and writers stay in their own headers.
  */
 
 #ifndef TEXT_CURSOR_HPP
@@ -21,6 +17,11 @@ namespace utils
 {
 /**
  * @brief A read position over borrowed text, with the primitives a recursive-descent parser needs.
+ * @ingroup UTILS
+ *
+ * Only what Json.hpp's and Xml.hpp's parsers do identically lives here: a read cursor over borrowed text, UTF-8
+ * encoding of a decoded code point, and whole-file reading. Their grammars, node types, escaping and writers stay
+ * in their own headers.
  *
  * Meant as a private base, so a parser calls @ref peek and @ref get unqualified
  * while the cursor stays an implementation detail of it.
@@ -160,6 +161,6 @@ inline std::string readFile(const std::string& path, const char* who)
         throw std::runtime_error(std::string(who) + ": short read on " + path);
     return buf;
 }
-}
+} // namespace utils
 
 #endif // TEXT_CURSOR_HPP

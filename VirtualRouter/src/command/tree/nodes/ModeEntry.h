@@ -1,24 +1,7 @@
 /**
  * @file ModeEntry.h
  * @brief The mode table: which command list a session sees from where it stands.
- * @ingroup CLI_RUNTIME
- *
- * Every CLI mode owns a command list, and a session in `(config-if)#` may only
- * run what that mode offers. @ref cli::tree::ModeEntryNode is one row of that
- * lookup — a mode name, an optional submode name, and the command list they map
- * to — and @ref cli::tree::ModeEntry is the cursor over it, mirroring the way
- * @ref cli::tree::Command wraps a @ref cli::tree::CommandNode.
- *
- * Submodes exist because one prompt can mean different grammars: `(config-if)#`
- * on an ethernet port offers commands a tunnel does not. They never nest deeper
- * than one level, which is what keeps this a flat table rather than a tree —
- * a lookup is a mode name plus at most one submode name, never a path.
- *
- * The table sits between the file header and the command nodes in the mapping,
- * so @ref cli::tree::ModeEntryNode is padded to keep the @ref cli::tree::CommandNode
- * array behind it aligned.
- *
- * Cursors borrow from the tree and must not outlive it.
+ * @ingroup COMMAND_TREE
  */
 
 #ifndef GRAMMAR_MODE_ENTRY_H
@@ -34,9 +17,15 @@ class Command;
 
 /**
  * @brief One entry per command list, covering modes and submodes alike.
+ * @ingroup COMMAND_TREE
  *
- * The mode name stays separate from the submode name, and submodes go exactly
- * one level deep, so the table is flat.
+ * Every CLI mode owns a command list, and a session in `(config-if)#` may only run what that mode offers. One row
+ * of this table is a mode name, an optional submode name, and the command list they map to.
+ *
+ * Submodes exist because one prompt can mean different grammars: `(config-if)#` on an ethernet port offers
+ * commands a tunnel does not. They never nest deeper than one level, which is what keeps this a flat table rather
+ * than a tree — a lookup is a mode name plus at most one submode name, never a path. The mode name stays separate
+ * from the submode name for that reason:
  *
  *   (config)#                          mode="(config)#"           sub=""
  *   (config-if)# / ethernet            mode="(config-if)#"        sub="ethernet"
@@ -45,6 +34,9 @@ class Command;
  * The three names are interned like a command's are, each an id into the shared
  * string table. Prompts repeat heavily across modes -- six command lists share
  * "(config-router-af)#" -- so interning stores each exactly once.
+ *
+ * This table sits between the file header and the command nodes in the mapping, so the struct is padded to keep
+ * the CommandNode array behind it aligned.
  */
 struct ModeEntryNode
 {
@@ -87,14 +79,17 @@ static_assert(sizeof(ModeEntryNode) % 4 == 0, "ModeEntryNode must keep CommandNo
 
 /**
  * @brief A cursor over one @ref ModeEntryNode.
+ * @ingroup COMMAND_TREE
  *
  * Mirrors how @ref Command wraps a @ref CommandNode: a tree pointer plus an
  * index, cheap to copy and owning nothing. Names come back as views into the
- * mapped blob, so they stay valid only as long as the tree does.
+ * mapped blob, so they stay valid only as long as the tree does; a cursor
+ * borrows from the tree and must not outlive it.
  */
 class ModeEntry
 {
 public:
+    /// @brief An invalid cursor, carrying no tree; every accessor is then undefined to call.
     ModeEntry() = default;
 
     /// @brief The underlying record, for callers that read its fields directly.

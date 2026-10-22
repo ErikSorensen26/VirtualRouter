@@ -14,7 +14,7 @@
 #define INTERFACE_REGISTRY_H
 
 #include <IPAddress.h>
-#include <Mac.hpp>
+#include <Mac.h>
 
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigBuilder.hpp"

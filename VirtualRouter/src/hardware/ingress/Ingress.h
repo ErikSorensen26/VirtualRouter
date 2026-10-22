@@ -17,9 +17,9 @@ class IngressPacket;
 /**
  * @brief Creates the best available ingress backend for @p iface.
  *
- * Attempts to construct an @ref IngressXdp backend (AF_XDP). Falls back to
- * @ref IngressPacket (TPACKET_V3) if AF_XDP is unavailable or the interface
- * has no loaded XDP program.
+ * Always attempts @ref IngressPacket (TPACKET_V3) first; if construction
+ * throws, falls back to @ref NullIngress. @ref IngressXdp (AF_XDP) is a
+ * fully implemented backend but is never attempted by this factory.
  *
  * @param iface  Interface to receive on; must remain valid for the lifetime
  *               of the returned object.

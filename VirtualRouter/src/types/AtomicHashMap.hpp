@@ -19,44 +19,46 @@
 namespace types
 {
 /**
- * @brief Lock-free hash map supporting concurrent reads and serialized writes,
- *        backed by RCU-safe node reclamation.
+ * @brief Lock-free, open-addressed hash map supporting concurrent reads and a
+ *        single serialized writer, via RCU-protected whole-table swaps.
  * @ingroup TYPES
  *
- * Each bucket is the head of an intrusive singly-linked list of @c Node objects.
- * Bucket heads are stored as @c std::atomic<Node*> so that readers can traverse
- * a bucket chain without holding a lock, observing a consistent snapshot at any
- * point in time.
+ * Backed by one flat, open-addressed @c Table at a time: a parallel array of
+ * one-byte control codes (empty / tombstone / occupied, the last carrying a
+ * 7-bit hash fragment) and a same-sized array of key/value @c Slot structs,
+ * probed linearly from `hash & mask`. There is no per-node allocation and no
+ * chaining; a reader walks one table's arrays directly under an RCU guard.
  *
- * Node memory is managed by a private block allocator to amortize allocation
- * overhead on insertion. Erased nodes are handed to @ref utils::RCU::retire so
- * that readers currently traversing the chain finish before the node's memory
- * is reclaimed.
+ * A write never mutates the live table in place: it clones (or, past the load
+ * factor, grows) the current @c Table, applies the change to the clone, then
+ * publishes the clone as the new live table and retires the old one through
+ * RCU so in-flight readers finish against it safely before it is freed.
  *
  * ## Architectural Role
  * Used for tables that are read on every packet (e.g. neighbor or session
- * lookup) and written infrequently (session up/down events). The bucket count
- * is fixed at construction; no rehashing occurs.
+ * lookup) and written infrequently (session up/down events). Each write pays
+ * for a full table clone, which is why this is tuned for infrequent writes
+ * rather than a general-purpose concurrent map.
  *
  * ## Lifecycle & Ownership
- * The map is constructed with a fixed number of buckets. All nodes are owned
- * by the internal block allocator; values are copied by the @c Node constructor.
- * Destruction does not run RCU retirement — all memory owned by the allocator
- * is freed directly when the map is destroyed, so the map must not be destroyed
- * while readers are active unless the caller coordinates externally.
+ * Constructed with an initial capacity (rounded up to a power of two); grows
+ * by cloning into a larger table when @ref Table::needsResize would trigger.
+ * The current table is owned via an atomic pointer; the destructor frees it
+ * directly with no RCU involved, since no readers may remain active once the
+ * map itself is being destroyed.
  *
  * ## Concurrency Model
- * - Multiple concurrent readers are safe via RCU read-side guards.
- * - Only one writer thread at a time. Concurrent inserts or erases on the same
- *   bucket race on the CAS loop and will eventually succeed, but concurrent
- *   modifications to the same key from two writers are not safe.
+ * - Multiple concurrent readers are safe via RCU read-side guards; each reads
+ *   one consistent table snapshot.
+ * - Exactly one writer at a time, serialized by an internal mutex: `insert`,
+ *   `erase`, and `clear` clone-then-publish under that lock.
  *
- * @warning The block allocator is not thread-safe. @c insert must be called
- *          from a single writer thread.
+ * @warning Writes are not safe for concurrent callers; the internal mutex
+ *          serializes them, but two writers must not bypass it.
  *
- * @tparam Key    Key type. Must be equality-comparable and hashable by @p Hasher.
- * @tparam Value  Value type. Must be copy-constructible; stored by value in each node.
- * @tparam Hasher Hash functor type. Must satisfy the standard @c Hash concept:
+ * @tparam Key    Key type. Must be equality-comparable and hashable by @p Hash.
+ * @tparam Value  Value type. Stored by value in each slot.
+ * @tparam Hash   Hash functor type. Must satisfy the standard @c Hash concept:
  *                callable as @c size_t(const Key&).
  */
 template<

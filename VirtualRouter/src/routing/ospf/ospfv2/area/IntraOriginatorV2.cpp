@@ -198,4 +198,4 @@ void IntraOriginatorV2::addVirtualLink(LsaBody& router, const OspfInterfaceBase&
         .metric = iface.getCost()
     });
 }
-} // namespace routing
+} // namespace routing::ospf

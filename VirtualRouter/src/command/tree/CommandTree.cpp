@@ -1,7 +1,7 @@
 // CommandTree.cpp
 
 #include "CommandTree.h"
-#include "command/Compiler.hpp"
+#include "command/Compiler.h"
 #include <algorithm>
 #include <Json.hpp>
 

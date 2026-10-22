@@ -432,4 +432,4 @@ template void InterOriginator::refreshStubDefaultOriginate<PolicyV3>(OriginatorC
 
 template void InterOriginator::setStubDefaultOriginate<PolicyV2>(OriginatorContext&, bool);
 template void InterOriginator::setStubDefaultOriginate<PolicyV3>(OriginatorContext&, bool);
-}
+} // namespace routing::ospf

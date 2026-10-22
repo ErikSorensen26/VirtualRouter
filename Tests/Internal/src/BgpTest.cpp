@@ -21,7 +21,7 @@
 #include "bgp/session/Session.h"
 #include "bgp/session/Fsm.h"
 #include "bgp/session/SessionTimers.h"
-#include "bgp/session/Capabilities.hpp"
+#include "bgp/session/Capabilities.h"
 #include "bgp/session/Collision.h"
 #include "bgp/session/MultiSession.h"
 #include "bgp/decision/BestPath.h"

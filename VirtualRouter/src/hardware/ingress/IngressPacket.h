@@ -1,6 +1,6 @@
 /**
  * @file IngressPacket.h
- * @brief Raw PACKET_MMAP socket ingress backend for Linux kernel packet capture.
+ * @brief TPACKET_V3 mmap socket ingress backend for Linux kernel packet capture.
  */
 
 #ifndef INGRESS_PACKET_H
@@ -16,10 +16,10 @@ namespace hardware::ingress
 {
 
 /**
- * @brief TPACKET_V2 mmap-based packet socket ingress backend.
+ * @brief TPACKET_V3 mmap-based packet socket ingress backend.
  * @ingroup HARDWARE_INGRESS
  *
- * Implements zero-copy packet reception using Linux kernel TPACKET_V2 with
+ * Implements zero-copy packet reception using Linux kernel TPACKET_V3 with
  * mmap ring buffers. Each frame is delivered by the kernel into pre-allocated
  * blocks, with block-level metadata tracking in-flight frames.
  *

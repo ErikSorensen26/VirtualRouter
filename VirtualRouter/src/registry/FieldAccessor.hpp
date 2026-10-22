@@ -25,6 +25,7 @@ using DefaultGetter = T(*)();
 template <auto EF>
 class AccessorField {};
 
+/// @brief The default-value function the registry declared for field @p EF, or null when it declared none.
 template <typename T, auto EF>
 constexpr DefaultGetter<T> getDefaultGetter() noexcept
 {
@@ -65,6 +66,7 @@ public:
     AtomicFieldAccessor& operator=(const AtomicFieldAccessor&) = delete; // holds a reference to its field
     AtomicFieldAccessor& operator=(AtomicFieldAccessor&&) = delete;
 
+    /// @brief The effective value: this field's own, or the nearest ancestor's along the mask chain while it inherits.
     inline typename F::type load() const noexcept
     {
         const F* f = &field;
@@ -73,6 +75,10 @@ public:
         return f->value.load(std::memory_order_relaxed);
     }
 
+    /**
+     * @brief Stores @p v as an explicit setting made by grammar node @p cmdIdx; the applier fires only if the effective value changed.
+     * @return False, storing nothing, when the field's validator refuses @p v.
+     */
     inline bool set(typename F::type v, uint32_t cmdIdx = NO_COMMAND_INDEX) noexcept
     {
         if constexpr (RequiresValidation<F>)
@@ -90,6 +96,7 @@ public:
         return true;
     }
 
+    /// @brief Returns the field to inheriting; the applier fires if that changes the effective value.
     inline void unset() noexcept
     {
         typename F::type old = load();
@@ -103,6 +110,7 @@ public:
         }
     }
 
+    /// @brief Sets the field explicitly to its default value, unlike unset(), which makes it inherit.
     void setDefault() noexcept
     {
         set(getDefault());
@@ -113,6 +121,7 @@ public:
         return getDefaultValue();
     }
 
+    /// @brief True when the field holds its own setting instead of inheriting.
     inline bool overridden() const noexcept
     {
         return field.state.load(std::memory_order_relaxed) != FieldState::INHERIT;
@@ -157,6 +166,7 @@ public:
     OptionalAtomicFieldAccessor(const OptionalAtomicFieldAccessor&) = default;
     OptionalAtomicFieldAccessor(OptionalAtomicFieldAccessor&&) = default;
 
+    /// @brief True when a value is present along the mask chain: this field's own state, or the nearest ancestor's while it inherits.
     inline bool hasValue() const noexcept
     {
         const F* f = &field;
@@ -165,6 +175,7 @@ public:
         return f->state.load(std::memory_order_relaxed) == FieldState::CANNED;
     }
 
+    /// @brief The effective value; asserts @ref hasValue() first, since there is no default to fall back on.
     inline typename F::type load() const noexcept
     {
         const F* f = &field;
@@ -174,6 +185,10 @@ public:
         return f->value.load(std::memory_order_relaxed);
     }
 
+    /**
+     * @brief Stores @p v as an explicit setting made by grammar node @p cmdIdx; the applier fires only if presence or the effective value changed.
+     * @return False, storing nothing, when the field's validator refuses @p v.
+     */
     inline bool set(typename F::type v, uint32_t cmdIdx = NO_COMMAND_INDEX) noexcept
     {
         if constexpr (RequiresValidation<F>)
@@ -191,6 +206,7 @@ public:
         return true;
     }
 
+    /// @brief Returns the field to inheriting; the applier fires with the mask chain's effective value (or null if none) when that changes presence or value.
     inline void unset() noexcept
     {
         if (field.state.load(std::memory_order_relaxed) != FieldState::INHERIT)
@@ -208,6 +224,7 @@ public:
         }
     }
 
+    /// @brief Sets the field explicitly to absent (UNSET), unlike unset(), which makes it inherit; the applier fires with null when leaving CANNED or INHERIT.
     void setDefault() noexcept
     {
         auto state = field.state.load(std::memory_order_relaxed);
@@ -221,6 +238,7 @@ public:
         }
     }
 
+    /// @brief True when the field holds its own setting (CANNED or UNSET) instead of inheriting.
     inline bool overridden() const noexcept
     {
         return field.state.load(std::memory_order_relaxed) != FieldState::INHERIT;
@@ -264,6 +282,7 @@ public:
     ValueFieldAccessor(const ValueFieldAccessor&) = default;
     ValueFieldAccessor(ValueFieldAccessor&&) = default;
 
+    /// @brief True when a value is present along the mask chain: this field's own state, or the nearest ancestor's while it inherits.
     inline bool hasValue() const noexcept
     {
         const F* f = &field;
@@ -272,6 +291,7 @@ public:
         return f->state.load(std::memory_order_relaxed) == FieldState::CANNED;
     }
 
+    /// @brief A copy of the effective value, read under an RCU guard; undefined if @ref hasValue() is false.
     inline typename F::type load() const noexcept
     {
         const F* f = &field;
@@ -282,6 +302,10 @@ public:
         return val;
     }
 
+    /**
+     * @brief Heap-allocates a copy of @p v, swaps it in, and retires the old allocation via RCU; the applier fires only if presence or the effective value changed.
+     * @return False, storing nothing, when the field's validator refuses @p v.
+     */
     inline bool set(typename F::type v, uint32_t cmdIdx = NO_COMMAND_INDEX) noexcept
     {
         if constexpr (RequiresValidation<F>)
@@ -304,6 +328,7 @@ public:
         return true;
     }
 
+    /// @brief Returns the field to inheriting; the applier fires with the mask chain's effective value (or null if none) when that changes presence or value.
     inline void unset() noexcept
     {
         if (field.state.load(std::memory_order_relaxed) != FieldState::INHERIT)
@@ -329,6 +354,7 @@ public:
         }
     }
 
+    /// @brief Sets the field explicitly to absent (UNSET), unlike unset(), which makes it inherit; the applier fires with null when leaving CANNED or INHERIT.
     void setDefault() noexcept
     {
         auto state = field.state.load(std::memory_order_relaxed);
@@ -342,6 +368,7 @@ public:
         }
     }
 
+    /// @brief True when the field holds its own setting instead of inheriting.
     inline bool overridden() const noexcept
     {
         return field.state.load(std::memory_order_relaxed) != FieldState::INHERIT;
@@ -388,6 +415,7 @@ public:
     ListFieldAccessor(const ListFieldAccessor&) = default;
     ListFieldAccessor(ListFieldAccessor&&) = default;
 
+    /// @brief A locked copy of the whole list.
     F::type get() const noexcept
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
@@ -395,6 +423,7 @@ public:
         return list;
     }
 
+    /// @brief Calls @p fn once per element under the list mutex; a `bool`-returning @p fn stops early by returning true, otherwise every element is visited.
     template <typename Fn>
     void readEach(Fn&& fn) const
     {
@@ -415,6 +444,7 @@ public:
         }
     }
 
+    /// @brief The first element, or `std::nullopt` if the list is empty.
     std::optional<typename F::element> front() const
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
@@ -423,6 +453,7 @@ public:
         return std::nullopt;
     }
 
+    /// @brief The last element, or `std::nullopt` if the list is empty.
     std::optional<typename F::element> back() const
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
@@ -431,6 +462,7 @@ public:
         return std::nullopt;
     }
 
+    /// @brief True when some element equals @p value.
     bool contains(typename F::element value) const
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
@@ -438,6 +470,7 @@ public:
         return std::any_of(list.begin(), list.end(), [&](const typename F::element& v) { return value == v; });
     }
 
+    /// @brief Number of elements.
     size_t size() const
     {
         typename F::type& list = *field.value.load(std::memory_order_relaxed);
@@ -451,11 +484,13 @@ public:
         return field.commandIndex;
     }
 
+    /// @brief Replaces the entry equal to @p value, or appends it if none matches; fires the applier once. See @ref addMatching for the match-function form.
     void add(typename F::element value, uint32_t cmdIdx = NO_COMMAND_INDEX)
     {
         addMatching([&](const typename F::element& entry) { return entry == value; }, value, cmdIdx);
     }
 
+    /// @brief Removes the entry equal to @p value, if any; fires the applier once if one was removed. See @ref eraseMatching for the match-function form.
     void erase(typename F::element value)
     {
         eraseMatching([&](const typename F::element& entry) { return entry == value; });

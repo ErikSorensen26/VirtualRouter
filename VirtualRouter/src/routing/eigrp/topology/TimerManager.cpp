@@ -39,4 +39,4 @@ void TimerManager::cancelSIATimer(OutgoingQuery& query)
         query.siaTimerId = 0;
     }
 }
-} // namespace routing
+} // namespace routing::eigrp

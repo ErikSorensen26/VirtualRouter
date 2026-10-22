@@ -1,5 +1,5 @@
 /**
- * @file AccessListRegistry.hpp
+ * @file AccessListRegistry.h
  * @brief Standard and extended ACL configuration schemas.
  * @ingroup CONFIG_POLICY
  */

@@ -278,4 +278,4 @@ void RouteAggregator::withdrawSummary(const types::IPPrefix& prefix)
     updateSummaryRoute(s);
     summaryRoutes.erase(it);
 }
-} // namespace routing
+} // namespace routing::eigrp

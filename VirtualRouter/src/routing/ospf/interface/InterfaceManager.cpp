@@ -359,4 +359,4 @@ void InterfaceManager::resetNeighbors()
         link.ntable.resetNeighbors();
     }
 }
-} // namespace routing
+} // namespace routing::ospf

@@ -1,30 +1,7 @@
 /**
  * @file TreePatch.h
  * @brief Runtime edits layered over the read-only command tree.
- * @ingroup CLI_RUNTIME
- *
- * Some of the grammar is not knowable when the grammar directory is compiled into
- * a @c Commands.bin binary. Port numbering is the first case: the grammar writes
- * a bare @c "<N>" for an interface number because how many ports exist is a property
- * of the hardware, not of the grammar, and the same binary has to serve every chassis.
- *
- * Baking the answer into the binary would tie the cache to one machine's
- * hardware config, and resolving it at every match site would spread the same
- * lookup across the traversal, help, and completion paths. Instead the tree is
- * patched once at load: the mapping stays untouched and a @c TreePatch holds
- * the replacement text, so from then on every reader sees @c "<0-9>" and no
- * consumer needs to know a substitution happened.
- *
- * The mapping cannot be written to. It is mapped @c PROT_READ, and the strings
- * it holds are interned -- one @c "<N>" entry is shared by every interface type
- * carrying a port placeholder -- so editing an entry in place would rename every
- * user of it at once. Patched text is appended to a separate buffer instead and
- * given an id of its own, and the node's name id is redirected to it.
- *
- * Patches are keyed by node index and applied by @ref CommandTree::nodeAt, so
- * anything reached through a cursor observes them. Adding a new kind of runtime
- * edit means writing another pass over the tree that calls @ref patchName —
- * nothing downstream changes.
+ * @ingroup COMMAND_TREE
  */
 
 #ifndef GRAMMAR_TREE_PATCH_H
@@ -65,10 +42,29 @@ std::string expandPortPlaceholder(std::string_view pattern, size_t count);
 
 /**
  * @brief Replacement names for nodes whose text is decided at runtime.
+ * @ingroup COMMAND_TREE
  *
- * Holds an append-only text buffer plus one patched @ref CommandNode per edited
- * index. The original node is copied and only its name offset and length are
- * repointed, so flags, description, and children are carried over untouched.
+ * Some of the grammar is not knowable when the grammar directory is compiled into a @c Commands.bin binary. Port
+ * numbering is the first case: the grammar writes a bare @c "<N>" for an interface number because how many ports
+ * exist is a property of the hardware, not of the grammar, and the same binary has to serve every chassis.
+ *
+ * Baking the answer into the binary would tie the cache to one machine's hardware config, and resolving it at
+ * every match site would spread the same lookup across the traversal, help, and completion paths. Instead the
+ * tree is patched once at load: the mapping stays untouched and a TreePatch holds the replacement text, so from
+ * then on every reader sees @c "<0-9>" and no consumer needs to know a substitution happened.
+ *
+ * The mapping cannot be written to. It is mapped @c PROT_READ, and the strings it holds are interned — one
+ * @c "<N>" entry is shared by every interface type carrying a port placeholder — so editing an entry in place would
+ * rename every user of it at once. Patched text is appended to a separate buffer instead and given an id of its
+ * own, and the node's name id is redirected to it.
+ *
+ * Holds an append-only text buffer plus one patched @ref CommandNode per edited index. The original node is copied
+ * and only its name offset and length are repointed, so flags, description, and children are carried over
+ * untouched.
+ *
+ * Patches are keyed by node index and applied by @ref CommandTree::nodeAt, so anything reached through a cursor
+ * observes them. Adding a new kind of runtime edit means writing another pass over the tree that calls patchName()
+ * — nothing downstream changes.
  */
 class TreePatch
 {

@@ -136,5 +136,5 @@ inline constexpr bool hasAddressFamily()
 }
 } // namespace routing::bgp
 
-#endif // BGP_ADDRESS_FAMILY_TYPES_HPP
+#endif // BGP_ADDRESS_FAMILY_HPP
 

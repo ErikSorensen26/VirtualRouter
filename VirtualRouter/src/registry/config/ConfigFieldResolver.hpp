@@ -192,6 +192,7 @@ constexpr void visitFieldIn(uint16_t field, F&& f, std::index_sequence<Is...>)
         }(), ...);
 }
 
+/// @brief Finds the registry @p registry names in the list, then calls visitFieldIn() for @p field within it.
 template <typename... Ts, typename F>
 constexpr void visitField(RegistryIdList<Ts...>, uint16_t registry, uint16_t field, F&& f)
 {
@@ -496,6 +497,7 @@ constexpr uint32_t foldFields(uint32_t h)
     return h;
 }
 
+/// @brief FNV-1a over every registry's name and fields, via foldFields(); the whole-schema fingerprint @ref REGISTRY_FIELD_HASH is built from.
 template <typename... Ts>
 constexpr uint32_t listFieldHash(RegistryIdList<Ts...>)
 {
@@ -505,6 +507,7 @@ constexpr uint32_t listFieldHash(RegistryIdList<Ts...>)
     return h;
 }
 
+/// @brief Fingerprint of the whole registry schema; a stale compiled binary's recorded value differs when any registry or field changes.
 inline constexpr uint32_t REGISTRY_FIELD_HASH = listFieldHash(RegistryEntries{});
 
 }

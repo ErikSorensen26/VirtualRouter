@@ -110,4 +110,4 @@ template void InterRouteManager::deriveInterAreaRouter<PolicyV3>(Area&, const Ls
 
 template void InterRouteManager::deriveInterAreaRoutes<PolicyV2>(const SpfResult&, std::vector<std::pair<types::IPPrefix, OspfPath>>&, Area&);
 template void InterRouteManager::deriveInterAreaRoutes<PolicyV3>(const SpfResult&, std::vector<std::pair<types::IPPrefix, OspfPath>>&, Area&);
-}
+} // namespace routing::ospf

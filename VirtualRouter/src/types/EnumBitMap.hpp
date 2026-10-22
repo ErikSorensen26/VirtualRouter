@@ -1,7 +1,7 @@
 /**
  * @file EnumBitMap.hpp
  * @brief Compact bitset indexed by a scoped enum.
- * @ingroup Types
+ * @ingroup TYPES
  */
 
 #ifndef ENUM_BIT_MAP_HPP
@@ -10,16 +10,11 @@
 #include <type_traits>
 #include <ByteUtils.hpp>
 
-/**
- * @defgroup Types Types
- * @brief Shared primitive types: addresses, prefixes, bitfields, and small utilities.
- */
-
 namespace types
 {
 /**
  * @brief Compact bitset whose bits are addressed by a scoped enum.
- * @ingroup Types
+ * @ingroup TYPES
  *
  * Maps each enumerator to one bit in the smallest integer that fits all
  * values. The enum must end with a `COUNT` sentinel so the storage width
@@ -63,14 +58,16 @@ public:
     using type = Storage;
 
     EnumBitMap() = default;
-    constexpr EnumBitMap(Storage storage)
-        : bits(storage & validBitsMask)
-    {}
 
     /**
      * @brief Constructs from a raw integer, treating each bit as a flag.
      * @param storage  Raw bit pattern; bits beyond `E::COUNT` are ignored.
      */
+    constexpr EnumBitMap(Storage storage)
+        : bits(storage & validBitsMask)
+    {}
+
+    /// @brief Constructs with a single bit set: the one corresponding to @p e.
     constexpr EnumBitMap(Enum e) noexcept
         : bits(bit(e))
     {}
@@ -145,6 +142,6 @@ constexpr EnumBitMap<E> operator|(E lhs, E rhs) noexcept
 {
     return EnumBitMap<E>(lhs) | EnumBitMap<E>(rhs);
 }
-}
+} // namespace types
 
 #endif // ENUM_BIT_MAP_HPP

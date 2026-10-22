@@ -224,4 +224,4 @@ void Neighbor::unshutdown()
 {
     ntable.unshutdownNeighbor(*this);
 }
-} // namespace routing
+} // namespace routing::bgp

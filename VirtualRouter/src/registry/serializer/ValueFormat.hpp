@@ -23,7 +23,7 @@
 #include <string_view>
 #include <type_traits>
 
-#include <Mac.hpp>
+#include <Mac.h>
 #include "IPAddress.h"
 #include "registry/EnumSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
@@ -55,51 +55,61 @@ template <typename T>
 requires std::is_same_v<T, bool>
 std::string formatValue(T) = delete;
 
+/// @brief A string value is written as-is; the grammar never quotes it.
 inline std::string formatValue(const std::string& v)
 {
     return v;
 }
 
+/// @copydoc formatValue(const std::string&)
 inline std::string formatValue(std::string_view v)
 {
     return std::string(v);
 }
 
+/// @brief Dotted-quad text, via IPv4Address::toString().
 inline std::string formatValue(const types::IPv4Address& v)
 {
     return v.toString();
 }
 
+/// @brief Compressed colon-hex text, via IPv6Address::toString().
 inline std::string formatValue(const types::IPv6Address& v)
 {
     return v.toString();
 }
 
+/// @brief Dual-stack address text, formatted by whichever family it holds, via IPAddress::toString().
 inline std::string formatValue(const types::IPAddress& v)
 {
     return v.toString();
 }
 
+/// @brief "address/length" text, via IPv4Prefix::toString().
 inline std::string formatValue(const types::IPv4Prefix& v)
 {
     return v.toString();
 }
 
+/// @brief "address/length" text, via IPv6Prefix::toString().
 inline std::string formatValue(const types::IPv6Prefix& v)
 {
     return v.toString();
 }
 
+/// @brief "address/length" text, formatted by whichever family it holds, via IPPrefix::toString().
 inline std::string formatValue(const types::IPPrefix& v)
 {
     return v.toString();
 }
 
+/// @brief Colon-hex text, via Mac::toString().
 inline std::string formatValue(const types::Mac& v)
 {
     return v.toString();
 }
 
+/// @brief The interface type keyword plus its number, via InterfaceKey::toString().
 inline std::string formatValue(const interface::InterfaceKey& v)
 {
     return v.toString();

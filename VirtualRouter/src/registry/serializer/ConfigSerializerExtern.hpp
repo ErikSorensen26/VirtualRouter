@@ -29,7 +29,7 @@
 #define CONFIG_SERIALIZER_CONFIG_SERIALIZER_EXTERN_HPP
 
 #include "registry/config/ConfigTable.hpp"
-#include "registry/config/policy/PrefixListRegistry.hpp"
+#include "registry/config/policy/PrefixListRegistry.h"
 #include "IPAddress.h"
 
 namespace config::serializer

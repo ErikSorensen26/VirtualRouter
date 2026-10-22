@@ -2,42 +2,6 @@
  * @file Xml.hpp
  * @brief A small recursive-descent XML reader, with a builder and writer.
  * @ingroup UTILS
- *
- * The XML counterpart to Json.hpp: text goes in, a @ref utils::xml::Element tree
- * comes out. Trees can also be built in code through @ref utils::xml::Element::make,
- * @ref utils::xml::Element::setAttr and @ref utils::xml::Element::push, and
- * written back to text with @ref utils::xml::Element::dump.
- *
- * ## Ownership
- * As with JsonNode, an element owns its children by value and copies every
- * string it parses, so the tree outlives the text it came from.
- *
- * ## Content order
- * An element's content is its @ref utils::xml::Element::text followed by its
- * @ref utils::xml::Element::children, always in that order. The parser puts the
- * text before the first child element into @c text and every later run of text
- * into a text node among the children, so mixed content such as
- * `<row>Up <field ref="a"/> of <field ref="b"/></row>` keeps its interleaving.
- * A text-only element therefore lands entirely in @c text, with no children.
- *
- * ## Whitespace
- * A run of text that is only whitespace and contains a line break is treated as
- * indentation and dropped. Whitespace-only runs without a line break are kept,
- * so the single space in `<a/> <b/>` survives. Anything else is kept verbatim;
- * wrap text in CDATA to force it through untouched.
- *
- * ## Errors
- * Anything malformed throws @c std::runtime_error naming the byte offset. There
- * is no partially built tree: a document either parses completely or the call
- * throws.
- *
- * Known deviations from the spec:
- * - DOCTYPE and other markup declarations are rejected rather than parsed, so
- *   only the five predefined entities and numeric references exist.
- * - Attribute values are not whitespace-normalised; a literal tab or newline in
- *   one is kept as is.
- * - Namespaces are not resolved; a prefixed name like `a:b` is just a name.
- * - Encoding declarations are ignored; the text is taken to be UTF-8.
  */
 
 #ifndef XML_HPP
@@ -57,10 +21,21 @@ namespace utils::xml
 {
 /**
  * @brief One parsed XML element, or one run of text inside mixed content.
+ * @ingroup UTILS
  *
- * A node with an empty @ref element is a text node: only its @ref text is
- * meaningful. Every other node is an element, whose content is @ref text
- * followed by @ref children (see the file header for why both exist).
+ * The XML counterpart to JsonNode: text parses into a tree of these, and a tree can also be built in code through
+ * make(), setAttr() and push(), then written back to text with dump(). As with JsonNode, an element owns its
+ * children by value and copies every string it parses, so the tree outlives the text it came from.
+ *
+ * A node with an empty @ref element is a text node: only its @ref text is meaningful. Every other node is an
+ * element, whose content is @ref text followed by @ref children, always in that order: the parser puts the text
+ * before the first child element into @c text and every later run of text into a text node among the children, so
+ * mixed content such as `<row>Up <field ref="a"/> of <field ref="b"/></row>` keeps its interleaving. A text-only
+ * element therefore lands entirely in @c text, with no children.
+ *
+ * A run of text that is only whitespace and contains a line break is treated as indentation and dropped by the
+ * parser. Whitespace-only runs without a line break are kept, so the single space in `<a/> <b/>` survives. Anything
+ * else is kept verbatim; wrap text in CDATA to force it through untouched.
  */
 struct Element
 {
@@ -69,10 +44,24 @@ struct Element
     std::string text;                                            ///< Decoded text; leading content on an element.
     std::vector<Element> children;                               ///< Child elements and later text runs, in order.
 
-    /// @brief True when this node is a run of text rather than an element.
+    /**
+     * @brief Tells whether this node is a text run rather than an element.
+     *
+     * A text node is distinguished only by an empty @c element; it carries no tag, no attributes and no children,
+     * and only @c text is meaningful on it.
+     *
+     * @return True for a text node, false for every tagged element (even one with no content of its own).
+     */
     bool isText() const { return element.empty(); }
 
-    /// @brief Number of children; leading @ref text is not counted.
+    /**
+     * @brief Counts this element's children.
+     *
+     * Only @ref children is counted; the leading @ref text is separate and has no index of its own, so a
+     * text-only element reports 0 even though it has content.
+     *
+     * @return Number of children, 0 for a leaf or a text-only element.
+     */
     size_t size() const
     {
         return children.size();
@@ -100,20 +89,41 @@ struct Element
         return children[i];
     }
 
-    /// @brief The i-th child, by position. @throws std::out_of_range when @p i is past the last child.
+    /**
+     * @brief The i-th child, by position; the operator form of at().
+     *
+     * @param i Index of the child, from 0 to size() - 1.
+     * @return The child.
+     *
+     * @throws std::out_of_range when @p i is at or past size().
+     */
     const Element& operator[](size_t i) const
     {
         return children.at(i);
     }
 
-    /// @brief Iteration over children, in document order.
+    /**
+     * @brief Lets `for (const Element& child : element)` walk the children in document order.
+     * @return An iterator to the first child; equal to end() when there are none.
+     */
     std::vector<Element>::const_iterator begin() const { return children.begin(); }
-    /// @brief End of the child range. @see begin
+
+    /**
+     * @brief The end of the const child range begin() starts.
+     * @return An iterator one past the last child.
+     */
     std::vector<Element>::const_iterator end() const { return children.end(); }
 
-    /// @brief Mutable iteration over children, in document order.
+    /**
+     * @brief Lets `for (Element& child : element)` walk and modify the children in document order.
+     * @return An iterator to the first child; equal to end() when there are none.
+     */
     std::vector<Element>::iterator begin() { return children.begin(); }
-    /// @brief End of the mutable child range. @see begin()
+
+    /**
+     * @brief The end of the mutable child range begin() starts.
+     * @return An iterator one past the last child.
+     */
     std::vector<Element>::iterator end() { return children.end(); }
 
     /**
@@ -131,12 +141,39 @@ struct Element
         return nullptr;
     }
 
-    /// @brief An empty element named @p tag, to be filled with @ref setAttr, @ref setText and @ref push.
+    /**
+     * @brief Starts a new element to build up in code.
+     *
+     * The returned element has @p tag as its name and nothing else: no attributes, text or children. Chain
+     * setAttr(), setText() and push() on it to fill it in, or assign into its fields directly.
+     *
+     * @param tag The element's tag name.
+     * @return The empty element.
+     */
     static Element make(std::string_view tag) { Element e; e.element = tag; return e; }
-    /// @brief A text node holding a copy of @p v, for interleaving text with elements.
+
+    /**
+     * @brief Builds a standalone text node.
+     *
+     * Used to interleave literal text with element children when building a tree in code, the way the parser
+     * does for mixed content read from a document.
+     *
+     * @param v The text, copied into the node.
+     * @return A node with an empty @c element and @c text set to a copy of @p v.
+     */
     static Element textNode(std::string_view v) { Element e; e.text = v; return e; }
 
-    /// @brief Sets attribute @p name to @p value, replacing an existing one or appending.
+    /**
+     * @brief Sets one attribute, adding it if it is not already present.
+     *
+     * Scans the existing attributes for @p name; if found, its value is overwritten in place, otherwise a new
+     * attribute is appended. The result either way is that the element carries exactly one attribute called
+     * @p name, holding @p value.
+     *
+     * @param name  Attribute name.
+     * @param value New value.
+     * @return This element, for chaining further calls.
+     */
     Element& setAttr(std::string_view name, std::string_view value) &
     {
         for (auto& [k, v] : attributes)
@@ -145,19 +182,50 @@ struct Element
         return *this;
     }
 
-    /// @brief Rvalue overload of @ref setAttr so a chain on a temporary moves instead of copying.
+    /**
+     * @brief Same as setAttr(), for a temporary.
+     *
+     * Lets a chain such as `Element::make("a").setAttr(...).setAttr(...)` move the element along instead of
+     * copying it at each step.
+     *
+     * @param name  Attribute name.
+     * @param value New value.
+     * @return This element, moved, for chaining further calls.
+     */
     Element&& setAttr(std::string_view name, std::string_view value) && { setAttr(name, value); return std::move(*this); }
 
-    /// @brief Sets the leading text, written before any children.
+    /**
+     * @brief Replaces the leading text, written before any children.
+     *
+     * Overwrites whatever text was set before, including by the parser; there is only one leading-text slot per element.
+     *
+     * @param txt The new leading text.
+     * @return This element, for chaining further calls.
+     */
     Element& setText(std::string_view txt) & { text = txt; return *this; }
 
-    /// @brief Rvalue overload of @ref setText so a chain on a temporary moves instead of copying.
+    /**
+     * @brief Same as setText(), for a temporary; see setAttr()'s rvalue overload for why.
+     *
+     * @param txt The new leading text.
+     * @return This element, moved, for chaining further calls.
+     */
     Element&& setText(std::string_view txt) && { setText(txt); return std::move(*this); }
 
-    /// @brief Appends @p child, an element or a @ref textNode, as the last child.
+    /**
+     * @brief Appends a child.
+     *
+     * @param child An element to nest, or a textNode() to interleave literal text among the children.
+     * @return This element, for chaining further calls.
+     */
     Element& push(Element child) & { children.push_back(std::move(child)); return *this; }
 
-    /// @brief Rvalue overload of @ref push so a chain on a temporary moves instead of copying.
+    /**
+     * @brief Same as push(), for a temporary; see setAttr()'s rvalue overload for why.
+     *
+     * @param child An element to nest, or a textNode() to interleave literal text among the children.
+     * @return This element, moved, for chaining further calls.
+     */
     Element&& push(Element child) && { children.push_back(std::move(child)); return std::move(*this); }
 
     /**
@@ -169,14 +237,37 @@ struct Element
     std::string dump(int indent = -1) const;
 };
 
-/// @brief Serializes an @ref Element tree; used through @ref Element::dump.
+/**
+ * @brief Serializes an @ref Element tree to text.
+ * @ingroup UTILS
+ *
+ * Used through @ref Element::dump rather than directly. One instance accumulates one document into @c out; write()
+ * may be called more than once to build up a sequence of sibling fragments.
+ *
+ * An element with no text and no children is a self-closing tag. Otherwise, an element is "mixed" when it has its
+ * own leading text or any text-node child, and a mixed element is always written inline, on one line with no
+ * indentation added: inserting a line break or spaces into its content would change what it means. A non-mixed
+ * element's children are instead each put on their own indented line, per the constructor's @c spaces.
+ */
 class XmlWriter
 {
 public:
-    /// @param spaces Spaces per level; negative means compact.
+    /**
+     * @brief An empty writer at indentation level 0.
+     * @param spaces Spaces per level; negative means compact (everything on one line, no indentation added).
+     */
     explicit XmlWriter(int spaces) : indent(spaces) {}
 
-    /// @brief Appends @p n to the output, recursing into children.
+    /**
+     * @brief Writes one node and, recursively, everything under it.
+     *
+     * A text node is written as escaped text with nothing around it. An element is written as a tag, its attributes,
+     * and then its content per the class description's mixed-content rule.
+     *
+     * @param n     The node to write.
+     * @param depth Indentation level of @p n itself, in units of the constructor's @c spaces; children are written
+     *              one level deeper.
+     */
     void write(const Element& n, int depth = 0)
     {
         if (n.isText())
@@ -220,14 +311,27 @@ public:
         out.push_back('>');
     }
 
-    /// @brief The text written so far.
+    /**
+     * @brief Takes the finished document out of the writer.
+     *
+     * Moves rather than copies, since the writer has no further use for its buffer once the caller has it; the
+     * writer is empty afterwards and ready to accumulate a fresh document if write() is called again.
+     *
+     * @return The text written so far.
+     */
     std::string take() { return std::move(out); }
 
 private:
     int indent;      ///< Spaces per level, or negative for compact output.
     std::string out; ///< Accumulated text.
 
-    /// @brief Breaks the line and indents to @p depth; no-op in compact mode.
+    /**
+     * @brief Starts a new line, indented for a given nesting depth.
+     *
+     * In compact mode (negative @c indent) this does nothing, which is what keeps compact output on one line.
+     *
+     * @param depth Nesting level to indent to, in units of @c indent.
+     */
     void newline(int depth)
     {
         if (indent < 0) return;
@@ -235,7 +339,16 @@ private:
         out.append(static_cast<size_t>(depth) * static_cast<size_t>(indent), ' ');
     }
 
-    /// @brief Escapes markup characters; in an attribute also quotes and line breaks, which a reader would normalise.
+    /**
+     * @brief Writes text with the characters XML requires escaped.
+     *
+     * `&`, `<` and `>` are always escaped. Inside an attribute value, `"`, and the whitespace characters a
+     * reader would otherwise normalise away (newline, carriage return, tab), are also escaped by numeric
+     * character reference, so the value round-trips exactly.
+     *
+     * @param v     The text to escape and append to the output.
+     * @param inAttr True when @p v is an attribute value rather than element content.
+     */
     void writeEscaped(std::string_view v, bool inAttr)
     {
         for (char c : v)
@@ -264,12 +377,24 @@ inline std::string Element::dump(int indent) const
 
 /**
  * @brief Recursive-descent parser turning XML text into an @ref Element tree.
+ * @ingroup UTILS
  *
  * One instance parses one document and is discarded; callers normally go
  * through @ref parse or @ref load. Nesting is carried by the C++ call stack.
  *
  * The text is borrowed, not copied, and must outlive the parse. Parsed strings
  * are copied out into their nodes, so the resulting tree does not.
+ *
+ * Anything malformed throws @c std::runtime_error naming the byte offset. There is no partially built tree: a
+ * document either parses completely or the call throws.
+ *
+ * Known deviations from the spec:
+ * - DOCTYPE and other markup declarations are rejected rather than parsed, so
+ *   only the five predefined entities and numeric references exist.
+ * - Attribute values are not whitespace-normalised; a literal tab or newline in
+ *   one is kept as is.
+ * - Namespaces are not resolved; a prefixed name like `a:b` is just a name.
+ * - Encoding declarations are ignored; the text is taken to be UTF-8.
  */
 class XmlParser : TextCursor
 {
@@ -301,7 +426,15 @@ public:
     }
 
 private:
-    /// @brief Advances past the next @p term, failing with @p what if it never appears.
+    /**
+     * @brief Advances the cursor past the next occurrence of a literal substring.
+     *
+     * Used to skip the body of a comment or processing instruction once its opener is known to be consumed, up
+     * to and including its closer.
+     *
+     * @param term The closing text to search for, such as "-->".
+     * @param what The failure message to use if @p term never appears before the end of the input.
+     */
     void skipPast(std::string_view term, const char* what)
     {
         const size_t at = s.find(term, pos);
@@ -309,7 +442,12 @@ private:
         pos = at + term.size();
     }
 
-    /// @brief Skips whitespace, comments and processing instructions outside the root element.
+    /**
+     * @brief Skips everything that may appear between declarations and the root element, or after it.
+     *
+     * Whitespace, comments and processing instructions are all skipped in a loop, so any mix and count of them
+     * is accepted. A DOCTYPE or other markup declaration is rejected outright, since it is not supported.
+     */
     void skipMisc()
     {
         while (true)
@@ -322,20 +460,41 @@ private:
         }
     }
 
-    /// @brief Bytes at or above 0x80 are accepted as name characters, so UTF-8 names pass through.
+    /**
+     * @brief Tells whether a byte may start an XML name.
+     *
+     * ASCII letters, underscore and colon are name starters; bytes at or above 0x80 are also accepted, so a
+     * multi-byte UTF-8 name character passes through without this parser having to decode UTF-8 itself.
+     *
+     * @param c The byte to test.
+     * @return True when @p c may begin a tag or attribute name.
+     */
     static bool isNameStart(char c)
     {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == ':' ||
                static_cast<unsigned char>(c) >= 0x80;
     }
 
-    /// @copydoc isNameStart
+    /**
+     * @brief Tells whether a byte may continue an XML name, after its first character.
+     *
+     * Everything isNameStart() accepts, plus digits, '-' and '.', which may not start a name but may appear
+     * later in one.
+     *
+     * @param c The byte to test.
+     * @return True when @p c may appear after the first character of a tag or attribute name.
+     */
     static bool isNameChar(char c)
     {
         return isNameStart(c) || (c >= '0' && c <= '9') || c == '-' || c == '.';
     }
 
-    /// @brief Parses a tag or attribute name. @throws std::runtime_error when none is present.
+    /**
+     * @brief Parses one tag or attribute name at the cursor.
+     *
+     * @return The name.
+     * @throws std::runtime_error when the byte at the cursor cannot start a name.
+     */
     std::string parseName()
     {
         if (!isNameStart(peek())) fail("expected a name");
@@ -346,7 +505,7 @@ private:
 
     /**
      * @brief Parses one element, from its '<' through its end tag or '/>'.
-     * @throws std::runtime_error on a malformed tag, bad content, or an end tag
+     * @throws std::runtime_error on a malformed tag, a duplicate attribute, bad content, or an end tag
      *         naming a different element.
      */
     Element parseElement()
@@ -367,7 +526,18 @@ private:
         return e;
     }
 
-    /// @brief Parses attributes up to, not including, the tag's closing '>' or '/>'.
+    /**
+     * @brief Parses zero or more `name="value"` attributes onto an element.
+     *
+     * Stops at the tag's closing '>' or '/>', leaving the cursor there without consuming it. Each attribute must
+     * be preceded by whitespace; a character reference inside a quoted value is decoded, but a literal '<' is
+     * rejected outright.
+     *
+     * @param e The element to add the parsed attributes to, in the order they appear.
+     *
+     * @throws std::runtime_error on a missing separating space, a malformed `name=value`, an unterminated or
+     *         unquoted value, a literal '<' in a value, or a name repeated on the same tag.
+     */
     void parseAttributes(Element& e)
     {
         while (true)

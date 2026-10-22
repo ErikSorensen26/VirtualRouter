@@ -58,7 +58,7 @@ public:
 private:
     Eigrp& process; ///< Reference to the owning EIGRP process.
 };
-} // namespace routing
+} // namespace routing::eigrp
 
-#endif // GLOBAL_AGGREGATOR_H
+#endif // EIGRP_GLOBAL_AGGREGATOR_H
 

@@ -92,6 +92,12 @@ inline uint64_t ntohll(uint64_t val) {
  *
  * Used for IPv6 address fields in packet headers. A no-op on big-endian hosts.
  *
+ * TODO: Broken on little-endian hosts: `hi`/`lo` already hold `htonll(H)`/`htonll(L)`, but the
+ * return expression calls `htonll` on them again, which undoes that first swap (`htonll` is its
+ * own inverse). The result is `(L << 64) | H` -- the two 64-bit halves relocated to the opposite
+ * half, each still in host byte order internally -- not the fully byte-reversed 128-bit value a
+ * correct network-order conversion requires.
+ *
  * @param val  Host-order 128-bit value.
  * @return     Network-order representation of @p val.
  */
@@ -118,6 +124,7 @@ inline __uint128_t ntohdll(__uint128_t val) {
     return htondll(val);
 }
 
+/// @brief The smallest unsigned integer type that holds @p b bits (rounded up to whole bytes); up to 128 bits.
 template <size_t b>
 struct SmallestInteger
 {
@@ -139,9 +146,7 @@ public:
 
 // MASK HELPERS
 
-/**
- * TODO add doxy comment
- */
+/// @brief A @p T whose low @p bits bits are set; @p bits may equal the width of @p T, where the result is 0 rather than all ones.
 template <typename T>
 inline T maskBits(size_t bits)
 {
@@ -152,9 +157,7 @@ inline T maskBits(size_t bits)
 
 // FIXED-WIDTH BIG-ENDIAN READS
 
-/**
- * TODO add doxy comment
- */
+/// @brief Reads @p N big-endian bytes at @p p into the low bytes of a @p T; the rest of the value is zero.
 template <typename T, size_t N = sizeof(T)>
 requires std::is_integral_v<T>
 inline T read(const uint8_t* p)
@@ -183,7 +186,8 @@ inline T read(const uint8_t* p)
  * left-aligned within the returned `T` (e.g. a truncated prefix address:
  * the missing low-order bytes read as zero, not the missing high-order ones).
  *
- * TODO add doxy comment
+ * @param p Start of the bytes.
+ * @param n Number of bytes to read, from 1 to sizeof(T).
  */
 template <typename T>
 requires std::is_integral_v<T>
@@ -210,9 +214,7 @@ inline T read(const uint8_t* p, size_t n)
 
 // FIXED-WIDTH BIG-ENDIAN WRITES
 
-/**
- * TODO add doxy comment
- */
+/// @brief Writes the low @p N bytes of @p val to @p dest in big-endian order; returns @p dest.
 template <typename T, size_t N = sizeof(T)>
 requires std::is_integral_v<T>
 inline uint8_t* write(uint8_t* dest, T val)
@@ -239,7 +241,10 @@ inline uint8_t* write(uint8_t* dest, T val)
  * `val` in big-endian order, e.g. a truncated prefix address where only the
  * top `n` bytes are meaningful and the low-order bytes are discarded.
  *
- * TODO add doxy comment
+ * @param dest Where the bytes go.
+ * @param val  The value, whose top @p n bytes are written.
+ * @param n    Number of bytes to write, from 0 to sizeof(T).
+ * @return     @p dest.
  */
 template <typename T>
 requires std::is_integral_v<T>
@@ -293,6 +298,6 @@ inline uint8_t* setBit(uint8_t* bytes, uint8_t bitIndex, bool value)
 
     return bytes;
 }
-}
+} // namespace utils
 
 #endif // BYTE_UTILS_HPP

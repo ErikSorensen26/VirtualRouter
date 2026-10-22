@@ -302,4 +302,4 @@ void Eigrp::delGlobalNeighbor(const types::IPAddress& neighborIp)
 {
     allNeighbors.erase(neighborIp);
 }
-} // namespace routing
+} // namespace routing::eigrp

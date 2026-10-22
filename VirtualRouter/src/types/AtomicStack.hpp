@@ -17,8 +17,9 @@ namespace types
  * @ingroup TYPES
  *
  * Implemented as a Treiber stack: each push and pop is a CAS loop on the
- * `head` pointer, requiring no mutex. All operations are wait-free on
- * architectures that provide a strong CAS instruction.
+ * `head` pointer, requiring no mutex. Operations are lock-free (some thread
+ * always makes progress), not wait-free -- a thread can in principle retry
+ * its CAS indefinitely under sustained contention from other threads.
  *
  * ## Architectural Role
  * Intended for lightweight inter-thread queuing of small value types (e.g.,

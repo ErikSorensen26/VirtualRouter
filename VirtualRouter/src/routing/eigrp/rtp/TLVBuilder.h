@@ -8,7 +8,7 @@
 
 #include <cstdint>
 
-#include "eigrp/EigrpTypes.hpp"
+#include "eigrp/EigrpTypes.h"
 #include "eigrp/rtp/Neighbor.h"
 #include "packet/TlvOptions.hpp"
 
@@ -83,9 +83,12 @@ public:
         { return (static_cast<uint16_t>(t) & 0x00FF) == 0x0003; }
 
     /**
-     * @brief Returns true if the TLV type uses wide (named-mode) metric encoding.
+     * @brief Returns true if the TLV type uses the wide (64-bit delay) metric field layout.
      *
-     * Wide types have a high byte other than 0x01 (the classic IPv4 family code).
+     * True for every type except LEGACY_INTERNAL/LEGACY_EXTERNAL (high byte
+     * 0x01, classic IPv4): the IPv6 legacy types (high byte 0x04) also use
+     * the wide field layout, despite the LEGACY name -- only named-mode
+     * (0x06xx, see isNamed()) is both wide and a distinct on-wire shape.
      */
     [[nodiscard]] inline static bool isWide(TLVBuilder::RouteType t) noexcept
         { return (static_cast<uint16_t>(t) & 0xFF00) != 0x0100; }
@@ -182,13 +185,21 @@ private:
         size_t valueSize{0};       ///< Total byte length of the TLV value region.
     };
 
+    /// @brief Reads the classic (32-bit) metric fields from `data.value` at `data.offset`, advancing it.
     static bool decodeClassicMetric(RouteData& data);
+    /// @brief Writes the classic (32-bit) metric fields to `data.value` at `data.offset`, advancing it.
     static bool encodeClassicMetric(RouteData& data, const uint64_t& delay, const uint64_t& bw);
+    /// @brief Reads the wide (64-bit delay) metric fields from `data.value` at `data.offset`, advancing it.
     static bool decodeWideMetric(RouteData& data);
+    /// @brief Writes the wide (64-bit delay) metric fields to `data.value` at `data.offset`, advancing it.
     static bool encodeWideMetric(RouteData& data, const uint64_t& delay, const uint64_t& bw);
+    /// @brief Reads the external-route origin fields (redistribution source, original metric, etc.) from `data`.
     static bool decodeExternal(RouteData& info);
+    /// @brief Writes the external-route origin fields (redistribution source, original metric, etc.) into `data`.
     static bool encodeExternal(RouteData& info);
+    /// @brief Reads the destination prefix (address family per `data.v6`) from `data`.
     static bool decodeDestination(RouteData& info);
+    /// @brief Writes the destination prefix (address family per `data.v6`) into `data`.
     static bool encodeDestination(RouteData& info);
 };
 } // namespace routing::eigrp

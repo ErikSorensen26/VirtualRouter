@@ -2511,7 +2511,7 @@ private:
         if constexpr (types::IsIPPrefix<NlriT>)
         {
             configs.get<config::BgpAddressFamily::DISTANCE_RANGE>().readEach(
-                [&](const config::BgpDistanceRange& range)
+                [&](const config::BgpDistanceRange& range) -> bool
                 {
                     uint8_t rangeDist = range.distance();
                     auto pfx = range.prefix();
@@ -2520,8 +2520,9 @@ private:
                         (pfx.prefixLength <= nlri.prefixLength && pfx.contains(nlriAsPfx)))
                     {
                         dist = rangeDist;
-                        return;
+                        return true;
                     }
+                    return false;
                 }
             );
         }
@@ -2963,5 +2964,5 @@ private:
 };
 } // namespace routing::bgp
 
-#endif // BGP_ADDRESS_FAMILY_H
+#endif // BGP_ADDRESS_FAMILY_INSTANCE_H
 

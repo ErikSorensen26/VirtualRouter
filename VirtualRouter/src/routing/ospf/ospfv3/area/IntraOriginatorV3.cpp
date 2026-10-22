@@ -653,4 +653,4 @@ void IntraOriginatorV3::addVirtualLink(LsaBody& router, const OspfInterfaceBase&
         .neighborRouterId = vNbr.routerID
     });
 }    
-} // namespace routing
+} // namespace routing::ospf

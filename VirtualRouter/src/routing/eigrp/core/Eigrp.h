@@ -124,10 +124,10 @@ struct EigrpNeighborContext
  * @ref ReliableTransport.
  *
  * ## Lifecycle & Ownership
- * Call `start()` after construction to subscribe to interface events and
- * begin sending hellos. Call `shutdown()` before destruction; it cancels all
- * timers, tears down neighbors, and unregisters event subscriptions. The
- * destructor assumes `shutdown()` has already been called.
+ * The constructor subscribes to interface events and calls `start()` itself, so a process
+ * begins sending hellos as soon as it exists. Call `shutdown()` before destruction; it
+ * cancels all timers, tears down neighbors, and deactivates every interface. The destructor
+ * assumes `shutdown()` has already been called.
  *
  * ## Concurrency Model
  * All topology and routing decisions are serialized through the internal
@@ -153,8 +153,8 @@ public:
      * @brief Constructs an EIGRP process for the given AS number and address family.
      *
      * Initializes all subsystems (topology, interface manager, config, aggregator,
-     * route manager) but does not subscribe to interface events or start timers.
-     * Call @ref start() to activate the process.
+     * route manager), subscribes to interface lifecycle events, and calls @ref start()
+     * itself, so the process is already active once construction returns.
      *
      * @param reg   Process-level configuration registry; must outlive this object.
      * @param as    Autonomous System number.
@@ -442,6 +442,7 @@ protected:
     InterfaceManager& getIfaceMgr() { return priv.ifaceMgr; }
 
 private:
+    /// @brief The process state only Eigrp itself may reach: topology, interface manager, aggregation and router id.
     struct Private
     {
     private:

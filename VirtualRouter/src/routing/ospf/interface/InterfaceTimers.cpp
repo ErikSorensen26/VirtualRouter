@@ -213,4 +213,4 @@ void InterfaceTimers::cancelRetransmissionTimers(Neighbor& nbr)
         rtr.lsus().pacingTimerId = 0;
     }
 }
-} // namespace routing
+} // namespace routing::ospf

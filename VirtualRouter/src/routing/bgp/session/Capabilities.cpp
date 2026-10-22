@@ -1,6 +1,6 @@
 // Capabilities.cpp
 
-#include "Capabilities.hpp"
+#include "Capabilities.h"
 #include "packet/headers/BgpHeader.hpp"
 
 namespace routing::bgp

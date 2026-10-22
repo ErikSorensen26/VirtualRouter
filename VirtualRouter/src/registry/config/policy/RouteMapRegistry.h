@@ -188,7 +188,7 @@ DEFINE_CONFIG_TUPLE_SCHEMA(PolicyRouteMapSourceProtocol, ROUTE_MAP_SOURCE_PROTOC
     ATOMIC_FIELD(X, Y, SET_METRIC_OPERATION, config::policy::MetricOperation, config::policy::MetricOperation::NONE) \
     OPTIONAL_ATOMIC_FIELD(X, Y, SET_METRIC_TYPE, config::policy::MetricType) \
     ATOMIC_FIELD(X, Y, SET_MPLS_LABEL, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_ORIGIN, config::policy::MetricOperation) \
+    OPTIONAL_ATOMIC_FIELD(X, Y, SET_ORIGIN, config::policy::Origin) \
     OPTIONAL_ATOMIC_FIELD(X, Y, SET_TAG, uint32_t) \
     OPTIONAL_ATOMIC_FIELD(X, Y, SET_TRAFFIC_INDEX, uint8_t) \
     VALUE_FIELD(X, Y, SET_VRF, std::string) \

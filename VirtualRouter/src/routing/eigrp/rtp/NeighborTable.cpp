@@ -194,4 +194,4 @@ bool NeighborTable::validatePTP(const types::IPAddress& neighborIp)
     }
     return true; // Not P2P mode
 }
-} // namespace routing
+} // namespace routing::eigrp

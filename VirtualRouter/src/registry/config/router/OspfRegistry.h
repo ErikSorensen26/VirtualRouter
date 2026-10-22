@@ -2,10 +2,6 @@
  * @file OspfRegistry.h
  * @brief OSPF configuration registry: process, area, virtual-link, and OSPFv3 AF settings.
  * @ingroup OSPF
- *
- * Defines the configuration schema for OSPF including process parameters,
- * area configuration (types, authentication), router timers, default routes,
- * and virtual link settings.
  */
 
 #ifndef OSPF_REGISTRY_H

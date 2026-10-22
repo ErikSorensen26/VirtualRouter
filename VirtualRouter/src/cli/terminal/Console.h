@@ -80,7 +80,7 @@ public:
      * @param his A boolean flag indicating the direction of navigation.
      *            - 'true': Move up in history.
      *            - 'false': Move down in history.
-     * @return std::string The command retreived from history.
+     * @return std::string The command retrieved from history.
      */
     std::string getHistory(bool& his);
     
@@ -112,20 +112,10 @@ public:
      */
     void setPrompt(const std::string& newPrompt);
 
-    /**
-     * @brief Get the cursor positions
-     *
-     * @return int Reference to cursor position
-     * @note This returns a reference, be carefull.
-     */
+    /// @brief The logical cursor position within the input buffer.
     size_t getInputCursorPosition() { return cursorPos; }
 
-    /**
-     * @brief Get the initial command length
-     *
-     * @return int Reference to cursor position
-     * @note This returns a reference, be carefull.
-     */
+    /// @brief The starting column of the current command on its terminal line.
     size_t getInitialLineLength() { return initialLineLength; }
 
     std::vector<std::string> getHistory() { return history; }
@@ -148,7 +138,7 @@ protected:
     /**
      * @brief Handles special key inputs such as Enter, Tab, Backspace, etc.
      *
-     * Processes special keys and updates the input string accorsingly.
+     * Processes special keys and updates the input string accordingly.
      *
      * @param hInput The character representing the special key pressed.
      * @param input Reference to the current input string to be modified.
@@ -191,7 +181,7 @@ protected:
     /**
      * @brief Checks if a key has been pressed (non-blocking)
      *
-     * Uses terminal settings to preform a non-blocking check for any keypress.
+     * Uses terminal settings to perform a non-blocking check for any keypress.
      *
      * @return int Returns 1 if a key has been pressed; otherwise, 0.
      */
@@ -223,7 +213,7 @@ protected:
     /**
      * @brief Moves the cursor left by a specified number of steps.
      *
-     * Sends ANSI escape codes to move the cursor right on the terminal.
+     * Sends ANSI escape codes to move the cursor left on the terminal.
      *
      * @param steps the number of positions to move the cursor left.
      */
@@ -241,12 +231,12 @@ protected:
     /**
      * @brief Moves the cursor to the start of the current line.
      *
-     * If the cursor id not already at the start, it moves the cirsor left to the beginning.
+     * If the cursor is not already at the start, it moves the cursor left to the beginning.
      */
     void moveCursorToStart();
 
     /**
-     * @brief Moves the cursor to the end of the currnet input.
+     * @brief Moves the cursor to the end of the current input.
      *
      * Calculates the remaining steps needed to reach the end based on the input size
      * and moves the cursor right accordingly.
@@ -291,7 +281,7 @@ protected:
      * Clears the current input display and replaces it with the selected historical command.
      *
      * @param oldInput The previous input string before history navigation.
-     * @param input The new input string retreived from history.
+     * @param input The new input string retrieved from history.
      */
     void updateDisplayInput(std::string& oldInput, std::string& input);
 
@@ -300,7 +290,7 @@ protected:
      *
      * Moves up or down in the command history based on the direction flag.
      *
-     * @param input Reference to the current input string to be updates.
+     * @param input Reference to the current input string to be updated.
      * @param moveUp Boolean flag indication the direction of navigating.
      *               - 'true': Move up in history.
      *               - 'false': Move down in history.

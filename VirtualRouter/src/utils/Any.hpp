@@ -16,6 +16,10 @@
 
 namespace utils
 {
+/**
+ * @brief Type-erased, non-owning pointer wrapper (a raw-pointer `std::any`).
+ * @ingroup UTILS
+ */
 class Any
 {
 public:
@@ -27,6 +31,7 @@ public:
         set(raw);
     }
 
+    /// @brief Stores @p raw, keyed on `typeid(T*)` so later cast<T*>() calls can verify the type.
     template <typename T>
     void set(T* raw) noexcept
     {
@@ -50,6 +55,7 @@ public:
         return idx; 
     }
 
+    /// @brief Returns the stored pointer as @p T if it was set() with that exact pointer type, else nullptr.
     template <typename T>
     static T cast(const Any& op)
     {
@@ -60,9 +66,9 @@ public:
     }
 private:
 
-    void* ptr;
+    void* ptr; ///< @warning Uninitialized by the default constructor; hasValue() relies on this being null.
     std::type_index idx = typeid(void);
 };
-}
+} // namespace utils
 
 #endif // ANY_HPP

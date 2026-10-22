@@ -56,6 +56,6 @@ public:
 private:
     Area& area;
 };
-}
+} // namespace routing::ospf
 
 #endif // INTRA_ROUTE_MANAGER_H

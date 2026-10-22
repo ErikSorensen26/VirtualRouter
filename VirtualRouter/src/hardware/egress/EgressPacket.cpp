@@ -357,4 +357,4 @@ ALWAYS_INLINE HOT void EgressPacket::cancel(uint32_t index)
     }
 }
 
-} // namespace hardware
+} // namespace hardware::egress

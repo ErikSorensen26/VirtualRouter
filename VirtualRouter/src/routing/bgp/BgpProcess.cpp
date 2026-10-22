@@ -158,4 +158,4 @@ void BgpProcess::enqueueSyncConfederation()
         });
     }
 }
-}
+} // namespace routing::bgp

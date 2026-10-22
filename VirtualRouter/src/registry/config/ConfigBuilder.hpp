@@ -113,11 +113,14 @@
 #define CONFIG_FIELDTUPLE_ENTRY(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
     , CONFIG_CAT(CONFIG_FIELD_SPEC_, SPEC)(KIND, TYPE, E, NAME, KEY)
 
-// Declares a registry's heavy members as instantiated in its own .cpp
-// (DEFINE_CONFIG_REGISTRY_INSTANTIATE), so no other translation unit compiles
-// them. The constructors are declared by the registry and defined there too
-// rather than inherited with `using`, since an inherited constructor is
-// emitted in every translation unit that uses it.
+/**
+ * @brief Declares a registry's heavy members as instantiated in its own .cpp, not every translation unit that uses it.
+ *
+ * Paired with @ref DEFINE_CONFIG_REGISTRY_INSTANTIATE, which does the actual
+ * instantiation. The constructors are declared by the registry and defined
+ * there too rather than inherited with `using`, since an inherited
+ * constructor is emitted in every translation unit that uses it.
+ */
 #define CONFIG_REGISTRY_EXTERN(NAME) \
     extern template void NAME##Registry::sub::removeMask(); \
     extern template void NAME##Registry::sub::setMask(NAME##Registry::sub::sub*);
@@ -138,6 +141,15 @@
     CONFIG_FIELD_INSTANTIATE_GET(E, KIND, NAME, TYPE, HASDEF, DEF, CBV, SPEC, KEY) \
     CONFIG_CAT(CONFIG_FIELD_INSTANTIATE_DEFAULT_, HASDEF)(E, NAME)
 
+/**
+ * @brief Instantiates one registry's heavy members in its own .cpp, matching @ref CONFIG_REGISTRY_EXTERN's declarations.
+ *
+ * Invoked once, from the .cpp paired with the header that calls
+ * @ref DEFINE_CONFIG_REGISTRY(NAME, LIST) with the same NAME and LIST, so the
+ * constructors, `removeMask`/`setMask`, every field's accessors, and the
+ * serializer specialization are each compiled exactly once rather than in
+ * every translation unit that uses the registry.
+ */
 #define DEFINE_CONFIG_REGISTRY_INSTANTIATE(NAME, LIST) \
     config::NAME##Registry::NAME##Registry() = default; \
     config::NAME##Registry::~NAME##Registry() = default; \
@@ -148,6 +160,21 @@
     LIST(CONFIG_FIELD_INSTANTIATE_ENTRY, NAME) \
     template void config::serializer::ConfigSerializer::serialize<config::NAME, config::NAME##Registry>(config::NAME##Registry&)
 
+/**
+ * @brief Declares a whole registry -- its field enum, hash table, defaults, and `ConfigRegistry` type -- from one FIELD_LIST macro.
+ *
+ * @p LIST is a macro taking `(X, NAME)` that expands `X` once per field, each
+ * call carrying that field's kind, name, type, default, callback shape, and
+ * key; this macro feeds it `CONFIG_ENUM_ENTRY`, `CONFIG_HASH_ENTRY`,
+ * `CONFIG_DEF_ENTRY`, and `CONFIG_FIELDTUPLE_ENTRY` in turn to build the
+ * `NAME` enum, `NAME##Hashes`, `Entry<NAME, ...>` specializations, and
+ * `NAME##Fields`/`NAME##Registry` respectively, so a single field list stays
+ * the one source of truth for all of them.
+ *
+ * @param NAME Enum/registry name, e.g. `Ospf`; also the prefix for every
+ *             generated symbol (`NAME##Registry`, `NAME##Handlers`, ...).
+ * @param LIST The FIELD_LIST macro declaring this registry's fields.
+ */
 #define DEFINE_CONFIG_REGISTRY(NAME, LIST) \
     namespace config { \
     namespace NAME##Handlers { LIST(CONFIG_CBH_VALID_ENTRY, NAME) } \
@@ -218,12 +245,27 @@ struct FnTraits<bool(*)(config::Context&, T&)>
         typename config::FnTraits<TYPE>::T1 V2, \
         typename config::FnTraits<TYPE>::T2 V3)
 
+/**
+ * @brief Declares an applier function's signature for a field, dispatched by its callback shape.
+ *
+ * The field's actual parameter types come from `FnTraits<decltype(applier)>`,
+ * which @ref DEFINE_CONFIG_REGISTRY already pinned down from the `_CB` macro
+ * the field was declared with (@ref CONFIG_CBV_SPEC_1 and friends); this
+ * macro only supplies the function name and the parameter names the
+ * definition uses, picking the two- or three-parameter dispatch macro by
+ * how many of @p ... are given.
+ *
+ * @param REG   Registry name the field belongs to.
+ * @param FIELD Field name within that registry.
+ * @param ...   Parameter names for the generated signature (context, value[, extra]).
+ */
 #define DEFINE_CONFIG_APPLIER(REG, FIELD, ...) \
     CONFIG_EXPAND(CONFIG_VA_INVOKE( \
         CONFIG_EXPAND(CONFIG_GET_MACRO(__VA_ARGS__, CONFIG_DISPATCH_3, CONFIG_DISPATCH_2, )), \
         (config::REG##Handlers::FIELD##_CB, CONFIG_EXPAND(std::remove_const_t<decltype(config::REG##Registry::FieldTypeAt<config::REG::FIELD>::applier)>), __VA_ARGS__) \
     ))
 
+/// @brief Same as @ref DEFINE_CONFIG_APPLIER, but declares the field's validator (which always returns `bool`) instead.
 #define DEFINE_CONFIG_VALIDATOR(REG, FIELD, ...) \
     CONFIG_EXPAND(CONFIG_VA_INVOKE( \
         CONFIG_EXPAND(CONFIG_GET_MACRO(__VA_ARGS__, CONFIG_DISPATCH_3, CONFIG_DISPATCH_2, )), \

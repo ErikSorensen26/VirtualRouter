@@ -407,4 +407,4 @@ template void OriginatorContext::processOriginatedLsa<PolicyV3>(const LsaKey&);
 
 template void OriginatorContext::processExternalLsa<PolicyV2>(IncomingLsaContext&, const LsaBody&);
 template void OriginatorContext::processExternalLsa<PolicyV3>(IncomingLsaContext&, const LsaBody&);
-}
+} // namespace routing::ospf

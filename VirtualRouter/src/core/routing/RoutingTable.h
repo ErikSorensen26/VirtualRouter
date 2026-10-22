@@ -301,7 +301,7 @@ public:
     }
 
     /**
-     * @brief Returns the amount of active routes within the selected RIB address family
+     * @brief Returns the number of active routes within the selected RIB address family.
      */
     template <typename AddrType>
     size_t size() const

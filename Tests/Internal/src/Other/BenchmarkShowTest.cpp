@@ -1,7 +1,7 @@
 // BenchmarkShowTest.cpp: how the show interpreter scales with the rows it renders.
 
 #include <gtest/gtest.h>
-#include <command/Compiler.hpp>
+#include <command/Compiler.h>
 #include <command/show/Formats.h>
 #include <registry/show/ShowInterpreter.h>
 #include <registry/show/ShowEngine.h>

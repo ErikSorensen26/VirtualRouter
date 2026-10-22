@@ -1,5 +1,5 @@
 /**
- * @file PrefixListRegistry.hpp
+ * @file PrefixListRegistry.h
  * @brief Prefix-list configuration schema (permit/deny ordered prefix entries).
  * @ingroup CONFIG_POLICY
  */

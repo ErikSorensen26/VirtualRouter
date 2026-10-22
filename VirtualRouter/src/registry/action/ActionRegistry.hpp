@@ -2,15 +2,11 @@
  * @file ActionRegistry.hpp
  * @brief Base type for a group of action entries, indexed by an enum.
  * @ingroup ACTION
- *
- * The action counterpart of @ref cli::execution::Executor: given an entry (or
- * a token naming one), it walks the action's own command line -- the action
- * word plus whatever follows it -- extracting the entry's Arg as it goes, the
- * same way the Executor walks a config line and writes fields. The two differ
- * in that an action's Arg is resolved out of its whole token span rather than
- * out of a single run: an action command can spell several tuple members
- * across one line, so the dispatch collects them and fills the Arg from all
- * of them before the handler runs.
+ */
+
+/**
+ * @defgroup ACTION Action Registry
+ * @brief Commands that run code instead of writing a config field: show, write and other one-shot actions.
  */
 
 #ifndef ACTION_REGISTRY_HPP
@@ -43,6 +39,7 @@ namespace action
  */
 struct ActionRegistryFlag {};
 
+/// @brief True for any ActionRegistry specialization, detected through ActionRegistryFlag.
 template <typename T>
 concept IsActionRegistry =
     std::derived_from<T, ActionRegistryFlag>;
@@ -197,7 +194,7 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
 }
 }
 
-/// @brief Appends the hash of every keyword in @p toks to @p out, in typed order; the format's cmds pick among them.
+/// @brief Appends the hash of every keyword in @p toks to @p out, in typed order, and every value with the keyword before it; the format's cmds pick among the hashes.
 inline void collectShowHashes(std::span<cli::Token*> toks, ShowHashes& out)
 {
     for (cli::Token* t : toks)
@@ -206,6 +203,14 @@ inline void collectShowHashes(std::span<cli::Token*> toks, ShowHashes& out)
 
 /**
  * @brief A group of action entries sharing one enum.
+ * @ingroup ACTION
+ *
+ * The action counterpart of @ref cli::execution::Executor: given an entry (or a token naming one), it walks the
+ * action's own command line — the action word plus whatever follows it — extracting the entry's Arg as it goes,
+ * the same way the Executor walks a config line and writes fields. The two differ in that an action's Arg is
+ * resolved out of its whole token span rather than out of a single run: an action command can spell several tuple
+ * members across one line, so the dispatch collects them and fills the Arg from all of them before the handler runs.
+ *
  * @tparam ENUM    Enum naming this group's entries, COUNT-terminated.
  * @tparam T       The type every entry's handler runs against.
  * @tparam Entries One handler function pointer per enum value -- a

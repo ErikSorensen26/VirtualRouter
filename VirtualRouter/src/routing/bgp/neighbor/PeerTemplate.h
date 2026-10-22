@@ -186,11 +186,10 @@ private:
  * - **Session templates** (@ref PeerSessionTemplate): session-layer parameters only.
  * - **Policy templates** (@ref PeerPolicyTemplate): per-AF policy parameters only.
  *
- * The @ref sync method reconciles all three collections with the current
- * configuration registry, adding newly configured templates and removing
- * those that were deleted.  It also re-wires neighbor back-pointers to the
- * updated template objects so that configuration reads by the FSM always
- * resolve to the current template state.
+ * The `create*`/`remove*` methods reconcile each collection with the current
+ * configuration registry; the `sync*` methods re-wire neighbor back-pointers
+ * to the current template objects so configuration reads by the FSM always
+ * resolve correctly.
  *
  * ## Lifecycle & Ownership
  * Owned by @ref NeighborTable, which in turn is owned by @ref BgpScope.

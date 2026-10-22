@@ -215,4 +215,4 @@ core::ProcessQueue& OspfInterfaceBase::getScheduler() const
 
 template OspfInterfaceBase::OspfInterfaceBase(OspfProcess& proc, const OspfInterfaceId& id, const config::OspfVirtualLinkRegistry& cfgs);
 template OspfInterfaceBase::OspfInterfaceBase(OspfProcess& proc, const OspfInterfaceId& id, const config::OspfGlobalInterfaceRegistry& cfgs);
-}
+} // namespace routing::ospf

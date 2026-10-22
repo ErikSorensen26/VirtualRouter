@@ -228,13 +228,13 @@ struct InterfaceKey
      */
     explicit InterfaceKey(std::string_view str);
 
-    /// Returns true if both keys encode the same interface type and number.
+    /// @brief Returns true if both keys encode the same interface type and number.
     bool operator==(const InterfaceKey& k) const noexcept
     {
         return k.getId() == id;
     }
 
-    /// Returns the raw 32-bit encoded value.
+    /// @brief Returns the raw 32-bit encoded value.
     uint32_t getId() const { return id; }
 
     /**

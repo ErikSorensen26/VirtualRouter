@@ -140,7 +140,7 @@ public:
      * More efficient than calling unregister() in a loop when tearing down a
      * subsystem that holds many registrations.
      *
-     * @param ids  Vector of raw IDs (as returned by converting @ref Id to uint32_t) to remove.
+     * @param ids  Handles returned by prior registerCallback() calls.
      */
     void unregister(std::vector<Id>& ids)
     {
@@ -196,6 +196,6 @@ private:
     uint32_t nextId = 1;                                                         ///< Next ID to allocate when unusedIds is empty.
     types::AtomicStack<uint32_t> unusedIds;                                      ///< Recycled IDs from previous unregister() calls.
 };
-}
+} // namespace utils
 
 #endif // EVENT_MANAGER_HPP

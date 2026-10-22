@@ -1,6 +1,6 @@
 /**
  * @file PrivilegedActions.h
- * @brief Actions bound from PriviledgedExec.json: `show running-config`, `show version`, `write`.
+ * @brief Actions bound from the PrivilegedExec grammar: `show running-config`, `show version`, `write`.
  * @ingroup ACTION
  *
  * Runs against @c cli::Context, the same type @ref cli::execution::Executor

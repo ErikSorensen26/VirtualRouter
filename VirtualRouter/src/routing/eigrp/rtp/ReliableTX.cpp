@@ -662,4 +662,4 @@ std::optional<packet::EigrpHeader> ReliableTransport::createSIAReply(processing:
     eigrp.value().setTrailSize(opts.size());
     return eigrp;
 }
-} // namespace routing
+} // namespace routing::eigrp

@@ -3,8 +3,8 @@
  * @brief Per-neighbor retransmission state: DBD, LSR, and LSU tracking.
  */
 
-#ifndef RETRNASMISSION_HPP
-#define RETRNASMISSION_HPP
+#ifndef RETRANSMISSION_HPP
+#define RETRANSMISSION_HPP
 
 #include "ospf/transmission/OspfPacket.hpp"
 #include "ospf/database/LsdbTypes.hpp"
@@ -117,4 +117,4 @@ private:
 
 } // namespace routing::ospf
 
-#endif // RETRNASMISSION_HPP
+#endif // RETRANSMISSION_HPP

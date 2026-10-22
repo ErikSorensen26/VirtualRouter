@@ -1,6 +1,6 @@
 /**
  * @file TimerManager.h
- * @brief EIGRP timer management: Hello, Hold, Active timers.
+ * @brief EIGRP Stuck-In-Active (SIA) watchdog timer management.
  */
 
 #ifndef EIGRP_TIMER_MANAGER_H

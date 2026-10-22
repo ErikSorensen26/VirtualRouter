@@ -19,13 +19,13 @@ namespace hardware
  * the QoS layer and the egress backend. Natural alignment is used so all fields are
  * properly aligned without `#pragma pack`.
  *
- * Layout (total 24 bytes before padding):
+ * Layout (32 bytes total):
  * - Bytes  0–3  : `index`
  * - Bytes  4–7  : `dscp`, `ecn`, `cos`, `reserved`
  * - Bytes  8–11 : `len`
  * - Bytes 12–15 : `flowHash`
  * - Bytes 16–19 : `classId`
- * - 4-byte implicit pad (alignment to 8 bytes)
+ * - Bytes 20–23 : 4-byte implicit pad (alignment to 8 bytes)
  * - Bytes 24–31 : `timestampNanos`
  *
  * @see FrameHandle, EgressBase

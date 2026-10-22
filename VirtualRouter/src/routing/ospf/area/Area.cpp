@@ -956,4 +956,4 @@ template void Area::processSummaries<PolicyV3>(std::unordered_map<LsaKey, LsaBod
 
 template void Area::processExternalLsa<PolicyV2>(IncomingLsaContext&, const LsaBody&);
 template void Area::processExternalLsa<PolicyV3>(IncomingLsaContext&, const LsaBody&);
-} // namespace routing
+} // namespace routing::ospf

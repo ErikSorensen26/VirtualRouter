@@ -623,4 +623,4 @@ bool PacketDispatcherV2::buildLSABody(OspfBuilder& builder, const LsaRecord& rec
     }
     return false;
 }
-} // namespace routing
+} // namespace routing::ospf

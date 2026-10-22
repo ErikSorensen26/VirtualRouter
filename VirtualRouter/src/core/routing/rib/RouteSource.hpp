@@ -15,13 +15,16 @@ namespace core
 /**
  * @brief Identifies the protocol or mechanism that originated a route.
  *
- * Each `RibEntry` carries a `RouteSource` tag so the RIB can apply the
- * correct administrative distance and so `RouteWatcher` protocol-level
- * subscriptions can filter by source.
+ * Each `RibEntry` carries a `RouteSource` tag so `RouteWatcher` protocol-level
+ * subscriptions can filter by source. The tag itself carries no ordering or
+ * administrative distance -- `RibEntry::adminDistance` is set independently
+ * by whatever code constructs the entry (often read from a per-protocol
+ * config value), and that is what the RIB's best-path selection actually
+ * compares.
  */
 enum class RouteSource : uint8_t
 {
-    DYNAMIC,         ///< Dynamically learned routes.
+    DYNAMIC,         ///< Routes learned from a mechanism with no dedicated enumerator; currently IPv6 default routes from NDP router discovery (see Ndp.cpp).
     CONNECTED,       ///< Directly connected interface prefix.
     STATIC,          ///< Administratively configured static route.
     EIGRP_INTERNAL,  ///< EIGRP internal (intra-AS) route.
@@ -32,7 +35,7 @@ enum class RouteSource : uint8_t
     OSPF_NSSA,       ///< OSPF NSSA external route (LSA type 7).
     BGP,             ///< Border Gateway Protocol route.
     RIP,             ///< Routing Information Protocol route.
-    UNKNOWN          ///< Source not identified; lowest priority.
+    UNKNOWN          ///< Source not identified.
 };
 
 } // namespace core

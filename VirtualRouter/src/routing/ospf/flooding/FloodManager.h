@@ -3,8 +3,8 @@
  * @brief LSA flooding coordinator for a single OSPF area.
  */
 
-#ifndef FLOOD_MANAGER_H
-#define FLOOD_MANAGER_H
+#ifndef OSPF_FLOOD_MANAGER_H
+#define OSPF_FLOOD_MANAGER_H
 
 #include <cstdint>
 #include <atomic>
@@ -76,7 +76,7 @@ private:
     std::atomic<bool> timerActive{0}; ///< Guards against duplicate timer arms.
     uint32_t timerId;                 ///< Handle of the active coalescing timer.
 };
-} // namespace routing
+} // namespace routing::ospf
 
-#endif // FLOOD_MANAGER_H
+#endif // OSPF_FLOOD_MANAGER_H
 

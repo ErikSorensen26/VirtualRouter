@@ -1,8 +1,8 @@
 // Compiler.cpp
 
-#include "Compiler.hpp"
-#include "tree/TreeCompiler.hpp"
-#include "show/ShowCompiler.hpp"
+#include "Compiler.h"
+#include "tree/TreeCompiler.h"
+#include "show/ShowCompiler.h"
 #include "registry/config/ConfigFieldHash.h"
 #include "registry/action/ActionTable.hpp"
 #include "cli/session/Token.hpp"

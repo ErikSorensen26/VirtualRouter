@@ -227,4 +227,4 @@ void PacketDispatcher::addLsaRetransmissions(RetransmissionList<LsaKey, LsaRecor
 
 template bool PacketDispatcher::processOptions<PolicyV2>(uint32_t, Neighbor&);
 template bool PacketDispatcher::processOptions<PolicyV3>(uint32_t, Neighbor&);
-} // namespace routing
+} // namespace routing::ospf

@@ -1,5 +1,11 @@
 /**
- * TODO add doxy comment
+ * @file ShowBuilder.hpp
+ * @brief The macros that declare a show's prop tree and the fetchers that fill it.
+ * @ingroup SHOW
+ *
+ * A prop tree lists the named values a show format may read. Each prop is a function the show defines with
+ * DEFINE_PROP_FETCHER; props nested under another are read through that parent's context. The tree is declared once
+ * with DEFINE_PROP_TREE, and ShowContext reads it through a name-hash switch the macro generates.
  */
 
 #ifndef SHOW_BUILDER_HPP
@@ -11,6 +17,8 @@
 #include <utility>
 #include <vector>
 #include "utils/TokenHash.hpp" // IWYU pragma: keep
+
+// FETCHER TYPES
 
 namespace show
 {
@@ -46,6 +54,8 @@ std::vector<R*> propUpList(PropListParentGetter<T, R> f, T& c) { return f(c); }
 template <uint32_t> inline constexpr bool propUnknownKey = false;
 }
 
+// PREPROCESSOR PLUMBING
+
 #define SHOW_PP_EMPTY()
 #define SHOW_PP_DEFER(id) id SHOW_PP_EMPTY()
 #define SHOW_PP_EXPAND(...) __VA_ARGS__
@@ -61,9 +71,13 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
 #define SHOW_PP_EVAL2(...) SHOW_PP_EVAL1(SHOW_PP_EVAL1(SHOW_PP_EVAL1(SHOW_PP_EVAL1(__VA_ARGS__))))
 #define SHOW_PP_EVAL1(...) __VA_ARGS__
 
+// TREE DECLARATION
+
+/// @brief A scalar prop @p n; with a type and children it is a parent whose children read that type instead of the root.
 #define PROP(X, n, ...) \
     (X, SHOW_PP_FIRST(__VA_OPT__(1,) 0, ~), n __VA_OPT__(,) __VA_ARGS__)
 
+/// @brief A list prop @p n; with a type and children each item of the list is a context for its children.
 #define PROP_LIST(X, n, ...) \
     (X, SHOW_PP_FIRST(__VA_OPT__(3,) 2, ~), n __VA_OPT__(,) __VA_ARGS__)
 
@@ -165,7 +179,11 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
 #define PROP_SCOPE_2(p, n)      PROP_SCOPE_CASE(p, n)
 #define PROP_SCOPE_3(p, n, T)   PROP_SCOPE_CASE(p, n)
 
-// Tree is the namespace as a type, for ShowContext::of; a namespace cannot be a template argument.
+/**
+ * @brief Declares namespace @p NAME holding the prop tree @p TREE (an X-list of PROP and PROP_LIST) over a root of type @p TYPE.
+ * @c NAME::Tree is the namespace as a type for ShowContext::of, since a namespace cannot be a template argument.
+ * Every prop needs a DEFINE_PROP_FETCHER, and every parent prop a DEFINE_PARENT_FETCHER, in one translation unit.
+ */
 #define DEFINE_PROP_TREE(NAME, TREE, TYPE) \
     namespace NAME \
     { \
@@ -200,6 +218,8 @@ template <uint32_t> inline constexpr bool propUnknownKey = false;
         }; \
     }
 
+// FETCHER DEFINITIONS
+
 namespace show
 {
 template <typename T>
@@ -213,10 +233,12 @@ struct FnTraits<R(*)(T&)>
 };
 }
 
+/// @brief Defines the fetcher of prop @p PROP in tree namespace @p NAME; @p CTX names its context parameter, and the body returns the value.
 #define DEFINE_PROP_FETCHER(NAME, PROP, CTX) \
     show::FnTraits<decltype(&NAME::get_##PROP)>::Return \
     NAME::get_##PROP(show::FnTraits<decltype(&NAME::get_##PROP)>::Ctx& CTX)
 
+/// @brief Defines the parent fetcher of prop @p PROP: returns the child context (a list parent returns every item; the items must be stable across calls).
 #define DEFINE_PARENT_FETCHER(NAME, PROP, CTX) \
     show::FnTraits<decltype(&NAME::parent_##PROP)>::Return \
     NAME::parent_##PROP(show::FnTraits<decltype(&NAME::parent_##PROP)>::Ctx& CTX)

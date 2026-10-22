@@ -96,8 +96,12 @@ public:
      *          kept.
      *
      * @param e Heap-allocated route entry to install.
-     * @return `true` if the bucket's best route changed and the FIB was
-     *         updated; `false` if the entry was a no-op duplicate.
+     * @return `true` if the entry was newly added or updated (selectBest() ran
+     *         and the FIB was republished either way); `false` if `e` was an
+     *         exact duplicate of an existing (source, processId) entry. A
+     *         `true` return does not guarantee the *best* route itself
+     *         changed -- selectBest() can still pick the same winner as
+     *         before when a non-winning entry was the one updated.
      */
     bool addRoute(const RibEntry<AddrType>* e) noexcept
     {

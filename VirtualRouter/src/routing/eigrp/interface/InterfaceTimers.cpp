@@ -185,4 +185,4 @@ void InterfaceTimers::startDampeningIntervalTimer()
         [this](uint32_t) { iface.onDampeningIntervalExpire(); }
     ), std::memory_order_release);
 }
-} // namespace routing
+} // namespace routing::eigrp
