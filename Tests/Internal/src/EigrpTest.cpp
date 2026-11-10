@@ -160,7 +160,7 @@ protected:
     void clearNetworks(routing::eigrp::Eigrp* instance = nullptr)
     {
         routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
-        e->configs.get<config::Eigrp::AF_INTERFACE>().clear();
+        e->configs().get<config::Eigrp::AF_INTERFACE>().clear();
     }
     
     // Helper: add a neighbor via the real routing::eigrp::EigrpInterface.
@@ -420,7 +420,7 @@ protected:
     {
         routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->routingInstance->getInterfaceManager().add(iface, iface->configs.key);
-        auto* cfg = e->configs.get<config::Eigrp::AF_INTERFACE>().emplaceBack(iface->configs.key);
+        auto* cfg = e->configs().get<config::Eigrp::AF_INTERFACE>().emplaceBack(iface->configs.key);
         if (!cfg) return nullptr;
         e->waitIdle();
         return e->getIfaceMgr().getInterface(iface->configs.key);
@@ -443,7 +443,7 @@ protected:
             types::IPv4Address primary = iface->configs.ipv4.getPrimaryAddress();
             if (primary.isUnspecified()) continue;
             if (!net.contains(primary)) continue;
-            e->configs.get<config::Eigrp::AF_INTERFACE>().emplaceBack(key);
+            e->configs().get<config::Eigrp::AF_INTERFACE>().emplaceBack(key);
         }
         e->waitIdle();
     }
@@ -4405,6 +4405,8 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
 }
 
 #pragma region Show
+#if 0 // disabled alongside EigrpShow.h (abandoned action::ShowHashes/ShowValue design, 2026-11-02);
+      // Erik is rewriting this block himself against the new withShowStat-based show path.
 
 namespace
 {
@@ -4526,4 +4528,6 @@ TEST_F(Internal_EigrpTest, Show_KindsWithoutCollectedDataSayWhatTheyLack)
     EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "accounting"}), "Accounting for AS(1)"));
 }
 
+#endif // 0
 #pragma endregion
+

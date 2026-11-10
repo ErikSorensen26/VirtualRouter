@@ -2,14 +2,6 @@
  * @file GrammarKeys.h
  * @brief The vocabulary of a grammar file: every key the flattener recognises.
  * @ingroup COMMAND_TREE
- *
- * These name things in the JSON source, not in the tree built from it. Once
- * @ref cli::tree::compiler::compile has run, nothing here is meaningful --
- * a @ref cli::tree::CommandNode holds offsets and flags, not key names -- so
- * they live apart from the node layout that outlives them.
- *
- * The split matters for more than tidiness: every runtime consumer of the
- * command tree includes @c Command.h, and none of them parse JSON.
  */
 
 #ifndef GRAMMAR_KEYS_H
@@ -29,6 +21,7 @@ constexpr std::string_view KEY_SUPPORT     = "support";
 constexpr std::string_view KEY_CONFIG      = "config";
 constexpr std::string_view KEY_ACTION      = "action";
 constexpr std::string_view KEY_TRAVERSE    = "traverse";
+constexpr std::string_view KEY_SHOW        = "show";
 constexpr std::string_view KEY_ENUM        = "enum";
 constexpr std::string_view KEY_ARGS        = "args";
 constexpr std::string_view KEY_DEFERRED    = "deferred";
@@ -56,7 +49,7 @@ constexpr std::string_view COMMAND_KEYS[] = {
     KEY_NAME, KEY_DESCRIPTION, KEY_SUBCOMMANDS, KEY_PROPERTIES,
     KEY_SUPPORT, KEY_CONFIG, KEY_ENUM, KEY_MODE, KEY_ARGS,
     KEY_DEFERRED, KEY_RESOLVER, KEY_RECURSE_EXCLUDE, KEY_RECURSE_INCLUDE,
-    KEY_ACTION,
+    KEY_ACTION, KEY_TRAVERSE, KEY_SHOW,
 };
 
 // Keys of a per-mode grammar file. Each file is one mode.

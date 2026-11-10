@@ -21,7 +21,7 @@
 #include "registry/config/ConfigReference.hpp" // IWYU pragma: keep
 #include "registry/FieldAccessor.hpp" // IWYU pragma: keep
 
-#define TODO /*TODO*/
+#define TODO
 
 #define CONFIG_CAT_(a, b) a##b
 #define CONFIG_CAT(a, b) CONFIG_CAT_(a, b)
@@ -191,6 +191,35 @@
     struct NAME##Registry : public ConfigRegistry<NAME##Registry, NAME, NAME##Fields> \
     { \
         using sub = ConfigRegistry<NAME##Registry, NAME, NAME##Fields>; \
+        NAME##Registry(); \
+        ~NAME##Registry(); \
+    private: \
+        template <typename T, typename K, auto A, auto V> friend class OwnedListField; \
+        template <IsOwnedListField> friend class OwnedListFieldAccessor; \
+        explicit NAME##Registry(utils::Any& p) noexcept; \
+        NAME##Registry(utils::Any& p, sub& mask); \
+    }; \
+    template <> \
+    struct ConfigRegistryOf<NAME> { using type = NAME##Registry; }; \
+    CONFIG_REGISTRY_EXTERN(NAME) }
+
+#define DEFINE_CONFIG_REGISTRY_WITH_CONTEXT(NAME, LIST, D) \
+    namespace config { \
+    namespace NAME##Handlers { LIST(CONFIG_CBH_VALID_ENTRY, NAME) } \
+    enum class NAME { LIST(CONFIG_ENUM_ENTRY, NAME) COUNT }; \
+    inline constexpr uint32_t NAME##Hashes[] = \
+    { LIST(CONFIG_HASH_ENTRY, NAME) utils::tokenHash("COUNT") }; \
+    template <> \
+    struct HashConfigRegistry<NAME> \
+    { static constexpr decltype(NAME##Hashes)& hashes = NAME##Hashes; }; \
+    LIST(CONFIG_DEF_ENTRY, NAME) \
+    struct NAME##Fields : FieldTuple< \
+        CONFIG_STRIP_LEADING_COMMA(LIST(CONFIG_FIELDTUPLE_ENTRY, NAME)) \
+    > {}; \
+    struct NAME##Registry : public ConfigRegistry<NAME##Registry, NAME, NAME##Fields> \
+    { \
+        using sub = ConfigRegistry<NAME##Registry, NAME, NAME##Fields>; \
+        using ContextType = D; \
         NAME##Registry(); \
         ~NAME##Registry(); \
     private: \

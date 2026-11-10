@@ -147,14 +147,14 @@ struct FormatEmitter
     command::CompileContext& ctx;
     Output& out;
 
-    std::unordered_map<std::string, uint32_t> elementRuns; ///< Run bytes to their offset.
+    std::unordered_map<std::string, uint32_t> elementRuns; // Run bytes to their offset.
     std::unordered_map<std::string, uint32_t> attrRuns;
 
 
-    std::string origin; ///< The file being compiled, for diagnostics.
+    std::string origin; // The file being compiled, for diagnostics.
 
-    std::vector<std::string> cmdStack; ///< The cmd paths of the element being emitted and its ancestors.
-    std::vector<std::string>* cmdPaths = nullptr; ///< Where the current format's full cmd paths go.
+    std::vector<std::string> cmdStack; // The cmd paths of the element being emitted and its ancestors.
+    std::vector<std::string>* cmdPaths = nullptr; // Where the current format's full cmd paths go.
 
     FormatEmitter(command::CompileContext& ctx, Output& out) : ctx(ctx), out(out) {}
 
@@ -469,7 +469,6 @@ Output compile(command::CompileContext& ctx, const std::string& dir)
 
         Loaded f;
         f.origin = origin;
-        f.name = p.stem().string();
         try
         {
             f.root = ::utils::xml::parse(text);
@@ -478,6 +477,17 @@ Output compile(command::CompileContext& ctx, const std::string& dir)
         {
             throw std::runtime_error("show::compiler: '" + origin + "': " + e.what());
         }
+
+        if (f.root.element != ROOT_TAG)
+            throw std::runtime_error("show::compiler: '" + origin + "': a show format's root must be <"
+                + std::string(ROOT_TAG) + ">");
+
+        const auto nameAttr = std::find_if(f.root.attributes.begin(), f.root.attributes.end(),
+            [](const auto& a) { return a.first == "name"; });
+        if (nameAttr == f.root.attributes.end() || !isNcName(nameAttr->second))
+            throw std::runtime_error("show::compiler: '" + origin + "': <" + std::string(ROOT_TAG)
+                + "> is missing required attribute 'name'");
+        f.name = nameAttr->second;
 
         f.defs = takeDefines(f.root, origin);
         files.push_back(std::move(f));

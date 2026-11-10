@@ -13,6 +13,7 @@
 #include <command/tree/nodes/ModeEntry.h>
 #include <command/tree/nodes/GrammarKeys.h>
 #include <registry/config/ConfigFieldResolver.hpp>
+#include <registry/action/ActionFieldResolver.hpp>
 #include <utils/Json.hpp>
 
 #include <atomic>
@@ -299,7 +300,7 @@ constexpr const char* AREA_GRAMMAR = R"([
     { "name": "area", "description": "",
       "subcommands": [
         { "name": "<0-4294967295>", "description": "",
-          "config": "Ospf::AREA_CONFIGS",
+          "traverse": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "filter-list", "description": "",
               "subcommands": [
@@ -1309,7 +1310,7 @@ TEST_F(Internal_CliTreeTest, BindingsSurviveSerialization)
     EXPECT_EQ(tup.enumIndex(), static_cast<uint16_t>(config::OspfArea::RANGE));
 }
 
-// THE LOOKUP TABLES THE ABOVE RESOLVE THROUGH
+// THE LOOKUP TABLES "Registry::field::member" RESOLVES THROUGH
 
 TEST_F(Internal_CliTreeTest, RuntimeTupleLookupMatchesTheTypedOne)
 {
@@ -1598,16 +1599,16 @@ TEST_F(Internal_CliTreeTest, BitMapEnumNamingTheWrongTypeIsRejected)
 
 // MID-COMMAND REGISTRY CHANGE
 
-TEST_F(Internal_CliTreeTest, BindingAContainerRescopesImplicitly)
+TEST_F(Internal_CliTreeTest, BindingAContainerRescopesExplicitly)
 {
     cli::tree::CommandTree t = buildCommands(R"([
-        { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS" }
+        { "name": "area", "description": "", "traverse": "Ospf::AREA_CONFIGS" }
     ])");
 
     const cli::tree::CommandNode& n = commandAt(t, 0).node();
 
-    EXPECT_TRUE(n.hasRegistryChange());
-    ASSERT_TRUE(n.hasConfig());
+    EXPECT_TRUE(n.hasTraverse());
+    EXPECT_FALSE(n.hasConfig());
     EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::Ospf::AREA_CONFIGS));
 
     // A rescope names no mode, so unlike a mode change it leaves regExt free.
@@ -1621,7 +1622,7 @@ TEST_F(Internal_CliTreeTest, BindingAValueFieldDoesNotRescope)
         { "name": "x", "description": "", "config": "Ospf::REFERENCE_BANDWIDTH" }
     ])");
 
-    EXPECT_FALSE(commandAt(t, 0).node().hasRegistryChange());
+    EXPECT_FALSE(commandAt(t, 0).node().hasTraverse());
 }
 
 TEST_F(Internal_CliTreeTest, AModeChangeOnAContainerIsNotARescope)
@@ -1633,13 +1634,13 @@ TEST_F(Internal_CliTreeTest, AModeChangeOnAContainerIsNotARescope)
 
     const cli::tree::CommandNode& n = commandAt(t, 0).node();
     EXPECT_TRUE(n.hasModeChange());
-    EXPECT_FALSE(n.hasRegistryChange());
+    EXPECT_FALSE(n.hasTraverse());
 }
 
 TEST_F(Internal_CliTreeTest, AContainerThatAlsoSetsAnEnumIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
-        { "name": "x", "description": "", "config": "Ospf::AREA_CONFIGS",
+        { "name": "x", "description": "", "traverse": "Ospf::AREA_CONFIGS",
           "enum": "OspfAreaType::STUB" }
     ])"), std::runtime_error);
 }
@@ -1647,7 +1648,7 @@ TEST_F(Internal_CliTreeTest, AContainerThatAlsoSetsAnEnumIsRejected)
 TEST_F(Internal_CliTreeTest, ADescendantOfTheRescopedRegistryIsAccepted)
 {
     cli::tree::CommandTree t = buildCommands(R"([
-        { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS",
+        { "name": "area", "description": "", "traverse": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
               "enum": "OspfAreaType::STUB" }
@@ -1655,7 +1656,7 @@ TEST_F(Internal_CliTreeTest, ADescendantOfTheRescopedRegistryIsAccepted)
     ])");
 
     const cli::tree::Command area = commandAt(t, 0);
-    EXPECT_TRUE(area.node().hasRegistryChange());
+    EXPECT_TRUE(area.node().hasTraverse());
 
     ASSERT_EQ(area.size(), 1u);
     EXPECT_EQ(area.at(0).node().fieldRegistryId(),
@@ -1665,7 +1666,7 @@ TEST_F(Internal_CliTreeTest, ADescendantOfTheRescopedRegistryIsAccepted)
 TEST_F(Internal_CliTreeTest, ADescendantOfAnotherRegistryIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
-        { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS",
+        { "name": "area", "description": "", "traverse": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "priority", "description": "", "config": "Ospf::REFERENCE_BANDWIDTH" }
           ] }
@@ -1675,23 +1676,23 @@ TEST_F(Internal_CliTreeTest, ADescendantOfAnotherRegistryIsRejected)
 TEST_F(Internal_CliTreeTest, ADescendantWithNoConfigIsAccepted)
 {
     cli::tree::CommandTree t = buildCommands(R"([
-        { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS",
+        { "name": "area", "description": "", "traverse": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "filler", "description": "" }
           ] }
     ])");
 
-    EXPECT_TRUE(commandAt(t, 0).node().hasRegistryChange());
+    EXPECT_TRUE(commandAt(t, 0).node().hasTraverse());
 }
 
 TEST_F(Internal_CliTreeTest, ANestedRescopeRebasesTheExpectation)
 {
     cli::tree::CommandTree t = buildCommands(R"([
         { "name": "address-family", "description": "",
-          "config": "Bgp::AF_VRF",
+          "traverse": "Bgp::AF_VRF",
           "subcommands": [
             { "name": "ipv4", "description": "",
-              "config": "BgpAfVrf::IPV4_UNICAST",
+              "traverse": "BgpAfVrf::IPV4_UNICAST",
               "subcommands": [
                 { "name": "x", "description": "",
                   "config": "BgpAddressFamily::BGP_AGGREGATE_TIMER" }
@@ -1701,11 +1702,11 @@ TEST_F(Internal_CliTreeTest, ANestedRescopeRebasesTheExpectation)
 
     const cli::tree::Command af = commandAt(t, 0);
     ASSERT_EQ(af.size(), 1u);
-    EXPECT_TRUE(af.node().hasRegistryChange());
+    EXPECT_TRUE(af.node().hasTraverse());
 
     const cli::tree::Command base = af.at(0);
     ASSERT_EQ(base.size(), 1u);
-    EXPECT_TRUE(base.node().hasRegistryChange());
+    EXPECT_TRUE(base.node().hasTraverse());
 
     EXPECT_EQ(base.at(0).node().fieldRegistryId(),
               config::registryIdV<config::BgpAddressFamily>);
@@ -1714,9 +1715,9 @@ TEST_F(Internal_CliTreeTest, ANestedRescopeRebasesTheExpectation)
 TEST_F(Internal_CliTreeTest, ANestedRescopeOfAForeignRegistryIsRejected)
 {
     EXPECT_THROW(buildCommands(R"([
-        { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS",
+        { "name": "area", "description": "", "traverse": "Ospf::AREA_CONFIGS",
           "subcommands": [
-            { "name": "again", "description": "", "config": "Ospf::AREA_CONFIGS" }
+            { "name": "again", "description": "", "traverse": "Ospf::AREA_CONFIGS" }
           ] }
     ])"), std::runtime_error);
 }
@@ -1726,14 +1727,14 @@ TEST_F(Internal_CliTreeTest, NewFlagsSurviveSerialization)
     cli::tree::CommandTree t(flattenCommands(R"([
         { "name": "connected", "description": "",
           "config": "Eigrp::STUB", "enum": "EigrpStub::CONNECTED" },
-        { "name": "area", "description": "", "config": "Ospf::AREA_CONFIGS" }
+        { "name": "area", "description": "", "traverse": "Ospf::AREA_CONFIGS" }
     ])"));
 
     const cli::tree::CommandNode& flag = commandNamed(t, "connected").node();
     EXPECT_TRUE(flag.hasEnumBitMap());
     EXPECT_EQ(flag.regExt, static_cast<uint8_t>(config::EigrpStub::CONNECTED));
 
-    EXPECT_TRUE(commandNamed(t, "area").node().hasRegistryChange());
+    EXPECT_TRUE(commandNamed(t, "area").node().hasTraverse());
 }
 
 // DEFERRED VALUES AND RESOLVERS
@@ -1874,34 +1875,34 @@ TEST_F(Internal_CliTreeTest, DeferredOnAContainerIsAccepted)
 {
     cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "Ospf::AREA_CONFIGS", "deferred": "k" },
+          "traverse": "Ospf::AREA_CONFIGS", "deferred": "k" },
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
     const cli::tree::CommandNode& d = commandNamed(t, "x").node();
 
     ASSERT_TRUE(d.hasDeferred());
-    EXPECT_TRUE(d.hasConfig());
+    EXPECT_FALSE(d.hasTraverse());
 }
 
 TEST_F(Internal_CliTreeTest, ADeferredContainerDoesNotRescopeInPlace)
 {
     cli::tree::CommandTree t = buildCommands(R"([
         { "name": "x", "description": "",
-          "config": "Ospf::AREA_CONFIGS", "deferred": "k" },
+          "traverse": "Ospf::AREA_CONFIGS", "deferred": "k" },
         { "name": "r", "description": "", "resolver": "k" }
     ])");
 
-    EXPECT_FALSE(commandAt(t, 0).node().hasRegistryChange());
+    EXPECT_FALSE(commandAt(t, 0).node().hasTraverse());
 }
 
 TEST_F(Internal_CliTreeTest, AnUndeferredContainerStillRescopes)
 {
     cli::tree::CommandTree t = buildCommands(R"([
-        { "name": "x", "description": "", "config": "Ospf::AREA_CONFIGS" }
+        { "name": "x", "description": "", "traverse": "Ospf::AREA_CONFIGS" }
     ])");
 
-    EXPECT_TRUE(commandAt(t, 0).node().hasRegistryChange());
+    EXPECT_TRUE(commandAt(t, 0).node().hasTraverse());
 }
 
 TEST_F(Internal_CliTreeTest, AResolverOnAContainerIsRejected)
@@ -1910,7 +1911,7 @@ TEST_F(Internal_CliTreeTest, AResolverOnAContainerIsRejected)
         { "name": "x", "description": "",
           "config": "Ospf::REFERENCE_BANDWIDTH", "deferred": "k" },
         { "name": "r", "description": "",
-          "config": "Ospf::AREA_CONFIGS", "resolver": "k" }
+          "traverse": "Ospf::AREA_CONFIGS", "resolver": "k" }
     ])"), std::runtime_error);
 }
 

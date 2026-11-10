@@ -2,19 +2,6 @@
  * @file TupleSchema.hpp
  * @brief Named members over a std::tuple, and the tables that resolve those names.
  * @ingroup CONFIG
- *
- * A list-valued config field stores a tuple -- an OSPF area range is a prefix, an
- * advertise flag and a cost -- and the grammar sets one member of it at a time:
- * `area 1 range A.B.C.D M.M.M.M cost 100` writes the third. Naming the member
- * needs the member names as data, which a bare std::tuple does not carry, so
- * DEFINE_TUPLE_SCHEMA emits them beside the accessors it already generated.
- *
- * No reverse map is needed to get back. A field declares the schema itself and
- * stores it directly -- SCHEMA derives from its Tuple (see DEFINE_TUPLE_SCHEMA)
- * rather than wrapping one, so the field's stored type already is the schema.
- * Declaring the Tuple directly would lose the name: Tuple is structural --
- * OspfTrafEngInterface and RouteMapMetricRange are both tuple<uint32_t,
- * uint32_t> -- while the schemas naming them are distinct types.
  */
 
 #ifndef TUPLE_SCHEMA_HPP

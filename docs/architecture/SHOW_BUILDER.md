@@ -20,6 +20,10 @@ formatter::Builder (ShowEngine)                           registry/show/show/Sho
 
 The formats are compiled at boot (`command/show/ShowCompiler.cpp`) into the same `Commands.bin` image as the grammar. The compiler validates every file against `show/show.xsd` and throws on the first error, so a bad format never reaches a running router. Editing a format changes the show source hash, which rebuilds the image.
 
+### A second path onto the same destination: the `show` grammar key
+
+The pipeline above is reached through `"action": "PrivExec::SHOW_<NAME>"` plus a `SHOW_ACTION` row. A grammar node can instead carry `"show": "<format name>"` directly (see `GRAMMAR_SYNTAX.md`'s `show` section) — no action binding, no `SHOW_ACTION` row. It renders the named format against whatever scope the line's own `config`/`traverse` bindings already resolved by the time the node is reached, rather than a `ShowHashes` word list the action handler re-parses. `CommandNode::hasShow()`/`showFormatHash()` carry the binding; execution (the `Executor.hpp` dispatch that would call into `action::runShow` for it) is not yet wired up. The two forms coexist — adding `show` does not require migrating a `SHOW_ACTION`-bound command.
+
 ## Files
 
 | Path | Role |

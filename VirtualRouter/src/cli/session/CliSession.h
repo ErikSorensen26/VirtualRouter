@@ -211,25 +211,40 @@ private:
 
     // PARSING
 
-    /// @brief Parse rawInput against the current command tree.
+    /**
+     * @brief Parses `rawInput` against the current command tree.
+     *
+     * @param rawInput The line as typed; may be rewritten in place (e.g. by tab completion).
+     * @return What to do with the line, plus everything @ref executeCommand needs to do it.
+     */
     ParseResult parseInput(std::string& rawInput);
 
     /**
-     * @brief Normalise, parse, and execute one command string.
-     * 
-     * @param quiet Suppress the invalid-input marker. Set by the
-     *        @ref tryGlobalCommand retry, which is an internal probe: the line
-     *        is only really invalid once both modes have refused it, so the
-     *        attempt must not report on its own behalf.
+     * @brief Normalises, parses, and executes one command string.
+     *
+     * @param command The line as typed.
+     * @param quiet   Suppresses the invalid-input marker. Set by the @ref tryGlobalCommand retry, an internal probe:
+     *                the line is only invalid once both modes have refused it.
+     * @return True if the command executed.
      */
     bool executeCommand(std::string& command, bool quiet = false);
 
     // SPECIAL COMMAND FLOWS
 
-    /// @brief Execute remainder in privileged mode, then restore previous mode.
+    /**
+     * @brief Executes `remainder` in privileged mode for `do`, then restores the previous mode.
+     *
+     * @param remainder The command text after `do`.
+     * @return True if the command executed.
+     */
     bool tryDoCommand(const std::string& remainder);
 
-    /// @brief Re-attempt a failed command in GlobalConfiguration, then restore.
+    /**
+     * @brief Re-attempts a failed command in GlobalConfiguration, then restores the previous mode.
+     *
+     * @param rawInput The line that failed in the current mode.
+     * @return True if GlobalConfiguration accepted it.
+     */
     bool tryGlobalCommand(const std::string& rawInput);
 
     // MODE MANAGEMENT
@@ -278,7 +293,6 @@ private:
 
     std::vector<std::string> executionHistory; ///< Resolved command strings for commands that mutate list-type config.
 
-    
 };
 } // namespace cli
 

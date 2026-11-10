@@ -6,6 +6,7 @@
 
 #ifndef SHOW_VIEWS_H
 #define SHOW_VIEWS_H
+#if 0 // no longer needed: tryShowOn (ShowExecutor.hpp) resolves every show, show version included, off the live registry scope
 
 #include <optional>
 #include <string_view>
@@ -15,10 +16,15 @@
 
 namespace core { class Global; }
 
-// One line per show format that has data: its format name and the prop tree it reads.
+/**
+ * @brief One line per show format whose data is built generically from the typed words.
+ *
+ * A format whose scope the action hierarchy already resolved before reaching here -- a protocol show
+ * narrowed by vrf/AS/family, like `show eigrp` (see EigrpShowActions.h) -- is not listed: its render calls
+ * action::runShow's ShowContext overload directly instead of going through viewOf().
+ */
 #define SHOW_VIEW_LIST(X) \
-    X("version", show::version::Tree) \
-    X("eigrp", show::eigrp::Tree)
+    X("version", show::version::Tree)
 
 namespace show
 {
@@ -26,10 +32,11 @@ namespace show
  * @brief The values the format named @p format renders against; nullopt when no prop tree backs it.
  * @param words The keywords and values typed after the show action's own, for a view that narrows what it lists.
  */
-std::optional<ShowContext> viewOf(std::string_view format, core::Global& global, const action::ShowHashes& words);
+std::optional<ShowContext> viewOf(std::string_view format, core::Global& global, std::span<const uint32_t> words);
 
 /// @brief Whether a prop tree backs the format named @p format.
 bool hasView(std::string_view format);
 }
 
+#endif // 0
 #endif // SHOW_VIEWS_H

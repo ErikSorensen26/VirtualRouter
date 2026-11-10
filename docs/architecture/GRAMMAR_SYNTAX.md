@@ -124,6 +124,7 @@ required.
 | `args` | object | Arguments passed to a shared definition |
 | `deferred` | string | Hold this value under a key instead of writing now |
 | `resolver` | string | This command supplies the value a deferred key waits on |
+| `show` | string | Name of a show format to render against the caller's current scope |
 
 There is no `retarget` key. Binding a container field (an owned-list or reference
 registry) with no `mode` implicitly retargets write scope to that container for
@@ -272,6 +273,32 @@ carry an `enum` or tuple binding — `configExt` holds one meaning at a time.
 against the mode files.** Adding a new mode therefore takes two edits: a row in
 that table *and* a mode file whose `prompt`/`variant` match it. A `mode` naming
 something absent from the table is an error even when a mode file for it exists.
+
+### `show` — rendering a show format
+
+```json
+{ "name": "<cr>", "description": "", "show": "eigrp" }
+```
+
+Names a show format by the name its `<show name="...">` root declares (see
+`SHOW_BUILDER.md`). Binds no field — `config`, `action`, and `traverse` are
+mutually exclusive with `show` on the same node, same as with each other.
+
+Unlike `config`/`action`, the name cannot be resolved while the grammar tree
+is being flattened: the show-format table is built from `show/` XML by a
+separate compiler pass that has not run yet (see `command::compile`), and
+that table is itself searched by hash at runtime rather than exposing a
+compile-time type list the way `config::RegistryEntries`/`action::RegistryEntries`
+do. The flattener therefore stores the format name's raw token hash and defers
+the "does this format exist" check to `command::compile`'s linking step, which
+has both the grammar tree and the compiled show-format table in hand.
+
+This is a second path to the same destination `action::runShow` already
+reaches via a `SHOW_ACTION`-bound node (see `SHOW_BUILDER.md`'s "Adding a
+command") — `show` renders directly against whatever `config`/`traverse`
+already scoped the line onto, with no action-table entry and no `SHOW_ACTION`
+macro row needed. It does not replace `SHOW_ACTION` in the grammar that already
+uses it; both forms coexist.
 
 ### Two-token values
 
@@ -467,10 +494,15 @@ Rules the flattener enforces:
 | Registry id | `CONFIG_FIELD_MAX_REGISTRY` | Does not fit `configId` |
 
 `CommandNode` is 32 bytes and that layout **is** the on-disk format. `flags` is
-a `uint32_t`; bits 0-27 are allocated as of this writing, so four remain — a
-new node property still
-costs either a widened record plus a `CT_VERSION` bump once the remaining bits
-run out, or a bit reclaimed by merging two properties.
+a `uint32_t`; bits 0-27 are allocated as of this writing (27 is `SHOW`), so
+four remain — a new node property still costs either a widened record plus a
+`CT_VERSION` bump once the remaining bits run out, or a bit reclaimed by
+merging two properties.
+
+`reserved` (a `uint32_t`, declared as a growth slot) is still untouched —
+`show` did not need it, since its one piece of payload (a 32-bit token hash)
+fits `regId`, which a `show` node otherwise leaves idle the same way a pure
+`traverse` node does.
 
 ### Writing one field twice on one line
 

@@ -16,10 +16,10 @@
 #include "cli/execution/ActionExecutor.hpp"
 #include "cli/execution/BitMapFlags.hpp"
 #include "cli/execution/ExecutorUtils.hpp"
+#include "cli/execution/ShowExecutor.hpp"
 #include "cli/execution/TupleStaging.hpp"
 #include "cli/session/Token.hpp"
 #include "cli/modes/Context.hpp"
-#include "cli/session/TreeNavigator.hpp"
 #include "command/tree/nodes/Command.h"
 
 namespace cli::execution
@@ -163,13 +163,20 @@ public:
                 scope.arm();
                 if (!handleTraverse(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
+            else if (tok.isShow())
+            {
+                if (!commitStaged(staged)) return false;
+
+                i = utils::nextBound(toks, i, &Token::isShow);
+                if (!handleShow(std::span<Token*>(toks.data() + start, i - start))) return false;
+            }
             else if (tok.deferredWrite)
             {
                 if (!commitStaged(staged)) return false;
 
                 ++i;
                 scope.arm();
-                if (!handleRegistryChange(std::span<Token*>(toks.data() + start, i - start))) return false;
+                if (!handleTraverse(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
             else if (tok.modeExit())
             {
@@ -555,6 +562,30 @@ private:
         });
 
         return ok;
+    }
+
+    /**
+     * @brief Renders the show format a "show" node names, against the caller's current scope.
+     *
+     * The node carries only a format name hash (CommandNode::showFormatHash(), see
+     * hasShow()); which live object it reads comes from ctx's current scope, resolved
+     * against config::RegistryEntries the same way handleTraverse resolves a container
+     * -- see execution::handleShow (ShowExecutor.hpp) for that walk. @p toks is the show
+     * token plus every word typed after it up to the next command (nextBound's span in
+     * execute()); their hashes pick among the format's cmd/if-cmd sections.
+     */
+    bool handleShow(std::span<Token*> toks)
+    {
+        if (toks.empty() || !toks[0]) return false;
+
+        const tree::CommandNode& bound = toks[0]->node.node();
+
+        std::vector<uint32_t> words;
+        words.reserve(toks.size());
+        for (Token* t : toks)
+            if (t) words.push_back(::utils::tokenHash(t->value));
+
+        return execution::handleShow(ctx, bound, words);
     }
 
     /**

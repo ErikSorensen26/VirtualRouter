@@ -50,14 +50,27 @@ public:
     /**
      * @brief Finds a format by name and returns its root element.
      *
-     * The name is the format's file name without the extension, such as "version" for version.xml. The lookup hashes
-     * @p name, binary-searches the sorted formats, and then compares the real name, so a different format whose hash
-     * happens to match is not returned.
+     * The name is whatever the format's <show name="..."> root declares, such as "version" — independent of the file
+     * it was compiled from. The lookup hashes @p name, binary-searches the sorted formats, and then compares the real
+     * name, so a different format whose hash happens to match is not returned.
      *
      * @param name The format name.
      * @return The root element of the format, valid for the life of the image. Null when no format has that name.
      */
     const Element* find(std::string_view name) const;
+
+    /**
+     * @brief Finds a format by its name's token hash and returns its root element.
+     *
+     * For a caller holding only the hash, such as a `hasShow()` node's showFormatHash(): the show-format table is
+     * compiled after the grammar tree is flattened, so the node cannot carry the string. Without the name check
+     * find(name) makes, a genuine hash collision between two format names returns the wrong one; accepted because
+     * nothing downstream holds the string to re-check against.
+     *
+     * @param nameHash utils::tokenHash of the format name.
+     * @return The root element of the format, valid for the life of the image. Null when no format has that hash.
+     */
+    const Element* find(uint32_t nameHash) const;
 
     /**
      * @brief Reads the name of a format.

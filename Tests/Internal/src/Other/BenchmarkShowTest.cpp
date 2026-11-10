@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <regex>
 #include <unistd.h>
 
 namespace
@@ -67,7 +68,12 @@ public:
         std::ofstream(root / "grammar" / "Mode0.json") << R"({ "prompt": "#", "commands": [ { "name": "exit", "description": "" } ] })";
     }
     ~TempDir() { std::error_code ec; std::filesystem::remove_all(root, ec); }
-    void format(const std::string& name, const std::string& xml) const { std::ofstream(root / "show" / (name + ".xml")) << xml; }
+    void format(const std::string& name, const std::string& xml) const
+    {
+        const std::string tagged = std::regex_replace(xml, std::regex("<show\\s*(/?)>"),
+            "<show name=\"" + name + "\"$1>", std::regex_constants::format_first_only);
+        std::ofstream(root / "show" / (name + ".xml")) << tagged;
+    }
     command::Image compile() const
     {
         return command::Image(command::Storage(command::compile({ (root / "grammar").string(), (root / "show").string() })));

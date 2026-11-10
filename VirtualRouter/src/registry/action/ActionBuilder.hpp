@@ -2,13 +2,6 @@
  * @file ActionBuilder.hpp
  * @brief The macros an action registry is written in, mirroring ConfigBuilder.hpp.
  * @ingroup ACTION
- *
- * One entry list expands into the enum, its hash table, and the
- * ActionRegistry holding the entries -- same derivation discipline as
- * DEFINE_ACTION_REGISTRY, same X-first-parameter convention as ATOMIC_FIELD etc.
- * so one ACTION_LIST(X) re-expands through a different X per pass.
- *
- * @see ActionTable.hpp, which gathers action registries into the registry list.
  */
 
 #ifndef ACTION_BUILDER_HPP

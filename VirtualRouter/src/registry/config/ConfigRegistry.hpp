@@ -138,16 +138,9 @@ public:
     /**
      * @brief Returns a typed accessor for the field identified by enum constant `F`.
      *
-     * The returned accessor type depends on the underlying field kind:
-     * - `AtomicField`         → `AtomicFieldAccessor<F>`
-     * - `OptionalAtomicField` → `OptionalAtomicFieldAccessor<F>`
-     * - `ValueField`          → `ValueFieldAccessor<F>`
-     * - `ListField`           → `ListFieldAccessor<F>`
-     * - `OwnedListField`      → `OwnedListFieldAccessor<F>`
-     * - `RegistryContainer`   → direct reference to the contained value
-     *
-     * Accessors carry the context provider and applier pointer so that `set()`/
-     * `unset()` fire the live-notification callback automatically.
+     * The accessor type follows the field kind (`AtomicField` gives `AtomicFieldAccessor<F>`, and likewise for the other
+     * kinds); a `RegistryContainer` yields a direct reference to the contained value. Accessors carry the context
+     * provider and applier pointer so `set()`/`unset()` fire the live-notification callback.
      *
      * @tparam F Enum constant identifying the field.
      * @return An accessor object or reference for the requested field.
@@ -232,21 +225,14 @@ public:
     /**
      * @brief (Re-)masks every maskable field against `mask`, or clears masking.
      *
-     * For each field whose type exposes `setMask(const Field*)`, points that
-     * field's `mask` pointer at the corresponding field in `mask` (or clears
-     * it to `nullptr` when `mask == nullptr`, e.g. detaching a neighbor from
-     * its peer group). Subsequent `load()` calls on an `INHERIT`-state field
-     * walk this new pointer. Locally-overridden (`CANNED`) field values are
-     * untouched -- masking only affects fields currently deferring to a
-     * parent, it never resets an existing override back to inherited.
+     * Points each maskable field's `mask` pointer at the matching field in `mask` (or clears it when `mask == nullptr`,
+     * e.g. detaching a neighbor from its peer group), so later `load()` calls on an `INHERIT` field walk the new pointer.
+     * Locally overridden (`CANNED`) values are untouched.
      *
-     * @note This only rewires per-field value inheritance. It does @b not
-     * touch `ctxProvider` (this registry keeps notifying whatever owner
-     * already called `context().set(...)` on it, regardless of which
-     * template it now masks against).
+     * @note This rewires value inheritance only; `ctxProvider` is not touched, so this registry keeps notifying whichever
+     * owner already called `context().set(...)`.
      *
-     * @param mask Pointer to the new mask/parent ConfigRegistry, or `nullptr` to
-     * clear masking (all `INHERIT` fields fall back to their own defaults).
+     * @param mask The new mask/parent, or `nullptr` to clear masking (`INHERIT` fields fall back to their own defaults).
      */
     void setMask(ConfigRegistry* mask)
     {
@@ -389,18 +375,13 @@ public:
     mutable std::mutex mu; ///< Synchronization mutex for concurrent field access.
 
     /**
-     * @brief Automatically initialises every unbound @ref RegistryContainer field.
+     * @brief Initialises every unbound @ref RegistryContainer field.
      *
-     * Called by @ref RegistryDatabase immediately after a new slot is constructed
-     * so that each `RegistryContainer<U>` receives its own registry slot without
-     * requiring a separate `emplace()` call at the use site.
+     * Called by @ref RegistryDatabase right after a slot is constructed so each `RegistryContainer<U>` gets its own slot
+     * without a separate `emplace()`.
      *
-     * @note The nested `U` created here is a brand-new, independent
-     * `ConfigRegistry` with its own blank `ctxProvider` -- it is not related to
-     * this (enclosing) registry's masking or context in any way. If fields
-     * inside that nested registry need live notification, its owner must
-     * call `.context().set(owner)` on it directly; nothing here does that
-     * automatically.
+     * @note The nested `U` is an independent `ConfigRegistry` with a blank `ctxProvider`, unrelated to this registry's
+     * masking or context; its owner must call `.context().set(owner)` itself for live notification.
      *
      * @tparam Entries  Pack of all entry types registered in the database.
      * @param  db       The owning database used to allocate child slots.
@@ -610,20 +591,16 @@ private:
         ((idx == Is ? (void)f(this->template get<static_cast<ENUM>(Is)>()) : void()), ...);
     }
 
-    /// @brief Context provider notified by field appliers; see @ref context().
-    mutable utils::Any ctxProvider;
+    mutable utils::Any ctxProvider; ///< Context provider notified by field appliers; see @ref context().
 
     /// @brief Raw storage the field tuple is placement-constructed into; see @ref fields.
     alignas(FieldTuple) unsigned char fieldStorage[sizeof(FieldTuple)];
 
-    /// @brief Reference to the field tuple, laundered out of its raw storage above.
-    FieldTuple& fields;
+    FieldTuple& fields; ///< Reference to the field tuple, laundered out of its raw storage above.
 
-    /// @brief Type-erased pointer to the owning object, resolved back via @ref resolveParent.
-    utils::Any parent;
+    utils::Any parent; ///< Type-erased pointer to the owning object, resolved back via @ref resolveParent.
 
-    /// @brief Pointer to parent registry for field inheritance (nullptr if root).
-    ConfigRegistry* inherited{nullptr};
+    ConfigRegistry* inherited{nullptr}; ///< Pointer to parent registry for field inheritance (nullptr if root).
     std::vector<ConfigRegistry*> derived;
 
 public:

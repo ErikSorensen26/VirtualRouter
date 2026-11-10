@@ -22,23 +22,11 @@
  * @namespace cli::execution::utils
  * @brief Token-to-field translation helpers for CLI command handlers.
  *
- * Provides stateless template utilities that convert raw CLI tokens into
- * typed config field values, and that apply negate/default semantics to
- * registry fields. Command handler implementations call these instead of
- * parsing tokens directly.
- *
- * Four layers, each built on the one above:
- *
- * - Concepts naming which field shapes can be written from tokens at all, and
- *   which values are spelled with two words rather than one.
- * - @ref translateValue and friends, turning a token's text into a typed value.
- * - The setters, applying a translated value to a field while honouring the
- *   negate and default flags the context carries.
- * - @ref visitBound, which turns the runtime registry and field ids a
- *   @ref cli::tree::CommandNode carries back into a typed accessor.
- *
- * Everything here is stateless and header-only: a field's type is known only
- * through the templates, so there is nothing to instantiate ahead of a call.
+ * Stateless, header-only templates that turn raw CLI tokens into typed config values and apply
+ * negate/default semantics to registry fields. The layers, from the bottom: concepts naming which field
+ * shapes can be written from tokens and which values take two words; @ref translateValue and friends;
+ * the setters, which honour the context's negate and default flags; and @ref visitBound, which turns the
+ * runtime registry and field ids on a @ref cli::tree::CommandNode back into a typed accessor.
  */
 namespace cli::execution::utils
 {
@@ -50,21 +38,11 @@ struct IsTuple : std::bool_constant<config::hasTupleSchemaV<T>> {};
 /**
  * @brief True when a field's value can be written from a single token.
  *
- * Kind is necessary but not sufficient. The accessor's set() compares old
- * against new to decide whether to fire the live-notification applier, so a
- * value type without operator!= cannot be written at all -- several struct
- * valued fields are in that position. Testing the type here keeps those fields
- * out rather than breaking the build for the whole registry.
- *
- * A tuple-schema value (BgpLocalAs and friends) is excluded even though
- * std::tuple's own operator!= satisfies the requires-clause below: it has no
- * single-token spelling of its own (translateValue has no case for it, and
- * never should -- TupleStaging.hpp is what fills one, member by member,
- * across however many tokens the line actually has). Writing it here would
- * mean genuinely translating a whole tuple from one token, which cannot
- * succeed, rather than the field simply having nothing for this bare/gating
- * node to do -- the same "keyword that only routed the parse" case
- * execute()'s own fallthrough already treats as fine, not a failure.
+ * Necessary but not sufficient: set() compares old against new to decide whether to fire the applier, so a
+ * value type without operator!= cannot be written at all. A tuple-schema value (BgpLocalAs and friends) is
+ * excluded even though std::tuple satisfies the requires-clause: translateValue has no single-token
+ * spelling for it (TupleStaging.hpp fills one member by member), so a bare or gating node is left with
+ * nothing to do rather than failing, as execute()'s fallthrough already treats a routing-only keyword.
  */
 template <typename Field>
 concept TokenWritable =
@@ -80,15 +58,9 @@ struct IsTuple<std::tuple<Ts...>> : std::true_type {};
 /**
  * @brief True when a list field's entries are plain values rather than tuples.
  *
- * A tuple entry is assembled from members named across the line and cannot be
- * written until it is complete, which is what @ref TupleStaging.hpp exists for.
- * A scalar entry has nothing to assemble: the token is the whole entry, so it
- * is appended where it is read, the same as any single-valued field.
- *
- * Equality is required for the same reason @ref TokenWritable requires
- * inequality: setListEntry searches the list before appending, so an entry type
- * that cannot be compared cannot be written. Testing it here keeps those fields
- * out rather than breaking the build for the whole registry.
+ * A tuple entry is assembled from members named across the line (see TupleStaging.hpp); a scalar entry is
+ * the token itself and is appended where it is read. Equality is required because setListEntry searches
+ * the list before appending.
  */
 template <typename Field>
 concept ScalarListWritable =
@@ -228,11 +200,9 @@ bool translateDoubleValue(T& value, const Token& token1, const Token& token2)
 /**
  * @brief Translates however many tokens a double-valued type actually arrived with.
  *
- * A type being spelled with two words is a habit of the grammar, not a property
- * of the type: `summary-metric` takes a prefix as `10.0.0.0 255.255.255.0` under
- * one placeholder and as `10.0.0.0/24` under the sibling beside it, and both
- * write the same member. So the arity is counted from what was staged rather
- * than deduced from the destination, and a lone token falls through to the
+ * Two-word spelling is a habit of the grammar, not of the type: `summary-metric` takes a prefix as
+ * `10.0.0.0 255.255.255.0` under one placeholder and as `10.0.0.0/24` under its sibling, and both write
+ * the same member. So the arity is counted from what was staged, and a lone token falls through to the
  * single-token translation, which already reads CIDR.
  *
  * @tparam T     Destination type.
@@ -383,11 +353,13 @@ inline bool setValue(T& value, const Token* t)
 /**
  * @brief The deeper of two tokens' own nodes, for recording which one to serialize from.
  *
- * Mirrors TupleStaging.hpp's deepestMember for the same reason: a live field's
- * commandIndex is walked purely upward by CommandPathIndex::buildWords, so it
- * has to be the leaf the line actually reached ("<Ethernet>", the number, not
- * "Ethernet", the keyword above it) or the walk starts mid-tree and misses
- * whatever sits below the recorded node on the real path.
+ * A live field's commandIndex is walked upward by CommandPathIndex::buildWords, so it must be the leaf the
+ * line reached ("<Ethernet>", not the keyword above it) or the walk misses what sits below the recorded
+ * node. Mirrors deepestMember in TupleStaging.hpp.
+ *
+ * @param t1 First token, or null.
+ * @param t2 Second token, or null.
+ * @return The node index of the deeper token, or config::NO_COMMAND_INDEX if both are null.
  */
 inline uint32_t deeperNode(const Token* t1, const Token* t2)
 {
@@ -438,7 +410,7 @@ bool setDoubleFieldValue(T field, cli::Context& ctx, const Token* t1, const Toke
  * @param field  Target registry field.
  * @param ctx    Execution context.
  * @param t1     First token pointer.
- * @param t2     Second token pointer.
+ * @param t2     Second token pointer, or null where the value was spelled with one word.
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
@@ -502,12 +474,7 @@ struct isOptional : std::false_type {};
 template <typename T>
 struct isOptional<std::optional<T>> : std::true_type {};
 
-/**
- * @brief The std::optional<T> a tuple member actually is, whether stored
- * bare or wrapped in IGNOR() (OspfNeighbor::cost and friends -- the same
- * "wrapper only changes how the entry compares" reasoning as IgnoredBool),
- * or void when the member is neither.
- */
+/// @brief The std::optional<T> a tuple member is, bare or wrapped in IGNOR(), or void when it is neither.
 template <typename T>
 struct OptionalInside { using type = void; };
 
@@ -528,16 +495,9 @@ concept IgnoredOptional = !std::is_void_v<OptionalInsideT<T>>;
 /**
  * @brief Matches a tuple entry against a pattern, member by member.
  *
- * Identifies which stored entry a command refers to, which is not the same as
- * asking whether two entries are equal. A command names as much of an entry as
- * it needs to, so members the caller left out must not disqualify a match:
- *
- * - An optional member matches when @p rhs did not ask for it. Only a member
- *   the pattern actually carries has to agree.
- * - An IGNOR-wrapped member never participates. The wrapper marks a member
- *   that is carried along rather than identifying, so it is skipped whatever
- *   it holds.
- * - Every other member must be equal.
+ * Identifies which stored entry a command refers to, which is not the same as equality: a command names as
+ * much of an entry as it needs. An optional member matches when @p rhs did not ask for it, an IGNOR-wrapped
+ * member never participates, and every other member must be equal.
  *
  * @param lhs The stored entry being tested.
  * @param rhs The pattern built from the command line.
@@ -667,16 +627,15 @@ void setOwnedField(T& field, cli::Context& ctx, typename T::Field::key& key,
 /**
  * @brief Builds an owned-list key from the tokens that carry it.
  *
- * Some keys span two tokens -- an InterfaceKey is the type and the number,
- * as in `interface GigabitEthernet 1` -- and the single-token translation
- * rejects those outright rather than partially, so the arity is decided from
- * the key type rather than from how many tokens the line happened to carry.
+ * Some keys span two tokens (an InterfaceKey is `GigabitEthernet` then `1`), and the single-token
+ * translation rejects those outright, so the arity comes from the key type. A double key's first half is a
+ * literal keyword (P_NONE) that scanning for a pattern token would never find; it is the token right
+ * before @p last.
  *
- * @p last is the pattern token that carries the value, same as the
- * single-token case -- `1` here. A double-keyed type also needs @p prev, but
- * that half is a literal keyword (`GigabitEthernet`), not a placeholder, so
- * it is P_NONE and would never be found by scanning for another pattern
- * token; it is simply whatever token sits right before @p last instead.
+ * @tparam Key  Owned-list key type.
+ * @param toks  The run of tokens carrying the key.
+ * @param key   Output parameter populated on success.
+ * @return True if the key could be built.
  */
 template <typename Key>
 bool resolveKey(std::span<Token*> toks, Key& key)
@@ -712,15 +671,15 @@ bool resolveKey(std::span<Token*> toks, Key& key)
 /**
  * @brief Extends a value run over a repeat binding of the same field slot.
  *
- * A value spelled with two words binds twice: `GigabitEthernet` names the field
- * from the type node and `1` names it again from the number below. Both carry
- * the same regId and regExt, so the second is not a new command but the
- * rest of this one, and @ref runEnd -- which ends a run at every bound token --
- * has to be told so.
+ * A two-word value binds twice (`GigabitEthernet` names the field from the type node, `1` again from the
+ * number below) with the same regId and regExt, so the second token is the rest of this command and
+ * @ref runEnd must not end the run there. Only one extra token is taken, so a genuinely repeated command
+ * is not swallowed.
  *
- * Only one extra token is taken. Nothing in the grammar spells a value with
- * three, and stopping at two keeps a genuinely repeated command from being
- * swallowed whole.
+ * @param toks  The line's tokens.
+ * @param start Index of the run's first token.
+ * @param end   Index one past the run as @ref runEnd found it.
+ * @return The extended end index.
  */
 inline size_t nextSegment(std::span<Token*> toks, size_t start, size_t end)
 {
@@ -740,29 +699,17 @@ inline size_t nextSegment(std::span<Token*> toks, size_t start, size_t end)
 }
 
 /**
- * @brief Points a deferred token at whichever of it or its resolver is the
- * more complete command, so only one of the two runs.
+ * @brief Points a deferred token at whichever of it or its resolver is the more complete command.
  *
- * A deferred word and its resolver are two halves of one command split
- * across the line -- `area 5` (deferred, holds the key) and the `<cr>` or
- * literal that eventually names the value (resolver). Config, enum,
- * pattern and value are each checked independently: whichever side is the
- * only one to carry a given one of the four contributes it, and where both
- * sides carry the same one it has to agree or there is nothing to choose
- * between them.
+ * A deferred word and its resolver are two halves of one command split across the line (`area 5` holds
+ * the key, the `<cr>` or literal names the value). Config, enum, pattern and value are checked
+ * independently: a side that alone carries one contributes it, and where both carry it they must agree.
+ * Token::node is a cursor at one existing node, never a synthesis, so the merge works only when one side is a
+ * strict superset of the other; any disagreement refuses it rather than guess.
  *
- * @ref Token::node is a cursor into the flattened tree, so it can only
- * ever point at one of the two existing nodes -- never a synthesis of
- * both. The four checks below are therefore run to decide whether one
- * side is a strict superset of the other (has everything the other has,
- * plus at least one thing it does not), which is the only shape a single
- * cursor can stand in for both. Any actual disagreement -- two different
- * config fields, two different enum members, two different pattern
- * classes, two different literal words -- refuses the merge outright
- * rather than guessing which one the grammar meant.
- *
- * @return True when @p tok now stands for both, so the caller must not
- *         also walk @p r; false when they stay two separate commands.
+ * @param tok The deferred token.
+ * @param r   Its candidate resolver.
+ * @return True when @p tok now stands for both, so the caller must not also walk @p r.
  */
 inline bool mergeDeferredResolver(Token& tok, Token& r)
 {
@@ -802,20 +749,15 @@ inline bool mergeDeferredResolver(Token& tok, Token& r)
 }
 
 /**
- * @brief Pairs every deferred token in @p tokens with its resolver, and
- * returns the line rebuilt so each command indexes through a single token.
+ * @brief Pairs every deferred token with its resolver and returns the line rebuilt so each command indexes through one token.
  *
- * The pre-pass @ref cli::execution::Executor::execute runs before grouping a
- * line by scope: a deferred word (`area 5`) and the resolver that eventually
- * names its field can appear in either order and anywhere else on the line,
- * so both halves have to be found and merged (see @ref mergeDeferredResolver)
- * before anything downstream can treat a token's position as meaningful.
+ * The pre-pass Executor::execute runs before grouping by scope: the two halves (`area 5` and the resolver
+ * naming its field) can appear in either order anywhere on the line. A free function so
+ * @ref action::ActionRegistry::dispatch runs the same pairing over an action's remaining tokens and the two
+ * cannot drift apart.
  *
- * Kept here rather than as a method so @ref action::ActionRegistry::dispatch
- * can run the same pairing over an action's own remaining tokens -- an
- * action's Arg is resolved the same way a config field's value is, deferred
- * words included, and duplicating this pass beside it would let the two
- * silently drift apart.
+ * @param tokens The matched line.
+ * @return Pointers into @p tokens in run order, with merged pairs collapsed to one token.
  */
 inline std::vector<Token*> pairDeferredTokens(std::span<Token> tokens)
 {
@@ -899,23 +841,20 @@ inline std::vector<Token*> pairDeferredTokens(std::span<Token> tokens)
 /**
  * @brief End of the run starting at @p i, stopping before the next command.
  *
- * A line is a sequence of runs, each one command and the tokens that feed it.
- * The run ends at whatever begins another: a token matching @p head, a token
- * that binds a field, or one resolving a deferred key. Everything before that
- * is argument text belonging to the command at @p i.
+ * A run is one command and the tokens that feed it; it ends at a token matching @p head, one that binds a
+ * field, one resolving a deferred key, or one that renders a show format.
  *
- * @p head is what makes the same walk serve every caller -- it is the member
- * predicate naming the kind of run being scanned, as @c Token::modeFlagged is
- * for a mode change. The other two stops are common to all of them, since any
- * bound token is a new command whatever kind this run was.
- *
+ * @tparam Pred Predicate over a token naming the kind of run being scanned (as Token::modeFlagged is for a mode change).
+ * @param toks  The line's tokens.
+ * @param i     Index of the run's first token.
+ * @param head  Starts a new run when it matches.
  * @return Index one past the run, or toks.size() when it reaches the end.
  */
 template <typename Pred>
 size_t nextBound(std::span<Token*> toks, size_t i, Pred head)
 {
     for (++i; i < toks.size(); ++i)
-        if (toks[i] && ((toks[i]->*head)() || toks[i]->hasNode() || toks[i]->resolver())) break;
+        if (toks[i] && ((toks[i]->*head)() || toks[i]->hasNode() || toks[i]->resolver() || toks[i]->isShow())) break;
 
     return i;
 }
@@ -923,21 +862,17 @@ size_t nextBound(std::span<Token*> toks, size_t i, Pred head)
 /**
  * @brief Visits one field of one registry, once the type is known.
  *
- * The half of the lookup that needs a type. ENUM comes from the list walk, so
- * the cast and the visit are ordinary compile-time code by the time they run;
- * the runtime id never appears past this point.
+ * ENUM comes from the registry list walk, so past this point the runtime id never appears. A registry with
+ * no ConfigRegistryOf specialization (a templated one such as PrefixListRegistry<P> has no single type for
+ * the void* to be cast to) refuses rather than failing to compile. Every registry, Global included, is
+ * reached through the scope the mode stands in: the tag check confines a command to its mode's registry, and
+ * a command naming another scope gets there by rescoping.
  *
- * A registry with no ConfigRegistryOf specialization refuses rather than failing to
- * compile. A templated registry -- PrefixListRegistry<P> is one per family --
- * has no single type for the void* to be cast back to, and it still holds an
- * id and its slots, so the alternative is a hole in a lookup the caller is
- * entitled to make blindly.
- *
- * Every registry is reached through the scope the mode is standing in, Global
- * included: the tag check below confines a command to the registry its mode
- * holds, and nothing is exempt from it. A command naming a scope it is not in
- * reaches it by rescoping to it, which is a move the line makes rather than an
- * address it is handed.
+ * @tparam ENUM Registry enum whose field is visited.
+ * @param ctx   Execution context pointing at the registry.
+ * @param field Index of the field within the registry.
+ * @param fn    Callable invoked with the field's accessor.
+ * @return False if the registry cannot be resolved or the tag check fails.
  */
 template <typename ENUM, typename Fn>
 bool visitOne(cli::Context& ctx, uint16_t field, Fn& fn)
@@ -962,23 +897,16 @@ bool visitOne(cli::Context& ctx, uint16_t field, Fn& fn)
 }
 
 /**
- * @brief Collapses a deferred owned-list traverse: default-constructs the key,
- * emplaces, and rescopes ctx onto it.
+ * @brief Collapses a deferred owned-list traverse: default-constructs the key, emplaces, and rescopes ctx onto it.
  *
- * Called by visitBound() when ctx carries a pending field left by an earlier
- * traverse that named no key -- see handleTraverse()'s IsOwnedListField
- * branch, which stays on the parent registry and records the field instead
- * of emplacing immediately. Resolving a field or descending further always
- * needs a concrete instance, so this runs the deferred emplaceBack() on
- * first such use rather than never, if the line never asked for one.
+ * Called by visitBound() when ctx carries a pending field left by a traverse that named no key (see
+ * handleTraverse()). Resolving a field or descending further needs a concrete instance, so the deferred
+ * emplaceBack() runs on first such use rather than never.
  *
- * @param ctx   Context whose ctx/ctxRegistry still point at the parent
- *              registry that owns the pending field.
+ * @param ctx   Context whose ctx/ctxRegistry still point at the parent registry that owns the pending field.
  * @param field Enum index of the pending field within that registry.
- * @return False when the default-constructed key was rejected by the field's
- *         validator; ctx is left unrescoped (still pointing at the parent)
- *         rather than at a null entry, so the caller must not dereference
- *         ctx.ctx expecting the child registry.
+ * @return False when the field's validator rejected the default-constructed key; ctx stays on the parent,
+ *         so the caller must not dereference ctx.ctx expecting the child registry.
  */
 inline bool collapsePendingField(cli::Context& ctx, uint8_t field)
 {
@@ -1018,19 +946,16 @@ inline bool collapsePendingField(cli::Context& ctx, uint8_t field)
 /**
  * @brief Calls @p fn with the accessor for the field @p n binds.
  *
- * The registry comes from the node, not the context: ctx is a bare void* with
- * no tag, and regId already carries the id the tree bound the field
- * through. Recovering the type from that id is the one thing the pointer
- * cannot do for itself -- visit already takes the field index at runtime, so
- * the registry is the only dimension left to resolve.
+ * The registry comes from the node's regId, not the context, since ctx is an untagged void* and recovering
+ * the type from that id is the one thing it cannot do itself. It lives here rather than beside the registry
+ * list because the erasure is the CLI's doing. @p fn is instantiated once per field of the named registry,
+ * so it must compile against all of them; kinds it does not handle should do nothing.
  *
- * It lives here rather than beside the registry list because the erasure is
- * the CLI's doing. The config layer never loses track of its own types; this
- * only exists to undo what execution did on the way in.
- *
- * @p fn is instantiated once per field of the named registry, so it must
- * compile against all of them -- an `if constexpr` on the field kind is the
- * usual shape, and kinds it does not handle should simply do nothing.
+ * @tparam Fn Callable taking the field accessor.
+ * @param ctx Execution context.
+ * @param n   Node whose registry and field ids are resolved.
+ * @param fn  Callable invoked with the accessor.
+ * @return False if the node binds no resolvable field.
  */
 template <typename Fn>
 bool visitBound(cli::Context& ctx, const tree::CommandNode& n, Fn&& fn)

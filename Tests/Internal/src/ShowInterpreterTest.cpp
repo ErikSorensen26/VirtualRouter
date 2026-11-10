@@ -12,6 +12,7 @@
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <regex>
 #include <unistd.h>
 
 namespace
@@ -60,7 +61,9 @@ public:
 
     void format(const std::string& name, const std::string& xml) const
     {
-        std::ofstream(root / "show" / (name + ".xml")) << xml;
+        const std::string tagged = std::regex_replace(xml, std::regex("<show\\s*(/?)>"),
+            "<show name=\"" + name + "\"$1>", std::regex_constants::format_first_only);
+        std::ofstream(root / "show" / (name + ".xml")) << tagged;
     }
 
     command::Image compile() const
@@ -283,7 +286,10 @@ TEST_F(Internal_ShowInterpreterTest, CmdPathsTheGrammarLacksAreRejected)
 
 TEST_F(Internal_ShowInterpreterTest, FormatNoActionRendersIsNotChecked)
 {
-    EXPECT_EQ(compileError("unused", R"(<show><line cmd="anything">x</line></show>)"), "");
+    TempSources src;
+    src.format("version", R"(<show><line>v</line></show>)");
+    src.format("unused", R"(<show><line cmd="anything">x</line></show>)");
+    EXPECT_NO_THROW(src.compile()) << "'unused' is rendered by no action, so its cmd is never checked";
 }
 
 TEST_F(Internal_ShowInterpreterTest, CmdOnlyOnBlocksAndEntries)
@@ -391,11 +397,13 @@ std::string renderPlaceheld(const std::string& xml, bool withReal = false)
     const show::Node root(formats, *formats.find("version"));
 
     FormatPlaceholders placeholders(root);
-    const show::ShowContext invented = placeholders.context();
+    show::ShowContext invented = placeholders.context();
 
     HostnameOnly::Root real;
-    show::ShowContext values = withReal ? show::ShowContext::of<HostnameOnly>(real) : invented;
-    if (withReal) values.fallBackTo(invented);
+    show::ShowContext realValues = show::ShowContext::of<HostnameOnly>(real);
+    if (withReal) realValues.fallBackTo(invented);
+
+    show::ShowContext& values = withReal ? realValues : invented;
 
     show::formatter::Builder out;
     show::Interpreter(out, values).render(root);

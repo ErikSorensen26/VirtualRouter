@@ -46,8 +46,7 @@ struct Element
 {
     using Type = ElementType;
 
-    /// The id that means "no string"; it has the same value as command::StringPool::NONE.
-    static constexpr uint32_t STR_NONE = 0xFFFFFFFFu;
+    static constexpr uint32_t STR_NONE = 0xFFFFFFFFu; ///< The id that means "no string"; the same value as command::StringPool::NONE.
 
     Type type;                 ///< What kind of element this is, such as a section, a table or a text run.
     uint32_t attrOff = 0;      ///< Index in the attribute section of the first attribute.
@@ -94,7 +93,7 @@ struct Attribute
  */
 struct Format
 {
-    uint32_t nameHash; ///< Token hash of the format's name, which is its file name without the extension.
+    uint32_t nameHash; ///< Token hash of the format's show name originating from the root show tag attribute.
     uint32_t nameId;   ///< Id of the interned name, kept to confirm a match.
     uint32_t root;     ///< Index in the element section of the format's root element.
 };

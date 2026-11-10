@@ -32,7 +32,7 @@ namespace show::compiler
  */
 struct CmdPaths
 {
-    std::string format;             ///< Name of the format the paths belong to: its file name without the extension.
+    std::string format;             ///< Name of the format the paths belong to, as declared by its <show name="..."> root.
     std::vector<std::string> paths; ///< One path for every element in the format that has a `cmd`, in document order.
 };
 
@@ -56,20 +56,18 @@ struct Output
 /**
  * @brief Compiles every show format file in a directory.
  *
- * Reads each `.xml` file under @p dir in path order. A file that is empty or only whitespace is skipped as a placeholder.
- * Every other file becomes one format named by its file stem, so `version.xml` is the format "version". A file may
- * declare `<define>` blocks that `<use>` elements expand; a use resolves to a define in its own file first, otherwise to
- * the single one declared in another file. Every element and attribute is checked against the show schema, attribute
- * values are encoded into their binary form, and strings are interned into @p ctx.
+ * Reads each `.xml` file under @p dir in path order, skipping empty or whitespace-only files as placeholders. Each
+ * other file becomes one format named by its `<show name="...">` root, not its file name. A `<use>` resolves to a
+ * `<define>` in its own file first, otherwise to the single one declared in another file. Elements and attributes are
+ * checked against the show schema, attribute values are encoded to binary form, and strings are interned into @p ctx.
  *
- * @param ctx The compile state; the strings of all formats are interned into its pool, which the grammar compiler also uses.
+ * @param ctx The compile state; strings of all formats go into its pool, which the grammar compiler also uses.
  * @param dir The directory of format files. An empty name, or a directory that does not exist, compiles no formats.
  * @return The three show sections, the `cmd` paths to check, and the hash of the sources.
  *
- * @throws std::runtime_error When a file is not valid XML or its root is not `<show>`; an element, attribute or
- *         attribute value does not match the schema; a required attribute is missing; a `<use>` names no define or
- *         a name that several other files declare, or a define that uses itself directly or through others; two files have the same stem; two names hash to
- *         the same value; or a section would exceed a 32-bit count. The message starts "show::compiler:" and names the file.
+ * @throws std::runtime_error On invalid XML, a bad root or name, a schema mismatch, a missing required attribute, an
+ *         unresolved or ambiguous or cyclic `<use>`, a duplicate or hash-colliding format name, or a section exceeding a
+ *         32-bit count. The message starts "show::compiler:" and names the file.
  */
 Output compile(command::CompileContext& ctx, const std::string& dir);
 }

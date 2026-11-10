@@ -174,10 +174,13 @@ public:
     // UTILITIES
 
     /**
-     * @brief True when @p input is a whole decimal integer (optional leading `+`/`-`), used to tell numeric tokens from keywords while parsing.
+     * @brief The field-to-canonical-path index over @ref getCommandTree, for actions that serialize live config
+     * back to CLI text (`show running-config`, `write`).
      *
-     * @param input Input string.
-     * @return True if numeric, false otherwise.
+     * Built on first use and kept for the engine's lifetime, with the same immutability that lets
+     * @ref getCommandTree return a bare reference.
+     *
+     * @return The shared index.
      */
     bool isNumeric(const std::string& input);
 
@@ -221,12 +224,7 @@ public:
 private:
     tree::CommandTree& commandTree; ///< Loaded command tree describing the full CLI grammar.
     std::condition_variable stateCondition; ///< Condition variable reserved for future synchronization.
-
-    /**
-     * @brief Lazily built by @ref getCommandPathIndex; heap-allocated so this header
-     * need not see CommandPathIndex's definition (it is not a small type to inline).
-     */
-    std::unique_ptr<config::serializer::CommandPathIndex> pathIndex;
+    std::unique_ptr<config::serializer::CommandPathIndex> pathIndex; ///< Built on first use by @ref getCommandPathIndex; heap-allocated to keep CommandPathIndex incomplete here.
 };
 }
 

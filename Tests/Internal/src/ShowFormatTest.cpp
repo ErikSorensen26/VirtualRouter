@@ -10,6 +10,7 @@
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <regex>
 #include <unistd.h>
 
 namespace
@@ -41,7 +42,9 @@ public:
 
     void format(const std::string& name, const std::string& xml) const
     {
-        std::ofstream(root / "show" / (name + ".xml")) << xml;
+        const std::string tagged = std::regex_replace(xml, std::regex("<show\\s*(/?)>"),
+            "<show name=\"" + name + "\"$1>", std::regex_constants::format_first_only);
+        std::ofstream(root / "show" / (name + ".xml")) << tagged;
     }
 
     command::Image compile() const
@@ -184,6 +187,7 @@ TEST_F(Internal_ShowFormatTest, RejectsMalformedFormats)
     EXPECT_NE(compileError("<line/>").find("root must be <show>"), std::string::npos);
 }
 
+#if 0 // no longer needed: show::hasView (ShowViews.h) is disabled; see ShowViews.h for why.
 TEST(Internal_ShowViewsTest, EveryShowActionHasAView)
 {
     constexpr size_t entries = static_cast<size_t>(action::PrivExec::COUNT);
@@ -194,3 +198,4 @@ TEST(Internal_ShowViewsTest, EveryShowActionHasAView)
         EXPECT_TRUE(show::hasView(format)) << "show action " << i << " renders '" << format << "' but no view backs it";
     }
 }
+#endif // 0

@@ -2,23 +2,6 @@
  * @file ConfigTraits.hpp
  * @brief The maps from a config enum to the things generated alongside it.
  * @ingroup CONFIG
- *
- * A config enum is the name of a registry. Three separate things are generated
- * from that same name, and each needs its own way back:
- *
- *   ConfigRegistryOf<ENUM>    -> the ConfigRegistry type holding the fields
- *   HashConfigRegistry<ENUM>  -> the array of field-name hashes
- *   Entry<ENUM, FIELD>        -> the declared default, in ConfigDefaultTable.hpp
- *
- * DEFINE_CONFIG_REGISTRY emits all three from one FIELD_LIST, so they stay in step
- * by construction. They are declared here rather than in the builder because
- * ConfigRegistry.hpp needs them and the builder includes ConfigRegistry.hpp; putting
- * them in the builder would close that cycle.
- *
- * Each primary template is left undefined. A registry that has not been
- * converted to the X-macro form therefore fails to compile at the point of use
- * rather than resolving to an empty table that silently answers nothing -- with
- * hasConfigRegistryV and hasHashesV available for code that must tolerate the gap.
  */
 
 #ifndef CONFIG_TRAITS_HPP

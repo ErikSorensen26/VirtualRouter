@@ -223,6 +223,15 @@ void checkCmdPaths(const StringPool& strings, const cli::tree::compiler::Output&
         if (!format.empty()) renderers[format].push_back(i);
     }
 
+    for (const auto& [format, nodes] : renderers)
+    {
+        const bool compiled = std::any_of(shows.cmdPaths.begin(), shows.cmdPaths.end(),
+            [&](const show::compiler::CmdPaths& f) { return f.format == format; });
+        if (!compiled)
+            throw std::runtime_error("command::compile: show format '" + std::string(format)
+                + "' is named by a SHOW_ACTION but no show file declares <show name=\"" + std::string(format) + "\">");
+    }
+
     for (const show::compiler::CmdPaths& f : shows.cmdPaths)
     {
         auto it = renderers.find(f.format);
@@ -236,6 +245,18 @@ void checkCmdPaths(const StringPool& strings, const cli::tree::compiler::Output&
                 throw std::runtime_error("command::compile: show format '" + f.format + "': cmd '" + p
                     + "' is not on any line of an action that renders it");
         }
+    }
+
+    for (uint32_t i = 0; i < tree.nodes.size(); ++i)
+    {
+        const cli::tree::CommandNode& n = tree.nodes[i];
+        if (!n.hasShow()) continue;
+
+        const bool compiled = std::any_of(shows.formats.begin(), shows.formats.end(),
+            [&](const show::Format& f) { return f.nameHash == n.showFormatHash(); });
+        if (!compiled)
+            throw std::runtime_error("command::compile: a \"show\" node names a format"
+                " that no show file declares <show name=\"...\"> for");
     }
 }
 
@@ -299,7 +320,8 @@ std::vector<std::byte> compile(const Sources& sources)
     CompileContext ctx;
     const cli::tree::compiler::Output tree = cli::tree::compiler::compile(ctx, sources.grammarDir);
     const show::compiler::Output shows = show::compiler::compile(ctx, sources.showDir);
-    checkCmdPaths(ctx.strings, tree, shows);
+    if (!sources.showDir.empty())
+        checkCmdPaths(ctx.strings, tree, shows);
     return link(ctx.strings, tree, shows);
 }
 

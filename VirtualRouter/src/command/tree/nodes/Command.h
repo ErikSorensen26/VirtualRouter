@@ -67,6 +67,7 @@ struct CommandNode
         RECURSE_INCLUDE     = 1u << 24, // Qualifies RECURSE_EXCLUDE: recurseExcludeId names the siblings to KEEP, not drop.
         TRAVERSE            = 1u << 25, // regId names a container field to rescope into; writes nothing itself. See hasTraverse().
         AMBIGUOUS_TUPLE     = 1u << 26, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
+        SHOW                = 1u << 27, // regExt names a show format; writes nothing itself. See hasShow().
     };
 
     /**
@@ -104,8 +105,7 @@ struct CommandNode
     static constexpr uint32_t REGISTRY_NONE = 0xFFFFFFFFu;
     static constexpr uint16_t REGISTRY_EXT_NONE = 0xFFFFu;
 
-    /// @brief Id of an interned string that is absent rather than empty.
-    static constexpr uint16_t STR_NONE = 0xFFFFu;
+    static constexpr uint16_t STR_NONE = 0xFFFFu; ///< Id of an interned string that is absent rather than empty.
 
     uint32_t subcmdOff;               ///< Index of the first child node.
     uint32_t regId = REGISTRY_NONE;  ///< Packed registry id and field index.
@@ -148,6 +148,26 @@ struct CommandNode
      * nothing, so it needs no config binding of its own to ride on.
      */
     bool hasTraverse() const { return regId != REGISTRY_NONE && (flags & TRAVERSE); }
+
+    /**
+     * @brief True when this command renders a show format rather than writing
+     * config, running an action, or rescoping.
+     *
+     * The show-format table (Format::nameHash) is built from the show/ XML
+     * files in the same compile pass that builds this tree, by a separate
+     * compiler (see ShowCompiler.cpp), and is itself searched by hash at
+     * runtime -- unlike a config field or action, there is no compile-time
+     * C++ type list to resolve a format name against while this tree is
+     * being built. regId holds the raw utils::tokenHash of the format name
+     * instead of a packed (registry, index) pair, the same way
+     * ambiguousSchemaHash() does for a schema name link() cannot resolve yet.
+     */
+    bool hasShow() const { return (flags & SHOW) && regId != REGISTRY_NONE; }
+
+    /**
+     * @brief Token hash of the show format name this command renders; only with hasShow().
+     */
+    uint32_t showFormatHash() const { return regId; }
 
     /**
      * @brief True when every <cr> reachable from here ends on a config write.
@@ -296,20 +316,10 @@ struct CommandNode
     /**
      * @brief True when this command's value is held under a key rather than written.
      *
-     * deferKeyId holds the key's id, not the key itself: the flattener numbers
-     * the names it meets across the whole grammar and stores the position, the
-     * way a mode change stores a CLI_MODE_TABLE index. Two commands naming one
-     * key therefore carry the same id, and the name itself does not reach the
-     * binary. It lives apart from regExt, so a deferral no longer contends
-     * with an enum, tuple or mode binding for the same byte -- a node may defer
-     * a key and also set an enum member in one command.
-     *
-     * Independent of hasConfig(), like hasResolver() is: a node that names a
-     * field resolves into it once the key resolves; one that names none
-     * instead inherits the field from whichever resolver its key pairs with --
-     * needed when a shared deferred value's resolvers write different fields
-     * (e.g. filter-list's WORD, resolved by either `in` or `out`). Until then
-     * the eventual field keeps its declared default.
+     * deferKeyId holds the key's flattener-numbered position, so two commands naming one key carry the same id and
+     * the name never reaches the binary. Independent of hasConfig(), like hasResolver(): a node naming a field
+     * resolves into it once the key resolves; one naming none inherits the field from the resolver its key pairs
+     * with (e.g. filter-list's WORD, resolved by `in` or `out`). Until then the field keeps its declared default.
      */
     bool hasDeferred() const { return (flags & DEFERRED) && deferKeyId != REGISTRY_EXT_NONE; }
 
@@ -474,8 +484,7 @@ public:
     /// @brief Ordinal of the child named @p childName, or NPOS when absent.
     size_t find(std::string_view childName) const;
 
-    /// @brief Returned by @ref find for a name that is not a child.
-    static constexpr size_t NPOS = ~size_t{0};
+    static constexpr size_t NPOS = ~size_t{0}; ///< Returned by @ref find for a name that is not a child.
 
     class Iterator
     {

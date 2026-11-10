@@ -782,7 +782,7 @@ constexpr const char* OSPF_PROCESS_GRAMMAR = R"([
       ] },
     { "name": "area", "description": "",
       "subcommands": [
-        { "name": "<0-4294967295>", "description": "", "config": "Ospf::AREA_CONFIGS",
+        { "name": "<0-4294967295>", "description": "", "traverse": "Ospf::AREA_CONFIGS",
           "subcommands": [
             { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",
               "enum": "OspfAreaType::STUB",
@@ -854,7 +854,7 @@ TEST(Internal_ConfigSerializerTest, OwnedListEmptyKeyDoesNotLeaveATrailingSpace)
     auto [tree, index] = buildIndexed(R"([
         { "name": "address-family", "description": "",
           "subcommands": [
-            { "name": "ipv4", "description": "", "config": "EigrpNamed::V4_INSTANCES",
+            { "name": "ipv4", "description": "", "traverse": "EigrpNamed::V4_INSTANCES",
               "subcommands": [
                 { "name": "shutdown", "description": "", "config": "Eigrp::SHUTDOWN",
                   "subcommands": [ { "name": "<cr>", "description": "" } ] },
@@ -878,7 +878,7 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithOwnModeStillPrintsNestedScope)
     cli::tree::CommandTree tree = buildModes({
         R"({ "prompt": "(config-router)#", "registry": "Ospf", "commands": [
               { "name": "area", "description": "", "subcommands": [
-                { "name": "<0-4294967295>", "description": "", "config": "Ospf::AREA_CONFIGS",
+                { "name": "<0-4294967295>", "description": "", "traverse": "Ospf::AREA_CONFIGS",
                   "subcommands": [ { "name": "<cr>", "description": "" } ] }
               ] }
         ] })",
@@ -958,7 +958,7 @@ TEST(Internal_ConfigSerializerTest, OptionalRegistryContainerNeverAllocatedPrint
     auto [tree, index] = buildIndexed(R"([
         { "name": "address-family", "description": "",
           "subcommands": [
-            { "name": "ipv4", "description": "", "config": "BgpAfVrf::IPV4_UNICAST",
+            { "name": "ipv4", "description": "", "traverse": "BgpAfVrf::IPV4_UNICAST",
               "subcommands": [
                 { "name": "maximum-paths", "description": "",
                   "subcommands": [
@@ -984,7 +984,7 @@ TEST(Internal_ConfigSerializerTest, OptionalRegistryContainerAllocatedPrintsNest
     cli::tree::CommandTree tree = buildModes({
         R"({ "prompt": "(config-router)#", "registry": "BgpAfVrf", "commands": [
               { "name": "address-family", "description": "", "subcommands": [
-                { "name": "ipv4", "description": "", "config": "BgpAfVrf::IPV4_UNICAST",
+                { "name": "ipv4", "description": "", "traverse": "BgpAfVrf::IPV4_UNICAST",
                   "subcommands": [ { "name": "<cr>", "description": "" } ] }
               ] }
         ] })",
@@ -1046,7 +1046,7 @@ TEST(Internal_ConfigSerializerTest, FullOspfProcessRoundTripsToExpectedText)
           ] },
         { "name": "area", "description": "",
           "subcommands": [
-            { "name": "<0-4294967295>", "description": "", "config": "Ospf::AREA_CONFIGS",
+            { "name": "<0-4294967295>", "description": "", "traverse": "Ospf::AREA_CONFIGS",
               "subcommands": [
                 { "name": "<cr>", "description": "" },
                 { "name": "stub", "description": "", "config": "OspfArea::AREA_TYPE",

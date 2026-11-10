@@ -1,30 +1,30 @@
 // ShowViews.cpp
+#if 0 // no longer needed: see ShowViews.h
 
 #include "ShowViews.h"
 
 #include "core/Global.h"
-#include "registry/show/global/EigrpShow.h"
 #include "registry/show/global/VersionShow.h"
 
 namespace show
 {
 namespace
 {
-// A tree rooted at the Global reads it directly; any other root is built per show from the Global and the typed words.
+// Every SHOW_VIEW_LIST entry is rooted at core::Global; a protocol-scoped show goes through withShowStat instead.
 template <typename TREE>
-ShowContext makeContext(core::Global& global, const action::ShowHashes& words)
+ShowContext makeContext(core::Global& global)
 {
-    if constexpr (std::is_same_v<typename TREE::Root, core::Global>)
-        return ShowContext::of<TREE>(global);
-    else
-        return ShowContext::owning<TREE>(TREE::Root::make(global, words));
+    static_assert(std::is_same_v<typename TREE::Root, core::Global>,
+        "SHOW_VIEW_LIST is for Global-rooted views only; a protocol-scoped show belongs in withShowStat instead.");
+    return ShowContext::of<TREE>(global);
 }
 }
 
-std::optional<ShowContext> viewOf(std::string_view format, core::Global& global, const action::ShowHashes& words)
+std::optional<ShowContext> viewOf(std::string_view format, core::Global& global, std::span<const uint32_t> words)
 {
+    (void)words; // Unused: every view here is Global-rooted; kept so callers matching action::runShow's words-based overload need no change.
 #define SHOW_VIEW_CASE(NAME, TREE) \
-    if (format == NAME) return makeContext<TREE>(global, words);
+    if (format == NAME) return makeContext<TREE>(global);
     SHOW_VIEW_LIST(SHOW_VIEW_CASE)
 #undef SHOW_VIEW_CASE
     return std::nullopt;
@@ -38,3 +38,5 @@ bool hasView(std::string_view format)
     return false;
 }
 }
+
+#endif // 0
