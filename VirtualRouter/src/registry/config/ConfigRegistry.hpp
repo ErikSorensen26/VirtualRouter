@@ -36,33 +36,6 @@ template <auto E>
 inline constexpr size_t toIndex = static_cast<size_t>(E);
 
 /**
- * @brief Empty base tag that identifies a type as a `ConfigRegistry` specialization.
- *
- * All `ConfigRegistry<Base, ENUM, Fields>` instances inherit from this struct so that
- * the `IsConfigRegistry` concept can detect them without depending on the full
- * template parameter list.
- */
-struct ConfigRegistryFlag {};
-
-/// @brief True for any ConfigRegistry specialization, detected through ConfigRegistryFlag.
-template <typename T>
-concept IsConfigRegistry =
-    std::derived_from<T, ConfigRegistryFlag>;
-
-/// @brief True when T is itself the ENUM/Fields that make up a ConfigRegistry<T, ENUM, Fields...>, i.e. T wraps its own registry.
-template <typename T>
-concept IsConfigRegistryWrapper =
-    requires(T& object) {
-        []<typename ENUM, typename... Fields>
-        (ConfigRegistry<T, ENUM, Fields...>&) {}(object);
-    };
-
-/// @brief True for any FieldTuple specialization, so a registry's declared field list can be recognized generically.
-template <typename T>
-concept IsFieldTuple =
-    requires(T* obj) { []<typename... Fields>(FieldTuple<Fields...>*){}(obj); };
-
-/**
  * @brief Declares the field list for a @ref ConfigRegistry as a named base class.
  *
  * Registries name their fields by deriving from this rather than passing the

@@ -18,6 +18,8 @@
 #include "registry/TupleSchema.hpp"
 #include "registry/EnumSchema.hpp"
 
+namespace routing::eigrp { class EigrpInterface; }
+
 #define EIGRP_AUTH_TYPES(X) \
     X(NONE, 0x0000) \
     X(MD5, 0x0002) \
@@ -55,6 +57,6 @@ DEFINE_CONFIG_TUPLE_SCHEMA(EigrpSummaryAddress, EIGRP_SUMMARY_ADDRESS_FIELDS);
     ATOMIC_FIELD(X, Y, SPLIT_HORIZON, bool, true) \
     LIST_FIELD_CB(X, Y, SUMMARY_ADDRESS, EigrpSummaryAddress)
 
-DEFINE_CONFIG_REGISTRY(EigrpInterface, EIGRP_INTERFACE_FIELD_LIST)
+DEFINE_CONFIG_REGISTRY_WITH_CONTEXT(EigrpInterface, EIGRP_INTERFACE_FIELD_LIST, routing::eigrp::EigrpInterface)
 
 #endif // EIGRP_INTERFACE_REGISTRY_H

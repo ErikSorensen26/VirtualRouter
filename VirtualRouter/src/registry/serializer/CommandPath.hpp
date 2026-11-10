@@ -279,7 +279,7 @@ public:
         bool first = true;
         for (const cli::tree::Command& c : cli::tree::Command::rebind(sourceTree, resolverNodeIndex).path())
         {
-            if (!first && (c.node().hasDeferred() || c.node().hasConfig())) break;
+            if (!first && (c.node().hasDeferred() || c.node().hasConfig() || c.node().hasTraverse())) break;
             first = false;
 
             std::string_view name = c.name();
@@ -317,12 +317,16 @@ private:
         return buildWords(it->second, gathered);
     }
 
-    /// @brief Depth-first walk indexing every node that binds a field, keyword or value alike.
+    /// @brief Depth-first walk indexing every node that binds a field, keyword, value, or rescope alike.
     void walk(cli::tree::Command cmd)
     {
         const cli::tree::CommandNode& n = cmd.node();
 
-        if (n.hasConfig())
+        if (n.hasTraverse())
+        {
+            table.try_emplace(CommandKey{n.regId, NO_MEMBER, NO_MEMBER}, cmd.nodeIndex());
+        }
+        else if (n.hasConfig())
         {
             if (n.hasAmbiguousTuple())
             {

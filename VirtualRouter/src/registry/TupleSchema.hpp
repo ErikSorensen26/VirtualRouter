@@ -167,7 +167,7 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
     const TS_TYPE(T)& NAME() const noexcept {                                             \
         return std::get<static_cast<size_t>(Index::Index_##NAME)>(*this); }
 
-#define DEFINE_TUPLE_SCHEMA_IMPL(NS, SCHEMA, FIELD_LIST)                                  \
+#define DEFINE_TUPLE_SCHEMA_IMPL(NS, SCHEMA, FIELD_LIST, AMBIGUOUS_ELIGIBLE)               \
     namespace NS {                                                                        \
     using SCHEMA##_TupleT = decltype(std::tuple_cat(FIELD_LIST(TS_TUPLE_ELEM)             \
                                           std::declval<std::tuple<>>()));                 \
@@ -178,6 +178,7 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
         static constexpr size_t count = static_cast<size_t>(Index::Count);                \
         static constexpr std::string_view typeName = std::string_view(#SCHEMA);           \
         static constexpr uint32_t typeHash = utils::tokenHash(#SCHEMA);                   \
+        static constexpr bool ambiguousEligible = AMBIGUOUS_ELIGIBLE;                     \
         static constexpr std::array<uint32_t, count> members =                            \
             { FIELD_LIST(TS_HASH_ELEM) };                                                 \
         static constexpr std::array<std::string_view, count> names =                      \
@@ -190,7 +191,8 @@ constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberH
         FIELD_LIST(TS_ACCESSOR_ELEM)                                                      \
     }; }
 
-#define DEFINE_CONFIG_TUPLE_SCHEMA(SCHEMA, FIELD_LIST) DEFINE_TUPLE_SCHEMA_IMPL(config, SCHEMA, FIELD_LIST)
-#define DEFINE_ACTION_TUPLE_SCHEMA(SCHEMA, FIELD_LIST) DEFINE_TUPLE_SCHEMA_IMPL(action, SCHEMA, FIELD_LIST)
+#define DEFINE_CONFIG_TUPLE_SCHEMA(SCHEMA, FIELD_LIST) DEFINE_TUPLE_SCHEMA_IMPL(config, SCHEMA, FIELD_LIST, false)
+#define DEFINE_ACTION_TUPLE_SCHEMA(SCHEMA, FIELD_LIST) DEFINE_TUPLE_SCHEMA_IMPL(action, SCHEMA, FIELD_LIST, false)
+#define DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS(SCHEMA, FIELD_LIST) DEFINE_TUPLE_SCHEMA_IMPL(config, SCHEMA, FIELD_LIST, true)
 
 #endif // TUPLE_SCHEMA_HPP

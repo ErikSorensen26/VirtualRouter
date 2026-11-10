@@ -133,6 +133,8 @@ public:
     {
         std::vector<Token*> staged;
 
+        ctx.pendingCtxField = Context::NO_FIELD;
+
         RegistryScope scope(ctx);
 
         std::vector<Token*> toks = utils::pairDeferredTokens(tokens);
@@ -153,13 +155,13 @@ public:
                 if (!handleModeChange(std::span<Token*>(toks.data() + start, i - start),
                                       scope.release())) return false;
             }
-            else if (tok.registryFlagged())
+            else if (tok.isTraverse())
             {
                 if (!commitStaged(staged)) return false;
 
-                i = utils::nextBound(toks, i, &Token::registryFlagged);
+                i = utils::nextBound(toks, i, &Token::isTraverse);
                 scope.arm();
-                if (!handleRegistryChange(std::span<Token*>(toks.data() + start, i - start))) return false;
+                if (!handleTraverse(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
             else if (tok.deferredWrite)
             {
@@ -269,7 +271,7 @@ private:
             if (!t) continue;
 
             if (t->modeFlagged()) current = Block{ true, 0 };
-            else if (t->registryFlagged() || t->deferredWrite) current = Block{ false, next++ };
+            else if (t->isTraverse() || t->deferredWrite) current = Block{ false, next++ };
 
             block[i] = current;
 
@@ -469,18 +471,18 @@ private:
     };
 
     /**
-     * @brief Points the rest of the line at the registry the run's field names.
+     * @brief Points the rest of the line at the container the run's "traverse" names.
      *
      * The same resolution a mode change does -- a container is one scope, an
      * owned list needs a key to pick an instance -- but it stops there. The mode
      * stack and the grammar cursor are untouched, so the session stays where it
      * was standing and only the write scope moves.
      */
-    bool handleRegistryChange(std::span<Token*> toks)
+    bool handleTraverse(std::span<Token*> toks)
     {
         const Token* binding = nullptr;
         for (Token* t : toks)
-            if (t && t->hasNode()) binding = t;
+            if (t && (t->isTraverse() || t->deferredWrite)) binding = t;
 
         if (!binding) return false;
 
@@ -528,7 +530,12 @@ private:
                         for (const Token* t : toks)
                             if (t && t->pattern != P_NONE) { spelled = true; break; }
                         if (spelled || !std::is_default_constructible_v<Key>) return;
+                        ctx.pendingCtxField = static_cast<uint8_t>(bound.enumIndex());
+                        ok = true;
+                        return;
                     }
+
+                    ctx.pendingCtxField = Context::NO_FIELD;
 
                     if (ctx.negate || ctx.defaulted)
                     {
@@ -537,10 +544,11 @@ private:
                         return;
                     }
 
-                    auto* movedPtr = field.emplaceBack(key, binding->nodeIdx);
-                    auto& moved = *movedPtr;
-                    ctx.rescope(static_cast<void*>(&moved),
-                                 TreeNavigator::registryIdOf<std::remove_reference_t<decltype(moved)>>());
+                    auto* moved = field.emplaceBack(key, binding->nodeIdx);
+                    if (!moved) return;
+
+                    ctx.rescope(static_cast<void*>(moved),
+                                 TreeNavigator::registryIdOf<std::remove_reference_t<decltype(*moved)>>());
                     ok = true;
                 }
             }

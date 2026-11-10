@@ -126,6 +126,9 @@ struct Token
     /// @brief True when @ref node is valid and triggers an action rather than (or in addition to) a config write.
     bool isAction()   const { return node.valid() && node.node().hasAction(); }
 
+    /// @brief True when @ref node is valid and rescopes the rest of the line into a container, writing nothing itself.
+    bool isTraverse() const { return node.valid() && node.node().hasTraverse(); }
+
     /// @brief True when @ref node is valid and enters a CLI mode with a bound field (see @ref modeFlagged for the unconditional flag).
     bool modeChange() const { return node.valid() && node.node().hasModeChange(); }
 

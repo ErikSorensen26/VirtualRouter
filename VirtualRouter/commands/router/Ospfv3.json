@@ -10,7 +10,7 @@
                 {
                     "description": "Address family",
                     "name": "ipv4",
-                    "config": "Ospf::IPV4_INSTANCES",
+                    "traverse": "Ospf::IPV4_INSTANCES",
                     "mode": "(config-router-af)#/ospf-ipv4",
                     "deferred": "VRF",
                     "subcommands": [
@@ -40,7 +40,7 @@
                 {
                     "description": "Address family",
                     "name": "ipv6",
-                    "config": "Ospf::IPV6_INSTANCES",
+                    "traverse": "Ospf::IPV6_INSTANCES",
                     "mode": "(config-router-af)#/ospf-ipv6",
                     "deferred": "VRF",
                     "subcommands": [
@@ -76,7 +76,7 @@
                 {
                     "description": "OSPF area ID as a decimal value",
                     "name": "<0-4294967295>",
-                    "config": "Ospf::AREA_CONFIGS",
+                    "traverse": "Ospf::AREA_CONFIGS",
                     "properties": [
                         "negate"
                     ],
@@ -686,7 +686,7 @@
                 {
                     "description": "OSPF area ID in IP address format",
                     "name": "A.B.C.D",
-                    "config": "Ospf::AREA_CONFIGS",
+                    "traverse": "Ospf::AREA_CONFIGS",
                     "properties": [
                         "negate"
                     ],

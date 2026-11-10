@@ -28,6 +28,7 @@ constexpr std::string_view KEY_PROPERTIES  = "properties";
 constexpr std::string_view KEY_SUPPORT     = "support";
 constexpr std::string_view KEY_CONFIG      = "config";
 constexpr std::string_view KEY_ACTION      = "action";
+constexpr std::string_view KEY_TRAVERSE    = "traverse";
 constexpr std::string_view KEY_ENUM        = "enum";
 constexpr std::string_view KEY_ARGS        = "args";
 constexpr std::string_view KEY_DEFERRED    = "deferred";

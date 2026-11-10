@@ -134,7 +134,7 @@
                 {
                     "description": "Additional paths in the BGP table",
                     "name": "additional-paths",
-                    "config": "BgpAddressFamily::AF_BASE",
+                    "traverse": "BgpAddressFamily::AF_BASE",
                     "subcommands": [
                         {
                             "description": "Additional paths to install into RIB",
@@ -513,7 +513,7 @@
                 {
                     "description": "Configure slow-peer",
                     "name": "slow-peer",
-                    "config": "BgpAddressFamily::AF_BASE",
+                    "traverse": "BgpAddressFamily::AF_BASE",
                     "subcommands": [
                         {
                             "description": "Slow-peer detection",
@@ -613,7 +613,7 @@
         {
             "description": "Control distribution of default information",
             "name": "default-information",
-            "config": "BgpAddressFamily::AF_BASE",
+            "traverse": "BgpAddressFamily::AF_BASE",
             "subcommands": [
                 {
                     "description": "Distribute a default route",
@@ -742,7 +742,7 @@
         {
             "description": "Filter networks in routing updates",
             "name": "distribute-list",
-            "config": "BgpAddressFamily::AF_BASE",
+            "traverse": "BgpAddressFamily::AF_BASE",
             "subcommands": [
                 {
                     "description": "",
@@ -810,7 +810,7 @@
                 {
                     "description": "Neighbor address",
                     "name": "A.B.C.D",
-                    "config": "BgpAddressFamily::NEIGHBOR",
+                    "traverse": "BgpAddressFamily::NEIGHBOR",
                     "subcommands": [
                         {
                             "description": "Enable the Address Family for this Neighbor",
@@ -826,7 +826,7 @@
                         {
                             "description": "Negotiate additional paths capabilities with this",
                             "name": "additional-paths",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -873,7 +873,7 @@
                                 {
                                     "description": "Advertise additional paths",
                                     "name": "additional-paths",
-                                    "config": "BgpNeighbor::AF_BASE",
+                                    "traverse": "BgpNeighbor::AF_BASE",
                                     "properties": [
                                         "negate",
                                         "recursive"
@@ -1133,7 +1133,7 @@
                         {
                             "description": "Originate default route to this neighbor",
                             "name": "default-originate",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "Route-map to specify criteria to originate default",
@@ -1163,7 +1163,7 @@
                         {
                             "description": "Filter updates to/from this neighbor",
                             "name": "distribute-list",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -1586,7 +1586,7 @@
                         {
                             "description": "Configure slow-peer",
                             "name": "slow-peer",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "Slow-peer detection",
@@ -1759,7 +1759,7 @@
                 {
                     "description": "Neighbor IPv6 address",
                     "name": "X:X:X:X::X",
-                    "config": "BgpAddressFamily::NEIGHBOR",
+                    "traverse": "BgpAddressFamily::NEIGHBOR",
                     "subcommands": [
                         {
                             "description": "Enable the Address Family for this Neighbor",
@@ -1775,7 +1775,7 @@
                         {
                             "description": "Negotiate additional paths capabilities with this",
                             "name": "additional-paths",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -1822,7 +1822,7 @@
                                 {
                                     "description": "Advertise additional paths",
                                     "name": "additional-paths",
-                                    "config": "BgpNeighbor::AF_BASE",
+                                    "traverse": "BgpNeighbor::AF_BASE",
                                     "properties": [
                                         "negate",
                                         "recursive"
@@ -2082,7 +2082,7 @@
                         {
                             "description": "Originate default route to this neighbor",
                             "name": "default-originate",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "Route-map to specify criteria to originate default",
@@ -2112,7 +2112,7 @@
                         {
                             "description": "Filter updates to/from this neighbor",
                             "name": "distribute-list",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -2535,7 +2535,7 @@
                         {
                             "description": "Configure slow-peer",
                             "name": "slow-peer",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "Slow-peer detection",
@@ -2822,7 +2822,7 @@
                 {
                     "description": "peer-group tag",
                     "name": "WORD",
-                    "config": "BgpAddressFamily::PEER_GROUP",
+                    "traverse": "BgpAddressFamily::PEER_GROUP",
                     "subcommands": [
                         {
                             "description": "Enable the Address Family for this Neighbor",
@@ -2838,7 +2838,7 @@
                         {
                             "description": "Negotiate additional paths capabilities with this",
                             "name": "additional-paths",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -2885,7 +2885,7 @@
                                 {
                                     "description": "Advertise additional paths",
                                     "name": "additional-paths",
-                                    "config": "BgpNeighbor::AF_BASE",
+                                    "traverse": "BgpNeighbor::AF_BASE",
                                     "properties": [
                                         "negate",
                                         "recursive"
@@ -3145,7 +3145,7 @@
                         {
                             "description": "Originate default route to this neighbor",
                             "name": "default-originate",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "Route-map to specify criteria to originate default",
@@ -3175,7 +3175,7 @@
                         {
                             "description": "Filter updates to/from this neighbor",
                             "name": "distribute-list",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -3598,7 +3598,7 @@
                         {
                             "description": "Configure slow-peer",
                             "name": "slow-peer",
-                            "config": "BgpNeighbor::AF_BASE",
+                            "traverse": "BgpNeighbor::AF_BASE",
                             "subcommands": [
                                 {
                                     "description": "Slow-peer detection",

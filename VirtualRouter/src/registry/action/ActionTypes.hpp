@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 #include "cli/session/Token.hpp"
 
@@ -22,14 +23,6 @@ using SimpleActionFn = void (*)(T&);
 /// @brief A terminal action taking the group's Arg type.
 template <typename T, typename Arg>
 using ComplexActionFn = void (*)(T&, Arg&);
-/// @brief A traversal: resolves a new item and dispatches the rest of the line into it itself.
-template <typename T, typename Arg>
-using TraversalFn = void (*)(std::span<cli::Token*>&, T&, Arg&);
-
-// ARG TYPES
-
-/// @brief The `show` hashes on a show action's line, in typed order; its whole Arg or one tuple member.
-struct ShowHashes : std::vector<uint32_t> {};
 }
 
 #endif // ACTION_TYPES_HPP

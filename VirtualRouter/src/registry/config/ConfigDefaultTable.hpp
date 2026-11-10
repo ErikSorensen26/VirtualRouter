@@ -2,19 +2,6 @@
  * @file ConfigDefaultTable.hpp
  * @brief Per-field default values and the traits that look them up.
  * @ingroup CONFIG
- *
- * One job: given a field, what value does it start at.
- *
- * A default is attached to a field by specializing Entry<ENUM, FIELD>.
- * DEFINE_CONFIG_REGISTRY emits those specializations from the default each
- * FIELD_LIST entry carries inline.
- *
- * A field with no declared default falls through to the primary template, which
- * reports has == false and value-initializes.
- *
- * Declared here rather than in ConfigBuilder.hpp because ConfigRegistry.hpp needs
- * these and the builder includes ConfigRegistry.hpp; the other direction would be a
- * cycle.
  */
 
 #ifndef CONFIG_DEFAULT_TABLE_HPP

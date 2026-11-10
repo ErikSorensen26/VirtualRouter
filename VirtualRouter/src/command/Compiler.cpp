@@ -4,7 +4,7 @@
 #include "tree/TreeCompiler.h"
 #include "show/ShowCompiler.h"
 #include "registry/config/ConfigFieldHash.h"
-#include "registry/action/ActionTable.hpp"
+#include "registry/action/ActionFieldResolver.hpp"
 #include "cli/session/Token.hpp"
 #include "security/crypto/digest/Xxh3.hpp"
 

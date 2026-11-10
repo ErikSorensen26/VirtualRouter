@@ -6,7 +6,7 @@
 #include "nodes/Command.h"
 #include "command/tree/nodes/GrammarKeys.h"
 #include "registry/config/ConfigFieldResolver.hpp"
-#include "registry/action/ActionTable.hpp"
+#include "registry/action/ActionFieldResolver.hpp"
 #include "cli/modes/Mode.hpp"
 #include "utils/TokenHash.hpp"
 #include <deque>
@@ -474,9 +474,72 @@ struct TreeEmitter
     }
 
     /**
+     * @brief Binds "Registry::entry::member" naming an ancestor action's Arg tuple member.
+     *
+     * An action node ("action": "EigrpActions::CLEAR_NEIGHBORS") binds no field of
+     * its own to hang a "Registry::field::member" off of -- there is no field, only
+     * the entry's Arg type. A child naming that Arg's member still spells the
+     * registry and entry out in full (matching the ancestor's own action binding,
+     * checked for safety) so the grammar stays self-describing; it is bound here
+     * rather than through bindConfig's config path because the member index is
+     * resolved against config::RegistryEntries there but must resolve against
+     * action::RegistryEntries here.
+     *
+     * Returns false when @p key names no action registry at all, leaving the
+     * caller to report it as an unknown config registry.
+     */
+    bool bindActionTupleMember(CommandNode& n, const RegKey& key, uint32_t parentIdx,
+                               const std::string& emitName)
+    {
+        uint16_t reg = action::findRegistry(action::RegistryEntries{},
+                                            ::utils::tokenHash(key.registry));
+        if (reg == action::ACTION_NOT_FOUND) return false;
+
+        if (parentIdx == NO_PARENT || !nodes[parentIdx].hasAction())
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names action entry member '" + std::string(key.registry) + "::"
+                + std::string(key.field) + "', but its parent binds no action for it to qualify");
+
+        const CommandNode& parent = nodes[parentIdx];
+        if (parent.fieldRegistryId() != reg)
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names action registry '" + std::string(key.registry)
+                + "', but its parent's action is in a different registry");
+
+        if (key.member.empty())
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names action entry '" + std::string(key.registry) + "::"
+                + std::string(key.field) + "' without a member; use"
+                " \"Registry::entry::member\"");
+
+        uint16_t memberIdx = action::findActionTupleMemberAt(
+            action::RegistryEntries{}, reg, static_cast<uint16_t>(parent.enumIndex()),
+            ::utils::tokenHash(key.member));
+
+        if (memberIdx == config::TUPLE_NOT_FOUND)
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' names tuple member '" + std::string(key.member)
+                + "' of '" + std::string(key.registry) + "::" + std::string(key.field)
+                + "', which has no such member (or its Arg names no tuple schema)");
+
+        if (memberIdx >= CommandNode::REGISTRY_EXT_NONE)
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' tuple member index " + std::to_string(memberIdx)
+                + " does not fit configExt");
+
+        n.regId = parent.regId;
+        n.flags |= CommandNode::ACTION;
+        n.regExt = static_cast<uint8_t>(memberIdx);
+        n.flags |= CommandNode::TUPLE_CHANGE;
+
+        return true;
+    }
+
+    /**
      * @brief Binds the two-part "Schema::member" spelling, which names the field only
      * by the tuple schema it stores. Returns false when the first token is not
-     * a schema name at all, leaving the key to be read as "Registry::field".
+     * an ambiguous-eligible schema name at all, leaving the key to be tried
+     * against bindActionTupleMember and finally read as "Registry::field".
      *
      * A schema stored by more than one field (a field per direction, e.g.
      * distribute-list's DISTRIBUTE_LIST_IN/_OUT) leaves the field genuinely
@@ -489,6 +552,10 @@ struct TreeEmitter
      * of the same schema shares the line (TupleStaging.hpp's
      * resolveAmbiguousTuples). A line naming only ambiguous writes of a
      * schema, with nothing concrete to resolve them against, fails there.
+     *
+     * Only a schema declared with DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS matches
+     * here (see config::findTupleField); a plain schema's name, or any other
+     * mistyped first token, simply returns false rather than being resolved.
      */
     bool bindTupleSchema(CommandNode& n, const RegKey& key,
                          const std::string& emitName)
@@ -530,17 +597,22 @@ struct TreeEmitter
     }
 
     // Binds "Registry::field[::member]" or "Schema::member".
-    void bindConfig(CommandNode& n, const std::string& cfg,
+    void bindConfig(CommandNode& n, const std::string& cfg, uint32_t parentIdx,
                     const std::string& emitName, std::string& cfgKeyText)
     {
         cfgKeyText = cfg;
 
         RegKey key = splitRegKey(cfg);
 
-        if (key.member.empty() && !key.field.empty())
+        if (!key.field.empty())
         {
-            if (bindTupleSchema(n, key, emitName))
-                return;
+            uint16_t probe = config::findRegistry(config::RegistryEntries{},
+                                                   ::utils::tokenHash(key.registry));
+            if (probe == config::NOT_FOUND)
+            {
+                if (key.member.empty() && bindTupleSchema(n, key, emitName)) return;
+                if (bindActionTupleMember(n, key, parentIdx, emitName)) return;
+            }
         }
 
         uint16_t reg = resolveConfigRegistry(key.registry, emitName);
@@ -810,7 +882,7 @@ struct TreeEmitter
      * @throws std::runtime_error On any malformed or contradictory grammar
      *         object; the message names the offending command.
      */
-    const ::utils::json::JsonNode* emitCommand(CommandNode& n,
+    const ::utils::json::JsonNode* emitCommand(CommandNode& n, uint32_t parentIdx,
                                 const ::utils::json::JsonNode& src, const Args* args,
                                 uint16_t& expect)
     {
@@ -881,13 +953,14 @@ struct TreeEmitter
         }
 
         std::string cfgKeyText;
+        bool isTraverseKey = false;
 
-        // "Registry::field" binds this command to a config field
+        // "Registry::field" binds this command to a config field.
         if (const std::string* cfg = keyValue(KEY_CONFIG))
         {
-            bindConfig(n, *cfg, emitName, cfgKeyText);
+            bindConfig(n, *cfg, parentIdx, emitName, cfgKeyText);
 
-            if (expect != REGISTRY_ANY && !n.hasAmbiguousTuple()
+            if (n.hasConfig() && !n.hasAmbiguousTuple() && expect != REGISTRY_ANY
                 && n.fieldRegistryId() != expect)
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' binds '" + cfgKeyText + "', but an outer command rescoped"
@@ -906,11 +979,61 @@ struct TreeEmitter
             bindAction(n, *act, emitName, cfgKeyText);
         }
 
+        // "Registry::field" naming a container; rescopes the rest of the line, writes nothing.
+        if (const std::string* trav = keyValue(KEY_TRAVERSE))
+        {
+            if (n.hasConfig() || n.hasAction())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_TRAVERSE) + " alongside "
+                    + std::string(KEY_CONFIG) + " or " + std::string(KEY_ACTION)
+                    + "; regId holds one binding");
+
+            bindConfig(n, *trav, parentIdx, emitName, cfgKeyText);
+            isTraverseKey = true;
+
+            if (expect != REGISTRY_ANY && n.fieldRegistryId() != expect)
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_TRAVERSE) + " '" + cfgKeyText
+                    + "', but an outer command rescoped to registry "
+                    + std::to_string(expect)
+                    + "; every config below a rescope names that registry");
+
+            if (n.flags & (CommandNode::TUPLE_CHANGE | CommandNode::ENUM_CHANGE))
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_TRAVERSE) + " with a tuple or enum"
+                    " member; \"Registry::field\" alone names the container");
+        }
+
+        // A show format name; renders against the caller's current scope, binds no field.
+        if (const std::string* fmt = keyValue(KEY_SHOW))
+        {
+            if (n.hasConfig() || n.hasAction() || n.hasTraverse())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_SHOW) + " alongside "
+                    + std::string(KEY_CONFIG) + ", " + std::string(KEY_ACTION) + " or "
+                    + std::string(KEY_TRAVERSE) + "; regId holds one binding");
+
+            if (fmt->empty())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' has an empty " + std::string(KEY_SHOW));
+
+            bindShow(n, *fmt);
+        }
+
         const bool configDropped = argUnbound && !n.hasConfig() && !n.hasAction();
 
         // "Type::MEMBER" sets the bound field to one enum member.
         if (const std::string* en = keyValue(KEY_ENUM); en && !configDropped)
+        {
+            if (n.hasAmbiguousTuple())
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names enum '" + *en + "' on '" + cfgKeyText
+                    + "', whose registry is not yet known; an ambiguous tuple write"
+                    " needs a concrete sibling to resolve through, and cannot also"
+                    " carry its own enum");
+
             bindEnum(n, *en, emitName, cfgKeyText);
+        }
 
         if (const std::string* key = keyValue(KEY_DEFERRED); key && !configDropped)
             bindDeferred(n, *key, emitName);
@@ -961,35 +1084,32 @@ struct TreeEmitter
                 + "; carries_scope only qualifies a mode change");
         }
 
-        if (n.hasConfig() && !(n.flags & CommandNode::MODE_CHANGE) && !n.hasAmbiguousTuple())
+        if (isTraverseKey)
         {
+            if (n.flags & CommandNode::RESOLVER)
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_TRAVERSE) + " '" + cfgKeyText
+                    + "' and also resolves a deferral key; a resolver names no"
+                    " field to rescope through");
+
             config::FieldScope scope = config::resolveScopeAt(
                 config::RegistryEntries{}, n.fieldRegistryId(),
                 static_cast<uint16_t>(n.enumIndex()));
 
-            if (scope.isContainer)
+            if (!scope.isContainer)
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_TRAVERSE) + " '" + cfgKeyText
+                    + "', which is not a container field");
+
+            if (scope.registry >= config::registryCount)
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_TRAVERSE) + " '" + cfgKeyText
+                    + "', whose entries are not a registered registry");
+
+            if (!n.hasDeferred() || subtreeEntersMode(sortChildren(member(src, KEY_SUBCOMMANDS))))
             {
-                if (n.flags & (CommandNode::TUPLE_CHANGE | CommandNode::ENUM_CHANGE))
-                    throw std::runtime_error("cli::grammar: '" + emitName
-                        + "' binds container '" + cfgKeyText + "' and also sets an"
-                        " enum or tuple member; a rescope writes no value");
-
-                if (n.flags & CommandNode::RESOLVER)
-                    throw std::runtime_error("cli::grammar: '" + emitName
-                        + "' binds container '" + cfgKeyText + "' and also resolves a"
-                        " deferral key; a resolver names no field to rescope through");
-
-                if (scope.registry >= config::registryCount)
-                    throw std::runtime_error("cli::grammar: '" + emitName
-                        + "' binds container '" + cfgKeyText + "', whose entries are"
-                        " not a registered registry");
-
-                if (!n.hasDeferred() || subtreeEntersMode(sortChildren(member(src, KEY_SUBCOMMANDS))))
-                {
-                    n.flags |= CommandNode::REGISTRY_CHANGE;
-
-                    expect = scope.registry;
-                }
+                n.flags |= CommandNode::TRAVERSE;
+                expect = scope.registry;
             }
         }
 
@@ -1017,7 +1137,7 @@ struct TreeEmitter
             // Synthetic array roots carry no grammar of their own.
             std::vector<const ::utils::json::JsonNode*> subs = src->type == ::utils::json::JsonNode::ARRAY
                                  ? sortChildren(src)
-                                 : sortChildren(emitCommand(n, *src, args, expect));
+                                 : sortChildren(emitCommand(n, parent, *src, args, expect));
 
             if (!subs.empty())
                 emitChildren(queue, n, idx, subs, cont, args, expect);
@@ -1177,35 +1297,37 @@ struct TreeEmitter
     }
 
     /**
-     * @brief True when `n` itself carries the config write a <cr> right
-     * after it would need.
+     * @brief True when `n` itself carries the config write (or rescope) a
+     * <cr> right after it would need.
      *
-     * Usually just hasConfig(). Two things bind no field of their own and
-     * still count:
+     * Usually just hasConfig() or hasTraverse() -- a container rescope ends
+     * a line ("interface GigabitEthernet 2" alone, with no further config)
+     * exactly as a scalar write does. Two more things bind no field of their
+     * own and still count:
      *
      * - A resolver (hasResolver()): it supplies a deferred value by key
      *   rather than writing a field directly, so hasConfig() alone would
      *   miss it -- see hasResolver()'s own doc for why the two are
      *   independent.
      * - The second token of a two-token value (IPv4Prefix, InterfaceKey):
-     *   the grammar binds config only to the first token ("Ethernet"),
-     *   leaving the second ("<Ethernet>") structurally config-less even
-     *   though the two are one logical value together. Detected the only
-     *   way available at this layer -- no field-type info reaches the
-     *   flattener -- by shape: `n` is its parent's one and only child, and
-     *   that parent hasConfig(). Nothing in the grammar puts a real,
-     *   independent subcommand in that exact position (a solitary,
-     *   config-less child of a config-bearing node), so the shape is safe
-     *   to trust.
+     *   the grammar binds config (or traverse) only to the first token
+     *   ("Ethernet"), leaving the second ("<Ethernet>") structurally
+     *   config-less even though the two are one logical value together.
+     *   Detected the only way available at this layer -- no field-type info
+     *   reaches the flattener -- by shape: `n` is its parent's one and only
+     *   child, and that parent hasConfig() or hasTraverse(). Nothing in the
+     *   grammar puts a real, independent subcommand in that exact position
+     *   (a solitary, config-less child of a config- or traverse-bearing
+     *   node), so the shape is safe to trust.
      */
     bool endsOnConfig(size_t idx) const
     {
         const CommandNode& n = nodes[idx];
-        if (n.hasConfig() || n.hasResolver()) return true;
+        if (n.hasConfig() || n.hasTraverse() || n.hasResolver()) return true;
         if (parents[idx] == NO_PARENT) return false;
 
         const CommandNode& parent = nodes[parents[idx]];
-        return parent.subcmdSiz == 1 && parent.hasConfig();
+        return parent.subcmdSiz == 1 && (parent.hasConfig() || parent.hasTraverse());
     }
 
     /**

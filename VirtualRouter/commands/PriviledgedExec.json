@@ -17494,6 +17494,39 @@
                         {
                             "description": "",
                             "name": "<ShowBgpScope>"
+                        },
+                        {
+                            "description": "Autonomous System Number",
+                            "name": "<1-4294967295>",
+                            "traverse": "Global::ROUTER_BGP",
+                            "subcommands": [
+                                {
+                                    "description": "Summary",
+                                    "name": "summary",
+                                    "show": "bgp-process-summary",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Neighbors",
+                                    "name": "neighbors",
+                                    "show": "bgp-process-neighbors",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
                         }
                     ]
                 },
@@ -21031,14 +21064,18 @@
                 {
                     "description": "EIGRP show commands",
                     "name": "eigrp",
+                    "deferred": "as",
+                    "traverse": "Global::ROUTER_EIGRP",
                     "subcommands": [
                         {
                             "description": "EIGRP IPv4 Address-Family",
                             "name": "ipv4",
+                            "traverse": "EigrpNamed::V4_INSTANCES",
                             "subcommands": [
                                 {
                                     "description": "Autonomous System",
                                     "name": "<1-65535>",
+                                    "resolver": "as",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -21101,10 +21138,13 @@
                         {
                             "description": "EIGRP IPv6 Address-Family",
                             "name": "ipv6",
+                            "deferred": "eigrp",
+                            "traverse": "EigrpNamed::V6_INSTANCES",
                             "subcommands": [
                                 {
                                     "description": "Autonomous System",
                                     "name": "<1-65535>",
+                                    "resolver": "eigrp",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -28064,10 +28104,12 @@
                         {
                             "description": "OSPF information",
                             "name": "ospf",
+                            "traverse": "Global::VRF_CONFIGS",
                             "subcommands": [
                                 {
                                     "description": "Process ID number",
                                     "name": "<1-65535>",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "OSPF area ID as a decimal number",
@@ -29811,6 +29853,28 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Neighbors",
+                                            "name": "neighbors",
+                                            "show": "ospf-neighbors",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<Show>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "Interfaces",
+                                            "name": "interfaces",
+                                            "show": "ospf-interfaces",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<Show>"
+                                                }
+                                            ]
                                         }
                                     ]
                                 },
@@ -49501,6 +49565,7 @@
                         {
                             "description": "Process ID number",
                             "name": "<1-65535>",
+                            "traverse": "Global::ROUTER_OSPFV3",
                             "subcommands": [
                                 {
                                     "description": "OSPFv3 area ID as a decimal number",
@@ -50157,6 +50222,28 @@
                                 {
                                     "description": "",
                                     "name": "<Show>"
+                                },
+                                {
+                                    "description": "Neighbors",
+                                    "name": "neighbors",
+                                    "show": "ospf-neighbors",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Interfaces",
+                                    "name": "interfaces",
+                                    "show": "ospf-interfaces",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
                                 }
                             ]
                         },

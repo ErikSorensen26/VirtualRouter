@@ -2114,7 +2114,7 @@
                 {
                     "description": "IEEE 802.3",
                     "name": "Ethernet",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/ethernet",
                     "subcommands": [
                         {
@@ -2132,7 +2132,7 @@
                 {
                     "description": "FastEthernet IEEE 802.3",
                     "name": "FastEthernet",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/ethernet",
                     "subcommands": [
                         {
@@ -2150,7 +2150,7 @@
                 {
                     "description": "GigabitEthernet IEEE 802.3z",
                     "name": "GigabitEthernet",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/ethernet",
                     "subcommands": [
                         {
@@ -2168,7 +2168,7 @@
                 {
                     "description": "Loopback interface",
                     "name": "Loopback",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/ethernet",
                     "subcommands": [
                         {
@@ -2180,7 +2180,7 @@
                 {
                     "description": "NAT virtual interface",
                     "name": "NVI",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/ethernet",
                     "subcommands": [
                         {
@@ -2192,7 +2192,7 @@
                 {
                     "description": "Null interface",
                     "name": "Null",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/null",
                     "subcommands": [
                         {
@@ -2210,7 +2210,7 @@
                 {
                     "description": "Ethernet Channel of interfaces",
                     "name": "Port-channel",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/Portchannel",
                     "subcommands": [
                         {
@@ -2244,7 +2244,7 @@
                 {
                     "description": "Tunnel interface",
                     "name": "Tunnel",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/Tunnel",
                     "subcommands": [
                         {
@@ -2262,7 +2262,7 @@
                 {
                     "description": "Virtual Template interface",
                     "name": "Virtual-Template",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/virtual-template",
                     "subcommands": [
                         {
@@ -2280,7 +2280,7 @@
                 {
                     "description": "Vlan Interface",
                     "name": "Vlan",
-                    "config": "Global::INTERFACE",
+                    "traverse": "Global::INTERFACE",
                     "mode": "(config-if)#/vlan",
                     "subcommands": [
                         {
@@ -106966,7 +106966,7 @@
                         {
                             "description": "Autonomous system number",
                             "name": "<1-4294967295>",
-                            "config": "Global::ROUTER_BGP",
+                            "traverse": "Global::ROUTER_BGP",
                             "mode": "(config-router)#/bgp",
                             "subcommands": [
                                 {
@@ -106978,7 +106978,7 @@
                         {
                             "description": "Autonomous system number",
                             "name": "<1.0-XX.YY>",
-                            "config": "Global::ROUTER_BGP",
+                            "traverse": "Global::ROUTER_BGP",
                             "mode": "(config-router)#/bgp",
                             "subcommands": [
                                 {
@@ -106998,7 +106998,7 @@
                             "support": true,
                             "description": "Autonomous System",
                             "name": "<1-65535>",
-                            "config": "Global::ROUTER_EIGRP",
+                            "traverse": "Global::ROUTER_EIGRP",
                             "mode": "(config-router)#/eigrp_named",
                             "subcommands": [
                                 {
@@ -107052,13 +107052,13 @@
                 {
                     "description": "Open Shortest Path First (OSPF)",
                     "name": "ospf",
-                    "config": "Global::VRF_CONFIGS",
+                    "traverse": "Global::VRF_CONFIGS",
                     "deferred": "VRF",
                     "subcommands": [
                         {
                             "description": "Process ID",
                             "name": "<1-65535>",
-                            "config": "Vrf::ROUTER_OSPF",
+                            "traverse": "Vrf::ROUTER_OSPF",
                             "mode": "(config-router)#/ospf",
                             "subcommands": [
                                 {
@@ -107093,7 +107093,7 @@
                         {
                             "description": "Process ID",
                             "name": "<1-65535>",
-                            "config": "Global::ROUTER_OSPFV3",
+                            "traverse": "Global::ROUTER_OSPFV3",
                             "mode": "(config-router)#/ospfv3",
                             "subcommands": [
                                 {

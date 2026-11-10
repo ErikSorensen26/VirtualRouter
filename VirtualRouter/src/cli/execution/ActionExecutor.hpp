@@ -2,19 +2,6 @@
  * @file ActionExecutor.hpp
  * @brief Recovers an action's type from a CommandNode's regId and runs it.
  * @ingroup CLI_PARSER
- *
- * The action counterpart of @ref cli::execution::utils::visitBound. A node
- * bound through @c bindAction (TreeParser.cpp) carries the same packed regId
- * a config write does -- high bits the action-registry id, low bits the
- * entry index -- but resolved against @ref action::RegistryEntries rather
- * than @c config::RegistryEntries, and run through
- * @ref action::ActionRegistry::dispatch instead of a field accessor.
- *
- * Resolving an entry's Arg out of the line is @ref action::ActionRegistry's
- * job, not this file's: this only recovers the compile-time registry type
- * from the runtime regId, then hands off to @ref action::ActionRegistry::dispatch,
- * the same split @ref utils::visitBound keeps between resolving a field's
- * type and writing it.
  */
 
 #ifndef CLI_ACTION_EXECUTOR_HPP
@@ -22,7 +9,7 @@
 
 #include <cstdint>
 
-#include "registry/action/ActionTable.hpp" // pulls in ActionRegistry.hpp via ActionBuilder.hpp
+#include "registry/action/ActionFieldResolver.hpp"
 #include "command/tree/nodes/Command.h"
 #include "cli/modes/Context.hpp"
 

@@ -37,10 +37,9 @@
 #define ACTION_HANDLERS(NAME) ACTION_HANDLERS_(NAME)
 
 // Actions
-#define SIMPLE_ACTION(X, T, NAME)              X(T, NAME, 0, ~, ~)
-#define COMPLEX_ACTION(X, T, NAME, ARG)        X(T, NAME, 1, ARG, ~)
-#define TRAVERSAL_ACTION(X, T, NAME, ARG, REG) X(T, NAME, 2, ARG, REG)
-#define SHOW_ACTION(X, T, NAME, FORMAT)        X(T, NAME, 3, action::ShowHashes, FORMAT)
+#define SIMPLE_ACTION(X, T, NAME)               X(T, NAME, 0, ~, ~)
+#define COMPLEX_ACTION(X, T, NAME, ARG)         X(T, NAME, 1, ARG, ~)
+#define SHOW_ACTION(X, T, NAME, FORMAT)         X(T, NAME, 2, std::vector<uint32_t>, FORMAT)
 
 #define ACTION_ENUM_ENTRY(T, NAME, KIND, ARG, REG) NAME,
 #define ACTION_HASH_ENTRY(T, NAME, KIND, ARG, REG) utils::tokenHash(#NAME),
@@ -49,28 +48,20 @@
     void NAME##_FN(T&);
 #define ACTION_ENTRY_1(T, NAME, KIND, ARG, REG) \
     void NAME##_FN(T&, ARG&);
-#define ACTION_ENTRY_2(T, NAME, KIND, ARG, REG) \
-    REG::ctx* NAME##_FN(std::span<cli::Token*>&, T&, ARG&); \
-    inline void NAME##_HELPER(std::span<cli::Token*>& toks, T& ctx, ARG& args) \
-    { REG::ctx* t = NAME##_FN(toks, ctx, args); REG::dispatch(toks, *t); }
-#define ACTION_ENTRY_3(T, NAME, KIND, ARG, FORMAT) \
-    inline void NAME##_FN(T& ctx, ARG& words) { action::runShow(ctx, FORMAT, words); }
+#define ACTION_ENTRY_2(T, NAME, KIND, ARG, FORMAT) \
+    inline void NAME##_FN(T& ctx, ARG& words) { action::runShow(ctx, FORMAT, std::span{words}); }
 
 #define ACTION_ENTRY(T, NAME, KIND, ARG, REG) \
     ACTION_CAT(ACTION_ENTRY_, KIND)(T, NAME, KIND, ARG, REG)
 
-// A traversal registers its _HELPER, which dispatches into the next registry
-// and so matches TraversalFn; the other kinds register their handler directly.
 #define ACTION_ENTRY_FN_0(NAME) NAME##_FN
 #define ACTION_ENTRY_FN_1(NAME) NAME##_FN
-#define ACTION_ENTRY_FN_2(NAME) NAME##_HELPER
-#define ACTION_ENTRY_FN_3(NAME) NAME##_FN
+#define ACTION_ENTRY_FN_2(NAME) NAME##_FN
 
 // A show names the format it renders, in REG's slot; every other kind renders none.
 #define ACTION_FORMAT_0(REG) std::string_view{},
 #define ACTION_FORMAT_1(REG) std::string_view{},
-#define ACTION_FORMAT_2(REG) std::string_view{},
-#define ACTION_FORMAT_3(FORMAT) std::string_view{FORMAT},
+#define ACTION_FORMAT_2(FORMAT) std::string_view{FORMAT},
 #define ACTION_FORMAT_ENTRY(T, NAME, KIND, ARG, REG) ACTION_CAT(ACTION_FORMAT_, KIND)(REG)
 
 #define ACTION_ENTRY_TYPE(T, NAME, KIND, ARG, REG) \
@@ -119,9 +110,6 @@ struct FnTraits<void(*)(T&)>
 template <typename T, typename Arg>
 struct FnTraits<void(*)(T&, Arg&)>
     { using Ret = void; using T1 = T&; using T2 = Arg&; using T3 = void; };
-template <typename R, typename T, typename Arg>
-struct FnTraits<R(*)(std::span<cli::Token*>&, T&, Arg&)>
-    { using Ret = R; using T1 = std::span<cli::Token*>&; using T2 = T&; using T3 = Arg&; };
 }
 
 #define ACTION_FN_GLUE(A, B) A B

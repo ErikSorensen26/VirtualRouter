@@ -13,6 +13,7 @@
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigDefaultTable.hpp"
 #include "registry/config/ConfigFieldResolver.hpp"
+#include "cli/session/TreeNavigator.hpp"
 #include "cli/modes/Context.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/session/Token.hpp"
@@ -828,7 +829,7 @@ inline std::vector<Token*> pairDeferredTokens(std::span<Token> tokens)
         Token& tok = tokens[i];
 
         if (tok.deferred()
-            && (tok.registryFlagged() || tok.modeFlagged()
+            && (tok.registryFlagged() || tok.isTraverse() || tok.modeFlagged()
                 || tok.bitMapFlag() || tok.tupChange()))
         {
             toks.push_back(&tok);
@@ -883,7 +884,7 @@ inline std::vector<Token*> pairDeferredTokens(std::span<Token> tokens)
             else
             {
                 if (!r.node.node().hasConfig()
-                    && !tok.registryFlagged() && !tok.modeFlagged()
+                    && !tok.registryFlagged() && !tok.isTraverse() && !tok.modeFlagged()
                     && !tok.bitMapFlag() && !tok.tupChange())
                     tok.deferredWrite = true;
                 toks.push_back(&tok);
@@ -961,6 +962,60 @@ bool visitOne(cli::Context& ctx, uint16_t field, Fn& fn)
 }
 
 /**
+ * @brief Collapses a deferred owned-list traverse: default-constructs the key,
+ * emplaces, and rescopes ctx onto it.
+ *
+ * Called by visitBound() when ctx carries a pending field left by an earlier
+ * traverse that named no key -- see handleTraverse()'s IsOwnedListField
+ * branch, which stays on the parent registry and records the field instead
+ * of emplacing immediately. Resolving a field or descending further always
+ * needs a concrete instance, so this runs the deferred emplaceBack() on
+ * first such use rather than never, if the line never asked for one.
+ *
+ * @param ctx   Context whose ctx/ctxRegistry still point at the parent
+ *              registry that owns the pending field.
+ * @param field Enum index of the pending field within that registry.
+ * @return False when the default-constructed key was rejected by the field's
+ *         validator; ctx is left unrescoped (still pointing at the parent)
+ *         rather than at a null entry, so the caller must not dereference
+ *         ctx.ctx expecting the child registry.
+ */
+inline bool collapsePendingField(cli::Context& ctx, uint8_t field)
+{
+    ctx.pendingCtxField = Context::NO_FIELD;
+    bool ok = false;
+    auto fn = [&]<typename Visited>(Visited&& accessor)
+    {
+        using V = std::remove_cvref_t<Visited>;
+        if constexpr (requires { typename V::Field; })
+        {
+            using Field = typename V::Field;
+            if constexpr (config::IsOwnedListField<Field>)
+            {
+                using Key = typename Field::key;
+                static_assert(std::is_default_constructible_v<Key>,
+                              "a field left pending must have a default-constructible key");
+                auto* moved = accessor.emplaceBack(Key{}, config::NO_COMMAND_INDEX);
+                if (!moved) return;
+
+                ctx.rescope(static_cast<void*>(moved),
+                    TreeNavigator::registryIdOf<std::remove_reference_t<decltype(*moved)>>());
+                ok = true;
+            }
+        }
+    };
+
+    config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()
+    {
+        using ENUM = typename Entry::type;
+        if (config::registryIdV<ENUM> == ctx.ctxRegistry)
+            visitOne<ENUM>(ctx, field, fn);
+    });
+
+    return ok;
+}
+
+/**
  * @brief Calls @p fn with the accessor for the field @p n binds.
  *
  * The registry comes from the node, not the context: ctx is a bare void* with
@@ -980,12 +1035,15 @@ bool visitOne(cli::Context& ctx, uint16_t field, Fn& fn)
 template <typename Fn>
 bool visitBound(cli::Context& ctx, const tree::CommandNode& n, Fn&& fn)
 {
-    if (!n.hasConfig()) return false;
+    if (!n.hasConfig() && !n.hasTraverse()) return false;
 
     const uint16_t reg = n.fieldRegistryId();
     if (reg >= config::registryCount) return false;
 
     const uint16_t field = n.enumIndex();
+
+    if (ctx.pendingCtxField != Context::NO_FIELD && !collapsePendingField(ctx, ctx.pendingCtxField))
+        return false;
 
     bool ok = false;
     config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()

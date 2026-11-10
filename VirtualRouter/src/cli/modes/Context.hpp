@@ -70,9 +70,13 @@ public:
      * checks pass, for contexts built before this was threaded through.
      */
     uint16_t ctxRegistry = NO_REGISTRY;
+    uint8_t pendingCtxField = NO_FIELD;
 
     /// @brief An untagged context, which the registry check waves through.
     static constexpr uint16_t NO_REGISTRY = 0xFFFF;
+
+    /// @brief An untagged field context, which the pending field check waves through.
+    static constexpr uint8_t NO_FIELD = 0xFF;
 
     /**
      * @brief Points the context at a registry and records which one it is.

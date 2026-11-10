@@ -2,22 +2,6 @@
  * @file ConfigFieldResolver.hpp
  * @brief Resolves a runtime (registry, field[, tuple member]) triple to its real type.
  * @ingroup CONFIG
- *
- * CONFIG_ID_LIST (ConfigTable.hpp) is the canonical set of registries; this
- * file is everything built on top of it that needs a registry's real fields,
- * not just its identity -- registrySlotsV and the slot-base table,
- * REGISTRY_FIELD_HASH, and the field-name/field-visitor machinery
- * (findField, visitField, resolveEnumAt, resolveScopeAt, findTupleField, ...)
- * the grammar generator and executor use to turn an id the tree only knows at
- * runtime back into a concrete field type.
- *
- * registryIdV/isRegisteredV and the plain registry-identity lookups that need
- * nothing beyond CONFIG_ID_LIST's own forward declarations live in
- * ConfigTable.hpp instead of here: this file needs ENUM::COUNT or a
- * field's real type for everything below, which only exist once the concrete
- * registry headers (ConfigIncludes.hpp) are pulled in. That pull is this
- * file's entire cost from cold; see ConfigTable.hpp's doc for the caller
- * that split exists for.
  */
 
 #ifndef CONFIG_FIELD_RESOLVER_HPP
@@ -238,6 +222,14 @@ using SchemaOf = typename rt::Schema<FieldT>::type;
 template <typename FieldT>
 inline constexpr bool fieldHasSchemaV = hasTupleSchemaV<SchemaOf<FieldT>>;
 
+/// @brief True when a field stores a tuple schema that opted into the "Schema::member" short form.
+template <typename FieldT, typename = void>
+inline constexpr bool fieldHasAmbiguousSchemaV = false;
+
+template <typename FieldT>
+inline constexpr bool fieldHasAmbiguousSchemaV<FieldT, std::enable_if_t<fieldHasSchemaV<FieldT>>> =
+    SchemaOf<FieldT>::ambiguousEligible;
+
 /**
  * @brief Where a "Schema::member" spelling's schema is stored, and how uniquely.
  *
@@ -252,7 +244,7 @@ struct TupleFieldLookup
     uint16_t count = 0;            ///< Fields storing the schema; >1 leaves the field to the caller.
 };
 
-/// @brief Counts the fields of one registry storing a named schema, into out.
+/// @brief Counts the fields of one registry storing a named ambiguous-eligible schema, into out.
 template <typename ENUM, std::size_t... Is>
 constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t typeHash,
                              std::index_sequence<Is...>)
@@ -260,7 +252,7 @@ constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t 
     if constexpr (hasFieldsV<ENUM>)
         ([&]{
             using FieldT = typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>;
-            if constexpr (fieldHasSchemaV<FieldT>)
+            if constexpr (fieldHasAmbiguousSchemaV<FieldT>)
                 if (SchemaOf<FieldT>::typeHash == typeHash)
                 {
                     if (out.count == 0) { out.registry = registry; out.field = static_cast<uint16_t>(Is); }
@@ -270,12 +262,15 @@ constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t 
 }
 
 /**
- * @brief Finds the field storing a named tuple schema.
+ * @brief Finds the field storing a named, ambiguous-eligible tuple schema.
  *
  * The two-part "Schema::member" spelling names no field, so the field is what
  * has to be recovered. A field declares the schema itself rather than its Tuple
  * precisely so this is answerable: Tuple is structural and two schemas sharing a
- * shape would be indistinguishable through it.
+ * shape would be indistinguishable through it. Only schemas declared with
+ * DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS match here -- a plain schema's name is
+ * never mistaken for a grammar reference, so a typo'd "Registry::field" always
+ * reports as an unknown registry instead of silently resolving as one.
  *
  * Every match is counted rather than the first returned, because a schema stored
  * by more than one field makes the short form ambiguous and the caller reports
@@ -293,7 +288,7 @@ constexpr TupleFieldLookup findTupleField(RegistryIdList<Ts...>, uint32_t typeHa
     return out;
 }
 
-/// @brief Calls @p f(registry, field) for every field of one registry storing a named schema.
+/// @brief Calls @p f(registry, field) for every field of one registry storing a named ambiguous-eligible schema.
 template <typename ENUM, typename F, std::size_t... Is>
 constexpr void forEachSchemaFieldIn(uint16_t registry, uint32_t typeHash, F&& f,
                                     std::index_sequence<Is...>)
@@ -301,7 +296,7 @@ constexpr void forEachSchemaFieldIn(uint16_t registry, uint32_t typeHash, F&& f,
     if constexpr (hasFieldsV<ENUM>)
         ([&]{
             using FieldT = typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>;
-            if constexpr (fieldHasSchemaV<FieldT>)
+            if constexpr (fieldHasAmbiguousSchemaV<FieldT>)
                 if (SchemaOf<FieldT>::typeHash == typeHash)
                     f(registry, static_cast<uint16_t>(Is));
         }(), ...);
@@ -309,7 +304,7 @@ constexpr void forEachSchemaFieldIn(uint16_t registry, uint32_t typeHash, F&& f,
 
 /**
  * @brief Calls @p f(registry, field) for every field, across every registry,
- * storing a named tuple schema.
+ * storing a named ambiguous-eligible tuple schema.
  *
  * The enumerating counterpart of @ref findTupleField: where that answers "is
  * this schema ambiguous", this visits every field an ambiguous grammar node

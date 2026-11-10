@@ -4,6 +4,5 @@
 #define ACTION_INCLUDES_HPP
 
 #include "global/PrivilegedActions.h" // IWYU pragma: keep
-#include "global/ShowRun.h" // IWYU pragma: keep
 
 #endif // ACTION_INCLUDES_HPP

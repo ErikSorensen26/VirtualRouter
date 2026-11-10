@@ -10,7 +10,7 @@
                 {
                     "description": "Address family IPv4",
                     "name": "ipv4",
-                    "config": "EigrpNamed::V4_INSTANCES",
+                    "traverse": "EigrpNamed::V4_INSTANCES",
                     "mode": "(config-router-af)#/eigrp-ipv4",
                     "deferred": "VRF",
                     "subcommands": [
@@ -40,7 +40,7 @@
                 {
                     "description": "Address family IPv6",
                     "name": "ipv6",
-                    "config": "EigrpNamed::V6_INSTANCES",
+                    "traverse": "EigrpNamed::V6_INSTANCES",
                     "mode": "(config-router-af)#/eigrp-ipv6",
                     "deferred": "VRF",
                     "subcommands": [

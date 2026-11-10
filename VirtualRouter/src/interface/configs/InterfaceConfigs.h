@@ -155,6 +155,42 @@ public:
      */
     void syncMac();
 
+    /**
+     * @brief Re-reads the primary IPv4 address config and applies it.
+     *
+     * Called by the constructor and by the `IP_ADDRESS_DHCP` config applier (`InterfaceRegistry.cpp`). Not yet
+     * implemented, so toggling DHCP on an interface currently has no effect.
+     */
+    void syncPrimaryIP();
+
+    /**
+     * @brief Re-reads the secondary IPv4 address config and applies it.
+     *
+     * Called by the constructor. Not yet implemented.
+     */
+    void syncSecondaryIP();
+
+    /**
+     * @brief Re-reads the IPv4 link-local address config and applies it.
+     *
+     * Called by the constructor. Not yet implemented.
+     */
+    void syncLocalLink();
+
+    /**
+     * @brief Re-reads the IPv6 address config and applies it.
+     *
+     * Called by the constructor. Not yet implemented.
+     */
+    void syncIPv6();
+
+    /**
+     * @brief Re-reads the DHCPv6 client/relay config and applies it.
+     *
+     * Called by the constructor. Not yet implemented.
+     */
+    void syncDhcpv6();
+
     float         id;            ///< Interface number, including sub-interface fraction.
     InterfaceType interfaceType; ///< Logical interface type.
     InterfaceKey  key;           ///< Composite key encoding type and id; used for global interface lookup.

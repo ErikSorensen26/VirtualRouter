@@ -48,10 +48,9 @@ concept IsActionRegistry =
  * @brief Recovers an entry's Arg type from its function-pointer shape.
  *
  * EntryAt has the entry's function pointer but not its Arg -- that type
- * only exists as the second-to-last parameter of whichever signature the
- * entry turned out to be (ComplexActionFn or TraversalFn; a SimpleActionFn
- * has no Arg and never reaches this). The two partial specializations below
- * match each shape in turn and pull Arg back out.
+ * only exists as the second parameter of a ComplexActionFn; a SimpleActionFn
+ * has no Arg and never reaches this. The partial specialization below
+ * matches that shape and pulls Arg back out.
  *
  * @tparam Fn The entry's function-pointer type, as returned by EntryAt<i>.
  */
@@ -61,13 +60,6 @@ struct ActionEntryArg;
 /// @brief Matches a ComplexActionFn<T, Arg>.
 template <typename T, typename Arg>
 struct ActionEntryArg<void (*)(T&, Arg&)>
-{
-    using type = Arg;
-};
-
-/// @brief Matches a TraversalFn<T, Arg>.
-template <typename T, typename Arg>
-struct ActionEntryArg<void (*)(std::span<cli::Token*>&, T&, Arg&)>
 {
     using type = Arg;
 };
@@ -123,7 +115,7 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
                 return;
             }
 
-            if constexpr (std::is_same_v<Elem, ShowHashes>)
+            if constexpr (std::is_same_v<Elem, std::span<const uint32_t>>)
             {
                 // Filled from the line's keywords instead; see fillShowMembers.
                 return;
@@ -195,10 +187,10 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
 }
 
 /// @brief Appends the hash of every keyword in @p toks to @p out, in typed order, and every value with the keyword before it; the format's cmds pick among the hashes.
-inline void collectShowHashes(std::span<cli::Token*> toks, ShowHashes& out)
+inline void collectShowHashes(std::span<cli::Token*> toks, std::vector<uint32_t>& out)
 {
-    for (cli::Token* t : toks)
-        if (t && t->node.valid() && t->pattern == cli::P_NONE) out.push_back(utils::tokenHash(t->value));
+    std::transform(toks.begin(), toks.end(), std::back_inserter(out),
+        [&](cli::Token* t) { return utils::tokenHash(t->value); });
 }
 
 /**
@@ -214,8 +206,7 @@ inline void collectShowHashes(std::span<cli::Token*> toks, ShowHashes& out)
  * @tparam ENUM    Enum naming this group's entries, COUNT-terminated.
  * @tparam T       The type every entry's handler runs against.
  * @tparam Entries One handler function pointer per enum value -- a
- *                 SimpleActionFn<T>, ComplexActionFn<T,Arg>, or
- *                 TraversalFn<T,Arg>.
+ *                 SimpleActionFn<T> or ComplexActionFn<T,Arg>.
  */
 template <typename ENUM, typename T, auto... Entries>
 class ActionRegistry : public ActionRegistryFlag
@@ -237,7 +228,7 @@ public:
     {
         constexpr auto fn = EntryAt<i>;
         static_assert(std::is_same_v<std::remove_const_t<decltype(fn)>, SimpleActionFn<T>>,
-            "dispatch() with no Arg runs a SimpleAction entry; this one takes an Arg or is a Traversal.");
+            "dispatch() with no Arg runs a SimpleAction entry; this one takes an Arg.");
         fn(ctx);
     }
 
@@ -307,13 +298,11 @@ private:
      * @ref cli::execution::Executor::handleValueChange resolves a config
      * field's value.
      *
-     * A SimpleAction takes no Arg and runs directly. Anything else resolves
+     * A SimpleAction takes no Arg and runs directly. A ComplexAction resolves
      * its Arg from the whole of the action's remaining line -- a tuple Arg
      * collects its members wherever they sit in the span (see @ref resolveTupleArg),
      * a bitmap Arg its flag run, and every other shape from the value token
-     * or tokens that carry it -- before the handler is called. A Traversal
-     * receives whatever of @p toks the resolution did not consume, to
-     * dispatch onward itself.
+     * or tokens that carry it -- before the handler is called.
      */
     template <ENUM i>
     static void dispatchWalk(std::span<cli::Token*>& toks, T& ctx)
@@ -331,11 +320,7 @@ private:
 
             Arg args{};
             resolveArg<Arg>(toks, args, ctx);
-
-            if constexpr (std::is_same_v<Fn, ComplexActionFn<T, Arg>>)
-                fn(ctx, args);
-            else
-                fn(toks, ctx, args);
+            fn(ctx, args);
         }
     }
 
@@ -343,8 +328,8 @@ private:
     template <typename Arg>
     static void resolveArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
     {
-        if constexpr (std::is_same_v<Arg, ShowHashes>)
-            resolveShowArg(toks, args);
+        if constexpr (std::is_same_v<Arg, std::vector<uint32_t>>)
+            resolveShowArgs(toks, args);
         else if constexpr (cli::execution::utils::IsTuple<Arg>::value)
             resolveTupleArg(toks, args, ctx);
         else if constexpr (types::isEnumBitMapV<Arg>)
@@ -381,7 +366,7 @@ private:
     }
 
     /// @brief Fills a ShowHashes Arg from the keywords on the line; consumes the span like a tuple does.
-    static void resolveShowArg(std::span<cli::Token*>& toks, ShowHashes& args)
+    static void resolveShowArgs(std::span<cli::Token*>& toks, std::vector<uint32_t>& args)
     {
         collectShowHashes(toks, args);
         toks = toks.subspan(toks.size());
@@ -395,7 +380,7 @@ private:
         [&]<size_t... Is>(std::index_sequence<Is...>)
         {
             ([&]{
-                if constexpr (std::is_same_v<std::tuple_element_t<Is, Base>, ShowHashes>)
+                if constexpr (std::is_same_v<std::tuple_element_t<Is, Base>, std::vector<uint32_t>>)
                     collectShowHashes(toks, std::get<Is>(args));
             }(), ...);
         }(std::make_index_sequence<std::tuple_size_v<Base>>{});

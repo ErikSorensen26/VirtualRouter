@@ -256,7 +256,12 @@
         {
             "description": "interfaces",
             "name": "interfaces",
+            "show": "eigrp-interfaces",
             "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                },
                 {
                     "description": "",
                     "name": "<ShowOspfInterface>"
@@ -266,7 +271,12 @@
         {
             "description": "Neighbors",
             "name": "neighbors",
+            "show": "eigrp-neighbors",
             "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                },
                 {
                     "description": "",
                     "name": "<ShowOspfInterface>"

@@ -63,9 +63,10 @@ struct CommandNode
         ACTION              = 1u << 20, // regId names an action entry rather than a config field; see hasAction().
         SUPPORTED           = 1u << 21, // Computed by the flattener: every <cr> below this node ends on a config write.
         PARTIALLY_SUPPORTED = 1u << 22, // Computed by the flattener: some but not all <cr>s below this node end on a config write.
-        AMBIGUOUS_TUPLE     = 1u << 23, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
-        MODE_CHANGE_CARRIES_SCOPE = 1u << 24, // Qualifies MODE_CHANGE: enters the mode with the caller's current scope, binding no field.
-        RECURSE_INCLUDE     = 1u << 25, // Qualifies RECURSE_EXCLUDE: recurseExcludeId names the siblings to KEEP, not drop.
+        MODE_CHANGE_CARRIES_SCOPE = 1u << 23, // Qualifies MODE_CHANGE: enters the mode with the caller's current scope, binding no field.
+        RECURSE_INCLUDE     = 1u << 24, // Qualifies RECURSE_EXCLUDE: recurseExcludeId names the siblings to KEEP, not drop.
+        TRAVERSE            = 1u << 25, // regId names a container field to rescope into; writes nothing itself. See hasTraverse().
+        AMBIGUOUS_TUPLE     = 1u << 26, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
     };
 
     /**
@@ -123,16 +124,30 @@ struct CommandNode
     /**
      * @brief True when this command writes a config field.
      *
-     * regId is shared with an action binding (see hasAction()), so this also
-     * checks ACTION is clear -- otherwise a `clear ip bgp` node would read as
-     * both a config write and an action.
+     * regId is shared with an action binding, a traverse binding and a show
+     * binding (see hasAction(), hasTraverse(), hasShow()), so this also checks
+     * all three are clear -- otherwise a `clear ip bgp` node would read as both
+     * a config write and an action, and a container field would read as both a
+     * write and a rescope.
      */
-    bool hasConfig() const { return regId != REGISTRY_NONE && !(flags & ACTION); }
+    bool hasConfig() const { return regId != REGISTRY_NONE && !(flags & (ACTION | TRAVERSE | SHOW)); }
 
     /**
      * @brief True when this command runs an action rather than writing config.
      */
     bool hasAction() const { return regId != REGISTRY_NONE && (flags & ACTION); }
+
+    /**
+     * @brief True when this command rescopes the rest of its own line into a
+     * container field, rather than writing a value or running an action.
+     *
+     * regId packs the same (registry, field index) pair a config write does,
+     * against config::RegistryEntries -- the field just has to be a container
+     * type (see config::resolveScopeAt's isContainer). Unlike the old
+     * REGISTRY_CHANGE, this is a kind of its own: a traverse node writes
+     * nothing, so it needs no config binding of its own to ride on.
+     */
+    bool hasTraverse() const { return regId != REGISTRY_NONE && (flags & TRAVERSE); }
 
     /**
      * @brief True when every <cr> reachable from here ends on a config write.

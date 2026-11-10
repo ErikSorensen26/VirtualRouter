@@ -2,10 +2,6 @@
  * @file PolicyHelpers.hpp
  * @brief Shared policy types used by more than one routing protocol registry.
  * @ingroup CONFIG_POLICY
- *
- * Declares the `PolicyDistributeListType` config enum and the `PolicyDistributeList` tuple
- * schema. These live here rather than in a protocol registry because the
- * `distribute_list` grammar definition is shared across EIGRP, OSPF and BGP.
  */
 
 #ifndef POLICY_HELPERS_HPP
@@ -33,7 +29,7 @@ DEFINE_CONFIG_ENUM(PolicyDistributeListType, DISTRIBUTE_LIST_TYPES);
     X(std::string, filterList) \
     X(std::string, prefixList)
 
-DEFINE_CONFIG_TUPLE_SCHEMA(PolicyDistributeList, DISTRIBUTE_LIST_FIELDS);
+DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS(PolicyDistributeList, DISTRIBUTE_LIST_FIELDS);
 #undef DISTRIBUTE_LIST_FIELDS
 
 #define TABLE_MAP_FIELDS(X) \
