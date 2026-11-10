@@ -297,15 +297,8 @@ struct TreeEmitter
             }
     }
 
-    /**
-     * @brief Interns one string and returns its id.
-     *
-     * The grammar repeats itself heavily -- "<cr>" alone lands here 19.5k times,
-     * and descriptions are copied verbatim across every mode that shares a
-     * command -- so identical text is stored once and every user gets the same
-     * id. An empty string is absent rather than interned, which is what lets a
-     * node distinguish "no description" from one that happens to be blank.
-     */
+    // Identical text is stored once ("<cr>" alone recurs 19.5k times); an empty string is absent rather than
+    // interned, so a node can tell "no description" from a blank one.
     uint16_t internStr(std::string_view s)
     {
         const uint32_t id = ctx.strings.intern(s);
@@ -318,7 +311,7 @@ struct TreeEmitter
         return static_cast<uint16_t>(id);
     }
 
-    /// The text behind an id, for diagnostics emitted while flattening.
+    // The text behind an id, for diagnostics emitted while flattening.
     std::string_view strAt(uint16_t id) const
     {
         if (id == CommandNode::STR_NONE) return {};
@@ -473,21 +466,8 @@ struct TreeEmitter
                              slots[i].cont, slots[i].args, expect, nIdx});
     }
 
-    /**
-     * @brief Binds "Registry::entry::member" naming an ancestor action's Arg tuple member.
-     *
-     * An action node ("action": "EigrpActions::CLEAR_NEIGHBORS") binds no field of
-     * its own to hang a "Registry::field::member" off of -- there is no field, only
-     * the entry's Arg type. A child naming that Arg's member still spells the
-     * registry and entry out in full (matching the ancestor's own action binding,
-     * checked for safety) so the grammar stays self-describing; it is bound here
-     * rather than through bindConfig's config path because the member index is
-     * resolved against config::RegistryEntries there but must resolve against
-     * action::RegistryEntries here.
-     *
-     * Returns false when @p key names no action registry at all, leaving the
-     * caller to report it as an unknown config registry.
-     */
+    // Binds "Registry::entry::member" naming an ancestor action's Arg tuple member; the action has no field, so the
+    // member resolves against action::RegistryEntries here, not config::RegistryEntries. False if no action registry matches.
     bool bindActionTupleMember(CommandNode& n, const RegKey& key, uint32_t parentIdx,
                                const std::string& emitName)
     {
@@ -535,28 +515,9 @@ struct TreeEmitter
         return true;
     }
 
-    /**
-     * @brief Binds the two-part "Schema::member" spelling, which names the field only
-     * by the tuple schema it stores. Returns false when the first token is not
-     * an ambiguous-eligible schema name at all, leaving the key to be tried
-     * against bindActionTupleMember and finally read as "Registry::field".
-     *
-     * A schema stored by more than one field (a field per direction, e.g.
-     * distribute-list's DISTRIBUTE_LIST_IN/_OUT) leaves the field genuinely
-     * unresolved rather than ambiguous: every field storing one schema names
-     * its members alike, so the member index resolves the same regardless of
-     * which one is meant, and only the field itself is left open. That is
-     * bound here with regId holding the schema's own type hash in place of a
-     * packed registry/field -- see CommandNode::hasAmbiguousTuple() -- and
-     * resolved for real at execution time, against whichever concrete write
-     * of the same schema shares the line (TupleStaging.hpp's
-     * resolveAmbiguousTuples). A line naming only ambiguous writes of a
-     * schema, with nothing concrete to resolve them against, fails there.
-     *
-     * Only a schema declared with DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS matches
-     * here (see config::findTupleField); a plain schema's name, or any other
-     * mistyped first token, simply returns false rather than being resolved.
-     */
+    // Binds the two-part "Schema::member" spelling; false when the first token is not an ambiguous-eligible schema
+    // (DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS). A schema stored by several fields (distribute-list IN/OUT) leaves the field open:
+    // regId holds the schema's type hash and resolveAmbiguousTuples settles it at execution against a concrete write on the line.
     bool bindTupleSchema(CommandNode& n, const RegKey& key,
                          const std::string& emitName)
     {
@@ -684,6 +645,14 @@ struct TreeEmitter
         n.flags |= CommandNode::ACTION;
     }
 
+    // Binds a show format name, naming no registry or field; the format table is built after the tree is flattened,
+    // so regId holds the raw token hash and checkCmdPaths catches a name with no matching <show>.
+    void bindShow(CommandNode& n, const std::string& fmt)
+    {
+        n.regId = ::utils::tokenHash(fmt);
+        n.flags |= CommandNode::SHOW;
+    }
+
     // Sets the bound field to one member of its enum type.
     void bindEnum(CommandNode& n, const std::string& en,
                   const std::string& emitName, const std::string& cfgKeyText)
@@ -694,13 +663,6 @@ struct TreeEmitter
                 + std::string(KEY_CONFIG) + (n.hasAction()
                     ? "; an action has no field for an enum to qualify"
                     : "; an enum needs the field it sets"));
-
-        if (n.hasAmbiguousTuple())
-            throw std::runtime_error("cli::grammar: '" + emitName
-                + "' names enum '" + en + "' on '" + cfgKeyText
-                + "', whose registry is not yet known; an ambiguous tuple write"
-                " needs a concrete sibling to resolve through, and cannot also"
-                " carry its own enum");
 
         RegKey ek = splitRegKey(en);
         if (ek.field.empty() || !ek.member.empty())
@@ -764,15 +726,8 @@ struct TreeEmitter
             n.flags |= CommandNode::ENUM_BITMAP;
     }
 
-    /**
-     * @brief The id a deferral key is stored under, assigning one if the key is new.
-     *
-     * Numbered rather than hashed. deferKeyId is a uint16 with 0xFFFF spoken
-     * for, so a hash would have to be truncated and two keys colliding would
-     * resolve each other's -- silently, and only in a grammar large enough to
-     * reach the collision. Positions cannot collide, and running out of them
-     * is a build error rather than a wrong answer at runtime.
-     */
+    // Deferral keys are numbered, not hashed: deferKeyId is a uint16 with 0xFFFF reserved, so a truncated hash could
+    // collide silently; running out of positions is a build error instead.
     uint16_t resolveDeferKeyId(const std::string& key, const std::string& emitName,
                                std::string_view which)
     {
@@ -794,18 +749,8 @@ struct TreeEmitter
         return static_cast<uint16_t>(deferKeys.size() - 1);
     }
 
-    /**
-     * @brief Holds this command's value under a key instead of writing it now.
-     *
-     * The field named here, if any, is still checked. A deferred node may also
-     * name no field: it then inherits one from whichever resolver its key
-     * pairs with at execution time (@ref Executor::mergeDeferredResolver) --
-     * needed when one deferred word feeds resolvers that write different
-     * fields, e.g. filter-list's shared WORD resolved by either `in` or `out`.
-     * The key's id lives in its own deferKeyId field, apart from configExt, so
-     * a deferral composes freely with an enum, tuple or mode binding on the
-     * same node.
-     */
+    // Holds this command's value under a key instead of writing it now; a field named here is still checked. A node naming
+    // no field inherits one from the resolver its key pairs with (Executor::mergeDeferredResolver), e.g. filter-list's WORD.
     void bindDeferred(CommandNode& n, const std::string& key,
                       const std::string& emitName)
     {
@@ -813,13 +758,7 @@ struct TreeEmitter
         n.flags |= CommandNode::DEFERRED;
     }
 
-    /**
-     * @brief Marks this command as the source a deferred key waits on.
-     *
-     * Numbered out of the same table bindDeferred uses, so the ids pair up. It
-     * binds no field: what it resolves is whatever deferred commands named the
-     * key, which may sit anywhere in the grammar and in any registry.
-     */
+    // Marks this command as the source a deferred key waits on; ids come from the same table as bindDeferred and no field is bound.
     void bindResolver(CommandNode& n, const std::string& key,
                       const std::string& emitName)
     {
@@ -831,20 +770,8 @@ struct TreeEmitter
         n.flags |= CommandNode::RESOLVER;
     }
 
-    /**
-     * @brief Marks this command as narrowing the repeat set by name once used.
-     *
-     * Unlike `recurse_exclude_all`, which is a plain property flag that ends the
-     * whole repeat set, this names which siblings are affected -- so it needs a
-     * payload and can't just be a `properties` entry. The CSV is interned as one
-     * string rather than resolved to sibling ordinals here: the node doesn't yet
-     * know its final sibling set when this runs, and traversal already has
-     * @ref Command::find to match a name against one.
-     *
-     * @p include picks which way the list reads: false drops the names it
-     * holds, true drops everything but them. Both spellings share one payload
-     * slot, so a node may carry only one of the two keys.
-     */
+    // Narrows the repeat set by name once used; the CSV is interned whole because the final sibling set is unknown here and
+    // Command::find matches against it later. include=false drops the names listed, true drops all but them; one payload slot, so one key per node.
     void bindRecurseExclude(CommandNode& n, const std::string& csv,
                             const std::string& emitName, bool include)
     {
@@ -864,24 +791,9 @@ struct TreeEmitter
         if (include) n.flags |= CommandNode::RECURSE_INCLUDE;
     }
 
-    /**
-     * @brief Populates one CommandNode from its JSON object and returns its children.
-     *
-     * Validates the required `name`/`description` keys, resolves any `$var`
-     * references against @p args, and writes the node's flags, config binding
-     * and properties. The returned pointer is pushed back onto the breadth-first
-     * queue that drives tree construction.
-     *
-     * @param n      Node to fill in; must already be allocated.
-     * @param src    JSON object describing the command.
-     * @param args   Variable bindings from the calling definition, or `nullptr`.
-     * @param expect In/out. On entry, the registry this node must bind to, or
-     *               `REGISTRY_ANY`. Narrowed to the mode's registry when the
-     *               node is a mode boundary, constraining its whole subtree.
-     * @return The node's `subcommands` array, or `nullptr` if it is a leaf.
-     * @throws std::runtime_error On any malformed or contradictory grammar
-     *         object; the message names the offending command.
-     */
+    // Populates one CommandNode from its JSON object, resolving $var references against args, and returns its subcommands
+    // (null for a leaf) for the BFS queue. expect is in/out: the registry the node must bind to, narrowed at a mode boundary.
+    // Throws naming the command on malformed or contradictory grammar.
     const ::utils::json::JsonNode* emitCommand(CommandNode& n, uint32_t parentIdx,
                                 const ::utils::json::JsonNode& src, const Args* args,
                                 uint16_t& expect)
@@ -1167,15 +1079,8 @@ struct TreeEmitter
         modes.push_back(e);
     }
 
-    /**
-     * @brief Rejects a deferral key that only one side of the grammar names.
-     *
-     * Keys are discovered rather than declared, so nothing has yet checked that
-     * a name was spelled the same in both places -- a typo reads as a new key,
-     * and both halves flatten cleanly into a pairing that can never resolve.
-     * Run once the whole grammar is walked: the two sides may sit in different
-     * files, so neither is complete until every mode has been emitted.
-     */
+    // Rejects a deferral key only one side names: a typo reads as a new key and flattens into a pairing that never resolves.
+    // Runs after the whole walk, since the two sides may sit in different files.
     void checkDeferKeys() const
     {
         std::vector<bool> deferred(deferKeys.size(), false);
@@ -1212,28 +1117,9 @@ struct TreeEmitter
         }
     }
 
-    /**
-     * @brief Reports a field that one line could write twice.
-     *
-     * Many nodes may write one field without any of them conflicting. The
-     * branches of an interface name each bind the same field and only one can
-     * match; a shared definition binds one field from every call site that
-     * expands it; whole modes repeat a binding that is reached by different
-     * paths. None of those is ambiguous, because a line walks a single
-     * root-to-leaf path and meets exactly one of them.
-     *
-     * The test is therefore reachability rather than count: two writers matter
-     * only when one is an ancestor of the other, which is the one arrangement a
-     * single line can traverse both of. Then whichever runs second silently
-     * wins and the first appears to do nothing. Enum members, tuple members and
-     * deferred values are excluded outright, being separated by something other
-     * than the field they share, as is a parent and its immediate child, which
-     * is how a two-token key such as `Vlan 10` is written.
-     *
-     * A warning rather than an error because the grammar is edited in bulk and
-     * a half-finished mode is a normal intermediate state. Runs after the whole
-     * walk, since the two commands may sit in different files.
-     */
+    // Warns when a node and one of its descendants write the same field: a line can traverse both, so the second silently wins.
+    // Siblings, shared definitions and repeated modes are fine, as are enum, tuple and deferred writes and a parent with its
+    // immediate child (`Vlan 10`). A warning because half-finished modes are normal mid-edit; runs after the walk across files.
     void reportSharedFields() const
     {
         constexpr uint16_t shared = CommandNode::ENUM_CHANGE
@@ -1296,30 +1182,9 @@ struct TreeEmitter
         }
     }
 
-    /**
-     * @brief True when `n` itself carries the config write (or rescope) a
-     * <cr> right after it would need.
-     *
-     * Usually just hasConfig() or hasTraverse() -- a container rescope ends
-     * a line ("interface GigabitEthernet 2" alone, with no further config)
-     * exactly as a scalar write does. Two more things bind no field of their
-     * own and still count:
-     *
-     * - A resolver (hasResolver()): it supplies a deferred value by key
-     *   rather than writing a field directly, so hasConfig() alone would
-     *   miss it -- see hasResolver()'s own doc for why the two are
-     *   independent.
-     * - The second token of a two-token value (IPv4Prefix, InterfaceKey):
-     *   the grammar binds config (or traverse) only to the first token
-     *   ("Ethernet"), leaving the second ("<Ethernet>") structurally
-     *   config-less even though the two are one logical value together.
-     *   Detected the only way available at this layer -- no field-type info
-     *   reaches the flattener -- by shape: `n` is its parent's one and only
-     *   child, and that parent hasConfig() or hasTraverse(). Nothing in the
-     *   grammar puts a real, independent subcommand in that exact position
-     *   (a solitary, config-less child of a config- or traverse-bearing
-     *   node), so the shape is safe to trust.
-     */
+    // True when n carries the config write (or rescope) a <cr> right after it needs: hasConfig(), hasTraverse() or hasResolver().
+    // Also true for the second token of a two-token value (IPv4Prefix, InterfaceKey), detected by shape since no field type
+    // reaches the flattener: n is the only child of a parent that hasConfig() or hasTraverse(); no real subcommand sits there.
     bool endsOnConfig(size_t idx) const
     {
         const CommandNode& n = nodes[idx];
@@ -1330,26 +1195,9 @@ struct TreeEmitter
         return parent.subcmdSiz == 1 && (parent.hasConfig() || parent.hasTraverse());
     }
 
-    /**
-     * @brief Marks every node SUPPORTED or PARTIALLY_SUPPORTED, bottom-up.
-     *
-     * The token immediately before a <cr> is what has to carry the config
-     * write -- reaching one anywhere earlier on the line does not make a
-     * later, config-less continuation valid. So each ending is judged where
-     * it actually ends: a <cr> child's own parent (this node) must
-     * endsOnConfig() for that particular ending to count, and a non-<cr>
-     * child is judged by whatever it already resolved to, recursively. A
-     * leaf (no children at all) is its own implicit <cr>, so it follows the
-     * same rule against itself. A node takes the vote of every ending
-     * reachable through it: all valid makes it supported, none valid (and
-     * none partial) makes it unsupported, anything mixed makes it partially
-     * supported.
-     *
-     * Runs after every node is emitted, walking the flat array back to
-     * front. emitChildren only ever appends -- a node's children always land
-     * after it -- so by the time a node is visited here, every child's flag
-     * is already final.
-     */
+    // Marks every node SUPPORTED or PARTIALLY_SUPPORTED, bottom-up: a <cr> ending counts only if its parent endsOnConfig(), and a leaf is
+    // its own implicit <cr>. All endings valid is supported, none is unsupported, mixed is partial. Children always land after their
+    // parent, so the flat array is walked back to front.
     void computeSupport()
     {
         for (size_t ri = nodes.size(); ri-- > 0; )

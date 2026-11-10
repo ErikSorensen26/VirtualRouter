@@ -1,5 +1,3 @@
-// Problem where enqueue is dequeueing and then eventually it stopes anqueueing and then the queue gets fu
-
 #include <Logger.h>
 #include <Global.h>
 #include <getopt.h>
@@ -13,7 +11,7 @@
 #include <RCU.hpp>
 
 #include "cli/session/CliEngine.h"
-#include "command/Manager.hpp"
+#include "command/Manager.h"
 #include "cli/session/CliSession.h"
 
 #ifdef VR_ENABLE_WEB
@@ -104,7 +102,6 @@ bool handleArgs(int& argc, char* argv[], StartupArgs& opts)
 
     std::cout << "Starting router with:\n";
     if (opts.unixPath.empty()) std::cout << "UNIX socket: " << opts.unixPath << "\n";
-    //if (tcpPort != -1) std::cout << "Listening on TCP port: " << tcpPort << "\n";
     if (opts.tcpPort != -1) { std::cout << "Unsupported" << std::endl; exit(0); }
     if (!opts.routerConfigFile) std::cout << "Config file: " << opts.fs.routerConfigFile << "\n";
     if (!opts.startupFile) std::cout << "Startup config file: " << opts.fs.startupFile << "\n";
@@ -113,7 +110,6 @@ bool handleArgs(int& argc, char* argv[], StartupArgs& opts)
     return true;
 }
 
-// -------------------------------------------------------------------------
 
 int main(int argc, char* argv[])
 {

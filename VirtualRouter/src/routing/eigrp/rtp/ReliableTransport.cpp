@@ -137,11 +137,19 @@ void ReliableTransport::sendRetransmission(Neighbor& neighbor, packet::StaticHea
     eigrp.setBuffer(hdr->buffer);
     eigrp.setFlagCondRecv(false);
 
+    // The source address is part of the SHA-256 key, so pick it here and use the same one in the IP header (IPv6 EIGRP uses link-local).
+    types::IPAddress source = af == types::AddressFamily::IPv4
+        ? types::IPAddress(iface.currentInterface->configs.ipv4.getPrimaryAddress().addr)
+        : types::IPAddress(iface.currentInterface->configs.ipv6.getLocalAddress().addr);
+    if (!iface.auth.signPacket(hdr->buffer, hdr->length, source))
+        return;
+
     auto* interface = iface.currentInterface;
     infrastructure::ippacket::BuildIP build = {
         .iface = interface,
         .packetInfo = retransmissionPacket,
         .destIp = neighbor.ipAddress.raw,
+        .sourceIp = source,
         .DSCP = iface.DSCP.load(std::memory_order_relaxed),
         .protocolType = IP_EIGRP
     };

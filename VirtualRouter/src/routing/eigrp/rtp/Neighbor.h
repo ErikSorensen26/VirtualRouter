@@ -8,6 +8,7 @@
 
 #include <IPAddress.h>
 #include <atomic>
+#include <chrono>
 #include <deque>
 #include <unordered_map>
 #include <unordered_set>
@@ -40,39 +41,18 @@ enum class TLVType : uint16_t
  * @brief Tracks per-peer EIGRP adjacency and RTP retransmission state.
  * @ingroup EIGRP_RTP
  *
- * A `Neighbor` object is the runtime state for one active EIGRP peer. It
- * combines adjacency lifecycle management (hold timers, INIT handshake,
- * graceful restart) with the RTP bookkeeping needed to drive reliable delivery
- * (sequence numbers, ACK queues, per-peer unicast reliable packets, RTT
- * estimates).
+ * The runtime state for one active EIGRP peer: adjacency lifecycle (hold timers, INIT handshake, graceful restart)
+ * plus the RTP bookkeeping for reliable delivery (sequence numbers, ACK queues, in-flight unicast packets, SRTT/RTTVAR/RTO
+ * estimates). It drives no retransmissions itself: @ref ReliableTransport reads and writes the public fields and manages
+ * timers, and @ref NeighborTable creates and destroys neighbors and routes down-events to the DUAL layer.
  *
- * Each instance contains:
- * - Atomic state and flag fields that reflect the current adjacency phase.
- * - A reliable packet map (`reliablePackets`) for in-flight unicast sends.
- * - ACK queues used to coalesce acknowledgments into outgoing packets.
- * - RTT estimates (SRTT / RTTVAR / RTO) maintained by @ref ReliableTransport.
+ * Constructed by @ref NeighborTable::createNeighbor; not copyable or movable, since it is constructed in place in a
+ * `std::unordered_map` and timer callbacks hold raw pointers. Fields that other threads read are `std::atomic`;
+ * `reliablePackets`, `reliableQueue`, `activeConditions` and `receivedConditions` are unlocked and belong to the EIGRP
+ * interface scheduler thread.
  *
- * ## Architectural Role
- * `Neighbor` is the leaf-level data node in the RTP subsystem. It does not
- * drive retransmissions itself; @ref ReliableTransport reads and writes the
- * public fields and manages timers. @ref NeighborTable creates and destroys
- * `Neighbor` objects and routes down-events to the DUAL layer.
- *
- * ## Lifecycle & Ownership
- * Constructed by @ref NeighborTable::createNeighbor. Not copyable or movable
- * because in-place construction in a `std::unordered_map` is required and outstanding
- * timer callbacks hold raw pointers. Destroyed only by @ref NeighborTable when
- * the adjacency is explicitly torn down after all timers have been cancelled.
- *
- * ## Concurrency Model
- * All public fields use `std::atomic` where concurrent access is possible.
- * The `reliablePackets` map, `reliableQueue`, `activeConditions`, and
- * `receivedConditions` are **not** protected by a lock and must only be
- * accessed from the EIGRP interface scheduler thread.
- *
- * @warning Deleting a `Neighbor` while a retransmission timer callback holds a
- * pointer to it causes undefined behavior. @ref NeighborTable::cancelAllHoldTimers
- * must be called and all timer callbacks must have completed before destruction.
+ * @warning Deleting a `Neighbor` while a retransmission timer callback holds a pointer to it is undefined behavior.
+ * @ref NeighborTable::cancelAllHoldTimers must be called and all callbacks completed before destruction.
  *
  * @see NeighborTable
  * @see ReliableTransport
@@ -135,7 +115,12 @@ public:
     // STATE
 
     State getState() const noexcept { return state.load(std::memory_order_relaxed); }
-    void setState(State newState) { state.store(newState, std::memory_order_release); }
+    void setState(State newState)
+    {
+        if (newState == State::UP && state.load(std::memory_order_relaxed) != State::UP)
+            upSince.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_release);
+        state.store(newState, std::memory_order_release);
+    }
 
     // RELIABLE PACKET MANAGEMENT
 
@@ -236,12 +221,9 @@ public:
     std::atomic<uint32_t> recvInitSeq{0}; ///< Sequence number of the INIT UPDATE received from this neighbor.
     std::atomic<uint32_t> sentInitSeq{0}; ///< Sequence number of the INIT UPDATE sent to this neighbor.
 
-    /// @brief Smoothed round-trip time estimate (seconds) used to compute the retransmission timeout.
-    std::atomic<double> srtt{1.0};
-    /// @brief Round-trip time variance estimate; contributes to RTO calculation.
-    std::atomic<double> rttvar{0.5};
-    /// @brief Retransmission timeout (seconds) derived from SRTT and RTTVAR.
-    std::atomic<double> rto{1.5};
+    std::atomic<double> srtt{1.0}; ///< Smoothed round-trip time estimate (seconds) used to compute the retransmission timeout.
+    std::atomic<double> rttvar{0.5}; ///< Round-trip time variance estimate; contributes to RTO calculation.
+    std::atomic<double> rto{1.5}; ///< Retransmission timeout (seconds) derived from SRTT and RTTVAR.
 
     std::atomic<uint32_t> currentReliable{0}; ///< Sequence number of the reliable packet currently pending ACK from this neighbor.
     std::deque<std::pair<uint32_t, bool>> reliableQueue; ///< Ordered queue of (seq, isUnicast) pairs waiting to be sent reliably.

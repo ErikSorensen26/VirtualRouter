@@ -164,13 +164,8 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
                 auto* proc = vrf->getEigrpAutonomousSystem(as, addressFamily);
                 if (proc)
                 {
-                    size_t span = static_cast<size_t>((eigrp.buffer + packet::EigrpHeader::fixedSize + eigrp.getTrail().size()) - ipStart);
-                    auto packetCopy = std::make_shared<std::vector<uint8_t>>(ipStart, ipStart + span);
-                    size_t eigrpOffset = static_cast<size_t>(eigrp.buffer - ipStart);
-
-                    proc->handleIncomingPacket(interface->configs.key, std::move(packetCopy),
-                                                eigrpOffset, eigrp.getTrail().size(),
-                                                typedAddress, typedAddress.isMulticast());
+                    packet::StaticHeader header{eigrp.buffer, packet::EigrpHeader::fixedSize + eigrp.getTrail().size()};
+                    proc->handleIncomingPacket(interface->configs.key, header, typedAddress, typedAddress.isMulticast());
                 }
                 break;
             }

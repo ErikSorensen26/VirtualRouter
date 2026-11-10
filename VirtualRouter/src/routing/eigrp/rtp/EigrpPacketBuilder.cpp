@@ -58,6 +58,8 @@ size_t EigrpPacketBuilder::appendRoutes(EigrpInterface& iface, packet::TLV16Buff
     for (auto* r : routes)
     {
         auto* buf = tlv.getNextValBuf();
+        if (!buf) break;
+
         TLVBuilder::RouteType type = r->routeInfo.routeType == RouteType::EXTERNAL
             ? static_cast<TLVBuilder::RouteType>(static_cast<uint16_t>(tlvVersion) | 3)
             : static_cast<TLVBuilder::RouteType>(static_cast<uint16_t>(tlvVersion) | 2);

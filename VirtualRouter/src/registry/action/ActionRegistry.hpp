@@ -197,16 +197,14 @@ inline void collectShowHashes(std::span<cli::Token*> toks, std::vector<uint32_t>
  * @brief A group of action entries sharing one enum.
  * @ingroup ACTION
  *
- * The action counterpart of @ref cli::execution::Executor: given an entry (or a token naming one), it walks the
- * action's own command line — the action word plus whatever follows it — extracting the entry's Arg as it goes,
- * the same way the Executor walks a config line and writes fields. The two differ in that an action's Arg is
- * resolved out of its whole token span rather than out of a single run: an action command can spell several tuple
- * members across one line, so the dispatch collects them and fills the Arg from all of them before the handler runs.
+ * Given an entry (or a token naming one), it walks the action's own command line, the action word plus whatever
+ * follows, extracting the entry's Arg. Unlike the Executor, an action's Arg is resolved out of the whole token span
+ * rather than a single run, since an action command can spell several tuple members across one line; dispatch collects
+ * them and fills the Arg before the handler runs.
  *
  * @tparam ENUM    Enum naming this group's entries, COUNT-terminated.
  * @tparam T       The type every entry's handler runs against.
- * @tparam Entries One handler function pointer per enum value -- a
- *                 SimpleActionFn<T> or ComplexActionFn<T,Arg>.
+ * @tparam Entries One handler function pointer per enum value: a SimpleActionFn<T> or ComplexActionFn<T,Arg>.
  */
 template <typename ENUM, typename T, auto... Entries>
 class ActionRegistry : public ActionRegistryFlag
@@ -233,15 +231,12 @@ public:
     }
 
     /**
-     * @brief Pops the next token off @p toks, looks it up in this registry's
-     * own hash table (see HashActionRegistry, ActionBuilder.hpp), and runs
-     * whichever entry matches, walking the rest of the line for its Arg.
+     * @brief Pops the next token off @p toks, looks it up in this registry's hash table (see HashActionRegistry,
+     * ActionBuilder.hpp), and runs the entry that matches, walking the rest of the line for its Arg.
      *
-     * Used by a Traversal chaining into this registry, which has a token
-     * naming the entry but not an index already resolved from the tree -- so
-     * this is the one path that still has to hash a word to find its entry.
-     * @p toks must already be paired (@ref cli::execution::utils::pairDeferredTokens)
-     * and advanced past whatever the traversal resolved for itself.
+     * Used by a Traversal chaining into this registry, which has a token naming the entry but no resolved index.
+     * @p toks must already be paired (@ref cli::execution::utils::pairDeferredTokens) and advanced past what the
+     * traversal resolved.
      *
      * @return False if @p toks is empty or names no entry in this registry.
      */
@@ -264,15 +259,10 @@ public:
     }
 
     /**
-     * @brief Runs the entry @p entry names, given as a runtime index rather
-     * than a token to hash.
+     * @brief Runs the entry @p entry names, given as a runtime index rather than a token to hash.
      *
-     * The top-level entry point @ref cli::execution::runAction resolves its
-     * entry from the CommandNode's packed regId/enumIndex directly -- it
-     * already knows which entry this is, so unlike dispatch() above there is
-     * no word to pop and hash to rediscover it. The leading word is still
-     * skipped: @p toks starts at the action's own word, and the entry index
-     * already says which one that is.
+     * The entry point @ref cli::execution::runAction uses: it already knows the entry from the CommandNode's packed
+     * regId/enumIndex, so there is no word to hash. @p toks still starts at the action's own word, which is skipped.
      *
      * @return False if @p entry names no slot in this registry.
      */
@@ -293,16 +283,11 @@ public:
 
 private:
     /**
-     * @brief Runs the entry at @p i against whichever call shape it turns out
-     * to be, resolving its own Arg out of @p toks the same way
-     * @ref cli::execution::Executor::handleValueChange resolves a config
-     * field's value.
+     * @brief Runs the entry at @p i against whichever call shape it turns out to be, resolving its Arg out of @p toks.
      *
-     * A SimpleAction takes no Arg and runs directly. A ComplexAction resolves
-     * its Arg from the whole of the action's remaining line -- a tuple Arg
-     * collects its members wherever they sit in the span (see @ref resolveTupleArg),
-     * a bitmap Arg its flag run, and every other shape from the value token
-     * or tokens that carry it -- before the handler is called.
+     * A SimpleAction takes no Arg and runs directly. A ComplexAction resolves its Arg from the whole remaining line
+     * (a tuple collects its members wherever they sit, see @ref resolveTupleArg; a bitmap takes its flag run; every other
+     * shape takes the value token or tokens) before the handler is called.
      */
     template <ENUM i>
     static void dispatchWalk(std::span<cli::Token*>& toks, T& ctx)
@@ -341,13 +326,9 @@ private:
     /**
      * @brief Fills a tuple-typed Arg from the tuple-member tokens on the line.
      *
-     * The dispatch is iterated over the action's whole token span rather than
-     * stopped at the first value: an action command may spell several members
-     * of its one tuple Arg -- `range A.B.C.D cost 100` names two -- and all
-     * of them land in the same Arg, the difference from a config field being
-     * that an action's members are not staged across a block and committed at
-     * its end but collected here and filled in one go. The whole span is
-     * consumed: everything left after the action word belongs to its Arg.
+     * The whole token span after the action word is consumed, because an action may spell several members of its one
+     * tuple Arg (`range A.B.C.D cost 100` names two). Unlike a config field, they are collected here and filled in one go
+     * rather than staged across a block and committed at its end.
      */
     template <typename Arg>
     static void resolveTupleArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
@@ -389,10 +370,8 @@ private:
     /**
      * @brief Builds an EnumBitMap Arg from the flag tokens that name its bits.
      *
-     * The flag run is the whole of the action's bitmap setting, mirroring
-     * @ref cli::execution::applyBitMapFlags: the flags are built from scratch
-     * rather than OR-ed into whatever the Arg held, and a negated line sets
-     * none of them.
+     * Mirrors @ref cli::execution::applyBitMapFlags: the flags are built from scratch rather than OR-ed into what the Arg
+     * held, and a negated line sets none of them.
      */
     template <typename Arg>
     static void resolveBitMapArg(std::span<cli::Token*>& toks, Arg& bits, T& ctx)
@@ -410,17 +389,12 @@ private:
     /**
      * @brief Resolves a non-tuple Arg out of the line's value tokens.
      *
-     * A bool Arg is set by being named, so it needs no value token: `no` is
-     * the whole of its spelling. Everything else scans for the token carrying
-     * the value -- the enum keyword that names the member, or the placeholder
-     * that supplies its text. The scan runs from the end because a
-     * double-valued Arg's type keyword (`GigabitEthernet`) is a bare P_NONE
-     * word: the placeholder behind it is the last pattern token, and the
-     * keyword is the one before it, so @ref setDoubleValue reads the two
-     * together the same way @ref cli::execution::utils::resolveKey does.
-     *
-     * @p toks is left advanced past whatever was read, so a Traversal sees
-     * only what belongs to the rest of the line.
+     * A bool Arg is set by being named, so `no` is the whole of its spelling. Everything else scans for the token
+     * carrying the value (the enum keyword naming the member, or the placeholder supplying its text). The scan runs from
+     * the end because a double-valued Arg's type keyword (`GigabitEthernet`) is a bare P_NONE word, so the placeholder
+     * behind it is the last pattern token and @ref setDoubleValue reads the two together, as
+     * @ref cli::execution::utils::resolveKey does. @p toks is left advanced past what was read, so a Traversal sees only
+     * the rest of the line.
      */
     template <typename Arg>
     static void resolveValueArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)

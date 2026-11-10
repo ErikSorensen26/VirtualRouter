@@ -27,14 +27,6 @@
 
 namespace
 {
-/**
- * A grammar directory that deletes itself.
- *
- * flattenDir reads the grammar off disk, so a case that states its grammar
- * inline needs it materialized somewhere first. Holding the directory in a
- * guard keeps that a detail of build() rather than something each test cleans
- * up, and keeps parallel runs off each other's files.
- */
 class TempGrammarDir
 {
 public:
@@ -184,18 +176,6 @@ std::string rawValueOf(const std::string& json, size_t colon)
     throw std::runtime_error("grammar literal: unterminated value");
 }
 
-/**
- * Splits a one-object grammar literal into the per-mode files flattenDir reads.
- *
- * The literal maps prompt to command list, which is how the grammar used to be
- * written; the directory format puts one mode in each file under its own
- * "prompt" and "commands" keys. Variants stay in the value untouched, since
- * flattenDir unwraps that form itself.
- *
- * Anything malformed enough that the split cannot find modes is written out
- * whole, so the parser is still the thing that rejects it and the negative
- * cases keep testing the parser rather than this helper.
- */
 void explode(const std::string& json, const TempGrammarDir& out)
 {
     ::utils::json::JsonParser probe(json);

@@ -37,6 +37,7 @@
 namespace core { class VirtualRouter; }
 namespace interface { enum class InterfaceType : uint8_t; }
 namespace config { struct EigrpRegistry; }
+namespace packet { struct StaticHeader; }
 class Internal_EigrpTest;
 
 /**
@@ -247,28 +248,17 @@ public:
     /**
      * @brief Entry point for an EIGRP packet received on one of this process's interfaces.
      *
-     * Called from the hardware RX path, which sits outside the EIGRP subsystem
-     * tree and must not reach into `EigrpInterface`/`ReliableTransport` directly
-     * or touch neighbor/topology state itself. This posts the actual handling
-     * onto `scheduler` so that state is only ever touched from this process's
-     * own control thread, per the concurrency model documented on this class.
+     * Called from the hardware RX path, which must not touch neighbor or topology state, so this posts the handling onto
+     * `scheduler` and that state is only touched from this process's control thread.
      *
      * @param ifaceKey    Interface the packet arrived on.
-     * @param packetCopy  Owned copy of the packet region from the start of the
-     *                    IP payload through the end of the EIGRP TLV trailer.
-     *                    The original RX buffer is transient and reused as
-     *                    soon as the caller returns, so it cannot be deferred
-     *                    onto the scheduler by reference - the caller copies
-     *                    it up front instead.
-     * @param eigrpOffset Byte offset of the EIGRP header within `*packetCopy`.
-     * @param trailSize   Size of the TLV trailer following the EIGRP header.
+     * @param header      Owned copy of the packet from the start of the IP payload through the end of the EIGRP TLV trailer;
+     *                    the RX buffer is reused as soon as the caller returns, so it cannot be deferred by reference.
      * @param neighborIp  Source IP address the packet arrived from.
      * @param multicast   True if the packet was sent to the EIGRP multicast group.
      */
-    void handleIncomingPacket(interface::InterfaceKey ifaceKey,
-                               std::shared_ptr<std::vector<uint8_t>> packetCopy,
-                               size_t eigrpOffset, size_t trailSize,
-                               types::IPAddress neighborIp, bool multicast);
+    void handleIncomingPacket(interface::InterfaceKey ifaceKey, packet::StaticHeader& header,
+                                     types::IPAddress neighborIp, bool multicast);
 
 private:
     friend class ::Internal_EigrpTest;

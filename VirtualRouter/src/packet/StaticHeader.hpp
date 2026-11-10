@@ -164,6 +164,38 @@ struct StaticHeader
     }
 
     /**
+     * @brief Extracts a typed header object from the buffer of a const StaticHeader.
+     *
+     * Const overload of @ref get(): binds a header of type T to the buffer and, if the
+     * header type has a @p getTrail() method, sets the trailer to the bytes after the
+     * fixed header. Returns an unbound header if the buffer is empty or shorter than
+     * T::fixedSize.
+     *
+     * @tparam T Header type; same requirements as the non-const @ref get().
+     *
+     * @return Header object bound to this buffer.
+     *
+     * @warning The returned header points at this buffer and can write through it, so use
+     * it read-only. This buffer must not be deallocated or moved while the header is in use.
+     */
+    template <typename T>
+    T get() const
+    {
+        T hdr;
+        if (!buffer || totalLen < T::fixedSize)
+            return hdr;
+        hdr.setBuffer(buffer);
+        if constexpr (requires(T h) { h.getTrail(); })
+        {
+            size_t trailLen = (totalLen > T::fixedSize)
+                ? totalLen - T::fixedSize
+                : 0;
+            hdr.setTrail(buffer + T::fixedSize, trailLen);
+        }
+        return hdr;
+    }
+
+    /**
      * @brief Copies buffer contents to a destination.
      *
      * Copies up to @p maxSize bytes from the buffer to @p out. Returns 0 if buffer is

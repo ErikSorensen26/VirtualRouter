@@ -75,9 +75,9 @@ public:
     struct KeyLifetime
     {
         std::chrono::steady_clock::time_point acceptStart{}; ///< When this key begins to be accepted from peers.
-        std::chrono::steady_clock::time_point acceptEnd{};   ///< When this key stops being accepted from peers.
+        std::chrono::steady_clock::time_point acceptEnd = std::chrono::steady_clock::time_point::max();   ///< When this key stops being accepted from peers; defaults to never.
         std::chrono::steady_clock::time_point sendStart{};   ///< When this key begins to be used for outgoing packets.
-        std::chrono::steady_clock::time_point sendEnd{};     ///< When this key stops being used for outgoing packets.
+        std::chrono::steady_clock::time_point sendEnd = std::chrono::steady_clock::time_point::max();     ///< When this key stops being used for outgoing packets; defaults to never.
 
         /**
          * @brief Returns true if @p now falls within the accept window.

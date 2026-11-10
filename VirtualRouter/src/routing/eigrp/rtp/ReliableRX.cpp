@@ -11,7 +11,7 @@
 
 namespace routing::eigrp
 {
-void ReliableTransport::handleIncoming(const uint8_t* ipStart, const packet::EigrpHeader& eigrpPacket, const types::IPAddress& neighborIp, bool multicast)
+void ReliableTransport::handleIncoming(const packet::EigrpHeader& eigrpPacket, const types::IPAddress& neighborIp, bool multicast)
 {
     // Check if passive
     if (iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load())
@@ -35,8 +35,8 @@ void ReliableTransport::handleIncoming(const uint8_t* ipStart, const packet::Eig
         }
     }
 
-    size_t size = (eigrpPacket.buffer + packet::EigrpHeader::fixedSize + eigrpPacket.getTrail().size()) - ipStart;
-    if (!iface.auth.validateAuth(ipStart, size, authOpt))
+    size_t size = packet::EigrpHeader::fixedSize + eigrpPacket.getTrail().size();
+    if (!iface.auth.validateAuth(eigrpPacket.buffer, size, authOpt, neighborIp))
         return;
 
     // Check for valid neighbor

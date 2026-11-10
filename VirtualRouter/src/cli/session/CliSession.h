@@ -30,6 +30,7 @@ namespace core { class VirtualRouter; }
 namespace interface { class Interface; }
 
 namespace types { enum class AddressFamily : uint8_t; }
+namespace show { class JsonBuilder; }
 namespace routing { namespace eigrp { class Eigrp; class EigrpNamed; class EigrpInterface; } }
 namespace services { namespace protocol { namespace dhcp { struct DhcpNetworkConfig; } } }
 
@@ -100,6 +101,16 @@ public:
     CliSession& operator=(const CliSession&) = delete;
     CliSession(CliSession&&) = delete;
     CliSession& operator=(CliSession&&) = delete;
+
+    show::JsonBuilder* showJson = nullptr; ///< When set, a show command renders its structure into this document instead of printing text.
+
+    /**
+     * @brief Executes one command line as typed, without reading the terminal.
+     *
+     * @param line The command line.
+     * @return False when the line was refused.
+     */
+    bool run(std::string line) { return executeCommand(line); }
 
     /**
      * @brief Prints the prompt and pre-fills any pending nextLine input.

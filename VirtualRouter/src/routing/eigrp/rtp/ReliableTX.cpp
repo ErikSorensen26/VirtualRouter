@@ -23,11 +23,21 @@ void ReliableTransport::transmit(processing::PacketBuilder& pkt, const types::IP
         target = types::IPAddress(EIGRP_MULTICAST_ADDRESS_V6, types::AddressFamily::IPv6);
     }
 
+    // The source address is part of the SHA-256 key, so pick it here and use the same one in the IP header (IPv6 EIGRP uses link-local).
+    types::IPAddress source = af == types::AddressFamily::IPv4
+        ? types::IPAddress(iface.currentInterface->configs.ipv4.getPrimaryAddress().addr)
+        : types::IPAddress(iface.currentInterface->configs.ipv6.getLocalAddress().addr);
+
+    // Sign now that sequence, ack and flags are final; the checksum is filled in afterwards.
+    if (auto* eigrpEntry = pkt.getHeader(packet::HeaderType::EIGRP); eigrpEntry && !iface.auth.signPacket(eigrpEntry->buffer, eigrpEntry->length, source))
+        return;
+
     auto* interface = iface.currentInterface;
     infrastructure::ippacket::BuildIP build = {
         .iface = interface,
         .packetInfo = pkt,
         .destIp = target,
+        .sourceIp = source,
         .DSCP = iface.DSCP.load(std::memory_order_relaxed),
         .protocolType = IP_EIGRP
     };

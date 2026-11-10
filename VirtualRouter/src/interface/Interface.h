@@ -1,10 +1,6 @@
 /**
  * @file Interface.h
  * @brief Network interface: L2/L3 configuration, neighbor discovery, packet I/O.
- *
- * Represents a fully functional network interface with ARP/NDP, IP configuration,
- * DHCP client support, and packet ingress/egress pipelines. Interfaces belong to
- * a VRF and integrate hardware, routing protocols, and neighbor discovery.
  */
 
 /**

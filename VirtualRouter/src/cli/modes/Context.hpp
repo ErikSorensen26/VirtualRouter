@@ -46,15 +46,12 @@ public:
     CliSession& terminal;    ///< Reference to the owning CLI session.
     void* ctx = nullptr; ///< Opaque pointer to the mode-specific config registry.
 
-    /// @brief Which registry ctx points at, as a `config::registryIdV`; `NO_REGISTRY` means untagged and passes every check.
-    uint16_t ctxRegistry = NO_REGISTRY;
+    uint16_t ctxRegistry = NO_REGISTRY; ///< Registry id ctx points at; `NO_REGISTRY` means untagged.
     uint8_t pendingCtxField = NO_FIELD;
 
-    /// @brief An untagged context, which the registry check waves through.
-    static constexpr uint16_t NO_REGISTRY = 0xFFFF;
+    static constexpr uint16_t NO_REGISTRY = 0xFFFF; ///< An untagged context, which the registry check waves through.
 
-    /// @brief An untagged field context, which the pending field check waves through.
-    static constexpr uint8_t NO_FIELD = 0xFF;
+    static constexpr uint8_t NO_FIELD = 0xFF; ///< An untagged field context, which the pending field check waves through.
 
     /**
      * @brief Points the context at a registry and records which one it is.

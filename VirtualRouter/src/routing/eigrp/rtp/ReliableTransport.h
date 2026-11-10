@@ -141,13 +141,11 @@ public:
      * `eigrpPacket`. Validates the AS number and sequence number before
      * forwarding to opcode-specific logic.
      *
-     * @param ipStart      Pointer to the start of the IP header (used for
-     *                     checksum verification).
      * @param eigrpPacket  Decoded EIGRP common header from the received packet.
      * @param neighborIp   Source IP address of the packet.
      * @param multicast    True if the packet arrived on the multicast address.
      */
-    void handleIncoming(const uint8_t* ipStart, const packet::EigrpHeader& eigrpPacket, const types::IPAddress& neighborIp, bool multicast);
+    void handleIncoming(const packet::EigrpHeader& eigrpPacket, const types::IPAddress& neighborIp, bool multicast);
 
     /// Set from any thread to request graceful teardown of all adjacencies.
     std::atomic<bool> pendingPeerTermination{false};

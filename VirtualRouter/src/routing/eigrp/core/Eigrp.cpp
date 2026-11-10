@@ -202,23 +202,14 @@ void Eigrp::broadcastRouteChanges(const std::vector<const RouteInfo*>& changedRo
     }
 }
 
-void Eigrp::handleIncomingPacket(interface::InterfaceKey ifaceKey,
-                                  std::shared_ptr<std::vector<uint8_t>> packetCopy,
-                                  size_t eigrpOffset, size_t trailSize,
-                                  types::IPAddress neighborIp, bool multicast)
+void Eigrp::handleIncomingPacket(interface::InterfaceKey ifaceKey, packet::StaticHeader& header,
+                                 types::IPAddress neighborIp, bool multicast)
 {
-    scheduler.post([this, ifaceKey, packetCopy = std::move(packetCopy), eigrpOffset, trailSize, neighborIp, multicast]
+    scheduler.post([this, ifaceKey, header = std::move(header), neighborIp, multicast]
     {
         EigrpInterface* eigrpIface = priv.ifaceMgr.getInterface(ifaceKey);
-        if (!eigrpIface) return;
-
-        uint8_t* ipStart = packetCopy->data();
-        packet::EigrpHeader eigrpPacket;
-        eigrpPacket.setBuffer(ipStart + eigrpOffset);
-        if (trailSize != 0)
-            eigrpPacket.setTrail(ipStart + eigrpOffset + packet::EigrpHeader::fixedSize, trailSize);
-
-        eigrpIface->rtp.handleIncoming(ipStart, eigrpPacket, neighborIp, multicast);
+        if (!eigrpIface || !header.buffer) return;
+        eigrpIface->rtp.handleIncoming(header.get<packet::EigrpHeader>(), neighborIp, multicast);
     });
 }
 
