@@ -11,83 +11,92 @@
 #include "registry/EnumSchema.hpp"
 #include "registry/config/ConfigBuilder.hpp"
 
-#define PREFERENCE(X) \
-    X(HIGH) \
-    X(MEDIUM) \
-    X(LOW) \
+namespace config
+{
+enum class NdpPreference { HIGH, MEDIUM, LOW, COUNT };
+}
 
-DEFINE_CONFIG_ENUM(NdpPreference, PREFERENCE);
-#undef PREFERENCE
-
-#define NDP_BASE_FIELD_LIST(X, Y) \
-    ATOMIC_FIELD(X, Y, CACHE_EXPIRE, uint16_t, 14400) \
-    ATOMIC_FIELD(X, Y, CACHE_REFRESH, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, CACHE_INTERFACE_LIMIT, uint32_t) \
-    ATOMIC_FIELD(X, Y, CACHE_INTERFACE_LIMIT_LOG_RATE, uint16_t, 1) \
-    ATOMIC_FIELD(X, Y, DAD_TIME, uint16_t, 1000) \
-    ATOMIC_FIELD(X, Y, HOST_MODE_STRICT, bool, false) \
-    ATOMIC_FIELD(X, Y, NSF_CONVERGENCE_TIME, uint16_t, 30) \
-    ATOMIC_FIELD(X, Y, NSF_DAD_SUPPRESS, uint16_t, 60) \
-    ATOMIC_FIELD(X, Y, NSF_THROTTLE_RESOLUTIONS, uint16_t, 512) \
-    ATOMIC_FIELD(X, Y, NUD_LIMIT, uint16_t, 400) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, NUD_REFRESH_PERIOD, uint16_t) \
-    ATOMIC_FIELD(X, Y, REACHABLE_TIME, uint32_t, 300000) \
-    ATOMIC_FIELD(X, Y, RESOLUTION_DATA_LIMIT, uint8_t, 16) \
-    ATOMIC_FIELD(X, Y, ROUTE_OWNER, bool, false)
 
 /**
  * @brief Global NDP cache and resolution tuning parameters.
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_REGISTRY(NdpBase, NDP_BASE_FIELD_LIST)
+namespace config
+{
+struct NdpBaseRegistry : public Registry<NdpBaseRegistry>
+{
+    AtomicField<uint16_t> CACHE_EXPIRE{14400};
+    AtomicField<bool> CACHE_REFRESH{false};
+    OptionalAtomicField<uint32_t> CACHE_INTERFACE_LIMIT;
+    AtomicField<uint16_t> CACHE_INTERFACE_LIMIT_LOG_RATE{1};
+    AtomicField<uint16_t> DAD_TIME{1000};
+    AtomicField<bool> HOST_MODE_STRICT{false};
+    AtomicField<uint16_t> NSF_CONVERGENCE_TIME{30};
+    AtomicField<uint16_t> NSF_DAD_SUPPRESS{60};
+    AtomicField<uint16_t> NSF_THROTTLE_RESOLUTIONS{512};
+    AtomicField<uint16_t> NUD_LIMIT{400};
+    OptionalAtomicField<uint16_t> NUD_REFRESH_PERIOD;
+    AtomicField<uint32_t> REACHABLE_TIME{300000};
+    AtomicField<uint8_t> RESOLUTION_DATA_LIMIT{16};
+    AtomicField<bool> ROUTE_OWNER{false};
+};
+}
 
-#define NDP_ENTRY_FIELD_LIST(X, Y) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, VALID_LIFETIME, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, PREFERRED_LIFETIME, uint32_t) \
-    ATOMIC_FIELD(X, Y, NO_AUTOCONFIG, bool, true) \
-    ATOMIC_FIELD(X, Y, NO_ONLINK, bool, true) \
-    ATOMIC_FIELD(X, Y, NO_RTR_ADDRESS, bool, false) \
-    ATOMIC_FIELD(X, Y, OFF_LINK, bool, false) \
-    ATOMIC_FIELD(X, Y, NO_ADVERTISE, bool, false)
 
 /**
  * @brief Per-prefix RA advertisement parameters (lifetime, autoconfig flags, on-link).
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_REGISTRY(NdpEntry, NDP_ENTRY_FIELD_LIST)
+namespace config
+{
+struct NdpEntryRegistry : public Registry<NdpEntryRegistry>
+{
+    OptionalAtomicField<uint32_t> VALID_LIFETIME;
+    OptionalAtomicField<uint32_t> PREFERRED_LIFETIME;
+    AtomicField<bool> NO_AUTOCONFIG{true};
+    AtomicField<bool> NO_ONLINK{true};
+    AtomicField<bool> NO_RTR_ADDRESS{false};
+    AtomicField<bool> OFF_LINK{false};
+    AtomicField<bool> NO_ADVERTISE{false};
+};
+}
 
-#define NDP_FIELD_LIST(X, Y) \
-    REGISTRY_CONTAINER(X, Y, BASE, NdpBaseRegistry) \
-    ATOMIC_FIELD(X, Y, ADVERTISEMENT_INTERVAL, bool, false) \
-    ATOMIC_FIELD(X, Y, AUTOCONFIG_DEFAULT_ROUTE, bool, false) \
-    ATOMIC_FIELD(X, Y, AUTOCONFIG_PREFIX, bool, false) \
-    ATOMIC_FIELD(X, Y, DAD_ATTEMPTS, uint16_t, 1) \
-    ATOMIC_FIELD(X, Y, DESTINATION_GUARD, bool, false) \
-    ATOMIC_FIELD(X, Y, MANAGED_CONFIG_FLAG, bool, false) \
-    ATOMIC_FIELD(X, Y, NA_GLEAN, bool, false) \
-    ATOMIC_FIELD(X, Y, NS_INTERVAL, uint32_t, 1000) \
-    ATOMIC_FIELD(X, Y, NUD_IGP, bool, false) \
-    ATOMIC_FIELD(X, Y, NUD_RETRY, uint8_t, 1) \
-    ATOMIC_FIELD(X, Y, NUD_RETRY_INTERVAL, uint16_t, 1000) \
-    ATOMIC_FIELD(X, Y, NUD_RETRY_ATTEMPTS, uint8_t, 3) \
-    ATOMIC_FIELD(X, Y, NUD_FINAL_WAIT, uint16_t, 60000) \
-    ATOMIC_FIELD(X, Y, OTHER_CONFIG_FLAG, bool, false) \
-    OWNED_LIST_FIELD(X, Y, PREFIX_ENTRIES, NdpEntryRegistry, types::IPv6Prefix) \
-    REGISTRY_CONTAINER(X, Y, PREFIX_DEFAULTS, NdpEntryRegistry) \
-    ATOMIC_FIELD(X, Y, PREFIX_FRAMED_IPV6_PREFIX, bool, false) \
-    ATOMIC_FIELD(X, Y, RA_HOP_LIMIT_UNSPECIFIED, bool, false) \
-    ATOMIC_FIELD(X, Y, RA_INTERVAL, uint32_t, 200000) \
-    ATOMIC_FIELD(X, Y, RA_MIN_INTERVAL, uint32_t, 150000) \
-    ATOMIC_FIELD(X, Y, RA_LIFETIME, uint16_t, 1800) \
-    ATOMIC_FIELD(X, Y, RA_MTU_SUPPRESS, bool, false) \
-    ATOMIC_FIELD(X, Y, RA_SUPPRESS, bool, false) \
-    ATOMIC_FIELD(X, Y, RA_SUPPRESS_ALL, bool, false) \
-    ATOMIC_FIELD(X, Y, ROUTER_PREFERENCE, config::NdpPreference, config::NdpPreference::MEDIUM)
 
 /**
  * @brief Per-interface NDP configuration fields (RA generation, DAD, NUD, prefix table).
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_REGISTRY(Ndp, NDP_FIELD_LIST)
+namespace config
+{
+struct NdpRegistry : public Registry<NdpRegistry>
+{
+    RegistryContainer<NdpBaseRegistry> BASE;
+    AtomicField<bool> ADVERTISEMENT_INTERVAL{false};
+    AtomicField<bool> AUTOCONFIG_DEFAULT_ROUTE{false};
+    AtomicField<bool> AUTOCONFIG_PREFIX{false};
+    AtomicField<uint16_t> DAD_ATTEMPTS{1};
+    AtomicField<bool> DESTINATION_GUARD{false};
+    AtomicField<bool> MANAGED_CONFIG_FLAG{false};
+    AtomicField<bool> NA_GLEAN{false};
+    AtomicField<uint32_t> NS_INTERVAL{1000};
+    AtomicField<bool> NUD_IGP{false};
+    AtomicField<uint8_t> NUD_RETRY{1};
+    AtomicField<uint16_t> NUD_RETRY_INTERVAL{1000};
+    AtomicField<uint8_t> NUD_RETRY_ATTEMPTS{3};
+    AtomicField<uint16_t> NUD_FINAL_WAIT{60000};
+    AtomicField<bool> OTHER_CONFIG_FLAG{false};
+    OwnedListField<NdpEntryRegistry, types::IPv6Prefix> PREFIX_ENTRIES;
+    RegistryContainer<NdpEntryRegistry> PREFIX_DEFAULTS;
+    AtomicField<bool> PREFIX_FRAMED_IPV6_PREFIX{false};
+    AtomicField<bool> RA_HOP_LIMIT_UNSPECIFIED{false};
+    AtomicField<uint32_t> RA_INTERVAL{200000};
+    AtomicField<uint32_t> RA_MIN_INTERVAL{150000};
+    AtomicField<uint16_t> RA_LIFETIME{1800};
+    AtomicField<bool> RA_MTU_SUPPRESS{false};
+    AtomicField<bool> RA_SUPPRESS{false};
+    AtomicField<bool> RA_SUPPRESS_ALL{false};
+    AtomicField<config::NdpPreference> ROUTER_PREFERENCE{config::NdpPreference::MEDIUM};
+};
+}
 
 #endif // NDP_REGISTRY_H

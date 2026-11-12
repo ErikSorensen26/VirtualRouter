@@ -47,7 +47,7 @@ void OriginatorContext::initGroupPacing()
 {
     cancelGroupPacing();
 
-    uint32_t groupIntervalSec = area.getProcessConfigs().get<config::Ospf::LSA_GROUP_PACING>().load();
+    uint32_t groupIntervalSec = area.getProcessConfigs().get<&config::OspfRegistry::LSA_GROUP_PACING>().load();
     uint32_t bucketCount = (OSPF_REFRESH_AGE + groupIntervalSec - 1) / groupIntervalSec;
 
     if (bucketCount == 0) bucketCount = 1;
@@ -184,7 +184,7 @@ void OriginatorContext::handleGroupPacingBucket(uint32_t tid, uint32_t bucketInd
     if (needsRouterRefresh)
         area.originator.addRouterLsa(std::nullopt, true, true);
 
-    uint32_t groupIntervalSec = area.getProcessConfigs().get<config::Ospf::LSA_GROUP_PACING>().load();
+    uint32_t groupIntervalSec = area.getProcessConfigs().get<&config::OspfRegistry::LSA_GROUP_PACING>().load();
     uint32_t bucketCount = static_cast<uint32_t>(refreshBuckets.size());
     auto period = std::chrono::seconds(bucketCount * groupIntervalSec);
 
@@ -202,9 +202,9 @@ void OriginatorContext::requestReorigination(const LsaKey& key)
     auto& info = originationState[key];
     auto& state = info.throttleInfo;
 
-    uint32_t delayMs = cfgs.get<config::Ospf::LSA_THROTTLE_DELAY>().load();
-    uint32_t holdMs = cfgs.get<config::Ospf::LSA_THROTTLE_HOLD>().load();
-    uint32_t maxMs = cfgs.get<config::Ospf::LSA_THROTTLE_MAX>().load();
+    uint32_t delayMs = cfgs.get<&config::OspfRegistry::LSA_THROTTLE_DELAY>().load();
+    uint32_t holdMs = cfgs.get<&config::OspfRegistry::LSA_THROTTLE_HOLD>().load();
+    uint32_t maxMs = cfgs.get<&config::OspfRegistry::LSA_THROTTLE_MAX>().load();
 
     auto now = std::chrono::steady_clock::now();
 

@@ -3,8 +3,6 @@
 #ifndef MOCK_TCP_ENGINE_HPP
 #define MOCK_TCP_ENGINE_HPP
 
-#include <gmock/gmock.h>
-
 #include <algorithm>
 #include <mutex>
 #include <vector>
@@ -43,22 +41,10 @@ namespace transport::tcp
 class MockTcpEngine : public TcpEngine
 {
 public:
-    /// Constructs the mock and wires gmock's ON_CALL/EXPECT_CALL defaults to the fake implementations below.
+    /// Constructs the fake engine; the three socket-facing entry points below go straight to the fakes.
     explicit MockTcpEngine(core::VirtualRouter& v, const Config& c = {})
         : TcpEngine(v, c)
     {
-        using ::testing::_;
-        using ::testing::Invoke;
-        using ::testing::AnyNumber;
-
-        ON_CALL(*this, createListener).WillByDefault(Invoke(this, &MockTcpEngine::fakeCreateListener));
-        EXPECT_CALL(*this, createListener).Times(AnyNumber());
-
-        ON_CALL(*this, createConnection).WillByDefault(Invoke(this, &MockTcpEngine::fakeCreateConnection));
-        EXPECT_CALL(*this, createConnection).Times(AnyNumber());
-
-        ON_CALL(*this, pump).WillByDefault(Invoke(this, &MockTcpEngine::fakePump));
-        EXPECT_CALL(*this, pump).Times(AnyNumber());
     }
 
     /// Removes all of this engine's listeners from the global registry so later engines don't match against a dead one.
@@ -70,9 +56,20 @@ public:
             [this](const ListenerEntry& e) { return e.engine == this; }), reg.end());
     }
 
-    MOCK_METHOD(Listener, createListener, (const TcpEndpoint& local, const ListenOptions& opts), (override));
-    MOCK_METHOD(Connection, createConnection, (const TcpEndpoint& local, const TcpEndpoint& remote, const ConnectOptions& opts), (override));
-    MOCK_METHOD(size_t, pump, (Tcp& tcp, uint32_t timeoutMs, size_t maxEvents), (noexcept, override));
+    Listener createListener(const TcpEndpoint& local, const ListenOptions& opts) override
+    {
+        return fakeCreateListener(local, opts);
+    }
+
+    Connection createConnection(const TcpEndpoint& local, const TcpEndpoint& remote, const ConnectOptions& opts) override
+    {
+        return fakeCreateConnection(local, remote, opts);
+    }
+
+    size_t pump(Tcp& tcp, uint32_t timeoutMs, size_t maxEvents) noexcept override
+    {
+        return fakePump(tcp, timeoutMs, maxEvents);
+    }
 
 private:
     /// One registered listener, tracked so a connect() on any MockTcpEngine can find it by endpoint.

@@ -402,7 +402,7 @@ SpfResult SpfEngine::runIspfRepair(SpfTopology<Policy>& topo, const SpfDelta& de
 template <typename Policy>
 void SpfEngine::finalizeParents(SpfResult& res)
 {
-    uint8_t maxPaths = manager.getProcessConfigs().get<config::Ospf::MAXIMUM_PATHS>().load();
+    uint8_t maxPaths = manager.getProcessConfigs().get<&config::OspfRegistry::MAXIMUM_PATHS>().load();
 
     for (auto& kv : res.nodes)
     {

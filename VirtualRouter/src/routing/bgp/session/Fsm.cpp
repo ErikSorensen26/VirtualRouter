@@ -93,19 +93,19 @@ bool Fsm::negotiateHoldTime()
 {
     auto& baseCfg = session.getBaseConfig();
 
-    auto minHtCfg = baseCfg.get<config::BgpTransportBase::MINIMUM_HOLDTIME>();
+    auto minHtCfg = baseCfg.get<&config::BgpTransportBaseRegistry::MINIMUM_HOLDTIME>();
     if (minHtCfg.hasValue() && session.holdTime != 0 && session.holdTime < minHtCfg.load())
     {
         resetToIdle(true, BGP_NOTIFICATION_OPEN_UNACCEPTABLE_HOLD, FsmEvent::BGP_OPEN_MSG_ERR);
         return false;
     }
 
-    const uint16_t cfg   = baseCfg.get<config::BgpTransportBase::HOLDTIME>().load();
+    const uint16_t cfg   = baseCfg.get<&config::BgpTransportBaseRegistry::HOLDTIME>().load();
     const uint16_t minHt = std::min<uint16_t>(session.holdTime, cfg);
     session.holdTime = minHt;
 
     // Prefer the configured keepalive interval when it is shorter than holdtime/3.
-    const uint16_t cfgKa = baseCfg.get<config::BgpTransportBase::KEEPALIVE_INTERVAL>().load();
+    const uint16_t cfgKa = baseCfg.get<&config::BgpTransportBaseRegistry::KEEPALIVE_INTERVAL>().load();
     uint16_t kaInterval;
     if (minHt == 0)
         kaInterval = 0;

@@ -1,2 +1,5 @@
 CompileFlags:
-  Compiler: g++-14
+  Compiler: /opt/gcc-16/bin/g++
+  Add: [-std=c++26, -freflection]
+Diagnostics:
+  Suppress: [undeclared_var_use]

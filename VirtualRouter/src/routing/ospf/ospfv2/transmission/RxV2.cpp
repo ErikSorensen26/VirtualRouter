@@ -52,9 +52,9 @@ void PacketDispatcherV2::handleIncoming(const packet::Ospfv2Header& ospfHeader, 
     size_t packetSize = packet::Ospfv2Header::fixedSize + ospfHeader.getTrail().size();
     if (ospfHeader.getPacketLen() > packetSize) return;
 
-    auto interfaceAuth = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>();
+    auto interfaceAuth = getIfaceGlobalBaseConfigs().get<&config::OspfGlobalInterfaceBaseRegistry::AUTHENTICATION_TYPE>();
     auto authType = interfaceAuth.hasValue() ? interfaceAuth.load()
-        : getAreaConfigs().get<config::OspfArea::AUTHENTICATION_TYPE>().load();
+        : getAreaConfigs().get<&config::OspfAreaRegistry::AUTHENTICATION_TYPE>().load();
 
     HeaderInfo info(ospfHeader.getTrail().data(), packetSize,
         static_cast<uint16_t>(ospfHeader.getPacketLen() - packet::Ospfv2Header::fixedSize),
@@ -602,7 +602,7 @@ void PacketDispatcherV2::processLLSDataBlock(PacketDispatcher::HeaderInfo& info)
 
 bool PacketDispatcherV2::processOspfSimpleAuthentication(const packet::Ospfv2Header& hdr)
 {
-    auto secretVal = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>();
+    auto secretVal = getIfaceGlobalBaseConfigs().get<&config::OspfGlobalInterfaceBaseRegistry::AUTHENTICATION_KEY>();
     if (!secretVal.hasValue()) return true; // Auth not fully enabled.
     if (hdr.getAuthType() != static_cast<uint16_t>(config::OspfAuthType::SIMPLE))
         return false;

@@ -305,7 +305,7 @@ void InterOriginator::refreshNssaDefaultOriginate(OriginatorContext& ctx)
 
     bool add = ctx.area.process.isABR() &&
         type == config::OspfAreaType::NSSA &&
-        ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_ORIGINATE>().load();
+        ctx.getConfigs().get<&config::OspfAreaRegistry::NSSA_DEFAULT_ORIGINATE>().load();
 
     setNssaDefaultOriginate(ctx, add);
 }
@@ -333,7 +333,7 @@ void InterOriginator::setStubDefaultOriginate(OriginatorContext& ctx, bool add)
     auto& info = ctx.originationState[ctx.stubDefaultRoute.value()];
     LsaBody& body = info.body;
 
-    auto costField = ctx.getConfigs().get<config::OspfArea::DEFAULT_COST>();
+    auto costField = ctx.getConfigs().get<&config::OspfAreaRegistry::DEFAULT_COST>();
     uint32_t cost = costField.hasValue() ? costField.load() : 1;
 
     if constexpr (std::is_same_v<Policy, PolicyV3>)
@@ -381,10 +381,10 @@ void InterOriginator::setNssaDefaultOriginate(OriginatorContext& ctx, bool add)
     ExternalOriginateContext extCtx = {
         .lsId = ctx.nssaDefaultRoute.value(),
         .prefix = types::IPPrefix(process.af),
-        .metric = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC>().load(),
+        .metric = ctx.getConfigs().get<&config::OspfAreaRegistry::NSSA_DEFAULT_METRIC>().load(),
         .tag = 0,
         .nextHop = std::nullopt,
-        .metricIsE2 = ctx.getConfigs().get<config::OspfArea::NSSA_DEFAULT_METRIC_TYPE>().load() == 2
+        .metricIsE2 = ctx.getConfigs().get<&config::OspfAreaRegistry::NSSA_DEFAULT_METRIC_TYPE>().load() == 2
     };
 
     if (process.isV3)

@@ -42,7 +42,7 @@ namespace cli::execution
 /**
  * @brief Writes one member into a staging tuple, by runtime index.
  *
- * std::get needs the index at compile time, so the runtime one is matched
+ * config::tup::get needs the index at compile time, so the runtime one is matched
  * against an expansion over the tuple's size and the branch that matches
  * does the write.
  */
@@ -59,7 +59,7 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
         ([&]{
             if (member != Is) return;
 
-            auto& elem = std::get<Is>(staging);
+            auto& elem = config::tup::get<Is>(staging);
             using Elem = std::remove_cvref_t<decltype(elem)>;
 
             if (isTupleEnum)
@@ -111,7 +111,7 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
             }
         }(), ...);
         return done;
-    }(std::make_index_sequence<std::tuple_size_v<config::TupleBaseOf<Node>>>{});
+    }(std::make_index_sequence<config::tup::sizeV<Node>>{});
 }
 
 /**
@@ -193,48 +193,7 @@ inline Token* deepestMember(std::span<Token*> members)
  * inserts one entry among many, a value field holds exactly one -- so the
  * staging and filling above is shared and only the write is chosen per kind.
  */
-inline bool commitOneTuple(cli::Context& ctx, std::span<Token*> members)
-{
-    // Every member in the span shares a field, so any of them identifies it.
-    const tree::CommandNode probe{ .regId = members[0]->effectiveRegId() };
-    const uint32_t provenance = deepestMember(members)->node.nodeIndex();
-
-    bool ok = false;
-    utils::visitBound(ctx, probe, [&](auto&& accessor)
-    {
-        using Visited = std::remove_cvref_t<decltype(accessor)>;
-
-        if constexpr (requires { typename Visited::Field; })
-        {
-            using Field = typename Visited::Field;
-
-            if constexpr (config::IsListField<Field>)
-            {
-                using Node = typename Field::element;
-
-                if constexpr (utils::IsTuple<Node>::value)
-                {
-                    Node staging{};
-                    if (fillTuple(ctx, staging, members))
-                        ok = utils::setListEntry(accessor, ctx, staging, provenance);
-                }
-            }
-            else if constexpr (config::IsValueField<Field>)
-            {
-                using Node = typename Field::type;
-
-                if constexpr (utils::IsTuple<Node>::value)
-                {
-                    Node staging = accessor.hasValue() ? accessor.load() : Node{};
-                    if (fillTuple(ctx, staging, members))
-                        ok = utils::setValueEntry(accessor, ctx, staging, provenance);
-                }
-            }
-        }
-    });
-
-    return ok;
-}
+bool commitOneTuple(cli::Context& ctx, std::span<Token*> members);
 
 /**
  * @brief Resolves every ambiguous tuple write in @p staged against a concrete

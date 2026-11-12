@@ -82,66 +82,88 @@ using ProtocolMatch = std::variant<
  * @brief Fields for a single standard ACL entry (permit/deny a source prefix).
  * @ingroup CONFIG_POLICY
  */
-#define STANDARD_ACE_FIELD_LIST(X, Y) \
-    ATOMIC_FIELD(X, Y, PERMIT, bool, true) \
-    VALUE_FIELD(X, Y, PREFIX, types::IPv4Prefix) \
-    ATOMIC_FIELD(X, Y, LOG, bool, false)
 
-DEFINE_CONFIG_REGISTRY(StandardACE, STANDARD_ACE_FIELD_LIST)
+namespace config
+{
+struct StandardACERegistry : public Registry<StandardACERegistry>
+{
+    AtomicField<bool> PERMIT{true};
+    ValueField<types::IPv4Prefix> PREFIX;
+    AtomicField<bool> LOG{false};
+};
+}
 
 /**
  * @brief Fields for a named standard access-list (ordered sequence of StandardACEs).
  * @ingroup CONFIG_POLICY
  */
-#define STANDARD_ACL_FIELD_LIST(X, Y) \
-    OWNED_LIST_FIELD(X, Y, SEQUENCE, config::StandardACERegistry, uint32_t)
 
-DEFINE_CONFIG_REGISTRY(StandardACL, STANDARD_ACL_FIELD_LIST)
+namespace config
+{
+struct StandardACLRegistry : public Registry<StandardACLRegistry>
+{
+    OwnedListField<config::StandardACERegistry, uint32_t> SEQUENCE;
+};
+}
 
-#define ACL_ENDPOINT_MATCH_FIELDS(X) \
-    X(config::policy::acl::AclMatchType, kind) \
-    X((std::variant<types::IPPrefix, std::string>), value)
+namespace config
+{
+struct [[= config::TupleSchema{}]] AclEndpointMatch
+{
+    config::policy::acl::AclMatchType kind{};
+    std::variant<types::IPPrefix, std::string> value{};
+    bool operator==(const AclEndpointMatch&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(AclEndpointMatch, ACL_ENDPOINT_MATCH_FIELDS);
-#undef ACL_ENDPOINT_MATCH_FIELDS
-
-#define ACL_TTL_MATCH_FIELDS(X) \
-    X(config::policy::acl::Operation,   op) \
-    X(std::vector<uint8_t>,     values)
-
-DEFINE_CONFIG_TUPLE_SCHEMA(AclTtlMatch, ACL_TTL_MATCH_FIELDS);
-#undef ACL_TTL_MATCH_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] AclTtlMatch
+{
+    config::policy::acl::Operation op{};
+    std::vector<uint8_t> values{};
+    bool operator==(const AclTtlMatch&) const = default;
+};
+}
 
 /**
  * @brief Fields for a single extended ACL entry (full 5-tuple + option matching).
  * @ingroup CONFIG_POLICY
  */
-#define EXTENDED_ACE_FIELD_LIST(X, Y) \
-    ATOMIC_FIELD(X, Y, PROTOCOL, uint8_t, 0/*Invalid protocol*/) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, TIMEOUT, uint16_t) \
-    ATOMIC_FIELD(X, Y, REFLECT, bool, false) \
-    ATOMIC_FIELD(X, Y, AUTH_ACTIVATED, bool, false) \
-    VALUE_FIELD(X, Y, SRC, AclEndpointMatch) \
-    VALUE_FIELD(X, Y, DST, AclEndpointMatch) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, DSCP, uint8_t) \
-    ATOMIC_FIELD(X, Y, LOG, bool, false) \
-    ATOMIC_FIELD(X, Y, LOG_INPUT, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, IP_OPTION, uint8_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, PRECEDENCE, uint8_t) \
-    VALUE_FIELD(X, Y, TIME_RANGE, std::string) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, TOS, uint8_t) \
-    VALUE_FIELD(X, Y, TTL, AclTtlMatch) \
-    VALUE_FIELD(X, Y, PROTOCOL_MATCH, policy::acl::ProtocolMatch)
 
-DEFINE_CONFIG_REGISTRY(ExtendedACE, EXTENDED_ACE_FIELD_LIST)
+namespace config
+{
+struct ExtendedACERegistry : public Registry<ExtendedACERegistry>
+{
+    AtomicField<uint8_t> PROTOCOL{0};
+    OptionalAtomicField<uint16_t> TIMEOUT;
+    AtomicField<bool> REFLECT{false};
+    AtomicField<bool> AUTH_ACTIVATED{false};
+    ValueField<AclEndpointMatch> SRC;
+    ValueField<AclEndpointMatch> DST;
+    OptionalAtomicField<uint8_t> DSCP;
+    AtomicField<bool> LOG{false};
+    AtomicField<bool> LOG_INPUT{false};
+    OptionalAtomicField<uint8_t> IP_OPTION;
+    OptionalAtomicField<uint8_t> PRECEDENCE;
+    ValueField<std::string> TIME_RANGE;
+    OptionalAtomicField<uint8_t> TOS;
+    ValueField<AclTtlMatch> TTL;
+    ValueField<policy::acl::ProtocolMatch> PROTOCOL_MATCH;
+};
+}
 
 /**
  * @brief Fields for a named extended access-list (ordered sequence of ExtendedACEs).
  * @ingroup CONFIG_POLICY
  */
-#define EXTENDED_ACL_FIELD_LIST(X, Y) \
-    OWNED_LIST_FIELD(X, Y, SEQUENCES, config::ExtendedACERegistry, uint32_t)
 
-DEFINE_CONFIG_REGISTRY(ExtendedACL, EXTENDED_ACL_FIELD_LIST)
+namespace config
+{
+struct ExtendedACLRegistry : public Registry<ExtendedACLRegistry>
+{
+    OwnedListField<config::ExtendedACERegistry, uint32_t> SEQUENCES;
+};
+}
 
 #endif // ACCESS_LIST_REGISTRY_HPP

@@ -213,7 +213,7 @@ public:
     std::chrono::steady_clock::time_point helperDeadline{}; ///< Wall-clock time the current helper-mode grace period ends.
 
 private:
-    State state;
+    State state = State::DOWN;
     Role role = Role::NONE;
 
     Retransmission rtr;       ///< Holds LSU and LSR retransmission lists for this neighbor.

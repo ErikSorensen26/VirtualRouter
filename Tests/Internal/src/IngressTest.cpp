@@ -95,7 +95,7 @@ TEST_F(IngressTest, RxBenchmark)
     core::Global global(props);
 
     interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, /*id=*/0.0f);
-    config::InterfaceRegistry* cfg = global.getConfigs().get<config::Global::INTERFACE>().emplaceBack(key);
+    config::InterfaceRegistry* cfg = global.getConfigs().get<&config::GlobalRegistry::INTERFACE>().emplaceBack(key);
     ASSERT_NE(cfg, nullptr) << "failed to create interface registry slot";
 
     interface::Interface* iface = new interface::Interface(

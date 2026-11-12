@@ -6,7 +6,7 @@
 namespace services::dhcp
 {
 
-PrefixLeaseManager::PrefixLeaseManager(PrefixPool& pool, core::TimeManager& timeManager, Configs& configs)
+PrefixLeaseManager::PrefixLeaseManager(PrefixPool& pool, core::TimeManager& timeManager, Dhcpv6Configs& configs)
     : pool(pool), timeManager(timeManager), configs(configs) {}
 
 std::pair<types::IPv6Prefix, Dhcpv6StatusMessage> PrefixLeaseManager::createPrefix(const IAKey& key, uint8_t length, uint32_t valid)

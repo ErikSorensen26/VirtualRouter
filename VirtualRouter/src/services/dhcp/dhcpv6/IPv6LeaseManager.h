@@ -16,13 +16,13 @@
 namespace services::dhcp
 {
 
-struct Configs;
+struct Dhcpv6Configs;
 class Dhcpv6Server;
 
 class IPv6LeaseManager
 {
 public:
-    IPv6LeaseManager(IPv6Pool& pool, Configs& configs);
+    IPv6LeaseManager(IPv6Pool& pool, Dhcpv6Configs& configs);
     friend class Dhcpv6Server;
 
     struct StaticBinding
@@ -53,7 +53,7 @@ private:
 
     IPv6Pool& pool;
     core::TimeManager& timeManager;
-    Configs& configs;
+    Dhcpv6Configs& configs;
     mutable std::mutex mutex;
 
     std::unordered_map<IAKey, std::unordered_set<__uint128_t>> leases;

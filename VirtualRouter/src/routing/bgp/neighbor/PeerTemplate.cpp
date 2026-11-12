@@ -56,7 +56,7 @@ void PeerTemplateTable::syncNeighborPeerGroup(Neighbor& nbr)
 {
     if (nbr.getDynamic()) return;
 
-    auto pgField = nbr.configs.get<config::BgpNeighborSession::PEER_GROUP>();
+    auto pgField = nbr.configs.get<&config::BgpNeighborSessionRegistry::PEER_GROUP>();
     if (pgField.hasValue())
     {
         auto* pg = lookupPeerGroup(pgField.load());
@@ -78,7 +78,7 @@ void PeerTemplateTable::syncNeighborPeerGroup(NeighborAf& afNbr)
 {
     if (afNbr.parent.getDynamic()) return;
 
-    auto pgField = afNbr.parent.configs.get<config::BgpNeighborSession::PEER_GROUP>();
+    auto pgField = afNbr.parent.configs.get<&config::BgpNeighborSessionRegistry::PEER_GROUP>();
     if (pgField.hasValue())
     {
         auto* pg = lookupPeerGroup(pgField.load());
@@ -94,7 +94,7 @@ void PeerTemplateTable::syncNeighborPeerSessionTemplate(Neighbor& nbr)
 {
     if (nbr.getDynamic()) return;
 
-    auto f = nbr.configs.getConfigs().get<config::BgpNeighborSession::INHERIT_PEER_SESSION>();
+    auto f = nbr.configs.getConfigs().get<&config::BgpNeighborSessionRegistry::INHERIT_PEER_SESSION>();
     if (f.hasValue())
     {
         auto* ps = lookupPeerSessionTemplate(f.load());
@@ -110,7 +110,7 @@ void PeerTemplateTable::syncNeighborPeerPolicyTemplate(NeighborAf& afNbr)
 {
     if (afNbr.parent.getDynamic()) return;
 
-    auto f = afNbr.configs.getConfigs().get<config::BgpNeighbor::INHERIT_PEER_POLICY>();
+    auto f = afNbr.configs.getConfigs().get<&config::BgpNeighborRegistry::INHERIT_PEER_POLICY>();
     if (f.hasValue())
     {
         auto* pp = lookupPeerPolicyTemplate(f.load());
@@ -130,7 +130,7 @@ void PeerTemplateTable::syncPeerGroup(const std::string& group)
         auto& ntable = scope.ntable;
         ntable.forEachNeighbor([&](Neighbor& nbr) {
             if (nbr.getDynamic()) return;
-            auto pgField = nbr.configs.get<config::BgpNeighborSession::PEER_GROUP>();
+            auto pgField = nbr.configs.get<&config::BgpNeighborSessionRegistry::PEER_GROUP>();
             if (!pgField.hasValue() || pgField.load() != group)
                 return;
             nbr.configs.setPeerGroup(grp);
@@ -148,7 +148,7 @@ void PeerTemplateTable::syncPeerSessionTemplate(const std::string& sess)
     {
         auto& ntable = scope.ntable;
         ntable.forEachNeighbor([&](Neighbor& nbr) {
-            auto f = nbr.configs.getConfigs().get<config::BgpNeighborSession::INHERIT_PEER_SESSION>();
+            auto f = nbr.configs.getConfigs().get<&config::BgpNeighborSessionRegistry::INHERIT_PEER_SESSION>();
             if (!f.hasValue() || f.load() != sess)
                 return;
             nbr.configs.setPeerSessionTemplate(sessTemp);
@@ -164,7 +164,7 @@ void PeerTemplateTable::syncPeerPolicyTemplate(const std::string& policy)
         auto& ntable = scope.ntable;
         ntable.forEachNeighbor([&](Neighbor& nbr) {
             nbr.forEachAfNeighbor([&](NeighborAf& afNbr) {
-                auto f = afNbr.configs.getConfigs().get<config::BgpNeighbor::INHERIT_PEER_POLICY>();
+                auto f = afNbr.configs.getConfigs().get<&config::BgpNeighborRegistry::INHERIT_PEER_POLICY>();
                 if (!f.hasValue() || f.load() != policy)
                     return;
                 afNbr.configs.setPeerPolicyTemplate(policyTemp);

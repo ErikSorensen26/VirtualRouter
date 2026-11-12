@@ -19,7 +19,7 @@ template <typename Policy>
 void IntraRouteManager::deriveIntraAreaRoutes(const SpfResult& spf, std::vector<std::pair<types::IPPrefix, OspfPath>>& out)
 {
     auto& lsdb = RouteManagerUtility::getLsdb(area);
-    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(area.process).get<config::Ospf::INTRA_AREA_DISTANCE>().load();
+    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::INTRA_AREA_DISTANCE>().load();
 
     NhCache nhCache;
     out.reserve(out.size() + spf.confirmedOrder.size());

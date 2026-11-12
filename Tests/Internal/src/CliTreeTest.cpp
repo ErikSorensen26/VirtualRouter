@@ -142,7 +142,7 @@ using OspfFixture = BasicFixture<config::OspfRegistry>;
 std::vector<config::PolicyDistributeList> entriesOf(config::EigrpRegistry& reg)
 {
     std::vector<config::PolicyDistributeList> out = 
-        reg.get<config::Eigrp::DISTRIBUTE_LIST_IN>().get();
+        reg.get<&config::EigrpRegistry::DISTRIBUTE_LIST_IN>().get();
     return out;
 }
 
@@ -273,7 +273,7 @@ cli::tree::Command commandNamed(const cli::tree::CommandTree& t, std::string_vie
 
 constexpr uint16_t ospfAreaRegistryId()
 {
-    return config::registryIdV<config::OspfArea>;
+    return config::registryIdV<config::OspfAreaRegistry>;
 }
 
 constexpr const char* AREA_GRAMMAR = R"([
@@ -308,14 +308,14 @@ constexpr const char* AREA_GRAMMAR = R"([
 
 config::OspfAreaRegistry& areaAt(config::OspfRegistry& reg, uint32_t id)
 {
-    config::OspfAreaRegistry* area = reg.get<config::Ospf::AREA_CONFIGS>().emplaceBack(id);
+    config::OspfAreaRegistry* area = reg.get<&config::OspfRegistry::AREA_CONFIGS>().emplaceBack(id);
     assert(area && "emplaceBack rejected the area id");
     return *area;
 }
 
 size_t areaCount(config::OspfRegistry& reg)
 {
-    return reg.get<config::Ospf::AREA_CONFIGS>().get().size();
+    return reg.get<&config::OspfRegistry::AREA_CONFIGS>().get().size();
 }
 }
 
@@ -834,8 +834,8 @@ TEST_F(Internal_CliTreeTest, TheKeywordWritesItsEnumIntoTheEntry)
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
 
-    EXPECT_EQ(std::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
-    EXPECT_EQ(std::get<2>(entries[0]), "FILTER");
+    EXPECT_EQ(config::tup::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
+    EXPECT_EQ(config::tup::get<2>(entries[0]), "FILTER");
 }
 
 TEST_F(Internal_CliTreeTest, TheSiblingKeywordWritesTheOtherValue)
@@ -857,7 +857,7 @@ TEST_F(Internal_CliTreeTest, TheSiblingKeywordWritesTheOtherValue)
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
 
-    EXPECT_EQ(std::get<0>(entries[0]), config::PolicyDistributeListType::ROUTE_MAP);
+    EXPECT_EQ(config::tup::get<0>(entries[0]), config::PolicyDistributeListType::ROUTE_MAP);
 }
 
 TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
@@ -882,10 +882,10 @@ TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
 
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
-    EXPECT_EQ(std::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
+    EXPECT_EQ(config::tup::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
 
     // The word behind the keyword reached the command it belonged to.
-    EXPECT_EQ(f.reg.get<config::Eigrp::MAX_EVENT_LOG_SIZE>().load(), 900u);
+    EXPECT_EQ(f.reg.get<&config::EigrpRegistry::MAX_EVENT_LOG_SIZE>().load(), 900u);
 }
 
 TEST_F(Internal_CliTreeTest, DifferentEnumValuesAreDifferentEntries)
@@ -913,7 +913,7 @@ TEST_F(Internal_CliTreeTest, DifferentEnumValuesAreDifferentEntries)
 
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 2u);
-    EXPECT_NE(std::get<0>(entries[0]), std::get<0>(entries[1]));
+    EXPECT_NE(config::tup::get<0>(entries[0]), config::tup::get<0>(entries[1]));
 }
 
 TEST_F(Internal_CliTreeTest, TheSameLineTwiceLeavesOneEntry)
@@ -953,7 +953,7 @@ TEST_F(Internal_CliTreeTest, ConfigKeyBindsRegistryAndField)
 
     ASSERT_TRUE(n.hasConfig());
     EXPECT_EQ(n.fieldRegistryId(), ospfAreaRegistryId());
-    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::OspfArea::AREA_TYPE));
+    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::AREA_TYPE>));
 
     // No enum or tuple key, so regExt stays unclaimed.
     EXPECT_EQ(n.regExt, cli::tree::CommandNode::REGISTRY_EXT_NONE);
@@ -1096,7 +1096,7 @@ TEST_F(Internal_CliTreeTest, ThirdKeyPartResolvesATupleMember)
     ASSERT_TRUE(n.hasConfig());
     ASSERT_TRUE(n.hasTuple());
 
-    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::OspfArea::RANGE));
+    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>));
 
     EXPECT_EQ(n.regExt, 2u);
 }
@@ -1172,7 +1172,7 @@ TEST_F(Internal_CliTreeTest, AnEnumOnATupleMemberPacksBothIndexes)
     ASSERT_TRUE(n.hasTuple());
     ASSERT_TRUE(n.hasTupleEnum());
 
-    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::Eigrp::DISTRIBUTE_LIST_IN));
+    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::refl::fieldIndexV<config::EigrpRegistry, &config::EigrpRegistry::DISTRIBUTE_LIST_IN>));
 
     EXPECT_EQ(n.tupleMember(), 0u);
     EXPECT_EQ(n.tupleEnumIndex(),
@@ -1287,15 +1287,15 @@ TEST_F(Internal_CliTreeTest, BindingsSurviveSerialization)
     const cli::tree::CommandNode& tup = tc.node();
     EXPECT_TRUE(tup.hasTuple());
     EXPECT_EQ(tup.regExt, 2u);
-    EXPECT_EQ(tup.enumIndex(), static_cast<uint16_t>(config::OspfArea::RANGE));
+    EXPECT_EQ(tup.enumIndex(), static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>));
 }
 
 // THE LOOKUP TABLES "Registry::field::member" RESOLVES THROUGH
 
 TEST_F(Internal_CliTreeTest, RuntimeTupleLookupMatchesTheTypedOne)
 {
-    constexpr uint16_t reg = config::registryIdV<config::OspfArea>;
-    constexpr uint16_t fld = static_cast<uint16_t>(config::OspfArea::RANGE);
+    constexpr uint16_t reg = config::registryIdV<config::OspfAreaRegistry>;
+    constexpr uint16_t fld = static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>);
 
     static_assert(config::findTupleMemberAt(config::RegistryEntries{}, reg, fld,
                       utils::tokenHash("cost")) == 2);
@@ -1306,8 +1306,8 @@ TEST_F(Internal_CliTreeTest, RuntimeTupleLookupMatchesTheTypedOne)
 
 TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
 {
-    constexpr uint16_t reg = config::registryIdV<config::OspfArea>;
-    constexpr uint16_t fld = static_cast<uint16_t>(config::OspfArea::AREA_TYPE);
+    constexpr uint16_t reg = config::registryIdV<config::OspfAreaRegistry>;
+    constexpr uint16_t fld = static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::AREA_TYPE>);
 
     constexpr config::EnumResolution good = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
@@ -1330,8 +1330,8 @@ TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
 
 TEST_F(Internal_CliTreeTest, NonEnumFieldReportsItselfAsSuch)
 {
-    constexpr uint16_t reg = config::registryIdV<config::OspfArea>;
-    constexpr uint16_t fld = static_cast<uint16_t>(config::OspfArea::RANGE);
+    constexpr uint16_t reg = config::registryIdV<config::OspfAreaRegistry>;
+    constexpr uint16_t fld = static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>);
 
     constexpr config::EnumResolution res = config::resolveEnumAt(
         config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
@@ -1361,7 +1361,7 @@ TEST_F(Internal_CliTreeTest, ArgumentReachesTheVariablesLeaf)
     ASSERT_TRUE(leaf.node().hasConfig());
     EXPECT_EQ(leaf.node().fieldRegistryId(), ospfAreaRegistryId());
     EXPECT_EQ(leaf.node().enumIndex(),
-              static_cast<uint16_t>(config::OspfArea::AREA_TYPE));
+              static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::AREA_TYPE>));
 }
 
 TEST_F(Internal_CliTreeTest, EveryExpandedSiblingGetsTheArgument)
@@ -1383,7 +1383,7 @@ TEST_F(Internal_CliTreeTest, EveryExpandedSiblingGetsTheArgument)
 
     for (size_t i = 0; i < area.size(); ++i)
         EXPECT_EQ(area.at(i).node().enumIndex(),
-                  static_cast<uint16_t>(config::OspfArea::AREA_TYPE))
+                  static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::AREA_TYPE>))
             << "sibling " << i;
 }
 
@@ -1422,7 +1422,7 @@ TEST_F(Internal_CliTreeTest, ArgumentsForwardThroughNestedVariables)
     EXPECT_EQ(leaf.name(), "stub");
     ASSERT_TRUE(leaf.node().hasConfig());
     EXPECT_EQ(leaf.node().enumIndex(),
-              static_cast<uint16_t>(config::OspfArea::AREA_TYPE));
+              static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::AREA_TYPE>));
 }
 
 TEST_F(Internal_CliTreeTest, ArgumentCarriesAModeAndEnumToo)
@@ -1589,7 +1589,7 @@ TEST_F(Internal_CliTreeTest, BindingAContainerRescopesExplicitly)
 
     EXPECT_TRUE(n.hasTraverse());
     EXPECT_FALSE(n.hasConfig());
-    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::Ospf::AREA_CONFIGS));
+    EXPECT_EQ(n.enumIndex(), static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfRegistry, &config::OspfRegistry::AREA_CONFIGS>));
 
     // A rescope names no mode, so unlike a mode change it leaves regExt free.
     EXPECT_EQ(n.regExt, cli::tree::CommandNode::REGISTRY_EXT_NONE);
@@ -1640,7 +1640,7 @@ TEST_F(Internal_CliTreeTest, ADescendantOfTheRescopedRegistryIsAccepted)
 
     ASSERT_EQ(area.size(), 1u);
     EXPECT_EQ(area.at(0).node().fieldRegistryId(),
-              config::registryIdV<config::OspfArea>);
+              config::registryIdV<config::OspfAreaRegistry>);
 }
 
 TEST_F(Internal_CliTreeTest, ADescendantOfAnotherRegistryIsRejected)
@@ -1689,7 +1689,7 @@ TEST_F(Internal_CliTreeTest, ANestedRescopeRebasesTheExpectation)
     EXPECT_TRUE(base.node().hasTraverse());
 
     EXPECT_EQ(base.at(0).node().fieldRegistryId(),
-              config::registryIdV<config::BgpAddressFamily>);
+              config::registryIdV<config::BgpAddressFamilyRegistry>);
 }
 
 TEST_F(Internal_CliTreeTest, ANestedRescopeOfAForeignRegistryIsRejected)
@@ -1732,7 +1732,7 @@ TEST_F(Internal_CliTreeTest, DeferredKeepsItsFieldAndCarriesTheKey)
     ASSERT_TRUE(d.hasDeferred());
     EXPECT_FALSE(d.hasResolver());
     ASSERT_TRUE(d.hasConfig());
-    EXPECT_EQ(d.enumIndex(), static_cast<uint16_t>(config::Ospf::REFERENCE_BANDWIDTH));
+    EXPECT_EQ(d.enumIndex(), static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfRegistry, &config::OspfRegistry::REFERENCE_BANDWIDTH>));
 }
 
 TEST_F(Internal_CliTreeTest, OneKeyNumbersTheSameOnBothSides)
@@ -1945,7 +1945,7 @@ TEST_F(Internal_CliTreeTest, ABareDeferredLineIndexesAtTheCr)
 
     EXPECT_TRUE(f.exec.execute(line.tokens()));
     ASSERT_EQ(areaCount(f.reg), 1u);
-    EXPECT_EQ(areaAt(f.reg, 5).get<config::OspfArea::FILTER_LIST_IN>().load(), "WORDVAL");
+    EXPECT_EQ(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::FILTER_LIST_IN>().load(), "WORDVAL");
 }
 
 TEST_F(Internal_CliTreeTest, WithoutTheResolverNothingIsIndexed)
@@ -1968,8 +1968,8 @@ TEST_F(Internal_CliTreeTest, WithoutTheResolverNothingIsIndexed)
     f.exec.execute(line.tokens());
 
     ASSERT_EQ(areaCount(f.reg), 1u);
-    EXPECT_FALSE(areaAt(f.reg, 5).get<config::OspfArea::FILTER_LIST_IN>().overridden());
-    EXPECT_FALSE(areaAt(f.reg, 5).get<config::OspfArea::FILTER_LIST_OUT>().overridden());
+    EXPECT_FALSE(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::FILTER_LIST_IN>().overridden());
+    EXPECT_FALSE(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::FILTER_LIST_OUT>().overridden());
 }
 
 TEST_F(Internal_CliTreeTest, AValueRunDoesNotSwallowTheResolverBehindIt)
@@ -1997,7 +1997,7 @@ TEST_F(Internal_CliTreeTest, AValueRunDoesNotSwallowTheResolverBehindIt)
 
     // The value landed where it was typed...
     ASSERT_EQ(areaCount(f.reg), 1u);
-    EXPECT_EQ(areaAt(f.reg, 7).get<config::OspfArea::FILTER_LIST_OUT>().load(), "WORDVAL");
+    EXPECT_EQ(areaAt(f.reg, 7).get<&config::OspfAreaRegistry::FILTER_LIST_OUT>().load(), "WORDVAL");
 
     EXPECT_EQ(areaCount(f.reg), 1u);
 }
@@ -2088,8 +2088,8 @@ TEST_F(Internal_CliTreeTest, AResolverNamingADifferentFieldRunsAlongsideTheDefer
 
     EXPECT_TRUE(f.exec.execute(line.tokens()));
 
-    EXPECT_EQ(f.reg.get<config::Ospf::REFERENCE_BANDWIDTH>().load(), 100u);
-    EXPECT_TRUE(f.reg.get<config::Ospf::SHUTDOWN>().load());
+    EXPECT_EQ(f.reg.get<&config::OspfRegistry::REFERENCE_BANDWIDTH>().load(), 100u);
+    EXPECT_TRUE(f.reg.get<&config::OspfRegistry::SHUTDOWN>().load());
 }
 
 TEST_F(Internal_CliTreeTest, AResolverNamingTheSameFieldAgreesRatherThanConflicts)
@@ -2110,7 +2110,7 @@ TEST_F(Internal_CliTreeTest, AResolverNamingTheSameFieldAgreesRatherThanConflict
     line.pushCr(cost.at(0));
 
     EXPECT_TRUE(f.exec.execute(line.tokens()));
-    EXPECT_EQ(f.reg.get<config::Ospf::REFERENCE_BANDWIDTH>().load(), 250u);
+    EXPECT_EQ(f.reg.get<&config::OspfRegistry::REFERENCE_BANDWIDTH>().load(), 250u);
 }
 
 // SHARED SUBTREES

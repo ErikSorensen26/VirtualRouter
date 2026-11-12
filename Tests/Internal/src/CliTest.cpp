@@ -10,6 +10,7 @@ class Internal_CliTest;
 #include <cli/modes/Mode.hpp>
 #include <core/Global.h>
 #include <registry/config/global/GlobalRegistry.h>
+#include <registry/config/interface/InterfaceRegistry.h>
 
 #include "mocks/MockConsole.hpp"
 #include "mocks/MockFileSystem.hpp"
@@ -150,7 +151,7 @@ public:
         interface::InterfaceKey key;
         if (!cli::utils::extractInterfaceId(interface, "1", key)) return;
 
-        auto interfaceCfgs = global->getConfigs().get<config::Global::INTERFACE>();
+        auto interfaceCfgs = global->getConfigs().get<&config::GlobalRegistry::INTERFACE>();
         auto* cfg = interfaceCfgs.emplaceBack(key);
         if (cfg) terminal->changeMode(cli::CliMode::Interface, *cfg);
     }
@@ -501,11 +502,11 @@ TEST_F(Internal_CliTest, ConfigBinding_GlobalBoolToggle_ShouldWriteField)
 
     std::string on = "ip arp proxy";
     ASSERT_TRUE(handleInput(on));
-    EXPECT_TRUE(global->getConfigs().get<config::Global::IP_ARP_PROXY>().load());
+    EXPECT_TRUE(global->getConfigs().get<&config::GlobalRegistry::IP_ARP_PROXY>().load());
 
     std::string off = "no ip arp proxy";
     ASSERT_TRUE(handleInput(off));
-    EXPECT_FALSE(global->getConfigs().get<config::Global::IP_ARP_PROXY>().load());
+    EXPECT_FALSE(global->getConfigs().get<&config::GlobalRegistry::IP_ARP_PROXY>().load());
 }
 
 TEST_F(Internal_CliTest, GlobalFallback_RepeatedInterfaceEntry_ShouldNotExhaustNavStack)
@@ -531,7 +532,7 @@ TEST_F(Internal_CliTest, ConfigBinding_GlobalUnsignedValue_ShouldWriteField)
 
     std::string cmd = "ip arp queue 4096";
     ASSERT_TRUE(handleInput(cmd));
-    EXPECT_EQ(global->getConfigs().get<config::Global::IP_ARP_QUEUE>().load(), 4096u);
+    EXPECT_EQ(global->getConfigs().get<&config::GlobalRegistry::IP_ARP_QUEUE>().load(), 4096u);
 }
 
 TEST_F(Internal_CliTest, ConfigBinding_InterfaceUnsignedValue_ShouldWriteField)
@@ -546,10 +547,10 @@ TEST_F(Internal_CliTest, ConfigBinding_InterfaceUnsignedValue_ShouldWriteField)
     interface::InterfaceKey key;
     ASSERT_TRUE(cli::utils::extractInterfaceId("GigabitEthernet", "1", key));
 
-    auto interfaces = global->getConfigs().get<config::Global::INTERFACE>();
+    auto interfaces = global->getConfigs().get<&config::GlobalRegistry::INTERFACE>();
     auto* cfg = interfaces.emplaceBack(key);
     ASSERT_NE(cfg, nullptr);
-    EXPECT_EQ(cfg->get<config::Interface::MTU>().load(), 4000u);
+    EXPECT_EQ(cfg->get<&config::InterfaceRegistry::MTU>().load(), 4000u);
 }
 
 TEST_F(Internal_CliTest, ConfigBinding_InterfaceStringValue_ShouldWriteField)
@@ -564,10 +565,10 @@ TEST_F(Internal_CliTest, ConfigBinding_InterfaceStringValue_ShouldWriteField)
     interface::InterfaceKey key;
     ASSERT_TRUE(cli::utils::extractInterfaceId("GigabitEthernet", "2", key));
 
-    auto interfaces = global->getConfigs().get<config::Global::INTERFACE>();
+    auto interfaces = global->getConfigs().get<&config::GlobalRegistry::INTERFACE>();
     auto* cfg = interfaces.emplaceBack(key);
     ASSERT_NE(cfg, nullptr);
-    EXPECT_EQ(cfg->get<config::Interface::DESCRIPTION>().load(), "uplink to core");
+    EXPECT_EQ(cfg->get<&config::InterfaceRegistry::DESCRIPTION>().load(), "uplink to core");
 }
 
 #pragma endregion

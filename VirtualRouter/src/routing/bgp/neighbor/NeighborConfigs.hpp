@@ -54,15 +54,15 @@ struct NeighborConfigs
 
     /**
      * @brief Read a BgpNeighborSession config field (const overload).
-     * @tparam F Config field tag.
+     * @tparam M Config field member pointer.
      * @return Const reference to the config field value.
      */
-    template <config::BgpNeighborSession F>
+    template <auto M>
     decltype(auto) get() const
     {
-        if (peerGroup && peerOwnedTable.test(config::toIndex<F>))
-            return peerGroup->getSessionConfigs().get<F>();
-        return configs.get<F>();
+        if (peerGroup && peerOwnedTable.test(config::refl::fieldIndexV<config::BgpNeighborSessionRegistry, M>))
+            return peerGroup->getSessionConfigs().template get<M>();
+        return configs.template get<M>();
     }
 
     /**
@@ -71,10 +71,12 @@ struct NeighborConfigs
      *
      * Currently covers LOCAL_AS and its sub-options.
      */
-    static constexpr std::bitset<config::toIndex<config::BgpNeighborSession::COUNT>> peerOwnedTable = [] constexpr {
-        std::bitset<config::toIndex<config::BgpNeighborSession::COUNT>> b;
+    static constexpr std::size_t sessionFieldCount = config::refl::fieldCount<config::BgpNeighborSessionRegistry>();
+    static constexpr std::bitset<sessionFieldCount> peerOwnedTable = [] constexpr {
+        std::bitset<sessionFieldCount> b;
 
-        b.set(config::toIndex<config::BgpNeighborSession::LOCAL_AS>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborSessionRegistry,
+              &config::BgpNeighborSessionRegistry::LOCAL_AS>);
 
         return b;
     }();

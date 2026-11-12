@@ -8,9 +8,10 @@
 
 #include "CliSession.h"
 #include "CliEngine.h"
-#include "cli/session/Token.hpp"
-#include "cli/modes/Mode.hpp"
 #include "TraversalContext.hpp"
+#include "cli/modes/Mode.hpp"
+#include "cli/session/Token.hpp"
+#include "registry/config/global/GlobalRegistry.h"
 
 namespace cli
 {

@@ -1,355 +1,453 @@
 /**
  * @file ShowBuilder.hpp
- * @brief The macros that declare a show's prop tree and the fetchers that fill it.
+ * @brief The stat a show reads, and the reflection that turns its members into a name lookup.
  * @ingroup SHOW
- *
- * A prop tree lists the named values a show format may read. Each prop is a function the show defines with
- * DEFINE_PROP_FETCHER; props nested under another are read through that parent's context. The tree is declared once
- * with DEFINE_PROP_TREE, and ShowContext reads it through a name-hash switch the macro generates.
  */
 
 #ifndef SHOW_BUILDER_HPP
 #define SHOW_BUILDER_HPP
 
+#include <atomic>
+#include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <meta>
+#include <mutex>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include "utils/TokenHash.hpp" // IWYU pragma: keep
-#include "registry/serializer/ValueFormat.hpp"
-#include "registry/provider/RegistryProvider.hpp"
 
-// FETCHER TYPES
+#include "utils/TokenHash.hpp"
+#include "registry/serializer/ValueFormat.hpp"
+#include "registry/config/ConfigTypes.hpp"
+#include "registry/config/ConfigReference.hpp"
+#include <Any.hpp>
 
 namespace show
 {
+/// TODO add doxy
+struct Statistic {};
+
+/// TODO add doxy
 template <typename T>
-using PropGetter = std::string (*)(T& ctx);
+consteval std::meta::info statMetaOf()
+{
+    for (std::meta::info m : std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::current()))
+        if (!std::meta::annotations_of_with_type(m, ^^Statistic).empty())
+            return m;
+    return std::meta::info{};
+}
 
+/// TODO add doxy comment
 template <typename T>
-using PropListGetter = std::vector<std::string> (*)(T& ctx);
+concept HasStat = requires { sizeof(T); } && (statMetaOf<T>() != std::meta::info{});
 
-template <typename T, typename R>
-using PropParentGetter = R& (*)(T& ctx);
+/// TODO add doxy comment
+template <HasStat T>
+using StatType = [: std::meta::type_of(statMetaOf<T>()) :];
 
-template <typename T, typename R>
-using PropListParentGetter = std::vector<R*> (*)(T& ctx);
+/// TODO add doxy comment
+template <HasStat T>
+StatType<T>& statOf(T& owner)
+{
+    return owner.[: statMetaOf<T>() :];
+}
 
-template <bool L>
-using PropResult = std::conditional_t<L, std::vector<std::string>, std::string>;
-inline void propPush(std::string& out, std::string v) { out = std::move(v); }
-inline void propPush(std::vector<std::string>& out, std::string v) { out.push_back(std::move(v)); }
-
-template <class T>
-std::string propGet(PropGetter<T> f, T& c) { return f(c); }
-
-template <class T>
-std::vector<std::string> propGetList(PropListGetter<T> f, T& c) { return f(c); }
-
-template <class T, class R>
-R& propUp(PropParentGetter<T, R> f, T& c) { return f(c); }
-
-template <class T, class R>
-std::vector<R*> propUpList(PropListParentGetter<T, R> f, T& c) { return f(c); }
-
-template <uint32_t> inline constexpr bool propUnknownKey = false;
 
 /**
- * @brief The prop/stat object a tree is defined over: binds the three prop kinds to one ctx type @p T.
+ * @brief A table of child stats the protocol publishes for a show to read.
  *
- * `Prop<T>` is an API shape, not a value container; nothing here owns or caches a copy of the stat. A **local** prop
- * names a data member of @p T (`&T::field`) and gets a generated getter that reads it through
- * @c config::serializer::formatValue. An **external** prop has no member pointer; its getter is hand-written in a
- * `.cpp` via @c DEFINE_PROP_FETCHER. A **traversal** prop (@ref PROP_ITER) walks a range of items that each inherit
- * @c registry::RegistryProvider, whose owned `.stat()` becomes the child ctx.
- */
-template <typename T>
-struct Prop
-{
-    using Ctx = T;
-};
-
-/// @brief Reads local prop member @p M off @p ctx and stringifies it with the serializer's formatValue.
-template <auto M, typename T>
-std::string propLocalGet(T& ctx)
-{
-    return config::serializer::formatValue(ctx.*M);
-}
-
-/**
- * @brief Stringifies @p v with the serializer's formatValue; the one-line call every hand-written
- * external or traversal getter's `return` is expected to make, so all three prop kinds -- local
- * (automatic), external, and traversal -- produce their string the same way.
- */
-template <typename V>
-std::string propFormat(const V& v)
-{
-    return config::serializer::formatValue(v);
-}
-
-/**
- * @brief True when @p T exposes `.stat()`, the public surface `registry::RegistryProvider` gives its `Derived`.
+ * The table is replaced whole, never edited in place: a writer builds the next list and swaps it in, a reader takes
+ * one pointer to the list as it stood and iterates that. Entries are shared, so one removed while a show is reading
+ * stays alive until that show lets go of it, which is what makes the iteration safe against the writer dropping a row.
+ * Writers take a mutex among themselves; readers take nothing.
  *
- * Checked by the member expression itself rather than a base-class deduction:
- * `RegistryProvider` is commonly inherited *privately* (e.g. `Eigrp`), by
- * design, to keep its own CRTP base out of the derived class's public
- * interface -- a reference-convertibility check against the base would wrongly
- * reject exactly that case. Calling `.stat()` is the one part of the contract
- * an iterator item actually needs, so it is the one part checked.
+ * @tparam C The child stat type.
  */
-template <typename T>
-concept IsRegistryProviderItem =
-    requires(T& object) { object.stat(); };
+template <typename C>
+class StatList
+{
+public:
+    using Items = std::vector<std::shared_ptr<C>>;
 
-/// @brief The child ctx (the item's owned Stat) an iterator traversal prop's item maps to.
-template <IsRegistryProviderItem Item>
-auto& propIterStat(Item& item) { return item.stat(); }
-}
+    /// @brief The table as it stood when taken; keeps every entry alive while held.
+    struct View
+    {
+        std::shared_ptr<const Items> keep;
 
-// PREPROCESSOR PLUMBING
-
-#define SHOW_PP_EMPTY()
-#define SHOW_PP_DEFER(id) id SHOW_PP_EMPTY()
-#define SHOW_PP_EXPAND(...) __VA_ARGS__
-#define SHOW_PP_APPLY(m, args) m args
-#define SHOW_PP_APPLY_TOP(m, args) m args
-#define SHOW_PP_CAT_(a, b) a##b
-#define SHOW_PP_CAT(a, b) SHOW_PP_CAT_(a, b)
-#define SHOW_PP_FIRST(a, ...) a
-
-#define SHOW_PP_EVAL(...)  SHOW_PP_EVAL4(SHOW_PP_EVAL4(SHOW_PP_EVAL4(SHOW_PP_EVAL4(__VA_ARGS__))))
-#define SHOW_PP_EVAL4(...) SHOW_PP_EVAL3(SHOW_PP_EVAL3(SHOW_PP_EVAL3(SHOW_PP_EVAL3(__VA_ARGS__))))
-#define SHOW_PP_EVAL3(...) SHOW_PP_EVAL2(SHOW_PP_EVAL2(SHOW_PP_EVAL2(SHOW_PP_EVAL2(__VA_ARGS__))))
-#define SHOW_PP_EVAL2(...) SHOW_PP_EVAL1(SHOW_PP_EVAL1(SHOW_PP_EVAL1(SHOW_PP_EVAL1(__VA_ARGS__))))
-#define SHOW_PP_EVAL1(...) __VA_ARGS__
-
-// TREE DECLARATION
-
-/// @brief A scalar prop @p n; with a type and children it is a parent whose children read that type instead of the root.
-#define PROP(X, n, ...) \
-    (X, SHOW_PP_FIRST(__VA_OPT__(1,) 0, ~), n __VA_OPT__(,) __VA_ARGS__)
-
-/// @brief A list prop @p n; with a type and children each item of the list is a context for its children.
-#define PROP_LIST(X, n, ...) \
-    (X, SHOW_PP_FIRST(__VA_OPT__(3,) 2, ~), n __VA_OPT__(,) __VA_ARGS__)
-
-/// @brief A local scalar prop @p n: reads data member @p M of the current ctx type directly, formatValue'd automatically. No .cpp getter.
-#define PROP_LOCAL(X, n, M) \
-    (X, 4, n, M)
-
-/// @brief An external scalar prop @p n: same shape as PROP(X, n) with no child type -- its getter must be hand-written via DEFINE_PROP_FETCHER.
-#define PROP_EXTERNAL(X, n) PROP(X, n)
-
-/**
- * @brief A traversal prop @p n: walks items of type @p ITEM (a map/vector/other range, hand-written in the .cpp
- * fetcher); @p ITEM must inherit registry::RegistryProvider, and its children read @p STAT (`ITEM::stat()`'s type).
- */
-#define PROP_ITER(X, n, ITEM, STAT, ...) \
-    (X, 5, n, ITEM, STAT, __VA_ARGS__)
-
-#define SHOW_MAP_I() SHOW_MAP
-#define SHOW_MAP(p, first, ...) \
-    PROP_WALK(p, first) \
-    __VA_OPT__(SHOW_PP_DEFER(SHOW_MAP_I)()(p, __VA_ARGS__))
-
-#define PROP_WALK(p, node) SHOW_PP_APPLY(PROP_WALK_I, (p, SHOW_PP_EXPAND node))
-
-#define PROP_WALK_I(p, X, kind, n, ...) \
-    SHOW_PP_CAT(PROP_WALK_K, kind)(p, X, n __VA_OPT__(,) __VA_ARGS__)
-
-#define PROP_WALK_K0(p, X, n)        PROP_GEN_OR_ENT(X, 0)(p, n)
-#define PROP_WALK_K2(p, X, n)        PROP_GEN_OR_ENT(X, 2)(p, n)
-#define PROP_WALK_K4(p, X, n, M)     PROP_GEN_OR_ENT(X, 4)(p, n, M)
-#define PROP_WALK_K1(p, X, n, T, ...) \
-    PROP_GEN_OR_ENT(X, 1)(p, n, T) \
-    __VA_OPT__(SHOW_PP_DEFER(SHOW_MAP_I)()(n, __VA_ARGS__))
-#define PROP_WALK_K3(p, X, n, T, ...) \
-    PROP_GEN_OR_ENT(X, 3)(p, n, T) \
-    __VA_OPT__(SHOW_PP_DEFER(SHOW_MAP_I)()(n, __VA_ARGS__))
-#define PROP_WALK_K5(p, X, n, ITEM, STAT, ...) \
-    PROP_GEN_OR_ENT(X, 5)(p, n, ITEM, STAT) \
-    __VA_OPT__(SHOW_PP_DEFER(SHOW_MAP_I)()(n, __VA_ARGS__))
-
-#define PROP_GEN_OR_ENT(X, kind) SHOW_PP_CAT(SHOW_PP_CAT(X, _), kind)
-
-#define PROP_RUN_SCALAR(n, p) \
-    inline auto run_##n(Root& r) \
-    { return p##_up::collect(r, [](auto& c) { return propGet(get_##n, c); }); }
-
-#define PROP_RUN_LIST(n, p) \
-    inline auto run_##n(Root& r) \
-    { return p##_up::collect(r, [](auto& c) { return propGetList(get_##n, c); }); }
-
-#define PROP_UP_SCALAR(n, p) \
-    struct n##_up \
-    { \
-        template <class F> static auto collect(Root& r, F&& f) \
-        { return p##_up::collect(r, [&](auto& m) { return f(propUp(parent_##n, m)); }); } \
+        size_t size() const { return keep->size(); }
+        auto begin() const { return keep->begin(); }
+        auto end() const { return keep->end(); }
     };
 
-#define PROP_UP_LIST(n, p) \
-    struct n##_up \
-    { \
-        template <class F> static auto collect(Root& r, F&& f) \
-        { \
-            return p##_up::collect(r, [&](auto& m) { \
-                std::vector<std::decay_t<decltype(f(std::declval<n##_ctx&>()))>> v; \
-                for (auto* item : propUpList(parent_##n, m)) v.push_back(f(*item)); \
-                return v; \
-            }); \
-        } \
-    };
+    /// @brief The table as it stands now.
+    View items() const { return View{list.load()}; }
 
-/**
- * @brief Like PROP_UP_LIST, but walks any range of RegistryProvider-deriving item pointers
- * (what @c parent_##n returns) and reaches each item's child ctx through @c .stat(), not the item itself.
- */
-#define PROP_UP_ITER(n, p) \
-    struct n##_up \
-    { \
-        template <class F> static auto collect(Root& r, F&& f) \
-        { \
-            return p##_up::collect(r, [&](auto& m) { \
-                std::vector<std::decay_t<decltype(f(std::declval<n##_ctx&>()))>> v; \
-                for (auto* item : parent_##n(m)) v.push_back(f(propIterStat(*item))); \
-                return v; \
-            }); \
-        } \
-    };
-
-#define PROP_GEN_0(p, n) \
-    std::string get_##n(p##_ctx&); \
-    PROP_RUN_SCALAR(n, p)
-
-#define PROP_GEN_4(p, n, M) \
-    inline std::string get_##n(p##_ctx& c) { return propLocalGet<M>(c); } \
-    PROP_RUN_SCALAR(n, p)
-
-#define PROP_GEN_1(p, n, T) \
-    using n##_ctx = T; \
-    std::string get_##n(p##_ctx&); \
-    T& parent_##n(p##_ctx&); \
-    inline void n##_inner(std::vector<uint32_t>& s) { p##_inner(s); } \
-    PROP_RUN_SCALAR(n, p) \
-    PROP_UP_SCALAR(n, p)
-
-#define PROP_GEN_2(p, n) \
-    std::vector<std::string> get_##n(p##_ctx&); \
-    PROP_RUN_LIST(n, p)
-
-#define PROP_GEN_3(p, n, T) \
-    using n##_ctx = T; \
-    std::vector<std::string> get_##n(p##_ctx&); \
-    std::vector<T*> parent_##n(p##_ctx&); \
-    inline void n##_inner(std::vector<uint32_t>& s) { p##_inner(s); s.push_back(utils::tokenHash(#n)); } \
-    PROP_RUN_LIST(n, p) \
-    PROP_UP_LIST(n, p)
-
-#define PROP_GEN_5(p, n, ITEM, STAT) \
-    using n##_ctx = STAT; \
-    static_assert(IsRegistryProviderItem<ITEM>, #ITEM " must inherit registry::RegistryProvider"); \
-    std::vector<std::string> get_##n(p##_ctx&); \
-    std::vector<ITEM*> parent_##n(p##_ctx&); \
-    inline void n##_inner(std::vector<uint32_t>& s) { p##_inner(s); s.push_back(utils::tokenHash(#n)); } \
-    PROP_RUN_LIST(n, p) \
-    PROP_UP_ITER(n, p)
-
-#define PROP_ENT_NODE(n) \
-    template <> inline auto get<utils::tokenHash(#n)>(Root& r) { return run_##n(r); }
-
-#define PROP_ENT_0(p, n) PROP_ENT_NODE(n)
-#define PROP_ENT_1(p, n, T) PROP_ENT_NODE(n)
-#define PROP_ENT_2(p, n) PROP_ENT_NODE(n)
-#define PROP_ENT_3(p, n, T) PROP_ENT_NODE(n)
-#define PROP_ENT_4(p, n, M) PROP_ENT_NODE(n)
-#define PROP_ENT_5(p, n, ITEM, STAT) PROP_ENT_NODE(n)
-
-#define PROP_VISIT_CASE(n) \
-    case utils::tokenHash(#n): visitor(get<utils::tokenHash(#n)>(root)); return true;
-
-#define PROP_VISIT_0(p, n)      PROP_VISIT_CASE(n)
-#define PROP_VISIT_1(p, n, T)   PROP_VISIT_CASE(n)
-#define PROP_VISIT_2(p, n)      PROP_VISIT_CASE(n)
-#define PROP_VISIT_3(p, n, T)   PROP_VISIT_CASE(n)
-#define PROP_VISIT_4(p, n, M)   PROP_VISIT_CASE(n)
-#define PROP_VISIT_5(p, n, ITEM, STAT) PROP_VISIT_CASE(n)
-
-// The list parents a prop's value is nested under, outermost first.
-#define PROP_SCOPE_CASE(p, n) \
-    case utils::tokenHash(#n): p##_inner(out); return;
-
-#define PROP_SCOPE_0(p, n)      PROP_SCOPE_CASE(p, n)
-#define PROP_SCOPE_1(p, n, T)   PROP_SCOPE_CASE(p, n)
-#define PROP_SCOPE_2(p, n)      PROP_SCOPE_CASE(p, n)
-#define PROP_SCOPE_3(p, n, T)   PROP_SCOPE_CASE(p, n)
-#define PROP_SCOPE_4(p, n, M)   PROP_SCOPE_CASE(p, n)
-#define PROP_SCOPE_5(p, n, ITEM, STAT) PROP_SCOPE_CASE(p, n)
-
-/**
- * @brief Declares namespace @p NAME holding the prop tree @p TREE (an X-list of PROP/PROP_LIST/PROP_LOCAL/PROP_EXTERNAL/PROP_ITER) over a root of type @p TYPE.
- * @c NAME::Tree is the namespace as a type for ShowContext::of, since a namespace cannot be a template argument.
- * A PROP_LOCAL needs nothing further -- its getter is generated here. Every other
- * scalar/list prop needs a DEFINE_PROP_FETCHER, and every traversal prop (PROP/PROP_LIST
- * with a child type, or PROP_ITER) also needs a DEFINE_PARENT_FETCHER, in one translation unit.
- */
-#define DEFINE_PROP_TREE(NAME, TREE, TYPE) \
-    namespace NAME \
-    { \
-        using Root = show::Prop<TYPE>::Ctx; \
-        using PROPROOT_ctx = Root; \
-        struct PROPROOT_up \
-        { template <class F> static auto collect(Root& r, F&& f) { return f(r); } }; \
-        inline void PROPROOT_inner(std::vector<uint32_t>&) {} \
-        template <uint32_t H> \
-        auto get(Root& root) { static_assert(propUnknownKey<H>, "unknown prop"); } \
-        SHOW_PP_EVAL(SHOW_PP_APPLY_TOP(SHOW_MAP, (PROPROOT, TREE(PROP_GEN)))) \
-        SHOW_PP_EVAL(SHOW_PP_APPLY_TOP(SHOW_MAP, (PROPROOT, TREE(PROP_ENT)))) \
-        template <typename F> \
-        bool visitProp(uint32_t tok, Root& root, F&& visitor) \
-        { \
-            switch (tok) \
-            { SHOW_PP_EVAL(SHOW_PP_APPLY_TOP(SHOW_MAP, (PROPROOT, TREE(PROP_VISIT)))) } \
-            return false; \
-        } \
-        inline void scopeOf(uint32_t tok, std::vector<uint32_t>& out) \
-        { \
-            switch (tok) \
-            { SHOW_PP_EVAL(SHOW_PP_APPLY_TOP(SHOW_MAP, (PROPROOT, TREE(PROP_SCOPE)))) } \
-        } \
-        struct Tree \
-        { \
-            using Root = TYPE; \
-            template <typename F> \
-            static bool visitProp(uint32_t tok, Root& root, F&& visitor) \
-            { return NAME::visitProp(tok, root, std::forward<F>(visitor)); } \
-            static void scopeOf(uint32_t tok, std::vector<uint32_t>& out) { NAME::scopeOf(tok, out); } \
-        }; \
+    /**
+     * @brief Publishes @p item as the newest entry.
+     * @return The order @p item arrived in, counting from 0.
+     */
+    uint32_t push_front(std::shared_ptr<C> item)
+    {
+        std::lock_guard<std::mutex> lock(writers);
+        std::shared_ptr<const Items> cur = list.load();
+        auto next = std::make_shared<Items>();
+        next->reserve(cur->size() + 1);
+        next->push_back(std::move(item));
+        next->insert(next->end(), cur->begin(), cur->end());
+        list.store(std::shared_ptr<const Items>(std::move(next)));
+        return arrivals++;
     }
 
-// FETCHER DEFINITIONS
+    /// @brief Withdraws @p item; a no-op when it is not published.
+    void remove(const std::shared_ptr<C>& item)
+    {
+        std::lock_guard<std::mutex> lock(writers);
+        std::shared_ptr<const Items> cur = list.load();
+        auto next = std::make_shared<Items>();
+        next->reserve(cur->size());
+        for (const auto& entry : *cur)
+            if (entry != item) next->push_back(entry);
+        if (next->size() == cur->size()) return;
+        list.store(std::shared_ptr<const Items>(std::move(next)));
+    }
 
-namespace show
-{
-template <typename T>
-struct FnTraits;
-
-template <typename R, typename T>
-struct FnTraits<R(*)(T&)>
-{
-    using Return = R;
-    using Ctx = T;
+private:
+    std::atomic<std::shared_ptr<const Items>> list{std::make_shared<const Items>()};
+    std::mutex writers;
+    uint32_t arrivals = 0;
 };
+
+template <typename R, auto FIELD>
+struct Traverse;
+
+template <typename T>
+struct IsAtomicT : std::false_type {};
+
+template <typename T>
+struct IsAtomicT<std::atomic<T>> : std::true_type {};
+
+/// @brief True when @p T is an atomic slot the protocol publishes into, rather than a traversal or a computed prop.
+template <typename T>
+inline constexpr bool IsAtomic = IsAtomicT<T>::value;
+
+/// @brief The protocol object owning registry @p Reg, as that registry's context records it.
+template <typename Reg>
+typename Reg::ContextType& travOwner(Reg& reg)
+{
+    return *utils::Any::cast<typename Reg::ContextType*>(reg.context());
 }
 
-/// @brief Defines the fetcher of prop @p PROP in tree namespace @p NAME; @p CTX names its context parameter, and the body returns the value.
-#define DEFINE_PROP_FETCHER(NAME, PROP, CTX) \
-    show::FnTraits<decltype(&NAME::get_##PROP)>::Return \
-    NAME::get_##PROP(show::FnTraits<decltype(&NAME::get_##PROP)>::Ctx& CTX)
+/**
+ * @brief The child stats behind config field @p FIELD of registry @p R.
+ *
+ * A stat names the field, not the walk: the field already says whether it holds one child registry or a list of
+ * them, and the child registry already says where its stat lives. Both cases read through entries(), so a show
+ * does not care which one it found.
+ *
+ * @tparam R     The registry the field belongs to.
+ * @tparam FIELD The field id, e.g. `config::Eigrp::NEIGHBOR`.
+ */
+template <typename R, auto FIELD>
+struct Traverse
+{
+    using Field = typename R::template FieldTypeAt<FIELD>;
+    static_assert(config::IsRefContainer<Field> || config::IsOptionalRefContainer<Field> ||
+                  config::IsOwnedListField<Field>,
+        "a Traverse names a registry ref or an owned list of registries");
+    using Child = typename Field::type;
+    using Owner = typename Child::ContextType;
+    static_assert(HasStat<Owner>,
+                  "a Traverse field's registry context must be a protocol with a [[= show::Statistic{}]] member");
+    using Stat = StatType<Owner>;
 
-/// @brief Defines the parent fetcher of prop @p PROP: returns the child context (a list parent returns every item; the items must be stable across calls).
-#define DEFINE_PARENT_FETCHER(NAME, PROP, CTX) \
-    show::FnTraits<decltype(&NAME::parent_##PROP)>::Return \
-    NAME::parent_##PROP(show::FnTraits<decltype(&NAME::parent_##PROP)>::Ctx& CTX)
+    /// @brief True when the field holds a list of child registries rather than one.
+    static constexpr bool isList = config::IsOwnedListField<Field>;
+
+    static std::vector<Stat*> entries(R& reg)
+    {
+        std::vector<Stat*> out;
+        if constexpr (isList)
+            for (auto& [key, child] : reg.template get<FIELD>().get())
+                out.push_back(&statOf(travOwner(*child)));
+        else
+            out.push_back(&statOf(travOwner(reg.template get<FIELD>().get())));
+        return out;
+    }
+};
+
+template <typename T>
+struct IsTraverseT : std::false_type {};
+template <typename R, auto FIELD>
+struct IsTraverseT<Traverse<R, FIELD>> : std::true_type {};
+
+/// @brief True when @p T walks child registries rather than holding a value.
+template <typename T>
+inline constexpr bool IsTraverse = IsTraverseT<T>::value;
+
+/// @brief Empty base marking a type as a show stat, so a binding can detect one without naming its registry.
+struct StatFlag {};
+
+/// @brief True for any StatRoot subclass.
+template <typename T>
+concept IsStat = std::derived_from<T, StatFlag>;
+
+/**
+ * @brief The child stats a list prop yields, for the two ways a stat can express one.
+ *
+ * A Traverse reads them out of the registry field it names; an external member function returns them, which is how a
+ * protocol publishes a list of things that are not registries (a neighbor table, a port table).
+ */
+template <typename M>
+struct StatListT { static constexpr bool isList = false; };
+
+template <typename R, auto FIELD>
+struct StatListT<Traverse<R, FIELD>>
+{
+    static constexpr bool isList = true;
+    using Child = typename Traverse<R, FIELD>::Stat;
+};
+
+template <typename C>
+struct StatListT<std::vector<C>> { static constexpr bool isList = IsStat<C>; using Child = C; };
+
+template <typename C>
+struct StatListT<StatList<C>> { static constexpr bool isList = IsStat<C>; using Child = C; };
+
+/// @brief True when @p M names a list of child stats rather than a value.
+template <typename M>
+inline constexpr bool IsStatList = StatListT<M>::isList;
+
+/// @brief The child stat type a list prop @p M yields.
+template <typename M>
+using StatListChild = typename StatListT<M>::Child;
+
+/**
+ * @brief The name -> hash -> member lookup a stat's formats read through, derived from the stat itself.
+ *
+ * Every public member of the stat is a prop: data members are values or traversals, and nullary non-void member
+ * functions are computed props. A private member is the stat's own business, not a format's, which is why the walk
+ * runs in this access context rather than unchecked(). That is the whole registration -- there is no list to keep in
+ * step with the struct, so a prop that no longer exists cannot still be looked up, and one added without publishing
+ * a value reads as whatever its type holds.
+ */
+namespace refl
+{
+/// @brief The props @p T declares: its own public data members and its own nullary, non-void member functions.
+template <typename T>
+consteval std::vector<std::meta::info> propsOf()
+{
+    std::vector<std::meta::info> out;
+    for (std::meta::info member : std::meta::members_of(^^T, std::meta::access_context::current()))
+    {
+        if (!std::meta::has_identifier(member)) continue;
+        if (std::meta::is_nonstatic_data_member(member))
+        {
+            out.push_back(member);
+            continue;
+        }
+        if (std::meta::is_function(member) && std::meta::parameters_of(member).empty() &&
+            std::meta::return_type_of(member) != ^^void)
+            out.push_back(member);
+    }
+    return out;
+}
+
+/**
+ * @brief True when every public data member of @p T is safe to read while the protocol writes it.
+ *
+ * A member is safe if nothing ever writes it after construction (const), if it is an atomic slot, or if
+ * it is a published table (StatList). A plain mutable member is a data race with the protocol thread, so a stat that
+ * wants the guarantee asserts this on itself and the compiler refuses the member that breaks it.
+ */
+template <typename T>
+consteval bool threadSafeMembers()
+{
+    for (std::meta::info member : std::meta::members_of(^^T, std::meta::access_context::current()))
+    {
+        if (!std::meta::is_nonstatic_data_member(member)) continue;
+        const std::meta::info type = std::meta::type_of(member);
+        if (std::meta::is_const(type)) continue;
+        if (std::meta::has_template_arguments(type))
+        {
+            const std::meta::info tmpl = std::meta::template_of(type);
+            if (tmpl == ^^std::atomic || tmpl == ^^StatList) continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+/// @brief The props of @p T, materialized once per translation unit.
+template <typename T>
+inline constexpr auto propTable = std::define_static_array(propsOf<T>());
+
+/// @brief Number of props @p T declares.
+template <typename T>
+consteval std::size_t propCount() { return propTable<T>.size(); }
+
+/// @brief Name of prop @p i of @p T, as a format's `${name}` spells it.
+template <typename T>
+consteval std::string_view propName(std::size_t i) { return std::meta::identifier_of(propTable<T>[i]); }
+
+/// @brief The name hash a format's `${name}` expression compiles to for prop @p I of @p T.
+template <typename T, std::size_t I>
+inline constexpr uint32_t propHash = utils::tokenHash(propName<T>(I));
+
+/// @brief True when @p tok names a prop of @p T or of anything one of its lists yields.
+template <typename T>
+constexpr bool reaches(uint32_t tok);
+
+/**
+ * @brief True when prop @p I of @p T is @p tok, or is a list whose items reach it.
+ *
+ * A lone child behind a traversal counts as this stat's own, since there is no list to nest under.
+ */
+template <typename T, std::size_t I>
+constexpr bool reachesOne(uint32_t tok)
+{
+    if (propHash<T, I> == tok) return true;
+
+    constexpr std::meta::info member = propTable<T>[I];
+
+    // A spliced member function is only valid once called, so the kind comes from the reflection, not the type.
+    if constexpr (std::meta::is_function(member))
+    {
+        using Ret = std::remove_cvref_t<decltype(std::declval<T&>().[:member:]())>;
+        if constexpr (IsStatList<Ret>) return reaches<StatListChild<Ret>>(tok);
+        else return false;
+    }
+    else
+    {
+        using Member = decltype(std::declval<T&>().[:member:]);
+        if constexpr (IsTraverse<Member>) return reaches<typename Member::Stat>(tok);
+        else if constexpr (IsStatList<Member>) return reaches<StatListChild<Member>>(tok);
+        else return false;
+    }
+}
+
+template <typename T, std::size_t... Is>
+constexpr bool reachesOver(uint32_t tok, std::index_sequence<Is...>)
+{
+    return (reachesOne<T, Is>(tok) || ...);
+}
+
+/// @brief True when @p tok names a prop of @p T or of anything one of its lists yields.
+template <typename T>
+constexpr bool reaches(uint32_t tok)
+{
+    return reachesOver<T>(tok, std::make_index_sequence<propCount<T>()>{});
+}
+
+/**
+ * @brief Reads prop @p I into @p out when @p tok is that prop's name hash; false when it names another prop.
+ *
+ * A slot is loaded, a computed prop is called, and a traversal or a list of child stats reads as empty here -- its
+ * items are child stats a binding reaches, not text a format interpolates.
+ */
+template <typename T, std::size_t I, typename Self>
+bool fetchOne(uint32_t tok, Self& self, std::string& out)
+{
+    if (tok != propHash<T, I>) return false;
+
+    constexpr std::meta::info member = propTable<T>[I];
+
+    // A spliced member function is only valid once called, so the kind comes from the reflection, not the type.
+    if constexpr (std::meta::is_function(member))
+    {
+        // A list of child stats is not text: the name is this stat's, but its items belong to a binding.
+        if constexpr (IsStatList<std::remove_cvref_t<decltype(self.[:member:]())>>) return true;
+        else out = config::serializer::formatValue(self.[:member:]());
+    }
+    else
+    {
+        using Member = decltype(self.[:member:]);
+        if constexpr (IsAtomic<Member>)
+            out = config::serializer::formatValue(self.[:member:].load());
+        else if constexpr (!IsTraverse<Member> && !IsStatList<Member>)
+            out = config::serializer::formatValue(self.[:member:]);
+    }
+    return true;
+}
+
+template <typename T, typename Self, std::size_t... Is>
+std::string fetchOver(uint32_t tok, Self& self, std::index_sequence<Is...>)
+{
+    std::string out;
+    (fetchOne<T, Is>(tok, self, out) || ...);
+    return out;
+}
+
+/**
+ * @brief Reads the prop @p tok names out of @p self.
+ *
+ * @param tok  Name hash of the prop, as a format's `${...}` expression compiles to.
+ * @param self The stat to read.
+ * @return The prop's text, or empty when @p tok names no prop of @p T.
+ */
+template <typename T, typename Self>
+std::string fetch(uint32_t tok, Self& self)
+{
+    return fetchOver<T>(tok, self, std::make_index_sequence<propCount<T>()>{});
+}
+} // namespace refl
+
+/**
+ * @brief Base of a show stat: the fetch() a format's lookups go through.
+ *
+ * @tparam Derived The stat itself, so fetch() can reflect the members the derived class declares -- a base's
+ *                 members are not props, which is what keeps the registry reference out of the lookup.
+ */
+template <typename Derived>
+class StatBase : public StatFlag
+{
+public:
+    /**
+     * @brief Reads the prop a format's `${...}` expression names.
+     *
+     * @param s The name, as the interpreter hands it over.
+     * @return The prop's text, or empty when @p s names no prop of this stat.
+     */
+    std::string fetch(std::string_view& s) { return refl::fetch<Derived>(utils::tokenHash(s), self()); }
+
+    /**
+     * @brief Reads the prop @p tok names, for a caller that already holds the hash.
+     *
+     * @param tok Name hash of the prop, as a format's `${...}` expression compiles to.
+     * @return The prop's text, or empty when @p tok names no prop of this stat.
+     */
+    std::string fetch(uint32_t tok) { return refl::fetch<Derived>(tok, self()); }
+
+private:
+    Derived& self() { return static_cast<Derived&>(*this); }
+};
+
+/**
+ * @brief Base of a protocol's stat: what @ref StatBase gives, plus the registry its traversals read.
+ *
+ * @tparam Derived The stat itself; see @ref StatBase.
+ * @tparam R       The registry the stat belongs to.
+ */
+template <typename Derived, typename R>
+class StatRoot : public StatBase<Derived>
+{
+public:
+    using Registry = R;
+
+    /// @brief Names a traversal of @p FIELD without repeating the registry at each member.
+    template <auto FIELD> using Traverse = show::Traverse<R, FIELD>;
+
+    explicit StatRoot(R& registry) : reg(registry) {}
+
+    /// @brief The registry this stat's traversals read. Not a prop: props are the derived class's members only.
+    R& registry() const { return reg; }
+
+protected:
+    R& reg;
+};
+} // namespace show
 
 #endif // SHOW_BUILDER_HPP

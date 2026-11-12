@@ -1,554 +1,686 @@
 // BgpRegistry.cpp
 
 #include "BgpRegistry.h"
-#include "registry/serializer/ConfigSerializer.hpp"
-
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(BgpTransportBase, BGP_TRANSPORT_BASE_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(BgpAfBase, BGP_AF_BASE_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(BgpNeighbor, BGP_NEIGHBOR_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(BgpNeighborSession, BGP_NEIGHBOR_SESSION_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(BgpAddressFamily, BGP_ADDRESS_FAMILY_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(BgpAfVrf, BGP_AF_VRF_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(Bgp, BGP_FIELD_LIST);
 
 #include "bgp/neighbor/Neighbor.h"
 #include "bgp/neighbor/NeighborAf.h"
 #include "bgp/af/AddressFamilyInstance.h"
 #include "bgp/BgpProcess.h"
 
-DEFINE_CONFIG_APPLIER(BgpTransportBase, KEEPALIVE_INTERVAL, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpTransportBase, HOLDTIME, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpTransportBase, MINIMUM_HOLDTIME, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpTransportBase, TRANSPORT_PATH_MTU_DISCOVERY, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, ADDITIONAL_PATHS_RECEIVE, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdditionalPaths();
-    else if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, ADDITIONAL_PATHS_SEND, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdditionalPaths();
-    else if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, ADDITIONAL_PATHS_SELECT_ALL, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdditionalPaths();
-    else if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, ADDITIONAL_PATHS_SELECT_BACKUP, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdditionalPaths();
-    else if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, ADDITIONAL_PATHS_SELECT_BEST, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdditionalPaths();
-    else if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdditionalPaths();
-    else if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, ADDITIONAL_PATHS_SELECT_GROUP_BEST, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdditionalPaths();
-    else if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, DEFAULT_ORIGINATE, ctx, originate)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncDefaultOriginate(originate);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, SLOW_PEER_MODE, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncSlowPeer();
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, SLOW_PEER_DETECTION, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncSlowPeer();
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfBase, SLOW_PEER_DETECTION_THRESHOLD, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncSlowPeer();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ACTIVATE, ctx, active)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncActivate(active);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ADVERTISE_DIVERSE_PATH_BACKUP, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdvertiseDiverse();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ADVERTISE_DIVERSE_PATH_MPATH, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncAdvertiseDiverse();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ADVERTISE_INTERVAL, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ALLOWAS_IN, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::ALLOWAS);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ALLOWAS_IN_OCCURANCES, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::ALLOWAS);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ORF_BOTH, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ORF_RECEIVE, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ORF_SEND, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, INHERIT_PEER_POLICY, ctx, name)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueSyncPeerPolicyTemplate(name ? std::optional{*name} : std::nullopt);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, MAXIMUM_PREFIX, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, MAXIMUM_PREFIX_THRESHOLD, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, MAXIMUM_PREFIX_RESTART, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, MAXIMUM_PREFIX_WARNING_ONLY, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, NEXT_HOP_SELF, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, NEXT_HOP_SELF_ALL, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, NEXT_HOP_UNCHANGED, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, REMOVE_PRIVATE_AS, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkAttr(routing::bgp::OutAttr::AS_PATH);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, ROUTE_REFLECTOR_CLIENT, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkAttr(routing::bgp::OutAttr::REFLECTION);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, SEND_COMMUNITY, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-    {
-        routing::bgp::OutAttrMask m;
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-        nbr->enqueueMarkAttrs(m);
-    }
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, SEND_COMMUNITY_BOTH, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-    {
-        routing::bgp::OutAttrMask m;
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-        nbr->enqueueMarkAttrs(m);
-    }
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, SEND_COMMUNITY_EXTENDED, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-    {
-        routing::bgp::OutAttrMask m;
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-        nbr->enqueueMarkAttrs(m);
-    }
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, SEND_COMMUNITY_STANDARD, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-    {
-        routing::bgp::OutAttrMask m;
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-        m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-        nbr->enqueueMarkAttrs(m);
-    }
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, SEND_LABEL, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, SEND_LABEL_EXPLICIT_NULL, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, SOFT_RECONFIGURATION, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::SOFT_RECONFIG);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighbor, WEIGHT, ctx,)
-{
-    if (routing::bgp::NeighborAf* nbr = Context::cast<routing::bgp::NeighborAf*>(ctx); nbr)
-        nbr->enqueueMarkInbound(routing::bgp::InDirty::POLICY);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, SHUTDOWN, ctx, shutdown)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueSyncShutdown(shutdown);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, PATH_ATTRIBUTE_DISCARD, ctx,,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueBuildAttributeRanges();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, PATH_ATTRIBUTE_TREAT_AS_WITHDRAW, ctx,,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueBuildAttributeRanges();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, DISABLE_CONNECTION_CHECK, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, TRANSPORT_CONNECTION_MODE, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, TRANSPORT_MULTI_SESSION, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, UPDATE_SOURCE, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueConnectionRestart();
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, REMOTE_AS, ctx, remoteAs)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueSyncRemoteAs(remoteAs ? std::optional{*remoteAs} : std::nullopt);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, LOCAL_AS, ctx,)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueMarkAllOutbound(routing::bgp::OutAttr::AS_PATH);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, PEER_GROUP, ctx, name)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueSyncPeerGroup(name ? std::optional{*name} : std::nullopt);
-}
-
-DEFINE_CONFIG_APPLIER(BgpNeighborSession, INHERIT_PEER_SESSION, ctx, name)
-{
-    if (routing::bgp::Neighbor* nbr = Context::cast<routing::bgp::Neighbor*>(ctx); nbr)
-        nbr->enqueueSyncPeerSessionTemplate(name ? std::optional{*name} : std::nullopt);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, BGP_BEST_PATH_IGP_METRIC_IGNORE, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::BEST_PATH);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, MAXIMUM_PATHS_EBGP, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::MAX_PATHS);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, MAXIMUM_PATHS_IBGP, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::MAX_PATHS);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, DISTANCE_RANGE, ctx,,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, DISTANCE_BGP_EXTERNAL, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, DISTANCE_BGP_INTERNAL, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, DISTANCE_BGP_LOCAL, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, DISTANCE_MBGP_EXTERNAL, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, DISTANCE_MBGP_INTERNAL, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, DISTANCE_MBGP_LOCAL, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, AGGREGATE_ADDRESS, ctx,,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::AGGREGATE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, BGP_AGGREGATE_TIMER, ctx,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueMarkAfDirty(routing::bgp::AfDirty::AGGREGATE);
-}
-
-DEFINE_CONFIG_APPLIER(BgpAddressFamily, NETWORK, ctx,,)
-{
-    if (routing::bgp::AfInstanceBase* af = Context::cast<routing::bgp::AfInstanceBase*>(ctx); af)
-        af->enqueueSyncNetwork();
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // PROCESS LEVEL
 
 using routing::bgp::BgpProcess;
 
-DEFINE_CONFIG_APPLIER(Bgp, NEIGHBOR, ctx, reg, addr)
+namespace config
 {
-    if (BgpProcess* p = Context::cast<routing::bgp::BgpProcess*>(ctx); p)
-        p->enqueueNeighbor(reg, addr);
+consteval { config::defineHooks<config::BgpTransportBaseRegistry>(); }
+consteval { config::defineHooks<config::BgpAfBaseRegistry>(); }
+consteval { config::defineHooks<config::BgpNeighborRegistry>(); }
+consteval { config::defineHooks<config::BgpNeighborSessionRegistry>(); }
+consteval { config::defineHooks<config::BgpAddressFamilyRegistry>(); }
+consteval { config::defineHooks<config::BgpRegistry>(); }
+consteval { config::defineHooks<config::BgpAfVrfRegistry>(); }
+
+template <>
+const void* Registry<config::BgpTransportBaseRegistry>::callbacksBlob()
+{
+    static const typename [: config::hooksOf<^^config::BgpTransportBaseRegistry>() :] cb = {
+        .KEEPALIVE_INTERVAL = withCb<
+            [](routing::bgp::Neighbor& nbr, uint16_t&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .HOLDTIME = withCb<
+            [](routing::bgp::Neighbor& nbr, uint16_t&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .MINIMUM_HOLDTIME = withCb<
+            [](routing::bgp::Neighbor& nbr, uint16_t*)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .TRANSPORT_PATH_MTU_DISCOVERY = withCb<
+            [](routing::bgp::Neighbor& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Bgp, PEER_GROUP, ctx, reg, grp)
+template <>
+const void* Registry<config::BgpAfBaseRegistry>::callbacksBlob()
 {
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueSyncPeerGroup(reg, grp);
+    static const typename [: config::hooksOf<^^config::BgpAfBaseRegistry>() :] cb = {
+        .ADDITIONAL_PATHS_RECEIVE = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdditionalPaths();
+            },
+            [](routing::bgp::AfInstanceBase& af, bool&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
+            }
+        >(),
+        .ADDITIONAL_PATHS_SEND = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdditionalPaths();
+            },
+            [](routing::bgp::AfInstanceBase& af, bool&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
+            }
+        >(),
+        .ADDITIONAL_PATHS_SELECT_ALL = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdditionalPaths();
+            },
+            [](routing::bgp::AfInstanceBase& af, bool&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
+            }
+        >(),
+        .ADDITIONAL_PATHS_SELECT_BACKUP = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdditionalPaths();
+            },
+            [](routing::bgp::AfInstanceBase& af, bool&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
+            }
+        >(),
+        .ADDITIONAL_PATHS_SELECT_BEST = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint8_t*)
+            {
+                nbr.enqueueSyncAdditionalPaths();
+            },
+            [](routing::bgp::AfInstanceBase& af, uint8_t*)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
+            }
+        >(),
+        .ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdditionalPaths();
+            },
+            [](routing::bgp::AfInstanceBase& af, bool&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
+            }
+        >(),
+        .ADDITIONAL_PATHS_SELECT_GROUP_BEST = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdditionalPaths();
+            },
+            [](routing::bgp::AfInstanceBase& af, bool&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
+            }
+        >(),
+        .DEFAULT_ORIGINATE = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool& originate)
+            {
+                nbr.enqueueSyncDefaultOriginate(originate);
+            }
+        >(),
+        .SLOW_PEER_MODE = withCb<
+            [](routing::bgp::NeighborAf& nbr, config::BgpSlowPeerMode*)
+            {
+                nbr.enqueueSyncSlowPeer();
+            }
+        >(),
+        .SLOW_PEER_DETECTION = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncSlowPeer();
+            }
+        >(),
+        .SLOW_PEER_DETECTION_THRESHOLD = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint16_t&)
+            {
+                nbr.enqueueSyncSlowPeer();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Bgp, BGP_ALWAYS_COMPARE_MED, ctx,)
+template <>
+const void* Registry<config::BgpNeighborRegistry>::callbacksBlob()
 {
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+    static const typename [: config::hooksOf<^^config::BgpNeighborRegistry>() :] cb = {
+        .ACTIVATE = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool& active)
+            {
+                nbr.enqueueSyncActivate(active);
+            }
+        >(),
+        .ADVERTISE_DIVERSE_PATH_BACKUP = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdvertiseDiverse();
+            }
+        >(),
+        .ADVERTISE_DIVERSE_PATH_MPATH = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueSyncAdvertiseDiverse();
+            }
+        >(),
+        .ADVERTISE_INTERVAL = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint16_t&)
+            {
+                nbr.enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
+            }
+        >(),
+        .ALLOWAS_IN = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::ALLOWAS);
+            }
+        >(),
+        .ALLOWAS_IN_OCCURANCES = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint8_t*)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::ALLOWAS);
+            }
+        >(),
+        .ORF_BOTH = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .ORF_RECEIVE = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .ORF_SEND = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .INHERIT_PEER_POLICY = withCb<
+            [](routing::bgp::NeighborAf& nbr, std::string* name)
+            {
+                nbr.enqueueSyncPeerPolicyTemplate(name ? std::optional{*name} : std::nullopt);
+            }
+        >(),
+        .MAXIMUM_PREFIX = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint32_t*)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
+            }
+        >(),
+        .MAXIMUM_PREFIX_THRESHOLD = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint8_t*)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
+            }
+        >(),
+        .MAXIMUM_PREFIX_RESTART = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint16_t*)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
+            }
+        >(),
+        .MAXIMUM_PREFIX_WARNING_ONLY = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::MAX_PREFIX);
+            }
+        >(),
+        .NEXT_HOP_SELF = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
+            }
+        >(),
+        .NEXT_HOP_SELF_ALL = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
+            }
+        >(),
+        .NEXT_HOP_UNCHANGED = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueMarkAttr(routing::bgp::OutAttr::NEXT_HOP);
+            }
+        >(),
+        .REMOVE_PRIVATE_AS = withCb<
+            [](routing::bgp::NeighborAf& nbr, BgpRemovePrivateAs*)
+            {
+                nbr.enqueueMarkAttr(routing::bgp::OutAttr::AS_PATH);
+            }
+        >(),
+        .ROUTE_REFLECTOR_CLIENT = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueMarkAttr(routing::bgp::OutAttr::REFLECTION);
+            }
+        >(),
+        .SEND_COMMUNITY = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                routing::bgp::OutAttrMask m;
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
+                nbr.enqueueMarkAttrs(m);
+            }
+        >(),
+        .SEND_COMMUNITY_BOTH = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                routing::bgp::OutAttrMask m;
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
+                nbr.enqueueMarkAttrs(m);
+            }
+        >(),
+        .SEND_COMMUNITY_EXTENDED = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                routing::bgp::OutAttrMask m;
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
+                nbr.enqueueMarkAttrs(m);
+            }
+        >(),
+        .SEND_COMMUNITY_STANDARD = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                routing::bgp::OutAttrMask m;
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
+                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
+                nbr.enqueueMarkAttrs(m);
+            }
+        >(),
+        .SEND_LABEL = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .SEND_LABEL_EXPLICIT_NULL = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .SOFT_RECONFIGURATION = withCb<
+            [](routing::bgp::NeighborAf& nbr, bool&)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::SOFT_RECONFIG);
+            }
+        >(),
+        .WEIGHT = withCb<
+            [](routing::bgp::NeighborAf& nbr, uint16_t*)
+            {
+                nbr.enqueueMarkInbound(routing::bgp::InDirty::POLICY);
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Bgp, BGP_BEST_PATH_COMPARE_ROUTER_ID, ctx,)
+template <>
+const void* Registry<config::BgpNeighborSessionRegistry>::callbacksBlob()
 {
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+    static const typename [: config::hooksOf<^^config::BgpNeighborSessionRegistry>() :] cb = {
+        .DISABLE_CONNECTION_CHECK = withCb<
+            [](routing::bgp::Neighbor& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .INHERIT_PEER_SESSION = withCb<
+            [](routing::bgp::Neighbor& nbr, std::string* name)
+            {
+                nbr.enqueueSyncPeerSessionTemplate(name ? std::optional{*name} : std::nullopt);
+            }
+        >(),
+        .LOCAL_AS = withCb<
+            [](routing::bgp::Neighbor& nbr, BgpLocalAs*)
+            {
+                nbr.enqueueMarkAllOutbound(routing::bgp::OutAttr::AS_PATH);
+            }
+        >(),
+        .PATH_ATTRIBUTE_DISCARD = withCb<
+            [](routing::bgp::Neighbor& nbr, BgpPathAttribute&, bool)
+            {
+                nbr.enqueueBuildAttributeRanges();
+            }
+        >(),
+        .PATH_ATTRIBUTE_TREAT_AS_WITHDRAW = withCb<
+            [](routing::bgp::Neighbor& nbr, BgpPathAttribute&, bool)
+            {
+                nbr.enqueueBuildAttributeRanges();
+            }
+        >(),
+        .PEER_GROUP = withCb<
+            [](routing::bgp::Neighbor& nbr, std::string* name)
+            {
+                nbr.enqueueSyncPeerGroup(name ? std::optional{*name} : std::nullopt);
+            }
+        >(),
+        .REMOTE_AS = withCb<
+            [](routing::bgp::Neighbor& nbr, uint32_t* remoteAs)
+            {
+                nbr.enqueueSyncRemoteAs(remoteAs ? std::optional{*remoteAs} : std::nullopt);
+            }
+        >(),
+        .SHUTDOWN = withCb<
+            [](routing::bgp::Neighbor& nbr, bool& shutdown)
+            {
+                nbr.enqueueSyncShutdown(shutdown);
+            }
+        >(),
+        .TRANSPORT_CONNECTION_MODE = withCb<
+            [](routing::bgp::Neighbor& nbr, BgpConnectionMode*)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .TRANSPORT_MULTI_SESSION = withCb<
+            [](routing::bgp::Neighbor& nbr, bool&)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+        .UPDATE_SOURCE = withCb<
+            [](routing::bgp::Neighbor& nbr, interface::InterfaceKey*)
+            {
+                nbr.enqueueConnectionRestart();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Bgp, BGP_BEST_PATH_MED_MISSING_AS_WORST, ctx,)
+template <>
+const void* Registry<config::BgpAddressFamilyRegistry>::callbacksBlob()
 {
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+    static const typename [: config::hooksOf<^^config::BgpAddressFamilyRegistry>() :] cb = {
+        .AGGREGATE_ADDRESS = withCb<
+            [](routing::bgp::AfInstanceBase& af, BgpAggregateAddress&, bool)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::AGGREGATE);
+            }
+        >(),
+        .BGP_AGGREGATE_TIMER = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint16_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::AGGREGATE);
+            }
+        >(),
+        .BGP_BEST_PATH_IGP_METRIC_IGNORE = withCb<
+            [](routing::bgp::AfInstanceBase& af, bool&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::BEST_PATH);
+            }
+        >(),
+        .DISTANCE_RANGE = withCb<
+            [](routing::bgp::AfInstanceBase& af, BgpDistanceRange&, bool)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
+            }
+        >(),
+        .DISTANCE_BGP_EXTERNAL = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
+            }
+        >(),
+        .DISTANCE_BGP_INTERNAL = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
+            }
+        >(),
+        .DISTANCE_BGP_LOCAL = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
+            }
+        >(),
+        .DISTANCE_MBGP_EXTERNAL = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
+            }
+        >(),
+        .DISTANCE_MBGP_INTERNAL = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
+            }
+        >(),
+        .DISTANCE_MBGP_LOCAL = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::DISTANCE);
+            }
+        >(),
+        .MAXIMUM_PATHS_EBGP = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::MAX_PATHS);
+            }
+        >(),
+        .MAXIMUM_PATHS_IBGP = withCb<
+            [](routing::bgp::AfInstanceBase& af, uint8_t&)
+            {
+                af.enqueueMarkAfDirty(routing::bgp::AfDirty::MAX_PATHS);
+            }
+        >(),
+        .NETWORK = withCb<
+            [](routing::bgp::AfInstanceBase& af, BgpNetwork&, bool)
+            {
+                af.enqueueSyncNetwork();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Bgp, BGP_DETERMINISTIC_MED, ctx,)
+template <>
+const void* Registry<config::BgpRegistry>::callbacksBlob()
 {
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+    static const typename [: config::hooksOf<^^config::BgpRegistry>() :] cb = {
+        .AF_VRF = withCb<
+            [](BgpProcess& p, config::BgpAfVrfRegistry* reg, const std::string& vrf)
+            {
+                if (reg)
+                {
+                    reg->context().set(&p);
+                    reg->get<&config::BgpAfVrfRegistry::VRF>().set(vrf);
+                }
+            }
+        >(),
+        .BGP_ALWAYS_COMPARE_MED = withCb<
+            [](BgpProcess& p, bool&)
+            {
+                p.enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+            }
+        >(),
+        .BGP_BEST_PATH_COMPARE_ROUTER_ID = withCb<
+            [](BgpProcess& p, bool&)
+            {
+                p.enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+            }
+        >(),
+        .BGP_BEST_PATH_MED_MISSING_AS_WORST = withCb<
+            [](BgpProcess& p, bool&)
+            {
+                p.enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+            }
+        >(),
+        .BGP_CLIENT_TO_CLIENT_REFLECTION = withCb<
+            [](BgpProcess& p, bool&)
+            {
+                p.enqueueMarkAllOutbound(routing::bgp::OutAttr::REFLECTION);
+            }
+        >(),
+        .BGP_CLUSTER_ID = withCb<
+            [](BgpProcess& p, uint32_t*)
+            {
+                p.enqueueMarkAllOutbound(routing::bgp::OutAttr::REFLECTION);
+            }
+        >(),
+        .BGP_CONFEDERATION_IDENTIFIER = withCb<
+            [](BgpProcess& p, uint32_t*)
+            {
+                p.enqueueSyncConfederation();
+            }
+        >(),
+        .BGP_CONFEDERATION_PEERS = withCb<
+            [](BgpProcess& p, uint32_t&, bool)
+            {
+                p.enqueueSyncConfederation();
+            }
+        >(),
+        .BGP_DETERMINISTIC_MED = withCb<
+            [](BgpProcess& p, bool&)
+            {
+                p.enqueueMarkAllAfDirty(routing::bgp::AfDirty::BEST_PATH);
+            }
+        >(),
+        .BGP_ENFORCE_FIRST_AS = withCb<
+            [](BgpProcess& p, bool&)
+            {
+                p.enqueueMarkAllInbound(routing::bgp::InDirty::POLICY);
+            }
+        >(),
+        .BGP_ROUTER_ID = withCb<
+            [](BgpProcess& p, uint32_t*)
+            {
+                p.enqueueRestartAllSessions();
+            }
+        >(),
+        .BGP_SUPPRESS_INACTIVE = withCb<
+            [](BgpProcess& p, bool&)
+            {
+                p.enqueueMarkAllInbound(routing::bgp::InDirty::POLICY);
+            }
+        >(),
+        .NEIGHBOR = withCb<
+            [](routing::bgp::BgpProcess& p, config::BgpNeighborSessionRegistry* reg, const types::IPAddress& addr)
+            {
+                p.enqueueNeighbor(reg, addr);
+            }
+        >(),
+        .PEER_GROUP = withCb<
+            [](BgpProcess& p, config::BgpNeighborSessionRegistry* reg, const std::string& grp)
+            {
+                p.enqueueSyncPeerGroup(reg, grp);
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Bgp, BGP_ENFORCE_FIRST_AS, ctx,)
+template <>
+const void* Registry<config::BgpAfVrfRegistry>::callbacksBlob()
 {
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllInbound(routing::bgp::InDirty::POLICY);
+    static const typename [: config::hooksOf<^^config::BgpAfVrfRegistry>() :] cb = {
+        .IPV4_UNICAST = withCb<
+            [](BgpProcess& p, config::BgpAddressFamilyRegistry* reg)
+            {
+                p.enqueueAddressFamily({BGP_AFI_IPV4, BGP_SAFI_UNICAST}, reg, reg->resolveParent<config::BgpAfVrfRegistry>()->get<&config::BgpAfVrfRegistry::VRF>().load());
+            }
+        >(),
+        .IPV6_UNICAST = withCb<
+            [](BgpProcess& p, config::BgpAddressFamilyRegistry* reg)
+            {
+                p.enqueueAddressFamily({BGP_AFI_IPV6, BGP_SAFI_UNICAST}, reg, reg->resolveParent<config::BgpAfVrfRegistry>()->get<&config::BgpAfVrfRegistry::VRF>().load());
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Bgp, BGP_SUPPRESS_INACTIVE, ctx,)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllInbound(routing::bgp::InDirty::POLICY);
-}
-
-DEFINE_CONFIG_APPLIER(Bgp, BGP_CLIENT_TO_CLIENT_REFLECTION, ctx,)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllOutbound(routing::bgp::OutAttr::REFLECTION);
-}
-
-DEFINE_CONFIG_APPLIER(Bgp, BGP_CLUSTER_ID, ctx,)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueMarkAllOutbound(routing::bgp::OutAttr::REFLECTION);
-}
-
-DEFINE_CONFIG_APPLIER(Bgp, BGP_ROUTER_ID, ctx,)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueRestartAllSessions();
-}
-
-DEFINE_CONFIG_APPLIER(Bgp, BGP_CONFEDERATION_IDENTIFIER, ctx,)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueSyncConfederation();
-}
-
-DEFINE_CONFIG_APPLIER(Bgp, BGP_CONFEDERATION_PEERS, ctx,,)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueSyncConfederation();
-}
-
-DEFINE_CONFIG_APPLIER(Bgp, AF_VRF, ctx, reg, vrf)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p && reg)
-    {
-        reg->context().set(p);
-        reg->get<config::BgpAfVrf::VRF>().set(vrf);
-    }
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfVrf, IPV4_UNICAST, ctx, reg)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueAddressFamily({BGP_AFI_IPV4, BGP_SAFI_UNICAST}, reg, reg->resolveParent<config::BgpAfVrfRegistry>()->get<config::BgpAfVrf::VRF>().load());
-}
-
-DEFINE_CONFIG_APPLIER(BgpAfVrf, IPV6_UNICAST, ctx, reg)
-{
-    if (BgpProcess* p = Context::cast<BgpProcess*>(ctx); p)
-        p->enqueueAddressFamily({BGP_AFI_IPV6, BGP_SAFI_UNICAST}, reg, reg->resolveParent<config::BgpAfVrfRegistry>()->get<config::BgpAfVrf::VRF>().load());
 }

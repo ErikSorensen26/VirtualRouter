@@ -117,8 +117,8 @@ void InterfaceManager::runDCIntegrityScan(bool enabled)
 {
     for (auto& [ifId, iface] : ospfInterfaceList)
     {
-        if ((iface.configs.get<config::OspfInterface::DEMAND_CIRCUIT>().load() ||
-            iface.configs.get<config::OspfInterface::FLOOD_REDUCTION>().load()) &&
+        if ((iface.configs.get<&config::OspfInterfaceRegistry::DEMAND_CIRCUIT>().load() ||
+            iface.configs.get<&config::OspfInterfaceRegistry::FLOOD_REDUCTION>().load()) &&
             iface.floodReduction != enabled)
         {
             iface.floodReduction = enabled;
@@ -154,12 +154,12 @@ OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& inter
 
 void InterfaceManager::addInterface(interface::Interface& interface)
 {
-    interface.configs.getConfigs().get<config::Interface::OSPFV3>().emplaceBack(process.procId);
+    interface.configs.getConfigs().get<&config::InterfaceRegistry::OSPFV3>().emplaceBack(process.procId);
 }
 
 void InterfaceManager::removeInterface(interface::Interface& interface)
 {
-    interface.configs.getConfigs().get<config::Interface::OSPFV3>().erase(process.procId);
+    interface.configs.getConfigs().get<&config::InterfaceRegistry::OSPFV3>().erase(process.procId);
 }
 
 void InterfaceManager::removeInterface(const OspfInterfaceId& id)
@@ -218,10 +218,10 @@ void InterfaceManager::refreshInterfaceList()
         {
             // Use first area defined that matches.
             std::optional<uint32_t> area{std::nullopt};
-            process.configs.get<config::Ospf::NETWORKS>().readEach(
+            process.configs.get<&config::OspfRegistry::NETWORKS>().readEach(
                 [&](const config::OspfNetwork& network)
                 {
-                    if (network.prefix().contains(ip)) { area = network.area(); return true; }
+                    if (network.prefix.contains(ip)) { area = network.area; return true; }
                     return false;
                 }
             );
@@ -311,7 +311,7 @@ void InterfaceManager::syncVirtualLinks()
         if (transitAreaId == 0)
             return;
 
-        for (const auto& [remoteRid, cfg] : transitArea.configs.get<config::OspfArea::VIRTUAL_LINKS>())
+        for (const auto& [remoteRid, cfg] : transitArea.configs.get<&config::OspfAreaRegistry::VIRTUAL_LINKS>())
         {
             OspfInterfaceId key{remoteRid, 0}; // area 0: virtual links are backbone adjacencies
             configured.insert(key);

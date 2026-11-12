@@ -14,6 +14,7 @@
 #include <unordered_map>
 #include <vector>
 #include "utils/TokenHash.hpp"
+#include "registry/show/ShowBuilder.hpp"
 
 namespace show
 {
@@ -42,9 +43,12 @@ class ShowContext
 {
 public:
     /**
-     * @brief A context that reads props from @p root through the prop tree @p TREE.
+     * @brief A context that reads props from @p root through the hand-written visitor @p TREE.
      *
-     * @tparam TREE Prop tree type (the `Tree` struct DEFINE_PROP_TREE declares) whose Root is the type of @p root.
+     * Every protocol show goes through ofStat() now; this is for a caller that spells its props out by hand
+     * instead (a test, or the placeholder scope a debug formatter renders against).
+     *
+     * @tparam TREE A type with `Root`, `visitProp(tok, root, sink)` and `scopeOf`, whose Root is the type of @p root.
      * @param root  The object the tree's fetchers read; it must outlive the context.
      * @return A context bound to @p root.
      */
@@ -67,6 +71,16 @@ public:
      */
     template <typename TREE>
     static ShowContext owning(typename TREE::Root* root);
+
+    /**
+     * @brief A context that reads the props of a protocol's stat, which is the only thing a show may see of it.
+     *
+     * @tparam S A @ref show::StatRoot subclass.
+     * @param stat The stat to read; it must outlive the context.
+     * @return A context bound to @p stat.
+     */
+    template <show::IsStat S>
+    static ShowContext ofStat(S& stat);
 
     ShowContext(ShowContext&& other) noexcept { *this = std::move(other); }
 
@@ -223,6 +237,270 @@ void toValue(std::vector<T> v, Value& out)
     out.isList = true;
     out.items.resize(v.size());
     for (size_t i = 0; i < v.size(); ++i) toValue(std::move(v[i]), out.items[i]);
+}
+
+/**
+ * @brief Turns a protocol's stat into the name -> Value lookups a format makes, with no list to keep in step.
+ * @ingroup SHOW
+ *
+ * A stat answers leaves itself (`fetch`); the binding adds the one thing a leaf cannot say: a list prop and the props
+ * of its items. Both only exist as stat members, so the same reflection that finds a prop finds its list, and a name
+ * a format uses resolves exactly when a member declares it.
+ */
+namespace binding
+{
+/// @brief True when stat @p T declares a prop named by @p tok of its own, ignoring what its lists yield.
+template <typename T, std::size_t... Is>
+constexpr bool declaresOver(uint32_t tok, std::index_sequence<Is...>)
+{
+    return ((refl::propHash<T, Is> == tok) || ...);
+}
+
+template <typename T>
+constexpr bool declares(uint32_t tok)
+{
+    return declaresOver<T>(tok, std::make_index_sequence<refl::propCount<T>()>{});
+}
+
+/// @brief The stat behind one entry of a list: a borrowed pointer, or a value an external prop returned.
+template <typename Kid>
+decltype(auto) statOf(Kid& kid)
+{
+    if constexpr (requires { *kid; }) return *kid;
+    else return (kid);
+}
+
+/// @brief The children a list member holds: the vector itself, or the published table as it stands now.
+template <typename C>
+std::vector<C>& kidsOf(std::vector<C>& kids) { return kids; }
+
+template <typename C>
+typename StatList<C>::View kidsOf(StatList<C>& kids) { return kids.items(); }
+
+/// @brief Sizes a list prop: one placeholder per child, since each item's text is a prop of the child, not of the list.
+template <typename Kids>
+void fillPlaceholders(Value& out, Kids& kids)
+{
+    out.isList = true;
+    out.items.assign(kids.size(), Value{});
+}
+
+template <typename T, typename Self>
+bool bindOver(uint32_t tok, Self& self, Value& out);
+
+/**
+ * @brief Fills @p out with one item per child, each the child's own answer for @p tok.
+ *
+ * The answer is text for a leaf, or another list when @p tok sits deeper -- which is what lets a table nested in a
+ * repeat read its own rows.
+ *
+ * @param tok  Name hash of the prop being read.
+ * @param out  Receives the list.
+ * @param kids The child stats; pointers when a registry lent them, values when an external prop returned them.
+ * @return False when a child has no answer, which a caller that checked reaches() never sees.
+ */
+template <typename Child, typename Kids>
+bool fillItems(uint32_t tok, Value& out, Kids& kids)
+{
+    out.isList = true;
+    out.items.clear();
+    out.items.reserve(kids.size());
+    for (auto& kid : kids)
+    {
+        Value item;
+        if (!bindOver<Child>(tok, statOf(kid), item)) return false;
+        out.items.push_back(std::move(item));
+    }
+    return true;
+}
+
+/**
+ * @brief Answers @p tok for the list prop named @p name, whose items are @p kids.
+ *
+ * @return False when the stat declares @p tok of its own (a prop of its own wins at every level of nesting) or when
+ *         neither its items nor anything under them declares it.
+ */
+template <typename T, typename Child, typename Kids>
+bool bindList(uint32_t tok, uint32_t name, Value& out, Kids&& kids)
+{
+    if (tok == name)
+    {
+        fillPlaceholders(out, kids);
+        return true;
+    }
+    if (declares<T>(tok) || !refl::reaches<Child>(tok)) return false;
+    return fillItems<Child>(tok, out, kids);
+}
+
+/**
+ * @brief Resolves one prop of @p T against @p tok, as a format reads it.
+ *
+ * A leaf becomes text; a list prop becomes one placeholder per child; a prop of a list's children becomes a list
+ * holding that prop from every child, which is the shape scopeOf()'s chain then narrows to the row being rendered.
+ *
+ * @param tok  Name hash the format asked for.
+ * @param self The stat to read.
+ * @param out  Receives the value.
+ * @return True when prop @p I answers @p tok.
+ */
+template <typename T, std::size_t I, typename Self>
+bool bindOne(uint32_t tok, Self& self, Value& out)
+{
+    constexpr std::meta::info member = refl::propTable<T>[I];
+    constexpr uint32_t name = refl::propHash<T, I>;
+
+    // A spliced member function is only valid once called, so the kind comes from the reflection, not the type.
+    if constexpr (std::meta::is_function(member))
+    {
+        using Ret = std::remove_cvref_t<decltype(self.[:member:]())>;
+        if constexpr (IsStatList<Ret>)
+        {
+            auto kids = self.[:member:]();
+            return bindList<T, StatListChild<Ret>>(tok, name, out, kids);
+        }
+        else if (tok == name)
+        {
+            out.text = config::serializer::formatValue(self.[:member:]());
+            return true;
+        }
+    }
+    else
+    {
+        using Member = decltype(self.[:member:]);
+        if constexpr (IsTraverse<Member>)
+        {
+            using Child = typename Member::Stat;
+            auto kids = Member::entries(self.registry());
+            if (tok == name)
+            {
+                fillPlaceholders(out, kids);
+                return true;
+            }
+            if (declares<T>(tok) || !refl::reaches<Child>(tok)) return false;
+            if constexpr (Member::isList) return fillItems<Child>(tok, out, kids);
+            // One child is not a list to narrow, so its props are this stat's props.
+            out.text = kids.empty() ? std::string{} : kids.front()->fetch(tok);
+            return true;
+        }
+        else if constexpr (IsStatList<Member>)
+        {
+            return bindList<T, StatListChild<Member>>(tok, name, out, kidsOf(self.[:member:]));
+        }
+        else if (tok == name)
+        {
+            if constexpr (IsAtomic<Member>) out.text = config::serializer::formatValue(self.[:member:].load());
+            else out.text = config::serializer::formatValue(self.[:member:]);
+            return true;
+        }
+    }
+    return false;
+}
+
+template <typename T, typename Self, std::size_t... Is>
+bool bindEach(uint32_t tok, Self& self, Value& out, std::index_sequence<Is...>)
+{
+    bool found = false;
+    ((found = bindOne<T, Is>(tok, self, out) || found), ...);
+    return found;
+}
+
+/// @brief Reads prop @p tok of @p self into @p out; false when @p self has no such prop.
+template <typename T, typename Self>
+bool bindOver(uint32_t tok, Self& self, Value& out)
+{
+    return bindEach<T>(tok, self, out, std::make_index_sequence<refl::propCount<T>()>{});
+}
+
+template <typename T>
+bool chainUnder(uint32_t tok, std::vector<uint32_t>& out);
+
+/**
+ * @brief Records list @p name as an ancestor of @p tok when its items reach it, then descends into them.
+ *
+ * @param nests False for a lone child behind a traversal: its props are this stat's props, so it is not a list the
+ *              interpreter ever enters, and naming it would leave the lookup looking for a frame nobody pushes.
+ */
+template <typename Child>
+bool chainTo(uint32_t tok, uint32_t name, bool shadowed, bool nests, std::vector<uint32_t>& out)
+{
+    if (shadowed || !refl::reaches<Child>(tok)) return false;
+    if (nests) out.push_back(name);
+    chainUnder<Child>(tok, out);
+    return true;
+}
+
+/// @brief Appends the lists @p tok is nested under in prop @p I of @p T, outermost first.
+template <typename T, std::size_t I>
+bool chainUnderOne(uint32_t tok, std::vector<uint32_t>& out)
+{
+    constexpr std::meta::info member = refl::propTable<T>[I];
+    constexpr uint32_t name = refl::propHash<T, I>;
+
+    // A prop the stat declares of its own is not nested under anything, which is also what bindOne() resolves first.
+    const bool shadowed = tok == name || declares<T>(tok);
+
+    // A spliced member function is only valid once called, so the kind comes from the reflection, not the type.
+    if constexpr (std::meta::is_function(member))
+    {
+        using Ret = std::remove_cvref_t<decltype(std::declval<T&>().[:member:]())>;
+        if constexpr (!IsStatList<Ret>) return false;
+        else return chainTo<StatListChild<Ret>>(tok, name, shadowed, true, out);
+    }
+    else
+    {
+        using Member = decltype(std::declval<T&>().[:member:]);
+        if constexpr (IsTraverse<Member>)
+        {
+            // A lone child's props are this stat's props, so only a list of children nests tok under this name.
+            return chainTo<typename Member::Stat>(tok, name, shadowed, Member::isList, out);
+        }
+        else if constexpr (IsStatList<Member>)
+        {
+            return chainTo<StatListChild<Member>>(tok, name, shadowed, true, out);
+        }
+        else
+        {
+            return false;
+        }
+    }
+}
+
+template <typename T, std::size_t... Is>
+bool chainUnderEach(uint32_t tok, std::vector<uint32_t>& out, std::index_sequence<Is...>)
+{
+    bool found = false;
+    ((found = chainUnderOne<T, Is>(tok, out) || found), ...);
+    return found;
+}
+
+/// @brief Appends every list a prop of @p T is nested under, outermost first; nothing for a prop of T itself.
+template <typename T>
+bool chainUnder(uint32_t tok, std::vector<uint32_t>& out)
+{
+    return chainUnderEach<T>(tok, out, std::make_index_sequence<refl::propCount<T>()>{});
+}
+
+/// @brief Reads prop @p tok of @p self into @p out; false when @p self has no such prop.
+template <typename T, typename Self>
+bool fetchValue(uint32_t tok, Self& self, Value& out)
+{
+    return bindOver<T>(tok, self, out);
+}
+
+/// @brief The lists @p tok is nested under, outermost first.
+template <typename T>
+void scopeOf(uint32_t tok, std::vector<uint32_t>& out)
+{
+    chainUnder<T>(tok, out);
+}
+}
+
+template <show::IsStat S>
+ShowContext ShowContext::ofStat(S& stat)
+{
+    return ShowContext(&stat,
+        [](uint32_t tok, void* r, Value& out) { return show::binding::fetchValue<S>(tok, *static_cast<S*>(r), out); },
+        [](uint32_t tok, void*, std::vector<uint32_t>& out) { show::binding::scopeOf<S>(tok, out); });
 }
 
 template <typename TREE>

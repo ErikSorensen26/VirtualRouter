@@ -1,22 +1,27 @@
 /**
  * @file ActionTraits.hpp
- * @brief Maps from an action-group enum to the things generated alongside it.
+ * @brief Maps from an action-group enum to the things reflected off its handlers namespace.
  * @ingroup ACTION
  *
  * Mirrors ConfigTraits.hpp: split out because ActionRegistry.hpp needs these
  * and ActionBuilder.hpp includes ActionRegistry.hpp, so declaring them there
- * instead would be a cycle. Left undefined so an enum never run through
- * DEFINE_ACTION_REGISTRY fails at the point of use instead of resolving quietly.
+ * instead would be a cycle. An enum with no @ref ActionGroup specialization
+ * fails the detection below instead of resolving quietly.
  */
 
 #ifndef ACTION_TRAITS_HPP
 #define ACTION_TRAITS_HPP
 
+#include <meta>
 #include <type_traits>
 #include <cstddef>
 
 namespace action
 {
+/// @brief What a tag declares about its registry: the context its handlers take and the namespace holding them.
+template <typename TAG>
+struct ActionGroup;
+
 template <typename ENUM>
 struct HashActionRegistry; ///< Maps a group enum to its entry-name hash table.
 
@@ -25,6 +30,12 @@ struct ActionRegistryOf; ///< Maps a group enum to the ActionRegistry type holdi
 
 template <typename ENUM>
 using ActionRegistryOfT = typename ActionRegistryOf<ENUM>::type;
+
+/// @brief True when @p ENUM has an @ref ActionGroup specialization declaring its handlers namespace.
+template <typename ENUM, typename = void>
+inline constexpr bool hasActionGroupV = false;
+template <typename ENUM>
+inline constexpr bool hasActionGroupV<ENUM, std::void_t<decltype(ActionGroup<ENUM>::ns)>> = true;
 
 template <typename ENUM, typename = void>
 inline constexpr bool hasActionHashesV = false;

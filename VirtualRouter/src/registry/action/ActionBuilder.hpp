@@ -1,6 +1,6 @@
 /**
  * @file ActionBuilder.hpp
- * @brief The macros an action registry is written in, mirroring ConfigBuilder.hpp.
+ * @brief What an action registry declares by hand, and the reflection that derives everything else.
  * @ingroup ACTION
  */
 
@@ -9,85 +9,58 @@
 
 #include "registry/action/ActionRegistry.hpp" // IWYU pragma: keep
 #include "registry/action/ActionTraits.hpp" // IWYU pragma: keep
+#include "registry/action/Reflection.hpp" // IWYU pragma: keep
 #include "utils/TokenHash.hpp" // IWYU pragma: keep
 
 #include <cstddef>
 #include <string_view>
+#include <utility>
 
-#define ACTION_CAT_(a, b) a##b
-#define ACTION_CAT(a, b) ACTION_CAT_(a, b)
+namespace action
+{
+namespace refl
+{
+/// @brief Builds the ActionRegistry whose entries are @p NS's handlers, in declaration order.
+template <typename ENUM, typename T, std::meta::info NS, std::size_t... Is>
+auto registryFor(std::index_sequence<Is...>)
+    -> ActionRegistry<ENUM, T, handlerAt<NS, Is>()...>;
+
+/// @brief The ActionRegistry type dispatching to the handlers declared in @p NS.
+template <typename ENUM, typename T, std::meta::info NS>
+using RegistryFor = decltype(registryFor<ENUM, T, NS>(std::make_index_sequence<handlerCount<NS>()>{}));
+} // namespace refl
+
+/// @brief The entry-name hashes of @p ENUM's registry, reflected off its handlers namespace.
+template <typename ENUM>
+struct HashActionRegistry
+{
+    static constexpr auto& hashes = refl::hashesOf<ActionGroup<ENUM>::ns>;
+};
+
+/// @brief The ActionRegistry holding @p ENUM's entries, reflected off its handlers namespace.
+template <typename ENUM>
+struct ActionRegistryOf
+{
+    using type = refl::RegistryFor<ENUM, typename ActionGroup<ENUM>::Context, ActionGroup<ENUM>::ns>;
+};
+
+/// @brief The show format entry @p entry of @p TAG's registry renders; empty when it renders none.
+template <typename TAG>
+constexpr std::string_view showFormatAt(std::size_t entry)
+{
+    return refl::formatsOf<ActionGroup<TAG>::ns>[entry];
+}
+
+/// @brief The show format entry @p entry renders; empty when it renders none.
+template <typename ENUM>
+constexpr std::string_view showFormat(ENUM entry)
+{
+    return showFormatAt<ENUM>(static_cast<std::size_t>(entry));
+}
+} // namespace action
 
 #define ACTION_TAIL(first, ...) __VA_ARGS__
 #define ACTION_STRIP_LEADING_COMMA(...) ACTION_TAIL(__VA_ARGS__)
-
-#define ACTION_EXTRACT_TYPE(T, NAME) T
-#define ACTION_EXTRACT_NAME(T, NAME) NAME
-
-#define ACTION_GET_TYPE(T) ACTION_EXTRACT_TYPE T
-#define ACTION_GET_NAME(T) ACTION_EXTRACT_NAME T
-
-#define ACTION_HANDLERS_(NAME) NAME##Handlers
-#define ACTION_HANDLERS(NAME) ACTION_HANDLERS_(NAME)
-
-// Actions
-#define SIMPLE_ACTION(X, T, NAME)               X(T, NAME, 0, ~, ~)
-#define COMPLEX_ACTION(X, T, NAME, ARG)         X(T, NAME, 1, ARG, ~)
-#define SHOW_ACTION(X, T, NAME, FORMAT)         X(T, NAME, 2, std::vector<uint32_t>, FORMAT)
-
-#define ACTION_ENUM_ENTRY(T, NAME, KIND, ARG, REG) NAME,
-#define ACTION_HASH_ENTRY(T, NAME, KIND, ARG, REG) utils::tokenHash(#NAME),
-
-#define ACTION_ENTRY_0(T, NAME, KIND, ARG, REG) \
-    void NAME##_FN(T&);
-#define ACTION_ENTRY_1(T, NAME, KIND, ARG, REG) \
-    void NAME##_FN(T&, ARG&);
-#define ACTION_ENTRY_2(T, NAME, KIND, ARG, FORMAT) \
-    inline void NAME##_FN(T& ctx, ARG& words) { action::runShow(ctx, FORMAT, std::span{words}); }
-
-#define ACTION_ENTRY(T, NAME, KIND, ARG, REG) \
-    ACTION_CAT(ACTION_ENTRY_, KIND)(T, NAME, KIND, ARG, REG)
-
-#define ACTION_ENTRY_FN_0(NAME) NAME##_FN
-#define ACTION_ENTRY_FN_1(NAME) NAME##_FN
-#define ACTION_ENTRY_FN_2(NAME) NAME##_FN
-
-// A show names the format it renders, in REG's slot; every other kind renders none.
-#define ACTION_FORMAT_0(REG) std::string_view{},
-#define ACTION_FORMAT_1(REG) std::string_view{},
-#define ACTION_FORMAT_2(FORMAT) std::string_view{FORMAT},
-#define ACTION_FORMAT_ENTRY(T, NAME, KIND, ARG, REG) ACTION_CAT(ACTION_FORMAT_, KIND)(REG)
-
-#define ACTION_ENTRY_TYPE(T, NAME, KIND, ARG, REG) \
-    , &ACTION_HANDLERS(ACTION_GET_NAME(T))::ACTION_CAT(ACTION_ENTRY_FN_, KIND)(NAME)
-
-/**
- * @brief Expands one action registry from a single ACTION_LIST.
- *
- * Opens and closes namespace action itself, like DEFINE_CONFIG_REGISTRY does
- * for namespace config: a macro's body expands at its call site's scope, not
- * its definition's, so a caller outside namespace action would otherwise
- * declare NAME and friends at whatever scope it sits in instead.
- */
-#define DEFINE_ACTION_REGISTRY(NAME, TYPE, LIST) \
-    namespace action { \
-    enum class NAME { LIST(ACTION_ENUM_ENTRY, NAME) COUNT }; \
-    namespace NAME##Handlers { \
-        LIST(ACTION_ENTRY, TYPE) \
-    } \
-    inline constexpr uint32_t NAME##Hashes[] = \
-    { LIST(ACTION_HASH_ENTRY, NAME) utils::tokenHash("COUNT") }; \
-    inline constexpr std::string_view NAME##Formats[] = \
-    { LIST(ACTION_FORMAT_ENTRY, NAME) std::string_view{} }; \
-    constexpr std::string_view showFormat(NAME entry) \
-    { return NAME##Formats[static_cast<std::size_t>(entry)]; } \
-    template <> \
-    struct HashActionRegistry<NAME> \
-    { static constexpr decltype(NAME##Hashes)& hashes = NAME##Hashes; }; \
-    struct NAME##Registry : public ActionRegistry<NAME, TYPE, \
-        ACTION_STRIP_LEADING_COMMA(LIST(ACTION_ENTRY_TYPE, (TYPE, NAME)))> {}; \
-    template <> \
-    struct ActionRegistryOf<NAME> { using type = NAME##Registry; }; \
-    }
 
 // FUNCTION CREATION
 
@@ -103,6 +76,9 @@ struct FnTraits<void(*)(T&)>
 template <typename T, typename Arg>
 struct FnTraits<void(*)(T&, Arg&)>
     { using Ret = void; using T1 = T&; using T2 = Arg&; using T3 = void; };
+template <typename R, typename T, typename Arg>
+struct FnTraits<R(*)(std::span<cli::Token*>&, T&, Arg&)>
+    { using Ret = R; using T1 = std::span<cli::Token*>&; using T2 = T&; using T3 = Arg&; };
 }
 
 #define ACTION_FN_GLUE(A, B) A B
@@ -132,9 +108,9 @@ struct FnTraits<void(*)(T&, Arg&)>
 /**
  * @brief Declares an action handler's signature, dispatched by how many of @p ... are given.
  *
- * The handler's actual parameter and return types come from `FnTraits<decltype(&REG##Handlers::NAME##_FN)>`,
- * which @ref DEFINE_ACTION_REGISTRY already fixed from the action's kind (`ACTION_ENTRY_0`..`_3`); this macro
- * only supplies the function name and the parameter names the definition uses.
+ * The handler's actual parameter and return types come from @c FnTraits over its declared signature, which the
+ * handlers namespace already fixed; this macro only supplies the function name and the parameter names the
+ * definition uses.
  *
  * @param REG  Action registry the entry belongs to.
  * @param NAME Entry name within that registry.

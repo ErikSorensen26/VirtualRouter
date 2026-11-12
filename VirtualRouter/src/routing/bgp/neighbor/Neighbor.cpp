@@ -41,15 +41,15 @@ Neighbor::~Neighbor()
 void Neighbor::initialize()
 {
     configs.getConfigs().context().set(this);
-    configs.getConfigs().get<config::BgpNeighborSession::BGP_BASE>().get().context().set(this);
+    configs.getConfigs().get<&config::BgpNeighborSessionRegistry::BGP_BASE>().get().context().set(this);
 
     // Activate AFs
-    auto afVrfs = ntable.getConfigs().get<config::Bgp::AF_VRF>();
+    auto afVrfs = ntable.getConfigs().get<&config::BgpRegistry::AF_VRF>();
     if (auto it = afVrfs.find(ntable.scope.routingInstance.getName()); it != afVrfs.end())
     {
-        if (auto& ipv4 = it->second->get<config::BgpAfVrf::IPV4_UNICAST>(); ipv4.hasValue())
+        if (auto& ipv4 = it->second->get<&config::BgpAfVrfRegistry::IPV4_UNICAST>(); ipv4.hasValue())
             addAfNeighbor({BGP_AFI_IPV4, BGP_SAFI_UNICAST});
-        if (auto& ipv6 = it->second->get<config::BgpAfVrf::IPV6_UNICAST>(); ipv6.hasValue())
+        if (auto& ipv6 = it->second->get<&config::BgpAfVrfRegistry::IPV6_UNICAST>(); ipv6.hasValue())
             addAfNeighbor({BGP_AFI_IPV6, BGP_SAFI_UNICAST});
         // Add more later
     }
@@ -115,25 +115,25 @@ void Neighbor::enqueueSyncPeerSessionTemplate(std::optional<std::string> name)
 
 void Neighbor::addAfNeighbor(const AfiSafi& afi)
 {
-    AddressFamilyVariant* af = ntable.findAddressFamily(afi);
+    AfInstanceBase* af = ntable.findAddressFamily(afi);
     assert(af);
 
-    auto afVrfs = ntable.getConfigs().get<config::Bgp::AF_VRF>();
+    auto afVrfs = ntable.getConfigs().get<&config::BgpRegistry::AF_VRF>();
     auto it = afVrfs.find(ntable.scope.routingInstance.getName());
     assert(it != afVrfs.end());
 
     config::BgpNeighborRegistry* neighborCfgs = nullptr;
     if (afi == AfiSafi{BGP_AFI_IPV4, BGP_SAFI_UNICAST})
     {
-        auto& ipv4 = it->second->get<config::BgpAfVrf::IPV4_UNICAST>();
+        auto& ipv4 = it->second->get<&config::BgpAfVrfRegistry::IPV4_UNICAST>();
         assert(ipv4.hasValue());
-        neighborCfgs = ipv4.get().get<config::BgpAddressFamily::NEIGHBOR>().emplaceBack(neighborAddress);
+        neighborCfgs = ipv4.get().get<&config::BgpAddressFamilyRegistry::NEIGHBOR>().emplaceBack(neighborAddress);
     }
     else if (afi == AfiSafi{BGP_AFI_IPV6, BGP_SAFI_UNICAST})
     {
-        auto& ipv6 = it->second->get<config::BgpAfVrf::IPV6_UNICAST>();
+        auto& ipv6 = it->second->get<&config::BgpAfVrfRegistry::IPV6_UNICAST>();
         assert(ipv6.hasValue());
-        neighborCfgs = ipv6.get().get<config::BgpAddressFamily::NEIGHBOR>().emplaceBack(neighborAddress);
+        neighborCfgs = ipv6.get().get<&config::BgpAddressFamilyRegistry::NEIGHBOR>().emplaceBack(neighborAddress);
     }
     assert(neighborCfgs);
 
@@ -160,7 +160,7 @@ NeighborAf* Neighbor::findAfNeighbor(const AfiSafi& afi)
 
 void Neighbor::syncEbgp()
 {
-    auto remAs = configs.get<config::BgpNeighborSession::REMOTE_AS>();
+    auto remAs = configs.get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
     syncEbgp(remAs.hasValue() ? std::optional{remAs.load()} : std::nullopt);
 }
 
@@ -203,18 +203,18 @@ void Neighbor::buildAttributeRanges()
     attrRanges.discard.reset();
     attrRanges.withdraw.reset();
 
-    configs.get<config::BgpNeighborSession::PATH_ATTRIBUTE_DISCARD>().readEach(
+    configs.get<&config::BgpNeighborSessionRegistry::PATH_ATTRIBUTE_DISCARD>().readEach(
         [this](const config::BgpPathAttribute& range)
         {
-            for (uint16_t i = range.start(); i <= range.end(); ++i)
+            for (uint16_t i = range.start; i <= range.end; ++i)
                 attrRanges.discard.set(i);
         }
     );
 
-    configs.get<config::BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().readEach(
+    configs.get<&config::BgpNeighborSessionRegistry::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().readEach(
         [this](const config::BgpPathAttribute& range)
         {
-            for (uint16_t i = range.start(); i <= range.end(); ++i)
+            for (uint16_t i = range.start; i <= range.end; ++i)
                 attrRanges.withdraw.set(i);
         }
     );

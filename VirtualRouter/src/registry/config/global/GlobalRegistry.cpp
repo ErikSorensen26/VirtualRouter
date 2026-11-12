@@ -3,73 +3,78 @@
 #include "GlobalRegistry.h"
 #include "registry/config/router/EigrpRegistry.h"
 #include "registry/config/router/OspfRegistry.h"
-#include "registry/config/interface/InterfaceRegistry.h"
-#include "registry/config/interface/NdpRegistry.h"
-#include "registry/serializer/ConfigSerializer.hpp"
-
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(Global, GLOBAL_FIELD_LIST);
 
 #include <Global.h>
 #include <VirtualRouter.h>
 
-DEFINE_CONFIG_APPLIER(Global, INTERFACE, g, reg, key)
+namespace config
 {
-    if (core::Global* global = config::Context::cast<core::Global*>(g); global)
-    {
-        if (reg)
-            global->addInterface(key, *reg);
-        else
-            global->removeInterface(key);
-    }
+consteval { config::defineHooks<config::GlobalRegistry>(); }
+
+template <>
+const void* Registry<config::GlobalRegistry>::validatorsBlob()
+{
+    static const typename [: config::validatorsOf<^^config::GlobalRegistry>() :] vb = {
+        .ROUTER_BGP = withVb<[](core::Global& global, uint32_t&) {
+            return global.getBgp() == nullptr;
+            // TODO add debug message
+        }>()
+    };
+    return &vb;
 }
 
-DEFINE_CONFIG_APPLIER(Global, ROUTER_BGP, g, reg, key)
+template <>
+const void* Registry<config::GlobalRegistry>::callbacksBlob()
 {
-    if (core::Global* global = Context::cast<core::Global*>(g); global)
-    {
-        if (reg)
-            global->addBgp(*reg, key);
-        else
-            global->removeBgp(key);
-    }
+    static const typename [: config::hooksOf<^^config::GlobalRegistry>() :] cb = {
+        .INTERFACE = withCb<
+            [](core::Global& g, config::InterfaceRegistry* reg, const ::interface::InterfaceKey& key)
+            {
+                if (reg) 
+                    g.addInterface(key, *reg);
+                else
+                    g.removeInterface(key);
+            }
+        >(),
+        .ROUTER_BGP = withCb<
+            [](core::Global& g, config::BgpRegistry* reg, const uint32_t& key)
+            {
+                if (reg)
+                    g.addBgp(*reg, key);
+                else
+                    g.removeBgp(key);
+            }
+        >(),
+        .ROUTER_EIGRP = withCb<
+            [](core::Global& g, config::EigrpNamedRegistry* reg, const uint16_t& key)
+            {
+                if (reg)
+                {
+                    reg->context().set(&g);
+                    reg->get<&config::EigrpNamedRegistry::AS>().set(key);
+                }
+            }
+        >(),
+        .ROUTER_OSPFV3 = withCb<
+            [](core::Global& g, config::OspfRegistry* reg, const uint16_t& key)
+            {
+                if (reg)
+                {
+                    reg->context().set(&g);
+                    reg->get<&config::OspfRegistry::PROCESS_ID>().set(key);
+                }
+            }
+        >(),
+        .VRF_CONFIGS = withCb<
+            [](core::Global& g, config::VrfRegistry* reg, const std::string& key)
+            {
+                if (reg)
+                    g.addRoutingInstance(key, *reg);
+                else
+                    g.removeRoutingInstance(key);
+            }
+        >(),
+    };
+    return &cb;
 }
-
-DEFINE_CONFIG_VALIDATOR(Global, ROUTER_BGP, g,)
-{
-    if (core::Global* global = Context::cast<core::Global*>(g); global)
-    {
-        return global->getBgp() == nullptr;
-        // TODO add debug message
-    }
-    return false;
 }
-
-DEFINE_CONFIG_APPLIER(Global, ROUTER_EIGRP, g, reg, key)
-{
-    if (core::Global* global = config::Context::cast<core::Global*>(g); global && reg)
-    {
-        reg->context().set(global);
-        reg->get<config::EigrpNamed::AS>().set(key);
-    }
-}
-
-DEFINE_CONFIG_APPLIER(Global, ROUTER_OSPFV3, g, reg, key)
-{
-    if (core::Global* global = config::Context::cast<core::Global*>(g); global && reg)
-    {
-        reg->context().set(global);
-        reg->get<config::Ospf::PROCESS_ID>().set(key);
-    }
-}
-
-DEFINE_CONFIG_APPLIER(Global, VRF_CONFIGS, g, reg, key)
-{
-    if (core::Global* global = config::Context::cast<core::Global*>(g); global)
-    {
-        if (reg)
-            global->addRoutingInstance(key, *reg);
-        else
-            global->removeRoutingInstance(key);
-    }
-}
-

@@ -74,7 +74,7 @@ uint16_t PacketDispatcher::calculateAge(bool floodReduction, const LsaRecord& re
         age = (record.header.age & 0x7FFF) + delta;
     }
 
-    age += iface.configsBase.get<config::OspfInterfaceBase::TRANSMIT_DELAY>().load();
+    age += iface.configsBase.get<&config::OspfInterfaceBaseRegistry::TRANSMIT_DELAY>().load();
 
     if (age > OSPF_MAX_AGE) age = OSPF_MAX_AGE;
 

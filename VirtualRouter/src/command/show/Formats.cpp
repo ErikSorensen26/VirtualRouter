@@ -22,7 +22,6 @@ const Element* Formats::find(std::string_view name) const
     return &image->elements()[it->root];
 }
 
-// Hash-only lookup, for a caller that only has showFormatHash() and not the name.
 const Element* Formats::find(uint32_t nameHash) const
 {
     const std::span<const Format> all = image->formats();

@@ -244,7 +244,7 @@ bool OspfProcess::isABR() const
 
 uint32_t OspfProcess::getRouterId() const
 {
-    const auto id = configs.get<config::Ospf::ROUTER_ID>();
+    const auto id = configs.get<&config::OspfRegistry::ROUTER_ID>();
     if (id.hasValue()) return id.load();
     return priv.rid.load(std::memory_order_relaxed);
 }

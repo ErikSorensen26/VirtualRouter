@@ -34,8 +34,8 @@ class OspfInterfaceBase;
  *
  * When an entry's retransmission count reaches the limit it is automatically
  * removed from the queue. For demand circuits the limit is read from
- * `config::Ospf::RETRANSMISSION_DC_LIMIT`; for regular interfaces from
- * `config::Ospf::RETRANSMISSION_NON_DC_LIMIT`.
+ * `&config::OspfRegistry::RETRANSMISSION_DC_LIMIT`; for regular interfaces from
+ * `&config::OspfRegistry::RETRANSMISSION_NON_DC_LIMIT`.
  *
  * The internal storage uses a swap-and-pop removal strategy to avoid O(n)
  * shifts: the erased element is replaced by the last element and the size is

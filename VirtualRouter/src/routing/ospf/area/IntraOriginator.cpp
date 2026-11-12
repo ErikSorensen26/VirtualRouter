@@ -40,7 +40,7 @@ void IntraOriginator::addRouterLink(LsaBody& router, const OspfInterfaceBase& if
     const OspfInterface& concreteIface = static_cast<const OspfInterface&>(iface);
 
     bool prefixSuppression = context.getIfaceMgr().getGlobalInterfaceConfigs(concreteIface)
-        .get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load();
+        .get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load();
     auto ntype = iface.getNetworkType();
 
     if (iface.getPassive() ||

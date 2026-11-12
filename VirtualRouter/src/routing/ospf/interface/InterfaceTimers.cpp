@@ -106,7 +106,7 @@ void InterfaceTimers::handleInactiveTimeExpire(Neighbor& neighbor)
 
 void InterfaceTimers::startDbdRetransmissionTimer(Neighbor& nbr)
 {
-    uint16_t timeout = iface.configsBase.get<config::OspfInterfaceBase::RETRANSMIT_INTERVAL>().load();
+    uint16_t timeout = iface.configsBase.get<&config::OspfInterfaceBaseRegistry::RETRANSMIT_INTERVAL>().load();
 
     uint32_t& tid = nbr.getRtr().dbdTimerId;
     if (tid != 0) scheduler.cancel(tid);
@@ -120,7 +120,7 @@ void InterfaceTimers::startDbdRetransmissionTimer(Neighbor& nbr)
 
 void InterfaceTimers::startLsrRetransmissionTimer(Neighbor& nbr)
 {
-    uint16_t timeout = iface.configsBase.get<config::OspfInterfaceBase::RETRANSMIT_INTERVAL>().load();
+    uint16_t timeout = iface.configsBase.get<&config::OspfInterfaceBaseRegistry::RETRANSMIT_INTERVAL>().load();
 
     uint32_t& tid = nbr.getRtr().lsrs().retransmitTimerId;
     if (tid != 0) scheduler.cancel(tid);
@@ -134,7 +134,7 @@ void InterfaceTimers::startLsrRetransmissionTimer(Neighbor& nbr)
 
 void InterfaceTimers::startLsuRetransmissionTimer(Neighbor& nbr)
 {
-    uint16_t timeout = iface.configsBase.get<config::OspfInterfaceBase::RETRANSMIT_INTERVAL>().load();
+    uint16_t timeout = iface.configsBase.get<&config::OspfInterfaceBaseRegistry::RETRANSMIT_INTERVAL>().load();
 
     uint32_t& tid = nbr.getRtr().lsus().retransmitTimerId;
     if (tid != 0) scheduler.cancel(tid);
@@ -148,7 +148,7 @@ void InterfaceTimers::startLsuRetransmissionTimer(Neighbor& nbr)
 
 void InterfaceTimers::startLsrPacingTimer(Neighbor& nbr)
 {
-    uint8_t timeout = iface.getProcessConfigs().get<config::Ospf::RETRANSMISSION_PACING>().load();
+    uint8_t timeout = iface.getProcessConfigs().get<&config::OspfRegistry::RETRANSMISSION_PACING>().load();
 
     uint32_t& tid = nbr.getRtr().lsrs().pacingTimerId;
     if (tid != 0) scheduler.cancel(tid);
@@ -162,7 +162,7 @@ void InterfaceTimers::startLsrPacingTimer(Neighbor& nbr)
 
 void InterfaceTimers::startLsuPacingTimer(Neighbor* nbr)
 {
-    uint8_t timeout = iface.getProcessConfigs().get<config::Ospf::RETRANSMISSION_PACING>().load();
+    uint8_t timeout = iface.getProcessConfigs().get<&config::OspfRegistry::RETRANSMISSION_PACING>().load();
 
     uint32_t& tid = nbr ? nbr->getRtr().lsus().pacingTimerId : iface.dispatcher.getMulticastLsu().pacingTimerId;
     if (tid != 0) scheduler.cancel(tid);

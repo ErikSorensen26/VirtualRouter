@@ -25,125 +25,156 @@ struct BgpRegistry;
 #undef IP_PIM
 
 struct Incomplete {};
-enum class Empty { COUNT };
-class EmptyFields : public config::FieldTuple<> {};
-class EmptyRegistry : public config::ConfigRegistry<EmptyRegistry, Empty, EmptyFields>
-{ using config::ConfigRegistry<EmptyRegistry, Empty, EmptyFields>::ConfigRegistry; };
 
-#define STATIC_ARP_ENTRY_FIELDS(X) \
-    X(types::IPv4Address, address) \
-    X(IGNOR(types::Mac), mac) \
-    X(std::optional<::interface::InterfaceKey>, key)
+/**
+ * @brief A registry with no fields, used wherever an owned-list child is a
+ *        named scope whose contents the grammar does not model yet.
+ */
+struct EmptyRegistry : public config::Registry<EmptyRegistry>
+{
+};
 
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfStaticArpEntry, STATIC_ARP_ENTRY_FIELDS);
-#undef STATIC_ARP_ENTRY_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfStaticArpEntry
+{
+    types::IPv4Address address{};
+    IGNOR(types::Mac) mac{};
+    std::optional<::interface::InterfaceKey> key{};
+    bool operator==(const VrfStaticArpEntry&) const = default;
+};
+}
 
-#define IP_IGMP_SSM_MAP_STATIC_FIELDS(X) \
-    X(std::string, map) \
-    X(types::IPv4Address, address)
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfIPIgmpSsmMapStatic
+{
+    std::string map{};
+    types::IPv4Address address{};
+    bool operator==(const VrfIPIgmpSsmMapStatic&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPIgmpSsmMapStatic, IP_IGMP_SSM_MAP_STATIC_FIELDS);
-#undef IP_IGMP_SSM_MAP_STATIC_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfIPRoute
+{
+    types::IPv4Prefix destination{};
+    ::interface::InterfaceKey outIface{};
+    std::optional<types::IPv4Address> forwardAddress{};
+    std::optional<std::string> name{};
+    std::optional<uint8_t> distance{};
+    IGNOR(bool) dhcp{};
+    IGNOR(bool) multicast{};
+    IGNOR(bool) permanent{};
+    std::optional<uint32_t> tag{};
+    std::optional<uint16_t> track{};
+    bool operator==(const VrfIPRoute&) const = default;
+};
+}
 
-#define IP_ROUTE_FIELDS(X) \
-    X(types::IPv4Prefix,                 destination) \
-    X(::interface::InterfaceKey,         outIface) \
-    X(std::optional<types::IPv4Address>, forwardAddress) \
-    X(std::optional<std::string>,        name) \
-    X(std::optional<uint8_t>,            distance) \
-    X(IGNOR(bool),                       dhcp) \
-    X(IGNOR(bool),                       multicast) \
-    X(IGNOR(bool),                       permanent) \
-    X(std::optional<uint32_t>,           tag) \
-    X(std::optional<uint16_t>,           track)
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfIPRouteStaticBfd
+{
+    ::interface::InterfaceKey outIface{};
+    types::IPv4Address destination{};
+    std::optional<std::string> name{};
+    std::optional<std::string> multicast{};
+    bool operator==(const VrfIPRouteStaticBfd&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPRoute, IP_ROUTE_FIELDS);
-#undef IP_ROUTE_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfIPv6Route
+{
+    types::IPv6Prefix destination{};
+    ::interface::InterfaceKey outIface{};
+    std::optional<types::IPv6Address> forwardAddress{};
+    std::optional<std::string> name{};
+    std::optional<uint8_t> distance{};
+    IGNOR(bool) multicast{};
+    IGNOR(bool) unicast{};
+    std::optional<std::string> nexthopVrf{};
+    std::optional<uint32_t> tag{};
+    bool operator==(const VrfIPv6Route&) const = default;
+};
+}
 
-#define IP_ROUTE_STATIC_BFD_FIELDS(X) \
-    X(::interface::InterfaceKey, outIface) \
-    X(types::IPv4Address, destination) \
-    X(std::optional<std::string>, name) \
-    X(std::optional<std::string>, multicast)
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfIPMRoute
+{
+    types::IPv4Prefix destination{};
+    types::IPv4Address nextHop{};
+    ::interface::InterfaceKey iface{};
+    std::optional<core::RouteSource> source{};
+    std::optional<uint32_t> sourceId{};
+    std::optional<uint8_t> distance{};
+    bool operator==(const VrfIPMRoute&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPRouteStaticBfd, IP_ROUTE_STATIC_BFD_FIELDS);
-#undef IP_ROUTE_STATIC_BFD_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfIPv6MldSsmMapStatic
+{
+    std::string map{};
+    types::IPv6Address address{};
+    bool operator==(const VrfIPv6MldSsmMapStatic&) const = default;
+};
+}
 
-#define IPV6_ROUTE_FIELDS(X) \
-    X(types::IPv6Prefix,                 destination) \
-    X(::interface::InterfaceKey,         outIface) \
-    X(std::optional<types::IPv6Address>, forwardAddress) \
-    X(std::optional<std::string>,        name) \
-    X(std::optional<uint8_t>,            distance) \
-    X(IGNOR(bool),                       multicast) \
-    X(IGNOR(bool),                       unicast) \
-    X(std::optional<std::string>,        nexthopVrf) \
-    X(std::optional<uint32_t>,           tag)
+namespace config
+{
+struct [[= config::TupleSchema{}]] VrfIPv6RouteStaticBfd
+{
+    ::interface::InterfaceKey iface{};
+    types::IPv6Address address{};
+    bool multicast{};
+    bool operator==(const VrfIPv6RouteStaticBfd&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPv6Route, IPV6_ROUTE_FIELDS);
-#undef IPV6_ROUTE_FIELDS
-
-#define IP_MROUTE_FIELDS(X) \
-    X(types::IPv4Prefix,                destination) \
-    X(types::IPv4Address,               nextHop) \
-    X(::interface::InterfaceKey,        iface) \
-    X(std::optional<core::RouteSource>, source) \
-    X(std::optional<uint32_t>,          sourceId) \
-    X(std::optional<uint8_t>,           distance)
-
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPMRoute, IP_MROUTE_FIELDS);
-#undef IP_MROUTE_FIELDS
-
-#define IPV6_MLD_SSM_MAP_STATIC_FIELDS(X) \
-    X(std::string,        map) \
-    X(types::IPv6Address, address)
-
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPv6MldSsmMapStatic, IPV6_MLD_SSM_MAP_STATIC_FIELDS);
-#undef IPV6_MLD_SSM_MAP_STATIC_FIELDS
-
-#define IPV6_ROUTE_STATIC_BFD_FIELDS(X) \
-    X(::interface::InterfaceKey, iface) \
-    X(types::IPv6Address,        address) \
-    X(bool,                      multicast)
-
-DEFINE_CONFIG_TUPLE_SCHEMA(VrfIPv6RouteStaticBfd, IPV6_ROUTE_STATIC_BFD_FIELDS);
-#undef IPV6_ROUTE_STATIC_BFD_FIELDS
-
-#define VRF_FIELD_LIST(X, Y) \
-    LIST_FIELD(X, Y,                        ARP_STATIC_ENTRY, VrfStaticArpEntry) \
-    OWNED_LIST_FIELD_CB(X, Y,               ROUTER_OSPF, config::OspfRegistry, uint16_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_DOMAIN_LIST, Incomplete) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_DOMAIN_LOOKUP_SOURCE_INTERFACE, ::interface::InterfaceKey) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_DOMAIN_NAME, Incomplete) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_HOST, Incomplete) TODO \
-    VALUE_FIELD(X, Y,                       IP_IGMP_IMMEDIATE_LEAVE_GROUP_LIST, std::string) TODO \
-    VALUE_FIELD(X, Y,                       IP_IGMP_LIMIT, uint16_t) TODO \
-    ATOMIC_FIELD(X, Y,                      IP_IGMP_SSM_MAP, bool, false) TODO \
-    ATOMIC_FIELD(X, Y,                      IP_IGMP_SSM_MAP_QUERY_DNS, bool, false) TODO \
-    VALUE_FIELD(X, Y,                       IP_IGMP_SSM_MAP_STATIC, VrfIPIgmpSsmMapStatic) TODO \
-    LIST_FIELD(X, Y,                        IP_MROUTE, VrfIPMRoute) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_MSDP, Incomplete) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_MULTICAST, Incomplete) TODO \
-    ATOMIC_FIELD(X, Y,                      IP_MULTICAST_ROUTING, bool, false) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_NAME_SERVER, types::IPAddress) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_PIM, Incomplete) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IP_RADIUS_SOURCE_INTERFACE, ::interface::InterfaceKey) TODO \
-    LIST_FIELD(X, Y,                        IP_ROUTE, VrfIPRoute) TODO \
-    ATOMIC_FIELD(X, Y,                      IP_ROUTE_PROFILE, bool, false) TODO \
-    ATOMIC_FIELD(X, Y,                      IP_ROUTE_STATIC_ADJUST_TIME, uint8_t, 60) TODO \
-    LIST_FIELD(X, Y,                        IP_ROUTE_STATIC_BFD, VrfIPRouteStaticBfd) TODO \
-    ATOMIC_FIELD(X, Y,                      IP_ROUTE_STATIC_INTER_VRF, bool, true) TODO \
-    ATOMIC_FIELD(X, Y,                      IPV6_MLD_SSM_MAP, bool, false) TODO \
-    ATOMIC_FIELD(X, Y,                      IPV6_MLD_SSM_MAP_QUERY_DNS, bool, false) TODO \
-    LIST_FIELD(X, Y,                        IPV6_MLD_SSM_MAP_STATIC, VrfIPv6MldSsmMapStatic) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IPV6_MLD_STATE_LIMIT, uint16_t) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IPV6_MULTICAST, Incomplete) TODO \
-    ATOMIC_FIELD(X, Y,                      IPV6_MULTICAST_ROUTING, bool, false) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y,             IPV6_PIM, Incomplete) TODO \
-    LIST_FIELD(X, Y,                        IPV6_ROUTE, VrfIPv6Route) TODO \
-    LIST_FIELD(X, Y,                        IPV6_ROUTE_STATIC_BFD, VrfIPv6RouteStaticBfd) TODO \
-    ATOMIC_FIELD(X, Y,                      IPV6_ROUTE_STATIC_RESOLVE, bool, false) TODO \
-
-DEFINE_CONFIG_REGISTRY(Vrf, VRF_FIELD_LIST)
+namespace config
+{
+struct VrfRegistry : public Registry<VrfRegistry>
+{
+    ListField<VrfStaticArpEntry> ARP_STATIC_ENTRY;
+    [[= config::CB{}]] OwnedListField<config::OspfRegistry, uint16_t> ROUTER_OSPF;
+    OptionalAtomicField<Incomplete> IP_DOMAIN_LIST;
+    OptionalAtomicField<::interface::InterfaceKey> IP_DOMAIN_LOOKUP_SOURCE_INTERFACE;
+    OptionalAtomicField<Incomplete> IP_DOMAIN_NAME;
+    OptionalAtomicField<Incomplete> IP_HOST;
+    ValueField<std::string> IP_IGMP_IMMEDIATE_LEAVE_GROUP_LIST;
+    ValueField<uint16_t> IP_IGMP_LIMIT;
+    AtomicField<bool> IP_IGMP_SSM_MAP{false};
+    AtomicField<bool> IP_IGMP_SSM_MAP_QUERY_DNS{false};
+    ValueField<VrfIPIgmpSsmMapStatic> IP_IGMP_SSM_MAP_STATIC;
+    ListField<VrfIPMRoute> IP_MROUTE;
+    OptionalAtomicField<Incomplete> IP_MSDP;
+    OptionalAtomicField<Incomplete> IP_MULTICAST;
+    AtomicField<bool> IP_MULTICAST_ROUTING{false};
+    OptionalAtomicField<types::IPAddress> IP_NAME_SERVER;
+    OptionalAtomicField<Incomplete> IP_PIM;
+    OptionalAtomicField<::interface::InterfaceKey> IP_RADIUS_SOURCE_INTERFACE;
+    ListField<VrfIPRoute> IP_ROUTE;
+    AtomicField<bool> IP_ROUTE_PROFILE{false};
+    AtomicField<uint8_t> IP_ROUTE_STATIC_ADJUST_TIME{60};
+    ListField<VrfIPRouteStaticBfd> IP_ROUTE_STATIC_BFD;
+    AtomicField<bool> IP_ROUTE_STATIC_INTER_VRF{true};
+    AtomicField<bool> IPV6_MLD_SSM_MAP{false};
+    AtomicField<bool> IPV6_MLD_SSM_MAP_QUERY_DNS{false};
+    ListField<VrfIPv6MldSsmMapStatic> IPV6_MLD_SSM_MAP_STATIC;
+    OptionalAtomicField<uint16_t> IPV6_MLD_STATE_LIMIT;
+    OptionalAtomicField<Incomplete> IPV6_MULTICAST;
+    AtomicField<bool> IPV6_MULTICAST_ROUTING{false};
+    OptionalAtomicField<Incomplete> IPV6_PIM;
+    ListField<VrfIPv6Route> IPV6_ROUTE;
+    ListField<VrfIPv6RouteStaticBfd> IPV6_ROUTE_STATIC_BFD;
+    AtomicField<bool> IPV6_ROUTE_STATIC_RESOLVE{false};
+};
+}
 
 #endif // VRF_REGISTRY_H

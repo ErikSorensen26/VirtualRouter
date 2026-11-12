@@ -16,13 +16,13 @@ BgpProcess::BgpProcess(const config::BgpRegistry& reg, uint32_t as, core::Global
 {
     core::VirtualRouter& defVrf = *global.getRoutingInstance(DEFAULT_VRF);
 
-    auto ridField = configs.get<config::Bgp::BGP_ROUTER_ID>();
+    auto ridField = configs.get<&config::BgpRegistry::BGP_ROUTER_ID>();
     if (ridField.hasValue())
         rid = ridField.load();
     else
         defVrf.calculateRID(rid);
 
-    configs.get<config::Bgp::AUTONOMOUS_SYSTEM>().set(as);
+    configs.get<&config::BgpRegistry::AUTONOMOUS_SYSTEM>().set(as);
     configs.context().set(this);
 }
 
@@ -106,7 +106,7 @@ void BgpProcess::enqueueMarkAllAfDirty(AfDirty category)
     {
         scope.scheduler.post([&scope, category]() {
             for (auto& [afi, af] : scope.addressFamilies)
-                std::visit([category](auto& fam) { fam.markAfDirty(category); }, af);
+                af->markAfDirty(category);
         });
     }
 }
@@ -117,7 +117,7 @@ void BgpProcess::enqueueMarkAllInbound(InDirty category)
     {
         scope.scheduler.post([&scope, category]() {
             for (auto& [afi, af] : scope.addressFamilies)
-                std::visit([category](auto& fam) { fam.markInboundDirty(category, 0); }, af);
+                af->markInboundDirty(category, 0);
         });
     }
 }

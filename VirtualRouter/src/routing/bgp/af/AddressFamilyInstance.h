@@ -31,6 +31,7 @@
 #include "bgp/decision/DecisionEngine.hpp"
 #include "bgp/neighbor/NeighborAf.h"
 #include "bgp/attributes/AttributeManager.hpp"
+#include "bgp/af/AfInstanceBase.h"
 #include "bgp/af/DirtyState.hpp"
 #include "bgp/af/EgressPolicy.hpp"
 
@@ -56,38 +57,6 @@ inline void Session::sendUpdate(const BuildUpdate<typename N::Nlri>& update)
         primaryConn->flush();
     }
 }
-
-/**
- * @brief Non-template handle for an @ref AddressFamilyInstance.
- * @ingroup BGP_AF
- *
- * The config registry fires plain `void(*)(void*)` applier callbacks (see
- * BgpRegistry.cpp) that carry the owning object as a `void*`. Because
- * @ref AddressFamilyInstance is a template, callbacks cannot name it directly; they
- * cast the `void*` to this stable base instead. The address-family instance registers
- * itself as its process-AF config context as an `AfInstanceBase*`, so the pointer the
- * callback receives is always upcastable here.
- *
- * Every entry point simply marks a dirty category and arms the debounce timer; the
- * actual recompute happens later in @ref AddressFamilyInstance::flushDirty.
- */
-struct AfInstanceBase
-{
-    virtual ~AfInstanceBase() = default;
-
-    /// Mark an inbound-pipeline category dirty for @p peerRid (0 = all peers).
-    virtual void markInboundDirty(InDirty category, uint32_t peerRid = 0) = 0;
-    /// Record that @p peerRid's NeighborAf has dirty outbound attributes, and arm the flush.
-    virtual void markNeighborOutDirty(uint32_t peerRid) = 0;
-    /// Mark a process-AF (Loc-RIB / decision) category dirty.
-    virtual void markAfDirty(AfDirty category) = 0;
-
-    /// Post @ref markAfDirty onto the BGP scheduler.
-    virtual void enqueueMarkAfDirty(AfDirty category) = 0;
-
-    /// Reconcile network-statement RIB watches after the NETWORK list changed.
-    virtual void enqueueSyncNetwork() = 0;
-};
 
 /**
  * @brief Per-AFI route processing instance: Adj-RIB-In, Loc-RIB, and Adj-RIB-Out for one address family.
@@ -170,7 +139,7 @@ public:
           egress(scope, fam)
     {
         configs.context().set(static_cast<AfInstanceBase*>(this));
-        configs.get<config::BgpAddressFamily::AF_BASE>().get().context().set(static_cast<AfInstanceBase*>(this));
+        configs.get<&config::BgpAddressFamilyRegistry::AF_BASE>().get().context().set(static_cast<AfInstanceBase*>(this));
         syncNetworkRoutes();
     }
 
@@ -234,7 +203,7 @@ public:
      * @param error    Output: NOTIFICATION descriptor to send if parsing fails.
      * @return True on success; false if a parse error occurred and `error` is set.
      */
-    bool onUpdateFromPeer(Session& session, IncomingUpdate& uinfo, Notification& error)
+    bool onUpdateFromPeer(Session& session, IncomingUpdate& uinfo, Notification& error) override
     {
         ParsedUpdate<NlriT> update;
 
@@ -255,7 +224,7 @@ public:
      *
      * @param session  Newly established peer session.
      */
-    void onPeerEstablished(Session& session)
+    void onPeerEstablished(Session& session) override
     {
         const bool enhancedRR = session.getNegotiated().enhancedRR;
         if (enhancedRR)
@@ -279,7 +248,7 @@ public:
      *
      * @param session  Peer session that sent the ROUTE-REFRESH.
      */
-    void refreshPeer(Session& session)
+    void refreshPeer(Session& session) override
     {
         const uint32_t peerRid = session.getPeerRid();
         const bool enhancedRR = session.getNegotiated().enhancedRR;
@@ -340,7 +309,7 @@ public:
      *
      * @param session  Peer session that sent the BORR.
      */
-    void onPeerBorr(Session& session)
+    void onPeerBorr(Session& session) override
     {
         const uint32_t peerRid = session.getPeerRid();
 
@@ -361,12 +330,12 @@ public:
 
         auto& sti = staleTimers[peerRid];
 
-        uint16_t staleSecs = procCfgs.get<config::Bgp::BGP_REFRESH_STALEPATH_TIME>().load();
+        uint16_t staleSecs = procCfgs.get<&config::BgpRegistry::BGP_REFRESH_STALEPATH_TIME>().load();
         sti.stalepath = sched.postAfter(
             std::chrono::steady_clock::now() + std::chrono::seconds(staleSecs),
             [this, peerRid](uint32_t) { staleTimers[peerRid].stalepath = 0; purgeStalePeer(peerRid); });
 
-        uint16_t maxEorSecs = procCfgs.get<config::Bgp::BGP_REFRESH_MAX_EOR_TIME>().load();
+        uint16_t maxEorSecs = procCfgs.get<&config::BgpRegistry::BGP_REFRESH_MAX_EOR_TIME>().load();
         sti.maxEor = sched.postAfter(
             std::chrono::steady_clock::now() + std::chrono::seconds(maxEorSecs),
             [this, peerRid](uint32_t) { staleTimers[peerRid].maxEor = 0; purgeStalePeer(peerRid); });
@@ -383,7 +352,7 @@ public:
      *
      * @see onPeerBorr, purgeStalePeer
      */
-    void onPeerEorr(Session& session)
+    void onPeerEorr(Session& session) override
     {
         const uint32_t peerRid = session.getPeerRid();
         cancelStaleTimers(peerRid);
@@ -397,7 +366,7 @@ public:
      * any attribute or policy changes that occurred since the last scan are reflected
      * in outbound UPDATE messages to all established peers.
      */
-    void scan()
+    void scan() override
     {
         for (auto& [nlri, route] : locRib)
             recomputeAdjRibOut(nlri, &route);
@@ -485,7 +454,7 @@ public:
      *
      * @param peer  Router ID of the peer whose session went down.
      */
-    void invalidatePeer(uint32_t peer)
+    void invalidatePeer(uint32_t peer) override
     {
         auto mraiIt = mraiState.find(peer);
         if (mraiIt != mraiState.end())
@@ -535,11 +504,11 @@ public:
     void recomputeAdditionalPaths()
     {
         BestPathConfig bpCfg;
-        bpCfg.compareMed        = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_ALWAYS_COMPARE_MED>().load();
-        bpCfg.compareRouterId   = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_BEST_PATH_COMPARE_ROUTER_ID>().load();
-        bpCfg.medMissingAsWorst = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_BEST_PATH_MED_MISSING_AS_WORST>().load();
-        bpCfg.ignoreIgpMetric   = configs.get<config::BgpAddressFamily::BGP_BEST_PATH_IGP_METRIC_IGNORE>().load();
-        bpCfg.medConfed         = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_BEST_PATH_MED_CONFED>().load();
+        bpCfg.compareMed        = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_ALWAYS_COMPARE_MED>().load();
+        bpCfg.compareRouterId   = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_BEST_PATH_COMPARE_ROUTER_ID>().load();
+        bpCfg.medMissingAsWorst = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_BEST_PATH_MED_MISSING_AS_WORST>().load();
+        bpCfg.ignoreIgpMetric   = configs.get<&config::BgpAddressFamilyRegistry::BGP_BEST_PATH_IGP_METRIC_IGNORE>().load();
+        bpCfg.medConfed         = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_BEST_PATH_MED_CONFED>().load();
         DecisionEngine decision(scope, bpCfg);
 
         for (auto& [nlri, best] : locRib)
@@ -885,8 +854,8 @@ private:
         PerPeerInTable<NlriT>& peerIn = adjRibIn[rid];
 
         auto& nbrAfCfgs = nbrAf->configs;
-        bool softReconfig = nbrAfCfgs.get<config::BgpNeighbor::SOFT_RECONFIGURATION>().load()
-                         || configs.get<config::BgpAddressFamily::BGP_SOFT_RECONFIG_BACKUP>().load();
+        bool softReconfig = nbrAfCfgs.get<&config::BgpNeighborRegistry::SOFT_RECONFIGURATION>().load()
+                         || configs.get<&config::BgpAddressFamilyRegistry::BGP_SOFT_RECONFIG_BACKUP>().load();
 
         std::unordered_set<NlriT> touched;
 
@@ -946,7 +915,7 @@ private:
                 r.confedEbgp       = isConfed;
                 r.igpCost           = resolveIgpMetric(update.attrs->path.nextHop);
 
-                auto weight = nbrAf->configs.get<config::BgpNeighbor::WEIGHT>();
+                auto weight = nbrAf->configs.get<&config::BgpNeighborRegistry::WEIGHT>();
                 if (weight.hasValue()) r.weigth = weight.load();
 
                 if (applyIngressPolicy(r))
@@ -976,15 +945,15 @@ private:
 
         // MAXIMUM_PREFIX enforcement
         {
-            auto maxPfxField = nbrAfCfgs.get<config::BgpNeighbor::MAXIMUM_PREFIX>();
+            auto maxPfxField = nbrAfCfgs.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX>();
             if (maxPfxField.hasValue())
             {
                 uint32_t maxPfx = maxPfxField.load();
                 uint32_t count = static_cast<uint32_t>(peerIn.size());
-                bool warningOnly = nbrAfCfgs.get<config::BgpNeighbor::MAXIMUM_PREFIX_WARNING_ONLY>().load();
+                bool warningOnly = nbrAfCfgs.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX_WARNING_ONLY>().load();
 
                 // Threshold warning: fire once per session when count reaches N% of limit.
-                auto threshField = nbrAfCfgs.get<config::BgpNeighbor::MAXIMUM_PREFIX_THRESHOLD>();
+                auto threshField = nbrAfCfgs.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX_THRESHOLD>();
                 uint8_t threshold = threshField.hasValue() ? threshField.load() : 75;
                 if (!nbrAf->maxPfxWarned && count >= maxPfx * threshold / 100)
                 {
@@ -994,7 +963,7 @@ private:
 
                 if (auto* sess = nbrAf->getSession(); sess && count >= maxPfx && !warningOnly)
                 {
-                    auto restartField = nbrAfCfgs.get<config::BgpNeighbor::MAXIMUM_PREFIX_RESTART>();
+                    auto restartField = nbrAfCfgs.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX_RESTART>();
                     if (restartField.hasValue())
                         nbrAf->schedulePfxRestart(restartField.load());
                     sess->postEvent(FsmEvent::MAX_PREFIX_REACHED);
@@ -1039,11 +1008,11 @@ private:
         installs.reserve(nlris.size());
 
         BestPathConfig bpCfg;
-        bpCfg.compareMed        = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_ALWAYS_COMPARE_MED>().load();
-        bpCfg.compareRouterId   = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_BEST_PATH_COMPARE_ROUTER_ID>().load();
-        bpCfg.medMissingAsWorst = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_BEST_PATH_MED_MISSING_AS_WORST>().load();
-        bpCfg.ignoreIgpMetric   = configs.get<config::BgpAddressFamily::BGP_BEST_PATH_IGP_METRIC_IGNORE>().load();
-        bpCfg.medConfed         = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_BEST_PATH_MED_CONFED>().load();
+        bpCfg.compareMed        = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_ALWAYS_COMPARE_MED>().load();
+        bpCfg.compareRouterId   = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_BEST_PATH_COMPARE_ROUTER_ID>().load();
+        bpCfg.medMissingAsWorst = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_BEST_PATH_MED_MISSING_AS_WORST>().load();
+        bpCfg.ignoreIgpMetric   = configs.get<&config::BgpAddressFamilyRegistry::BGP_BEST_PATH_IGP_METRIC_IGNORE>().load();
+        bpCfg.medConfed         = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_BEST_PATH_MED_CONFED>().load();
 
         for (const auto& nlri : nlris)
         {
@@ -1071,7 +1040,7 @@ private:
                     candidates.push_back(&it->second);
             }
 
-            if (ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_DETERMINISTIC_MED>().load())
+            if (ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_DETERMINISTIC_MED>().load())
             {
                 static const types::IPAddress kDetEmpty{};
                 auto detNbr = [](const InboundRoute<NlriT>* r) -> const types::IPAddress& {
@@ -1111,8 +1080,8 @@ private:
             DecisionEngine decision(scope, bpCfg);
             std::optional<LocalRoute<NlriT>> best = decision.selectBest(
                 candidates,
-                configs.get<config::BgpAddressFamily::MAXIMUM_PATHS_EBGP>().load(),
-                configs.get<config::BgpAddressFamily::MAXIMUM_PATHS_IBGP>().load()
+                configs.get<&config::BgpAddressFamilyRegistry::MAXIMUM_PATHS_EBGP>().load(),
+                configs.get<&config::BgpAddressFamilyRegistry::MAXIMUM_PATHS_IBGP>().load()
             );
 
             // Build ADD-PATH candidate pool for additional-paths advertisement.
@@ -1169,12 +1138,12 @@ private:
      */
     void buildAdditionalPathsPool(LocalRoute<NlriT>& best, std::vector<InboundRoute<NlriT>*> rankedCandidates)
     {
-        config::BgpAfBaseRegistry& base = configs.get<config::BgpAddressFamily::AF_BASE>().get();
-        bool selectBackup    = base.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BACKUP>().load();
-        bool selectBestExt   = base.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL>().load();
-        bool selectAll       = base.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_ALL>().load();
-        auto selectBestFld  = base.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BEST>();
-        bool selectGroupBest = base.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_GROUP_BEST>().load();
+        config::BgpAfBaseRegistry& base = configs.get<&config::BgpAddressFamilyRegistry::AF_BASE>().get();
+        bool selectBackup    = base.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BACKUP>().load();
+        bool selectBestExt   = base.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL>().load();
+        bool selectAll       = base.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_ALL>().load();
+        auto selectBestFld  = base.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BEST>();
+        bool selectGroupBest = base.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_GROUP_BEST>().load();
 
         best.additionalPaths.clear();
 
@@ -1340,17 +1309,17 @@ private:
         // AS-PATH loop prevention (check all segments)
         {
             const NeighborConfigs& nbrCfgs = nbr.getConfigs();
-            auto localAsField = nbrCfgs.get<config::BgpNeighborSession::LOCAL_AS>();
+            auto localAsField = nbrCfgs.get<&config::BgpNeighborSessionRegistry::LOCAL_AS>();
             bool localAsEnabled = localAsField.hasValue();
-            auto localProps = localAsField.hasValue() ? localAsField.load().props() : 0;
+            auto localProps = localAsField.hasValue() ? localAsField.load().props : 0;
             bool dualAs = localProps.test(config::BgpLocalAsProps::DUAL_AS);
 
             const NeighborAfConfigs& nbrAfCfgs = route.sourceNeighbor->configs;
-            bool allowAsIn = nbrAfCfgs.get<config::BgpNeighbor::ALLOWAS_IN>().load();
+            bool allowAsIn = nbrAfCfgs.get<&config::BgpNeighborRegistry::ALLOWAS_IN>().load();
             uint8_t maxOccurrences = 1;
             if (allowAsIn)
             {
-                auto occField = nbrAfCfgs.get<config::BgpNeighbor::ALLOWAS_IN_OCCURANCES>();
+                auto occField = nbrAfCfgs.get<&config::BgpNeighborRegistry::ALLOWAS_IN_OCCURANCES>();
                 if (occField.hasValue())
                     maxOccurrences = occField.load();
             }
@@ -1370,7 +1339,7 @@ private:
                     if (inConfed && asn == confedId &&
                         (seg.segmentType == BGP_AS_SEQUENCE || seg.segmentType == BGP_AS_SET))
                         ownAsCount++;
-                    if (localAsEnabled && !dualAs && localAsField.hasValue() && asn == localAsField.load().as())
+                    if (localAsEnabled && !dualAs && localAsField.hasValue() && asn == localAsField.load().as)
                         localAsCount++;
                 }
             }
@@ -1385,7 +1354,7 @@ private:
 
         // the peer's configured remote AS.  Protects against misconfigured or spoofed updates.
         if (route.ebgp &&
-            ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_ENFORCE_FIRST_AS>().load())
+            ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_ENFORCE_FIRST_AS>().load())
         {
             uint32_t fa = pathAttrs.attrs.firstAs();
             if (fa != 0 && fa != route.peerAs)
@@ -1394,21 +1363,21 @@ private:
 
         // Max AS-PATH length: drop routes with an AS_PATH longer than the configured limit.
         {
-            auto maxAsField = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_MAX_AS_LIMIT>();
+            auto maxAsField = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_MAX_AS_LIMIT>();
             if (maxAsField.hasValue() && pathAttrs.attrs.asPathLength() > maxAsField.load())
                 return true;
         }
 
         // Max community count: drop routes that carry too many standard communities.
         {
-            auto maxComField = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_MAX_COMMUNITY_LIMIT>();
+            auto maxComField = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_MAX_COMMUNITY_LIMIT>();
             if (maxComField.hasValue() && pathAttrs.attrs.communities.size() > maxComField.load())
                 return true;
         }
 
         // Max extended community count.
         {
-            auto maxExtField = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_MAX_EXT_COMMUNITY_LIMIT>();
+            auto maxExtField = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_MAX_EXT_COMMUNITY_LIMIT>();
             if (maxExtField.hasValue() && pathAttrs.attrs.extendedCommunities.size() > maxExtField.load())
                 return true;
         }
@@ -1517,7 +1486,7 @@ private:
             }
 
             // BGP_SUPPRESS_INACTIVE: suppress routes whose next-hop is not reachable via NHT.
-            if (ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_SUPPRESS_INACTIVE>().load())
+            if (ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_SUPPRESS_INACTIVE>().load())
             {
                 if (best->route.pathId.has_value() && best->route.sourceNeighbor != nullptr)
                 {
@@ -1533,7 +1502,7 @@ private:
 
             if (peerRid != mraiBypassPeer)
             {
-                uint16_t mraiSecs = nbrAfCfgs.get<config::BgpNeighbor::ADVERTISE_INTERVAL>().load();
+                uint16_t mraiSecs = nbrAfCfgs.get<&config::BgpNeighborRegistry::ADVERTISE_INTERVAL>().load();
                 if (mraiSecs == kDefaultEbgpMraiSecs && !session.neighbor.isEbgp())
                     mraiSecs = kDefaultIbgpMraiSecs;
 
@@ -1563,7 +1532,7 @@ private:
 
                 // Slow peer: defer if STATIC mode or TX buffer is backed up past detection threshold.
                 {
-                    auto slowMode = nbrAfCfgs.get<config::BgpAfBase::SLOW_PEER_MODE>();
+                    auto slowMode = nbrAfCfgs.get<&config::BgpAfBaseRegistry::SLOW_PEER_MODE>();
                     bool isStatic = slowMode.hasValue() && slowMode.load() == config::BgpSlowPeerMode::STATIC;
 
                     bool backlogged = false;
@@ -1589,7 +1558,7 @@ private:
                         ms.pending.insert(nlri);
                         if (ms.timerId == 0)
                         {
-                            uint16_t interval = nbrAfCfgs.get<config::BgpAfBase::SLOW_PEER_DETECTION_THRESHOLD>().load();
+                            uint16_t interval = nbrAfCfgs.get<&config::BgpAfBaseRegistry::SLOW_PEER_DETECTION_THRESHOLD>().load();
                             ms.timerId = ScopeAccessor::getScheduler(scope).postAfter(
                                 std::chrono::steady_clock::now() + std::chrono::seconds(interval),
                                 [this, peerRid](uint32_t) { drainMraiPending(peerRid); });
@@ -1616,9 +1585,9 @@ private:
                 if (!locallyOriginated)
                 {
                     const bool targetIsClient = nbrAfCfgs
-                        .get<config::BgpNeighbor::ROUTE_REFLECTOR_CLIENT>().load();
+                        .get<&config::BgpNeighborRegistry::ROUTE_REFLECTOR_CLIENT>().load();
                     const bool senderIsClient = best->route.sourceNeighbor->configs
-                        .template get<config::BgpNeighbor::ROUTE_REFLECTOR_CLIENT>().load();
+                        .template get<&config::BgpNeighborRegistry::ROUTE_REFLECTOR_CLIENT>().load();
 
                     // Standard iBGP split-horizon: non-client to non-client.
                     if (!senderIsClient && !targetIsClient)
@@ -1637,7 +1606,7 @@ private:
                     // Client-to-client reflection: honour the global toggle.
                     if (senderIsClient && targetIsClient &&
                         !ScopeAccessor::getConfigs(scope)
-                            .get<config::Bgp::BGP_CLIENT_TO_CLIENT_REFLECTION>().load())
+                            .get<&config::BgpRegistry::BGP_CLIENT_TO_CLIENT_REFLECTION>().load())
                     {
                         withdrawFromPeer();
                         return;
@@ -1648,7 +1617,7 @@ private:
             }
 
             // ACTIVATE: only exchange routes when this AF is explicitly activated for the neighbor.
-            if (!nbrAfCfgs.get<config::BgpNeighbor::ACTIVATE>().load())
+            if (!nbrAfCfgs.get<&config::BgpNeighborRegistry::ACTIVATE>().load())
             {
                 withdrawFromPeer();
                 return;
@@ -1680,18 +1649,18 @@ private:
 
             if (addPathSend)
             {
-                if (nbrAfCfgs.get<config::BgpNeighbor::ADVERTISE_DIVERSE_PATH_MPATH>().load())
+                if (nbrAfCfgs.get<&config::BgpNeighborRegistry::ADVERTISE_DIVERSE_PATH_MPATH>().load())
                     for (auto* mp : best->multipaths)
                         paths.push_back(mp);
 
                 if (!best->additionalPaths.empty())
                 {
-                    config::BgpAfBaseRegistry& baseCfg = configs.get<config::BgpAddressFamily::AF_BASE>().get();
-                    bool backup    = baseCfg.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BACKUP>().load();
-                    bool bestExt   = baseCfg.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL>().load();
-                    bool all       = baseCfg.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_ALL>().load();
-                    auto bestFld   = baseCfg.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BEST>();
-                    bool groupBest = baseCfg.get<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_GROUP_BEST>().load();
+                    config::BgpAfBaseRegistry& baseCfg = configs.get<&config::BgpAddressFamilyRegistry::AF_BASE>().get();
+                    bool backup    = baseCfg.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BACKUP>().load();
+                    bool bestExt   = baseCfg.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL>().load();
+                    bool all       = baseCfg.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_ALL>().load();
+                    auto bestFld   = baseCfg.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BEST>();
+                    bool groupBest = baseCfg.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_GROUP_BEST>().load();
 
                     if (all)
                     {
@@ -1826,7 +1795,7 @@ private:
             // Slow peer detection (DYNAMIC / DYNAMIC_PERMANENT): update state from TX backlog.
             if (!nbrAf.isSlowPeer)
             {
-                bool detectEnabled = nbrAfCfgs.get<config::BgpAfBase::SLOW_PEER_DETECTION>().load();
+                bool detectEnabled = nbrAfCfgs.get<&config::BgpAfBaseRegistry::SLOW_PEER_DETECTION>().load();
                 if (detectEnabled)
                 {
                     auto* conn = session.getPrimaryConnection();
@@ -1836,7 +1805,7 @@ private:
                         if (nbrAf.slowFirstSeen == std::chrono::steady_clock::time_point{})
                             nbrAf.slowFirstSeen = now;
 
-                        uint16_t thresh = nbrAfCfgs.get<config::BgpAfBase::SLOW_PEER_DETECTION_THRESHOLD>().load();
+                        uint16_t thresh = nbrAfCfgs.get<&config::BgpAfBaseRegistry::SLOW_PEER_DETECTION_THRESHOLD>().load();
                         auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - nbrAf.slowFirstSeen);
                         if (elapsed.count() >= thresh)
                             nbrAf.isSlowPeer = true;
@@ -1925,7 +1894,7 @@ public:
      *
      * @see withdrawDefaultOriginate
      */
-    void sendDefaultOriginate(Session& session)
+    void sendDefaultOriginate(Session& session) override
     {
         if constexpr (!types::IsIPPrefix<NlriT>)
             return;
@@ -1934,9 +1903,9 @@ public:
         if (!nbrAfPtr)
             return;
         NeighborAf& nbrAf = *nbrAfPtr;
-        if (!nbrAf.configs.get<config::BgpNeighbor::ACTIVATE>().load())
+        if (!nbrAf.configs.get<&config::BgpNeighborRegistry::ACTIVATE>().load())
             return;
-        if (!nbrAf.configs.get<config::BgpAfBase::DEFAULT_ORIGINATE>().load())
+        if (!nbrAf.configs.get<&config::BgpAfBaseRegistry::DEFAULT_ORIGINATE>().load())
             return;
 
         NlriT defaultNlri{};
@@ -1961,19 +1930,19 @@ public:
             AsPathSegment seg;
             seg.segmentType = BGP_AS_SEQUENCE;
 
-            auto localAsField = sesCfgs.get<config::BgpNeighborSession::LOCAL_AS>();
-            auto localProps = localAsField.hasValue() ? localAsField.load().props() : 0;
+            auto localAsField = sesCfgs.get<&config::BgpNeighborSessionRegistry::LOCAL_AS>();
+            auto localProps = localAsField.hasValue() ? localAsField.load().props : 0;
             const uint32_t confedId = getConfedId();
 
             if (!localAsField.hasValue())
                 seg.asns.push_back(confedId);
             else if (localProps.test(config::BgpLocalAsProps::REPLACE_AS))
-                seg.asns.push_back(localAsField.load().as());
+                seg.asns.push_back(localAsField.load().as);
             else if (localProps.test(config::BgpLocalAsProps::NO_PREPEND))
                 seg.asns.push_back(confedId);
             else
             {
-                seg.asns.push_back(localAsField.load().as());
+                seg.asns.push_back(localAsField.load().as);
                 seg.asns.push_back(confedId);
             }
 
@@ -2017,7 +1986,7 @@ public:
      *
      * @see sendDefaultOriginate
      */
-    void withdrawDefaultOriginate(Session& session)
+    void withdrawDefaultOriginate(Session& session) override
     {
         if constexpr (!types::IsIPPrefix<NlriT>)
             return;
@@ -2059,7 +2028,7 @@ private:
         if (!session.getNegotiated().activeFamilies.count(family))
             return;
         NeighborAf* nbrAf = session.neighbor.findAfNeighbor(family);
-        if (!nbrAf || !nbrAf->configs.get<config::BgpNeighbor::ACTIVATE>().load())
+        if (!nbrAf || !nbrAf->configs.get<&config::BgpNeighborRegistry::ACTIVATE>().load())
             return;
 
         for (auto& [aggNlri, state] : aggregateStates)
@@ -2080,12 +2049,12 @@ private:
     bool aggregateSuppressed(const NlriT& nlri)
     {
         bool suppressed = false;
-        configs.get<config::BgpAddressFamily::AGGREGATE_ADDRESS>().readEach(
+        configs.get<&config::BgpAddressFamilyRegistry::AGGREGATE_ADDRESS>().readEach(
             [&](const config::BgpAggregateAddress& aggr)
             {
-                if (!aggr.summaryOnly())
+                if (!aggr.summaryOnly)
                     return;
-                const NlriT aggNlri{aggr.prefix()};
+                const NlriT aggNlri{aggr.prefix};
                 auto stateIt = aggregateStates.find(aggNlri);
                 if (stateIt == aggregateStates.end() || !stateIt->second.active)
                     return;
@@ -2111,7 +2080,7 @@ private:
     {
         if (aggregateTimerId != 0)
             return;
-        uint16_t delay = configs.get<config::BgpAddressFamily::BGP_AGGREGATE_TIMER>().load();
+        uint16_t delay = configs.get<&config::BgpAddressFamilyRegistry::BGP_AGGREGATE_TIMER>().load();
         auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(delay);
         aggregateTimerId = ScopeAccessor::getScheduler(scope).postAfter(expiry,
             [this](uint32_t) { aggregateTimerId = 0; recomputeAllAggregates(); });
@@ -2132,12 +2101,12 @@ private:
             return;
 
         std::vector<config::BgpAggregateAddress> cfgs =
-            configs.get<config::BgpAddressFamily::AGGREGATE_ADDRESS>().get();
+            configs.get<&config::BgpAddressFamilyRegistry::AGGREGATE_ADDRESS>().get();
 
         for (auto it = aggregateStates.begin(); it != aggregateStates.end(); )
         {
             bool found = std::any_of(cfgs.begin(), cfgs.end(), [&](const auto& cfg) {
-                return cfg.prefix() == it->first;
+                return cfg.prefix == it->first;
             });
             if (!found)
             {
@@ -2168,8 +2137,8 @@ private:
      */
     void recomputeAggregate(const config::BgpAggregateAddress& cfg)
     {
-        const NlriT aggNlri{cfg.prefix()};
-        const bool buildAsSet = cfg.asConfedSet();
+        const NlriT aggNlri{cfg.prefix};
+        const bool buildAsSet = cfg.asConfedSet;
 
         std::vector<const InboundRoute<NlriT>*> contributors;
         for (const auto& [nlri, route] : locRib)
@@ -2262,7 +2231,7 @@ private:
             if (!session.getNegotiated().activeFamilies.count(family))
                 return;
             NeighborAf* nbrAf = session.neighbor.findAfNeighbor(family);
-            if (!nbrAf || !nbrAf->configs.get<config::BgpNeighbor::ACTIVATE>().load())
+            if (!nbrAf || !nbrAf->configs.get<&config::BgpNeighborRegistry::ACTIVATE>().load())
                 return;
 
             sendAggregateToPeer(aggNlri, state, session);
@@ -2388,7 +2357,7 @@ private:
      */
     void registerNht(const NlriT& nlri, const types::IPAddress& nh)
     {
-        if (!configs.get<config::BgpAddressFamily::BGP_NEXT_HOP_TRACKING>().load())
+        if (!configs.get<&config::BgpAddressFamilyRegistry::BGP_NEXT_HOP_TRACKING>().load())
             return;
 
         auto& rt = ScopeAccessor::getRoutingInstance(scope).getRib();
@@ -2491,30 +2460,30 @@ private:
         {
             // Locally-originated (network command)
             dist = isMbgp
-                ? configs.get<config::BgpAddressFamily::DISTANCE_MBGP_LOCAL>().load()
-                : configs.get<config::BgpAddressFamily::DISTANCE_BGP_LOCAL>().load();
+                ? configs.get<&config::BgpAddressFamilyRegistry::DISTANCE_MBGP_LOCAL>().load()
+                : configs.get<&config::BgpAddressFamilyRegistry::DISTANCE_BGP_LOCAL>().load();
         }
         else if (route.ebgp)
         {
             dist = isMbgp
-                ? configs.get<config::BgpAddressFamily::DISTANCE_MBGP_EXTERNAL>().load()
-                : configs.get<config::BgpAddressFamily::DISTANCE_BGP_EXTERNAL>().load();
+                ? configs.get<&config::BgpAddressFamilyRegistry::DISTANCE_MBGP_EXTERNAL>().load()
+                : configs.get<&config::BgpAddressFamilyRegistry::DISTANCE_BGP_EXTERNAL>().load();
         }
         else
         {
             dist = isMbgp
-                ? configs.get<config::BgpAddressFamily::DISTANCE_MBGP_INTERNAL>().load()
-                : configs.get<config::BgpAddressFamily::DISTANCE_BGP_INTERNAL>().load();
+                ? configs.get<&config::BgpAddressFamilyRegistry::DISTANCE_MBGP_INTERNAL>().load()
+                : configs.get<&config::BgpAddressFamilyRegistry::DISTANCE_BGP_INTERNAL>().load();
         }
 
         // DISTANCE_RANGE: per-prefix administrative distance override.
         if constexpr (types::IsIPPrefix<NlriT>)
         {
-            configs.get<config::BgpAddressFamily::DISTANCE_RANGE>().readEach(
+            configs.get<&config::BgpAddressFamilyRegistry::DISTANCE_RANGE>().readEach(
                 [&](const config::BgpDistanceRange& range) -> bool
                 {
-                    uint8_t rangeDist = range.distance();
-                    auto pfx = range.prefix();
+                    uint8_t rangeDist = range.distance;
+                    auto pfx = range.prefix;
                     types::IPPrefix nlriAsPfx(nlri.addr, nlri.prefixLength);
                     if (pfx == nlriAsPfx ||
                         (pfx.prefixLength <= nlri.prefixLength && pfx.contains(nlriAsPfx)))
@@ -2562,12 +2531,12 @@ private:
         else if (route.route.sourceNeighbor == nullptr)
         {
             // Locally-originated route: apply DEFAULT_METRIC when no MED is set.
-            auto defMetricField = configs.get<config::BgpAddressFamily::DEFAULT_METRIC>();
+            auto defMetricField = configs.get<&config::BgpAddressFamilyRegistry::DEFAULT_METRIC>();
             if (defMetricField.hasValue())
                 install.metric = defMetricField.load();
         }
 
-        install.recursiveHost = configs.get<config::BgpAddressFamily::BGP_RECURSIVE_HOST>().load();
+        install.recursiveHost = configs.get<&config::BgpAddressFamilyRegistry::BGP_RECURSIVE_HOST>().load();
 
         return install;
     }
@@ -2676,7 +2645,7 @@ private:
             pa.path.family   = family;
 
             // Apply DEFAULT_METRIC for locally-originated routes.
-            auto defMetricField = configs.get<config::BgpAddressFamily::DEFAULT_METRIC>();
+            auto defMetricField = configs.get<&config::BgpAddressFamilyRegistry::DEFAULT_METRIC>();
             if (defMetricField.hasValue())
                 pa.attrs.med = defMetricField.load();
 
@@ -2713,10 +2682,10 @@ private:
 
         // Snapshot the currently configured prefixes.
         std::vector<NlriT> configured;
-        configs.get<config::BgpAddressFamily::NETWORK>().readEach(
+        configs.get<&config::BgpAddressFamilyRegistry::NETWORK>().readEach(
             [&](const config::BgpNetwork& net)
             {
-                configured.push_back(NlriT{net.prefix()});
+                configured.push_back(NlriT{net.prefix});
             });
 
         auto& rt = ScopeAccessor::getRoutingInstance(scope).getRib();
@@ -2838,7 +2807,7 @@ private:
     {
         if (nhtTimerId != 0) return;
 
-        uint16_t delaySecs = configs.get<config::BgpAddressFamily::BGP_NEXT_HOP_TRIGGER_DELAY>().load();
+        uint16_t delaySecs = configs.get<&config::BgpAddressFamilyRegistry::BGP_NEXT_HOP_TRIGGER_DELAY>().load();
 
         nhtTimerId = ScopeAccessor::getScheduler(scope).postAfter(
             std::chrono::steady_clock::now() + std::chrono::seconds(delaySecs),

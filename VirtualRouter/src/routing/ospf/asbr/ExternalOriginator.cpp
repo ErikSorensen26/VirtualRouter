@@ -171,7 +171,7 @@ void ExternalOriginator::buildExternalBody(ExternalOriginateContext& ctx, Policy
 
 void ExternalOriginator::addDefaultRoute(bool add)
 {
-    bool always = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_ALWAYS>().load();
+    bool always = process.configs.get<&config::OspfRegistry::DEFAULT_ORIGINATE_ALWAYS>().load();
 
     if (!always)
     {
@@ -193,10 +193,10 @@ void ExternalOriginator::addDefaultRoute(bool add)
     ExternalOriginateContext ctx = {
         .lsId = defaultRoute.value(),
         .prefix = types::IPPrefix(process.af),
-        .metric = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC>().load(),
+        .metric = process.configs.get<&config::OspfRegistry::DEFAULT_ORIGINATE_METRIC>().load(),
         .tag = 0,
         .nextHop = std::nullopt,
-        .metricIsE2 = process.configs.get<config::Ospf::DEFAULT_ORIGINATE_METRIC_TYPE>().load() == 2
+        .metricIsE2 = process.configs.get<&config::OspfRegistry::DEFAULT_ORIGINATE_METRIC_TYPE>().load() == 2
     };
 
     process.isV3 ? process.externalOriginator.originateExternal<PolicyV3>(ctx, !add)
@@ -207,7 +207,7 @@ void ExternalOriginator::addDefaultRoute(bool add)
 
 void ExternalOriginator::syncSummaryConfig()
 {
-    auto cfg = process.configs.get<config::Ospf::SUMMARY_ADDRESS>();
+    auto cfg = process.configs.get<&config::OspfRegistry::SUMMARY_ADDRESS>();
 
     std::unordered_map<types::IPPrefix, OspfSummaryAddress> active = summaries;
 
@@ -216,11 +216,11 @@ void ExternalOriginator::syncSummaryConfig()
     cfg.readEach(
         [&](const config::OspfSummaryAddress& sum)
         {
-            seen.insert(sum.prefix());
-            auto& s = active[sum.prefix()];
-            s.notAdvertise = sum.notAdvertise();
-            s.nssaOnly = sum.nssaOnly();
-            s.tag = sum.tag();
+            seen.insert(sum.prefix);
+            auto& s = active[sum.prefix];
+            s.notAdvertise = sum.notAdvertise;
+            s.nssaOnly = sum.nssaOnly;
+            s.tag = sum.tag;
         }
     );
 
@@ -249,17 +249,17 @@ void ExternalOriginator::translateNssaToExternal(OriginatorContext& ctx, const L
     if constexpr (isExtV3)
     {
         if (std::get<ExternalLsaV3>(body7).prefix.prefixLength == 0 && std::get<ExternalLsaV3>(body7).prefix.addr == 0 &&
-            !areaCfgs.get<config::OspfArea::NSSA_DEFAULT_ONLY>().load())
+            !areaCfgs.get<&config::OspfAreaRegistry::NSSA_DEFAULT_ONLY>().load())
             return;
     }
     else
     {
         if (key7.linkStateId == 0 && std::get<ExternalLsaV2>(body7).networkMask == 0 &&
-            !areaCfgs.get<config::OspfArea::NSSA_DEFAULT_ONLY>().load())
+            !areaCfgs.get<&config::OspfAreaRegistry::NSSA_DEFAULT_ONLY>().load())
             return;
     }
 
-    if (process.configs.get<config::Ospf::LRC_NSSA_TRANSLATION>().load())
+    if (process.configs.get<&config::OspfRegistry::LRC_NSSA_TRANSLATION>().load())
     {
         auto& ext7 = std::get<typename Policy::ExternalLsa>(body7);
         auto lookupAddr = [&]() {
@@ -498,9 +498,9 @@ void ExternalOriginator::syncSummarySuppression(std::unordered_map<types::IPPref
         }
     }
 
-    if (process.configs.get<config::Ospf::DISCARD_EXTERNAL>().load())
+    if (process.configs.get<&config::OspfRegistry::DISCARD_EXTERNAL>().load())
     {
-        const uint8_t ad = process.configs.get<config::Ospf::DISCARD_EXTERNAL_DISTANCE>().load();
+        const uint8_t ad = process.configs.get<&config::OspfRegistry::DISCARD_EXTERNAL_DISTANCE>().load();
 
         for (const auto& [sumPfx, s] : activeSummaries)
         {

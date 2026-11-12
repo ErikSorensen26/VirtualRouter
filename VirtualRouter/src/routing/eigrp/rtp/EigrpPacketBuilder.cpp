@@ -45,7 +45,7 @@ void EigrpPacketBuilder::appendAuthTLV(packet::TLV16BufferManager& tlv, EigrpInt
 
 bool EigrpPacketBuilder::appendStubTLV(packet::TLV16BufferManager& tlv, const config::EigrpRegistry& configs)
 {
-    auto stub = configs.get<config::Eigrp::STUB>();
+    auto stub = configs.get<&config::EigrpRegistry::STUB>();
     if (!stub.hasValue() || stub.load().none()) return false;
     TLVBuilder::encodeStubOption(tlv.getNextValBuf(), getStubConfig(configs));
     tlv.append(EIGRP_OPTION_STUB, 6, nullptr, 2);
@@ -80,13 +80,13 @@ bool EigrpPacketBuilder::appendParameterTLV(packet::TLV16BufferManager& tlv, Eig
     if (iface.rtp.pendingPeerTermination.load(std::memory_order_relaxed))
     {
         std::memset(val, 0, 6);
-        utils::write<uint16_t>(val + 6, iface.configs.get<config::EigrpInterface::HOLD_TIME>().load());
+        utils::write<uint16_t>(val + 6, iface.configs.get<&config::EigrpInterfaceRegistry::HOLD_TIME>().load());
         iface.rtp.pendingPeerTermination.store(false, std::memory_order_release);
     }
     else
     {
         KValue k = getKValues(iface.getConfigs());
-        TLVBuilder::calculateParameters(val, k, iface.configs.get<config::EigrpInterface::HOLD_TIME>().load());
+        TLVBuilder::calculateParameters(val, k, iface.configs.get<&config::EigrpInterfaceRegistry::HOLD_TIME>().load());
     }
     return tlv.append(EIGRP_OPTION_PARAMETER, 12, nullptr, 8);
 }

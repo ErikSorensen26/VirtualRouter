@@ -163,14 +163,14 @@ std::optional<uint8_t> RetransmissionList<Key, Record>::getMaxRetransmission()
     static constexpr uint8_t kDefaultMaxRetransmission = 5;
 
     const bool disabled = iface.area.isDcCompatible()
-        ? processCfgs.get<config::Ospf::RETRANSMISSION_DC_LIMIT_DISABLED>().load()
-        : processCfgs.get<config::Ospf::RETRANSMISSION_NON_DC_LIMIT_DISABLED>().load();
+        ? processCfgs.get<&config::OspfRegistry::RETRANSMISSION_DC_LIMIT_DISABLED>().load()
+        : processCfgs.get<&config::OspfRegistry::RETRANSMISSION_NON_DC_LIMIT_DISABLED>().load();
     if (disabled)
         return std::nullopt; // "limit retransmissions dc/non-dc disable": retry forever, never give up.
 
     auto limit = iface.area.isDcCompatible()
-        ? processCfgs.get<config::Ospf::RETRANSMISSION_DC_LIMIT>()
-        : processCfgs.get<config::Ospf::RETRANSMISSION_NON_DC_LIMIT>();
+        ? processCfgs.get<&config::OspfRegistry::RETRANSMISSION_DC_LIMIT>()
+        : processCfgs.get<&config::OspfRegistry::RETRANSMISSION_NON_DC_LIMIT>();
     return limit.hasValue() ? limit.load() : kDefaultMaxRetransmission;
 }
 

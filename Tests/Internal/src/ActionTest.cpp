@@ -23,14 +23,16 @@ class Internal_ActionTest;
 
 struct DummyCtx { int calls = 0; std::string lastArg; };
 
-#define DUMMY_ACTION_LIST(X, T) \
-    SIMPLE_ACTION(X, T, FIRST) \
-    SIMPLE_ACTION(X, T, SECOND)
+namespace action
+{
+enum class DummyGroup
+{
+    FIRST,
+    SECOND,
+    COUNT
+};
 
-DEFINE_ACTION_REGISTRY(DummyGroup, DummyCtx, DUMMY_ACTION_LIST)
-#undef DUMMY_ACTION_LIST
-
-namespace action::DummyGroupHandlers
+namespace DummyGroupHandlers
 {
 void FIRST_FN(DummyCtx& ctx)
 {
@@ -43,6 +45,18 @@ void SECOND_FN(DummyCtx& ctx)
     ctx.calls++;
     ctx.lastArg = "SECOND";
 }
+}
+
+static_assert(refl::namesMatch<DummyGroup, ^^DummyGroupHandlers>());
+
+template <>
+struct ActionGroup<DummyGroup>
+{
+    using Context = DummyCtx;
+    static constexpr std::meta::info ns = ^^DummyGroupHandlers;
+};
+
+using DummyGroupRegistry = ActionRegistryOf<DummyGroup>::type;
 }
 
 #include <atomic>
@@ -63,26 +77,28 @@ struct DispatchCtx
     bool negate = false;
 };
 
-#define DISPATCH_TUPLE_FIELDS(X) \
-    X(std::string, prefix) \
-    X(bool, hide) \
-    X(std::optional<uint32_t>, cost)
+namespace action
+{
+struct [[= config::TupleSchema{}]] DispatchRange
+{
+    std::string prefix{};
+    bool hide{};
+    std::optional<uint32_t> cost{};
+    bool operator==(const DispatchRange&) const = default;
+};
 
-DEFINE_ACTION_TUPLE_SCHEMA(DispatchRange, DISPATCH_TUPLE_FIELDS);
-#undef DISPATCH_TUPLE_FIELDS
+enum class DispatchGroup
+{
+    SIMPLE,
+    TUPLE,
+    ENUM,
+    BITMAP,
+    VALUE,
+    BOOL,
+    COUNT
+};
 
-#define DISPATCH_ACTION_LIST(X, T) \
-    SIMPLE_ACTION(X, T, SIMPLE) \
-    COMPLEX_ACTION(X, T, TUPLE, action::DispatchRange) \
-    COMPLEX_ACTION(X, T, ENUM, config::EigrpTrafficShareMode) \
-    COMPLEX_ACTION(X, T, BITMAP, types::EnumBitMap<config::EigrpStub>) \
-    COMPLEX_ACTION(X, T, VALUE, std::string) \
-    COMPLEX_ACTION(X, T, BOOL, bool)
-
-DEFINE_ACTION_REGISTRY(DispatchGroup, DispatchCtx, DISPATCH_ACTION_LIST)
-#undef DISPATCH_ACTION_LIST
-
-namespace action::DispatchGroupHandlers
+namespace DispatchGroupHandlers
 {
 void SIMPLE_FN(DispatchCtx& ctx)
 {
@@ -93,8 +109,8 @@ void SIMPLE_FN(DispatchCtx& ctx)
 void TUPLE_FN(DispatchCtx& ctx, action::DispatchRange& arg)
 {
     ctx.calls++;
-    ctx.last = arg.prefix() + "/" + (arg.hide() ? "h" : "v")
-             + "/" + (arg.cost() ? std::to_string(*arg.cost()) : "?");
+    ctx.last = arg.prefix + "/" + (arg.hide ? "h" : "v")
+             + "/" + (arg.cost ? std::to_string(*arg.cost) : "?");
 }
 
 void ENUM_FN(DispatchCtx& ctx, config::EigrpTrafficShareMode& arg)
@@ -120,6 +136,18 @@ void BOOL_FN(DispatchCtx& ctx, bool& arg)
     ctx.calls++;
     ctx.last = arg ? "on" : "off";
 }
+}
+
+static_assert(refl::namesMatch<DispatchGroup, ^^DispatchGroupHandlers>());
+
+template <>
+struct ActionGroup<DispatchGroup>
+{
+    using Context = DispatchCtx;
+    static constexpr std::meta::info ns = ^^DispatchGroupHandlers;
+};
+
+using DispatchGroupRegistry = ActionRegistryOf<DispatchGroup>::type;
 }
 
 namespace

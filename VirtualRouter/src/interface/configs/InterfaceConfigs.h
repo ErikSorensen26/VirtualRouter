@@ -26,7 +26,7 @@
 namespace core { class Global; class TimeManager; }
 namespace hardware { struct HwIfaceInfo; }
 namespace infrastructure { class Ndp; }
-namespace services::dhcp { struct InterfaceConfigs; struct DhcpNetwork; }
+namespace services::dhcp { struct InterfaceConfigs; struct DhcpNetwork; struct Dhcpv6Network; }
 namespace config { struct InterfaceRegistry; }
 class Internal_NdpTest;
 
@@ -650,7 +650,7 @@ public:
     struct Dhcpv6
     {
         services::dhcp::InterfaceConfigs*       configs      = nullptr; ///< DHCPv6 interface options; null if DHCPv6 is not enabled.
-        std::vector<services::dhcp::DhcpNetwork*> dhcpNetworks;         ///< DHCP network scopes served or relayed on this interface.
+        std::vector<services::dhcp::Dhcpv6Network*> dhcpNetworks;         ///< DHCP network scopes served or relayed on this interface.
     } dhcpv6;
 
 private:

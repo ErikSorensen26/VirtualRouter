@@ -47,7 +47,7 @@ std::optional<std::pair<uint64_t, std::vector<OspfNextHop>>> resolveInternalAddr
 template<typename Policy>
 std::pair<types::IPPrefix, std::optional<OspfPath>> ExternalRouteManager::deriveExternalRoute(const LsaKey& key, const std::pair<LsaHeader, LsaBody>& rec)
 {
-    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(process).get<config::Ospf::EXTERNAL_DISTANCE>().load();
+    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(process).get<&config::OspfRegistry::EXTERNAL_DISTANCE>().load();
     const uint32_t selfRid       = process.getRouterId();
 
     using EL = std::remove_cv_t<typename Policy::ExternalLsa>;
@@ -136,7 +136,7 @@ std::pair<types::IPPrefix, std::optional<OspfPath>> ExternalRouteManager::derive
 template<typename Policy>
 std::vector<std::pair<types::IPPrefix, OspfPath>> ExternalRouteManager::deriveExternalRoutes()
 {
-    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(process).get<config::Ospf::EXTERNAL_DISTANCE>().load();
+    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(process).get<&config::OspfRegistry::EXTERNAL_DISTANCE>().load();
     const uint32_t selfRid       = process.getRouterId();
 
     using EL = std::remove_cv_t<typename Policy::ExternalLsa>;

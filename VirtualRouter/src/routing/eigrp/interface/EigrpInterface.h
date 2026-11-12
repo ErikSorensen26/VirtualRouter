@@ -230,7 +230,7 @@ private:
      */
     bool isAuthEnabled() const
     {
-        return configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load() != config::EigrpAuthType::NONE;
+        return configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().load() != config::EigrpAuthType::NONE;
     }
 
     /**

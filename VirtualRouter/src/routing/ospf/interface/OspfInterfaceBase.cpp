@@ -29,15 +29,15 @@ OspfInterfaceBase::OspfInterfaceBase(OspfProcess& proc, const OspfInterfaceId& i
       lsaFlags(area.flags),
       globalConfigsBase([&cfgs]() -> config::OspfGlobalInterfaceBaseRegistry& {
           if constexpr (std::is_same_v<T, config::OspfVirtualLinkRegistry>)
-              return cfgs.template get<config::OspfVirtualLink::GLOBAL_BASE>().get();
+              return cfgs.template get<&config::OspfVirtualLinkRegistry::GLOBAL_BASE>().get();
           else if constexpr (std::is_same_v<T, config::OspfGlobalInterfaceRegistry>)
-              return cfgs.template get<config::OspfGlobalInterface::GLOBAL_BASE>().get();
+              return cfgs.template get<&config::OspfGlobalInterfaceRegistry::GLOBAL_BASE>().get();
       }()),
       configsBase([&cfgs]() -> config::OspfInterfaceBaseRegistry& {
           if constexpr (std::is_same_v<T, config::OspfVirtualLinkRegistry>)
-              return cfgs.template get<config::OspfVirtualLink::BASE>().get();
+              return cfgs.template get<&config::OspfVirtualLinkRegistry::BASE>().get();
           else if constexpr (std::is_same_v<T, config::OspfGlobalInterfaceRegistry>)
-              return cfgs.template get<config::OspfGlobalInterface::BASE>().get().template get<config::OspfInterface::BASE>().get();
+              return cfgs.template get<&config::OspfGlobalInterfaceRegistry::BASE>().get().template get<&config::OspfInterfaceRegistry::BASE>().get();
       }())
 {}
 
@@ -72,14 +72,14 @@ void OspfInterfaceBase::enqueueSyncDigestKey()
 
 void OspfInterfaceBase::syncDigestKey()
 {
-    std::optional<config::OspfMessageDigestKey> digest = globalConfigsBase.get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().back();
+    std::optional<config::OspfMessageDigestKey> digest = globalConfigsBase.get<&config::OspfGlobalInterfaceBaseRegistry::MESSAGE_DIGEST_KEYS>().back();
     if (digest.has_value())
     {
         priv.authKey = utils::read<__uint128_t>(
-            reinterpret_cast<const uint8_t*>(digest.value().digest().value.data()),
-            digest.value().digest().value.size()
+            reinterpret_cast<const uint8_t*>(digest.value().digest.value.data()),
+            digest.value().digest.value.size()
         );
-        priv.authKeyId = digest.value().keyId();
+        priv.authKeyId = digest.value().keyId;
     }
     else
     {
@@ -96,9 +96,9 @@ void OspfInterfaceBase::syncConfigs()
 
 void OspfInterfaceBase::syncTimers()
 {
-    auto helloTimer = configsBase.get<config::OspfInterfaceBase::HELLO_INTERVAL>();
-    auto helloMultiplier = configsBase.get<config::OspfInterfaceBase::HELLO_MULTIPLIER>();
-    auto deadTimer = configsBase.get<config::OspfInterfaceBase::DEAD_INTERVAL>();
+    auto helloTimer = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_INTERVAL>();
+    auto helloMultiplier = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_MULTIPLIER>();
+    auto deadTimer = configsBase.get<&config::OspfInterfaceBaseRegistry::DEAD_INTERVAL>();
 
     if (helloMultiplier.hasValue())
     {

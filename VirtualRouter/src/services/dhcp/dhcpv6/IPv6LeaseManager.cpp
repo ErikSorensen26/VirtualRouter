@@ -6,7 +6,7 @@
 namespace services::dhcp
 {
 
-IPv6LeaseManager::IPv6LeaseManager(IPv6Pool& pool, Configs& cgs)
+IPv6LeaseManager::IPv6LeaseManager(IPv6Pool& pool, Dhcpv6Configs& cgs)
     : pool(pool), timeManager(pool.timeManager), configs(cgs) {}
 
 std::unordered_set<__uint128_t> IPv6LeaseManager::createLease(const IAKey& key, uint32_t leaseTime)

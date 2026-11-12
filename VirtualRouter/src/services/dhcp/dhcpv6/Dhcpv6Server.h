@@ -28,7 +28,7 @@ namespace services::dhcp
 using Duid = ClientID;
 
 
-struct DhcpNetwork;
+struct Dhcpv6Network;
 struct PrefixPoolConfig;
 
 struct InterfaceConfigs
@@ -46,7 +46,7 @@ struct InterfaceConfigs
  * @brief Server-wide DHCPv6 configuration, shared by every network and interface the server serves.
  * @ingroup SERVICES_DHCP_V6
  */
-struct Configs
+struct Dhcpv6Configs
 {
     std::mutex configsMutex;
 
@@ -93,7 +93,7 @@ struct Configs
     };
 
     std::unordered_map<IALeaseKey, StaticConfigs> staticIANAConfigs;
-    std::unordered_map<IAKey, std::pair<types::IPv6Address, DhcpNetwork*>> staticNAs;
+    std::unordered_map<IAKey, std::pair<types::IPv6Address, Dhcpv6Network*>> staticNAs;
     std::unordered_map<IAPrefixKey, StaticConfigs> staticIAPDConfigs;
     std::unordered_map<IAKey, std::pair<IAPrefixKey, PrefixPoolConfig*>> staticPDs;
 };
@@ -112,9 +112,9 @@ struct AAAServer
     }
 };
 
-struct DhcpNetworkConfig
+struct Dhcpv6NetworkConfig
 {
-    DhcpNetworkConfig(Configs& cfgs)
+    Dhcpv6NetworkConfig(Dhcpv6Configs& cfgs)
         : configs(cfgs) {}
 
     uint32_t interfaceKey;
@@ -180,7 +180,7 @@ private:
     std::atomic<uint8_t> linkPrefixLength;
     std::atomic<types::IPv6Address> linkAddress;
 
-    Configs& configs;
+    Dhcpv6Configs& configs;
 };
 
 struct PrefixPoolConfig
@@ -192,7 +192,7 @@ struct PrefixPoolConfig
         Minimum   // Assign smallest prefix >= requested length
     };
 
-    PrefixPoolConfig(const types::IPv6Prefix& base, core::TimeManager& tm, Configs& cfgs, size_t deligationLength = 56)
+    PrefixPoolConfig(const types::IPv6Prefix& base, core::TimeManager& tm, Dhcpv6Configs& cfgs, size_t deligationLength = 56)
         : pool(new PrefixPool(base, tm, deligationLength)), leaseManager(new PrefixLeaseManager(*pool, tm, cfgs)) {}
 
     PrefixPool* pool = nullptr;
@@ -218,9 +218,9 @@ struct CachedPrefixPool
     uint32_t preferredLifetime;
 };
 
-struct DhcpNetwork
+struct Dhcpv6Network
 {
-    DhcpNetwork(core::TimeManager& tmgr, Configs& configs)
+    Dhcpv6Network(core::TimeManager& tmgr, Dhcpv6Configs& configs)
         : configs(configs)
     {
         pool = new IPv6Pool(tmgr);
@@ -228,7 +228,7 @@ struct DhcpNetwork
         pool->setLeaseManager(leaseManager);
     }
 
-    ~DhcpNetwork()
+    ~Dhcpv6Network()
     {
         delete pool;
         delete leaseManager;
@@ -237,13 +237,13 @@ struct DhcpNetwork
     IPv6Pool* pool = nullptr;
     IPv6LeaseManager* leaseManager = nullptr;
     std::vector<PrefixPoolConfig*> prefixPools;
-    DhcpNetworkConfig configs;
+    Dhcpv6NetworkConfig configs;
 };
 
 struct CachedDhcpNetwork
 {
     ClientID& clientID;
-    DhcpNetwork& pool;
+    Dhcpv6Network& pool;
     uint32_t validLifetime;
     uint32_t preferredLifetime;
 };
@@ -303,7 +303,7 @@ struct IAPDBlock
 
 struct Dhcpv6IAOptions
 {
-    DhcpNetwork* network = nullptr;
+    Dhcpv6Network* network = nullptr;
     std::vector<IANABlock> ianaBlocks;
     std::vector<IATABlock> iataBlocks;
     std::vector<IAPDBlock> iapdBlocks;
@@ -400,7 +400,7 @@ class Dhcpv6Server
 
     void expireClient(const ClientID& clientID);
 
-    Configs configs;
+    Dhcpv6Configs configs;
 
     private:
 
@@ -408,8 +408,8 @@ class Dhcpv6Server
     core::TimeManager& timeManager;
     AuthManager authManager;
 
-    std::unordered_map<std::string, DhcpNetwork*> stringToPool;
-    std::unordered_map<types::IPv6Prefix, DhcpNetwork*> prefixToPool;
+    std::unordered_map<std::string, Dhcpv6Network*> stringToPool;
+    std::unordered_map<types::IPv6Prefix, Dhcpv6Network*> prefixToPool;
 
     Duid dhcpUniqueIdentifier; ///< Unique Identifier for DHCP server.
 
@@ -469,7 +469,7 @@ class Dhcpv6Server
      * @param isBinding True when the request should update the lease binding.
      * @return The parsed IA_NA block, or nullopt if the option is malformed.
      */
-    std::optional<IANABlock> extractIA_NA(const packet::TLV16Option& option, DhcpNetwork* network, Duid& clientID, bool isBinding);
+    std::optional<IANABlock> extractIA_NA(const packet::TLV16Option& option, Dhcpv6Network* network, Duid& clientID, bool isBinding);
 
     /**
      * @brief Extracts IA_TA and TEMP address for temporary address support.
@@ -479,7 +479,7 @@ class Dhcpv6Server
      * @param isBinding True when the request should update the lease binding.
      * @return The parsed IA_TA block, or nullopt if the option is malformed.
      */
-    std::optional<IATABlock> extractIA_TA(const packet::TLV16Option& option, DhcpNetwork* network, bool isBinding);
+    std::optional<IATABlock> extractIA_TA(const packet::TLV16Option& option, Dhcpv6Network* network, bool isBinding);
 
     /**
      * @brief Extracts IA_PD and IAPREFIX for prefix delegation support.
@@ -490,7 +490,7 @@ class Dhcpv6Server
      * @param isBinding True when the request should update the lease binding.
      * @return The parsed IA_PD block, or nullopt if the option is malformed.
      */
-    std::optional<IAPDBlock> extractIA_PD(const packet::TLV16Option& option, DhcpNetwork* network, Duid& clientID, bool isBinding);
+    std::optional<IAPDBlock> extractIA_PD(const packet::TLV16Option& option, Dhcpv6Network* network, Duid& clientID, bool isBinding);
 
     // BUILDING -------------------------------------------------
 
@@ -515,9 +515,9 @@ class Dhcpv6Server
 
     void handleNoPool(Dhcpv6IAOptions& ia);
 
-    DhcpNetwork* matchAddressToPool(const types::IPv6Address& addr, uint32_t interfaceKey);
+    Dhcpv6Network* matchAddressToPool(const types::IPv6Address& addr, uint32_t interfaceKey);
 
-    PrefixPoolConfig* selectPrefixPool(const DhcpNetwork* network, const types::IPv6Prefix* requestedPrefix);
+    PrefixPoolConfig* selectPrefixPool(const Dhcpv6Network* network, const types::IPv6Prefix* requestedPrefix);
 
     bool addServerUnicast(packet::TLV16BufferManager& tlv, types::IPv6Address leasedIp, interface::Interface& iface);
 
@@ -535,7 +535,7 @@ class Dhcpv6Server
      * @param oroOptions Options requested by client (via ORO).
      * @return Vector of DHCPv6 options.
      */
-    void buildOptions(TLV16BufferManager& tlv, DhcpNetworkConfig* config, const std::vector<uint16_t>& oroOptions);
+    void buildOptions(TLV16BufferManager& tlv, Dhcpv6NetworkConfig* config, const std::vector<uint16_t>& oroOptions);
 
     // UTILS---------------------------------------------------
 
@@ -620,7 +620,7 @@ class Dhcpv6Server
      * @param config Network configuration
      * @return preference value to be sent to client
      */
-    uint8_t getServerPreference(const DhcpNetworkConfig* config, const ByteString& duid);
+    uint8_t getServerPreference(const Dhcpv6NetworkConfig* config, const ByteString& duid);
 
     void buildReconfigPacket(const ByteString& clientID, const ByteString& leaseIp, const std::pair<ByteString, interface::Interface*>& ifacePair, ReconfigReason reason, bool relay);
 

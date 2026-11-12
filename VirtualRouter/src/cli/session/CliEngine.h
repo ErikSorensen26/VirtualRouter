@@ -174,13 +174,10 @@ public:
     // UTILITIES
 
     /**
-     * @brief The field-to-canonical-path index over @ref getCommandTree, for actions that serialize live config
-     * back to CLI text (`show running-config`, `write`).
+     * @brief True when @p input is a whole decimal integer (optional leading `+`/`-`), used to tell numeric tokens from keywords while parsing.
      *
-     * Built on first use and kept for the engine's lifetime, with the same immutability that lets
-     * @ref getCommandTree return a bare reference.
-     *
-     * @return The shared index.
+     * @param input Input string.
+     * @return True if numeric, false otherwise.
      */
     bool isNumeric(const std::string& input);
 

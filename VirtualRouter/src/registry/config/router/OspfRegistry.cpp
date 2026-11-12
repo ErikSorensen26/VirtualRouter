@@ -1,105 +1,123 @@
 // OspfRegistry.cpp
 
 #include "OspfRegistry.h"
-#include "registry/serializer/ConfigSerializer.hpp"
-
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfArea, OSPF_AREA_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(Ospf, OSPF_FIELD_LIST);
 
 #include "ospf/OspfProcess.h"
 #include "ospf/area/Area.h"
 #include "Global.h"
 #include "VirtualRouter.h"
 
-DEFINE_CONFIG_APPLIER(OspfArea, AREA_TYPE, ctx, newType)
+namespace config
 {
-    if (routing::ospf::Area* area = Context::cast<routing::ospf::Area*>(ctx); area)
-        area->enqueueReset(newType);
+consteval { config::defineHooks<config::OspfAreaRegistry>(); }
+consteval { config::defineHooks<config::OspfRegistry>(); }
+
+template <>
+const void* Registry<config::OspfAreaRegistry>::callbacksBlob()
+{
+    static const typename [: config::hooksOf<^^config::OspfAreaRegistry>() :] cb = {
+        .AREA_TYPE = withCb<
+            [](routing::ospf::Area& area, config::OspfAreaType& newType)
+            {
+                area.enqueueReset(newType);
+            }
+        >(),
+        .RANGE = withCb<
+            [](routing::ospf::Area& area, OspfAreaRange&, bool)
+            {
+                area.enqueueSyncRanges();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(OspfArea, RANGE, ctx,,)
+template <>
+const void* Registry<config::OspfRegistry>::callbacksBlob()
 {
-    if (routing::ospf::Area* area = Context::cast<routing::ospf::Area*>(ctx); area)
-        area->enqueueSyncRanges();
+    static const typename [: config::hooksOf<^^config::OspfRegistry>() :] cb = {
+        .IPV4_INSTANCES = withCb<
+            [](core::Global& global, config::OspfRegistry* reg, const std::string& key)
+            {
+                core::VirtualRouter* vrf = global.getRoutingInstance(key);
+                if (reg)
+                {
+                    vrf->addOspfv3(
+                        *reg, reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
+                        types::AddressFamily::IPv4);
+                }
+                else
+                {
+                    vrf->removeOspfv3(
+                        reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
+                        types::AddressFamily::IPv4);
+                }
+            }
+        >(),
+        .IPV6_INSTANCES = withCb<
+            [](core::Global& global, config::OspfRegistry* reg, const std::string& key)
+            {
+                core::VirtualRouter* vrf = global.getRoutingInstance(key);
+                if (reg)
+                {
+                    vrf->addOspfv3(
+                        *reg, reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
+                        types::AddressFamily::IPv6);
+                }
+                else
+                {
+                    vrf->removeOspfv3(
+                        reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
+                        types::AddressFamily::IPv6);
+                }
+            }
+        >(),
+        .NETWORKS = withCb<
+            [](routing::ospf::OspfProcess& base, OspfNetwork&, bool)
+            {
+                base.enqueueSyncNetworks();
+            }
+        >(),
+        .NEIGHBORS = withCb<
+            [](routing::ospf::OspfProcess& base, config::OspfNeighbor&, bool)
+            {
+                base.enqueueSyncNeighbor();
+            }
+        >(),
+        .SUMMARY_ADDRESS = withCb<
+            [](routing::ospf::OspfProcess& base, OspfSummaryAddress&, bool)
+            {
+                base.enqueueSyncSummaries();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(Ospf, NEIGHBORS, ctx,,)
+template <>
+const void* Registry<config::OspfRegistry>::validatorsBlob()
 {
-    if (routing::ospf::OspfProcess* base = Context::cast<routing::ospf::OspfProcess*>(ctx); base)
-        base->enqueueSyncNeighbor();
+    static const typename [: config::validatorsOf<^^config::OspfRegistry>() :] vb = {
+        .IPV4_INSTANCES = withVb<
+            [](core::Global& global, std::string& key)
+            {
+                if (global.getRoutingInstance(key))
+                    return true;
+                // TODO add warning
+                return false;
+            }
+        >(),
+        .IPV6_INSTANCES = withVb<
+            [](core::Global& global, std::string& key)
+            {
+                if (global.getRoutingInstance(key))
+                    return true;
+                // TODO add warning
+                return false;
+            }
+        >(),
+    };
+    return &vb;
 }
 
-DEFINE_CONFIG_APPLIER(Ospf, NETWORKS, ctx,,)
-{
-    if (routing::ospf::OspfProcess* base = Context::cast<routing::ospf::OspfProcess*>(ctx); base)
-        base->enqueueSyncNetworks();
 }
-
-DEFINE_CONFIG_APPLIER(Ospf, SUMMARY_ADDRESS, ctx,,)
-{
-    if (routing::ospf::OspfProcess* base = Context::cast<routing::ospf::OspfProcess*>(ctx); base)
-        base->enqueueSyncSummaries();
-}
-
-DEFINE_CONFIG_APPLIER(Ospf, IPV4_INSTANCES, ctx, reg, key)
-{
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
-    {
-        core::VirtualRouter* vrf = global->getRoutingInstance(key);
-        if (reg)
-        {
-            vrf->addOspfv3(
-                *reg, reg->resolveParent<OspfRegistry>()->get<config::Ospf::PROCESS_ID>().load(),
-                types::AddressFamily::IPv4);
-        }
-        else
-        {
-            vrf->removeOspfv3(
-                reg->resolveParent<OspfRegistry>()->get<config::Ospf::PROCESS_ID>().load(),
-                types::AddressFamily::IPv4);
-        }
-    }
-}
-
-DEFINE_CONFIG_APPLIER(Ospf, IPV6_INSTANCES, ctx, reg, key)
-{
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
-    {
-        core::VirtualRouter* vrf = global->getRoutingInstance(key);
-        if (reg)
-        {
-            vrf->addOspfv3(
-                *reg, reg->resolveParent<OspfRegistry>()->get<config::Ospf::PROCESS_ID>().load(),
-                types::AddressFamily::IPv6);
-        }
-        else
-        {
-            vrf->removeOspfv3(
-                reg->resolveParent<OspfRegistry>()->get<config::Ospf::PROCESS_ID>().load(),
-                types::AddressFamily::IPv6);
-        }
-    }
-}
-
-DEFINE_CONFIG_VALIDATOR(Ospf, IPV4_INSTANCES, ctx, key)
-{
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
-    {
-        if (global->getRoutingInstance(key))
-            return true;
-        // TODO add warning
-    }
-    return false;
-}
-
-DEFINE_CONFIG_VALIDATOR(Ospf, IPV6_INSTANCES, ctx, key)
-{
-    if (core::Global* global = Context::cast<core::Global*>(ctx); global)
-    {
-        if (global->getRoutingInstance(key))
-            return true;
-        // TODO add warning
-    }
-    return false;
-}
-

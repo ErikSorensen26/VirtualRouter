@@ -31,21 +31,21 @@ void NeighborTable::syncUnicast()
 
         auto neighborUpdate = [&](const config::OspfNeighbor& nbr)
         {
-            if (!concreteIface.interfaceAddress.contains(nbr.address()))
+            if (!concreteIface.interfaceAddress.contains(nbr.address))
                 return;
-            unicastNbrs.erase(nbr.address());
+            unicastNbrs.erase(nbr.address);
             unicast.try_emplace(
-                nbr.address(),
-                nbr.cost(),
-                nbr.databaseFilter(),
-                nbr.pollInterval().value.value_or(120),
-                nbr.priority().value.value_or(0)
+                nbr.address,
+                nbr.cost,
+                nbr.databaseFilter,
+                nbr.pollInterval.value.value_or(120),
+                nbr.priority.value.value_or(0)
             );
         };
 
         // Update configs of all unicast neighbors (OspfInterface::NEIGHBOR has IgnoreCompare wrappers)
-        concreteIface.configs.get<config::OspfInterface::NEIGHBOR>().readEach(neighborUpdate);
-        iface.getProcessConfigs().get<config::Ospf::NEIGHBORS>().readEach(neighborUpdate);
+        concreteIface.configs.get<&config::OspfInterfaceRegistry::NEIGHBOR>().readEach(neighborUpdate);
+        iface.getProcessConfigs().get<&config::OspfRegistry::NEIGHBORS>().readEach(neighborUpdate);
 
         // Erase left over neighbors
         for (const auto& ip : unicastNbrs)

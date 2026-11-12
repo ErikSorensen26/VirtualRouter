@@ -192,7 +192,7 @@ uint64_t hashRegistry(void* ptr)
     if (!ptr) return 0;
 
     uint64_t h = 0xcbf29ce484222325ull;
-    auto& reg = *static_cast<config::ConfigRegistryOfT<ENUM>*>(ptr);
+    auto& reg = *static_cast<ENUM*>(ptr);
 
     for (size_t i = 0; i < config::registrySlotsV<ENUM>; ++i)
     {
@@ -305,7 +305,7 @@ uint64_t hashContext(const cli::Context& ctx)
     config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()
     {
         using ENUM = typename Entry::type;
-        if constexpr (config::hasConfigRegistryV<ENUM>)
+        if constexpr (config::hasFieldsV<ENUM>)
             if (config::registryIdV<ENUM> == ctx.ctxRegistry)
                 h = hashRegistry<ENUM>(ctx.ctx);
     });
@@ -602,9 +602,9 @@ public:
         config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()
         {
             using ENUM = typename Entry::type;
-            if constexpr (config::hasConfigRegistryV<ENUM>)
+            if constexpr (config::hasFieldsV<ENUM>)
             {
-                using Reg = config::ConfigRegistryOfT<ENUM>;
+                using Reg = ENUM;
                 if (config::registryIdV<ENUM> != ml.registryId || ok) return;
 
                 if constexpr (std::is_default_constructible_v<Reg>)
@@ -645,7 +645,7 @@ public:
     {
         isolatedSession.reset();
         isolatedConsole.reset();
-        isolatedConfigs = std::make_unique<config::ConfigRegistryOfT<config::Global>>();
+        isolatedConfigs = std::make_unique<config::GlobalRegistry>();
 
         isolatedConsole = std::make_unique<testing::NiceMock<cli::ReducedMockConsole>>();
         isolatedSession = std::make_unique<cli::CliSession>(*engine, *isolatedConsole);
@@ -658,11 +658,11 @@ public:
         return isolatedSession->handleInput(command + "\n");
     }
 
-    config::ConfigRegistryOfT<config::Global>& isolatedGlobalConfigs() { return *isolatedConfigs; }
+    config::GlobalRegistry& isolatedGlobalConfigs() { return *isolatedConfigs; }
 
 private:
     std::vector<std::shared_ptr<void>> scratchRegistries;
-    std::unique_ptr<config::ConfigRegistryOfT<config::Global>> isolatedConfigs;
+    std::unique_ptr<config::GlobalRegistry> isolatedConfigs;
     std::unique_ptr<testing::NiceMock<cli::ReducedMockConsole>> isolatedConsole;
     std::unique_ptr<cli::CliSession> isolatedSession;
 };

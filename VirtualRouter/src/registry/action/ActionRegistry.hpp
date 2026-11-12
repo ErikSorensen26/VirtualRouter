@@ -26,7 +26,7 @@
 #include "utils/TokenHash.hpp"
 #include "registry/TupleSchema.hpp"
 #include "types/EnumBitMap.hpp"
-#include "cli/execution/ExecutorUtils.hpp"
+#include "cli/execution/TokenTranslation.hpp"
 
 namespace action
 {
@@ -78,10 +78,6 @@ bool ctxNegate(const C& ctx)
     else return false;
 }
 
-/// @brief The literal std::tuple behind an action Arg, schema or bare.
-template <typename Node>
-using ArgTupleBase = config::TupleBaseOf<Node>;
-
 /**
  * @brief Writes one tuple member into an action's Arg, by runtime index.
  *
@@ -102,7 +98,7 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
         ([&]{
             if (bound.tupleMember() != Is) return;
 
-            auto& elem = std::get<Is>(staging);
+            auto& elem = config::tup::get<Is>(staging);
             using Elem = std::remove_cvref_t<decltype(elem)>;
 
             if (bound.hasTupleEnum())
@@ -152,7 +148,7 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
             }
         }(), ...);
         return done;
-    }(std::make_index_sequence<std::tuple_size_v<ArgTupleBase<Node>>>{});
+    }(std::make_index_sequence<config::tup::sizeV<Node>>{});
 }
 
 /**
@@ -357,14 +353,13 @@ private:
     template <typename Arg>
     static void fillShowMembers(std::span<cli::Token*> toks, Arg& args)
     {
-        using Base = detail::ArgTupleBase<Arg>;
         [&]<size_t... Is>(std::index_sequence<Is...>)
         {
             ([&]{
-                if constexpr (std::is_same_v<std::tuple_element_t<Is, Base>, std::vector<uint32_t>>)
-                    collectShowHashes(toks, std::get<Is>(args));
+                if constexpr (std::is_same_v<config::tup::ElementAt<Arg, Is>, std::vector<uint32_t>>)
+                    collectShowHashes(toks, config::tup::get<Is>(args));
             }(), ...);
-        }(std::make_index_sequence<std::tuple_size_v<Base>>{});
+        }(std::make_index_sequence<config::tup::sizeV<Arg>>{});
     }
 
     /**

@@ -748,6 +748,15 @@
     <!-- Document                                                              -->
     <!-- ===================================================================== -->
 
-    <xs:element name="show" type="blocks"/>
+    <!-- The format's own identity: what a SHOW_ACTION's format argument and Formats::find() look it up by. Independent of the file's name. -->
+    <xs:complexType name="show">
+        <xs:complexContent>
+            <xs:extension base="blocks">
+                <xs:attribute name="name" type="xs:NCName" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <xs:element name="show" type="show"/>
 
 </xs:schema>

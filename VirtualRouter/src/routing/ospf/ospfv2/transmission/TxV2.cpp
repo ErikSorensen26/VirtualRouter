@@ -37,7 +37,7 @@ void PacketDispatcherV2::finalizeHeader(packet::Ospfv2Header& hdr, OspfBuilder& 
     bool restart = iface.getGracefulRestartInProgress();
     bool resync = nbr && nbr->resyncRequested.exchange(false, std::memory_order_relaxed);
 
-    auto authField = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>();
+    auto authField = getIfaceGlobalBaseConfigs().get<&config::OspfGlobalInterfaceBaseRegistry::AUTHENTICATION_TYPE>();
     config::OspfAuthType auth = authField.hasValue()
         ? authField.load() : config::OspfAuthType::NULL_AUTH;
 
@@ -77,7 +77,7 @@ void PacketDispatcherV2::finalizeHeader(packet::Ospfv2Header& hdr, OspfBuilder& 
 
         if (auth == config::OspfAuthType::SIMPLE)
         {
-            auto key = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>();
+            auto key = getIfaceGlobalBaseConfigs().get<&config::OspfGlobalInterfaceBaseRegistry::AUTHENTICATION_KEY>();
             if (key.hasValue()) buildOspfSimpleAuthentication(hdr, key.load());
         }
 

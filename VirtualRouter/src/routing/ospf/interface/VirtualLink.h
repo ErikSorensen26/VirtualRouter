@@ -63,7 +63,7 @@ public:
     bool getMtuIgnore() const override { return true; }
     bool getDatabaseFilter() const override { return false; }
     bool getDemandCircuitIgnore() const override { return true; }
-    bool getLls() const override { return getProcessConfigs().get<config::Ospf::LLS>().load(); }
+    bool getLls() const override { return getProcessConfigs().get<&config::OspfRegistry::LLS>().load(); }
     bool isVirtualLink() const override { return true; }
     interface::Interface* getTransmitInterface() const override;
     const types::IPPrefix& getTransmitAddress() const override { resolveTransitPath(); return transmitAddress; }

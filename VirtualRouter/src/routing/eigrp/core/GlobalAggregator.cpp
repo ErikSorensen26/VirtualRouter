@@ -41,10 +41,10 @@ void GlobalAggregator::enableAutoSummary(bool enable)
 {
     if (process.addressFamily != types::AddressFamily::IPv4) return; // Only supported for IPv4
 
-    bool current = process.configs.get<config::Eigrp::AUTO_SUMMARIZATION>().load();
+    bool current = process.configs.get<&config::EigrpRegistry::AUTO_SUMMARIZATION>().load();
     if (enable == current) return; // No change
 
-    process.configs.get<config::Eigrp::AUTO_SUMMARIZATION>().set(enable);
+    process.configs.get<&config::EigrpRegistry::AUTO_SUMMARIZATION>().set(enable);
 
     // Lock interface for duration
     auto& ifmgr = process.getIfaceMgr();

@@ -23,12 +23,12 @@ InterfaceTimers::~InterfaceTimers()
 
 void InterfaceTimers::scheduleHello()
 {
-    if (iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load()) return;
+    if (iface.configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().load()) return;
     // Mark hello as active
     if (helloTimerId.load(std::memory_order_relaxed) != 0)
         return; // Timer already active
     
-    auto nextExpiration = std::chrono::steady_clock::now() + std::chrono::seconds(iface.configs.get<config::EigrpInterface::HELLO_INTERVAL>().load());
+    auto nextExpiration = std::chrono::steady_clock::now() + std::chrono::seconds(iface.configs.get<&config::EigrpInterfaceRegistry::HELLO_INTERVAL>().load());
 
     uint32_t helloId = ref.postAfter(nextExpiration, [this](uint32_t){
         helloTimerId.store(0, std::memory_order_release);
@@ -88,7 +88,7 @@ void InterfaceTimers::cancelHoldTimer(Neighbor& neighbor)
 void InterfaceTimers::handleHoldTimeExpire(Neighbor& neighbor)
 {
     iface.rtp.pendingPeerTermination.store(true, std::memory_order_release);
-    if (iface.getConfigs().get<config::Eigrp::NON_STOP_FORWARDING>().load())
+    if (iface.getConfigs().get<&config::EigrpRegistry::NON_STOP_FORWARDING>().load())
         iface.ntable.startGracefulRestart(neighbor);
     else
         iface.ntable.onDown(neighbor);
@@ -125,7 +125,7 @@ void InterfaceTimers::cancelRetransmissionTimer(ReliableInfo& pkt)
 
 void InterfaceTimers::startGracefulTimer(Neighbor& neighbor)
 {
-    auto expireTime = std::chrono::steady_clock::now() + std::chrono::seconds(iface.getConfigs().get<config::Eigrp::GRACEFUL_PURGE_TIME>().load());
+    auto expireTime = std::chrono::steady_clock::now() + std::chrono::seconds(iface.getConfigs().get<&config::EigrpRegistry::GRACEFUL_PURGE_TIME>().load());
     uint32_t gracefulTimerId = ref.postAfter(expireTime, [this, nbr = &neighbor](uint32_t) {
         iface.ntable.onDown(*nbr);
     });
@@ -154,7 +154,7 @@ void InterfaceTimers::restartDampeningResetTimer()
     if (auto id = dampeningResetId.load(std::memory_order_relaxed); id != 0)
         ref.cancel(id);
 
-    suppressedUntil = std::chrono::steady_clock::now() + std::chrono::seconds(iface.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_RESET_TIME>().load()),
+    suppressedUntil = std::chrono::steady_clock::now() + std::chrono::seconds(iface.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX_RESET_TIME>().load()),
     dampeningResetId.store(ref.postAfter(
         suppressedUntil,
         [this](uint32_t) { iface.onDampeningResetExpire(); }
@@ -167,7 +167,7 @@ void InterfaceTimers::restartDampeningRestartTimer()
         ref.cancel(id);
 
     dampeningRestartId.store(ref.postAfter(
-        std::chrono::steady_clock::now() + std::chrono::seconds(iface.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_RESTART>().load()),
+        std::chrono::steady_clock::now() + std::chrono::seconds(iface.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX_RESTART>().load()),
         [this](uint32_t) { iface.onDampeningRestartExpire(); }
     ), std::memory_order_release);
 }
@@ -177,9 +177,9 @@ void InterfaceTimers::startDampeningIntervalTimer()
     if (auto id = dampeningIntervalId.load(std::memory_order_relaxed); id != 0)
         ref.cancel(id);
 
-    if (!iface.configs.get<config::EigrpInterface::DAMPENING_INTERVAL>().load())
+    if (!iface.configs.get<&config::EigrpInterfaceRegistry::DAMPENING_INTERVAL>().load())
         return;
-    auto dampeningTime = iface.configs.get<config::EigrpInterface::DAMPENING_INTERVAL_TIME>().load();
+    auto dampeningTime = iface.configs.get<&config::EigrpInterfaceRegistry::DAMPENING_INTERVAL_TIME>().load();
     dampeningIntervalId.store(ref.postAfter(
         std::chrono::steady_clock::now() + std::chrono::seconds(dampeningTime),
         [this](uint32_t) { iface.onDampeningIntervalExpire(); }

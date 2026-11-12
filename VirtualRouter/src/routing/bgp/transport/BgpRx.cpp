@@ -196,7 +196,7 @@ bool BgpRx::processOpen(Session& session, uint64_t cid, std::span<uint8_t> paylo
 
     // Minimum hold time (if configured).
     auto& baseCfg = session.getBaseConfig();
-    auto minHtOpt = baseCfg.get<config::BgpTransportBase::MINIMUM_HOLDTIME>();
+    auto minHtOpt = baseCfg.get<&config::BgpTransportBaseRegistry::MINIMUM_HOLDTIME>();
     if (minHtOpt.hasValue())
     {
         uint16_t minHt = minHtOpt.load();
@@ -285,7 +285,7 @@ bool BgpRx::processOpen(Session& session, uint64_t cid, std::span<uint8_t> paylo
 
     // Validate remote AS matches configuration.
     auto& sessCfg = curSession->getNeighborConfigs();
-    auto remAsOpt = sessCfg.get<config::BgpNeighborSession::REMOTE_AS>();
+    auto remAsOpt = sessCfg.get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
     if (remAsOpt.hasValue())
     {
         uint32_t cfgAs = remAsOpt.load();
@@ -389,16 +389,14 @@ bool BgpRx::processUpdate(Session& session, std::span<uint8_t> payload, Notifica
         return false;
     }
 
-    AddressFamilyVariant* af = session.scope.findAddressFamily(update.afi);
+    AfInstanceBase* af = session.scope.findAddressFamily(update.afi);
     if (!af) // Af not enabled
     {
         error.code = BGP_NOTIFICATION_UPDATE_MALFORMED_ATTR_LIST;
         return false;
     }
 
-    return std::visit([&](auto&& fam) -> bool {
-        return fam.onUpdateFromPeer(session, update, error);
-    }, *af);
+    return af->onUpdateFromPeer(session, update, error);
 }
 
 AfiSafi findMpAfiSafi(std::span<const uint8_t> attrData)
@@ -783,22 +781,22 @@ bool BgpRx::processRouteRefresh(Session& session, std::span<uint8_t> payload, No
             afNbr->updateOrfFilter(orfEntries);
         if (subtype == BGP_ORF_WHEN_IMMEDIATE)
         {
-            AddressFamilyVariant* af = session.scope.findAddressFamily(family);
+            AfInstanceBase* af = session.scope.findAddressFamily(family);
             if (af)
-                std::visit([&](auto&& fam) { fam.refreshPeer(session); }, *af);
+                af->refreshPeer(session);
         }
     }
     else
     {
-        AddressFamilyVariant* af = session.scope.findAddressFamily(family);
+        AfInstanceBase* af = session.scope.findAddressFamily(family);
         if (af)
         {
             if (subtype == BGP_ROUTE_REFRESH_BORR)
-                std::visit([&](auto&& fam) { fam.onPeerBorr(session); }, *af);
+                af->onPeerBorr(session);
             else if (subtype == BGP_ROUTE_REFRESH_EORR)
-                std::visit([&](auto&& fam) { fam.onPeerEorr(session); }, *af);
+                af->onPeerEorr(session);
             else
-                std::visit([&](auto&& fam) { fam.refreshPeer(session); }, *af);
+                af->refreshPeer(session);
         }
     }
 

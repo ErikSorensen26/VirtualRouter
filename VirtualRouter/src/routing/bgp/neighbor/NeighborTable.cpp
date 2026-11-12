@@ -5,6 +5,7 @@
 #include "Neighbor.h"
 #include "NeighborTable.h"
 #include "bgp/BgpScope.h"
+#include "bgp/session/Session.h"
 #include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
@@ -28,7 +29,7 @@ Neighbor* NeighborTable::createNeighbor(config::BgpNeighborSessionRegistry& cfgs
 
 void NeighborTable::startConfiguredSession(Neighbor& nbr)
 {
-    auto connectionMode = nbr.getConfigs().get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
+    auto connectionMode = nbr.getConfigs().get<&config::BgpNeighborSessionRegistry::TRANSPORT_CONNECTION_MODE>();
     if (connectionMode.hasValue() && connectionMode.load() == config::BgpConnectionMode::PASSIVE)
         scope.startPassiveSession(nbr);
     else
@@ -133,7 +134,7 @@ void NeighborTable::runDccCheck()
 {
     for (auto& [_, nbr] : neighbors)
     {
-        if (nbr.configs.get<config::BgpNeighborSession::DISABLE_CONNECTION_CHECK>().load())
+        if (nbr.configs.get<&config::BgpNeighborSessionRegistry::DISABLE_CONNECTION_CHECK>().load())
         {
             disableConnectionCheck = true;
             return;
@@ -144,19 +145,19 @@ void NeighborTable::runDccCheck()
 
 bool NeighborTable::isShutdown(const Neighbor& nbr) const
 {
-    return nbr.configs.get<config::BgpNeighborSession::SHUTDOWN>().load();
+    return nbr.configs.get<&config::BgpNeighborSessionRegistry::SHUTDOWN>().load();
 }
 
 bool NeighborTable::isConnectionCheck(const Neighbor& nbr) const
 {
     return nbr.isEbgp() &&
-        !nbr.configs.get<config::BgpNeighborSession::DISABLE_CONNECTION_CHECK>().load() &&
-        !nbr.configs.get<config::BgpNeighborSession::EBGP_MULTIHOP>().load();
+        !nbr.configs.get<&config::BgpNeighborSessionRegistry::DISABLE_CONNECTION_CHECK>().load() &&
+        !nbr.configs.get<&config::BgpNeighborSessionRegistry::EBGP_MULTIHOP>().load();
 }
 
 std::optional<bool> NeighborTable::isTcpConnectionMode(const Neighbor& nbr) const
 {
-    auto field = nbr.configs.get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
+    auto field = nbr.configs.get<&config::BgpNeighborSessionRegistry::TRANSPORT_CONNECTION_MODE>();
     if (field.hasValue())
         return field.load() == config::BgpConnectionMode::ACTIVE;
     return std::nullopt;
@@ -186,7 +187,7 @@ void NeighborTable::restartNeighbor(Neighbor& neighbor)
     scope.unshutdownNeighbor(neighbor);
 }
 
-AddressFamilyVariant* NeighborTable::findAddressFamily(const AfiSafi& afi)
+AfInstanceBase* NeighborTable::findAddressFamily(const AfiSafi& afi)
 {
     return scope.findAddressFamily(afi);
 }
@@ -219,7 +220,7 @@ PeerGroup* NeighborTable::lookupPeerGroup(const std::string& name)
 bool NeighborTable::isPeerConfed(uint32_t peerAs) const
 {
     bool inConfed = false;
-    scope.configs().get<config::Bgp::BGP_CONFEDERATION_PEERS>().readEach(
+    scope.configs().get<&config::BgpRegistry::BGP_CONFEDERATION_PEERS>().readEach(
         [&](const uint32_t peer)
         {
             if (peer == peerAs) { inConfed = true; return true; }

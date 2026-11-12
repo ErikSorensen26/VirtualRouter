@@ -16,7 +16,7 @@ namespace routing::bgp
 Session::Session(Neighbor& nbr, BgpScope& s) noexcept
     : scope(s),
       neighbor(nbr),
-      base(nbr.configs.get<config::BgpNeighborSession::BGP_BASE>().get()),
+      base(nbr.configs.get<&config::BgpNeighborSessionRegistry::BGP_BASE>().get()),
       fsm(*this),
       timers(*this, nbr.scheduler)
 {
@@ -44,8 +44,8 @@ Session::~Session()
 void Session::initialize()
 {
     neighbor.buildAttributeRanges();
-    holdTime = base.get<config::BgpTransportBase::HOLDTIME>().load();
-    uint16_t cfgKa = base.get<config::BgpTransportBase::KEEPALIVE_INTERVAL>().load();
+    holdTime = base.get<&config::BgpTransportBaseRegistry::HOLDTIME>().load();
+    uint16_t cfgKa = base.get<&config::BgpTransportBaseRegistry::KEEPALIVE_INTERVAL>().load();
     keepaliveInterval = (cfgKa > 0 && cfgKa < holdTime) ? cfgKa : holdTime / 3;
 
     buildLocalCapabilities();
@@ -93,8 +93,8 @@ void Session::buildLocalCapabilities()
 
     {
         auto& cfgs = neighbor.getConfigs();
-        auto localAsField = cfgs.get<config::BgpNeighborSession::LOCAL_AS>();
-        localCaps.asn = localAsField.hasValue() ? localAsField.load().as() : ScopeAccessor::getAsNum(scope);
+        auto localAsField = cfgs.get<&config::BgpNeighborSessionRegistry::LOCAL_AS>();
+        localCaps.asn = localAsField.hasValue() ? localAsField.load().as : ScopeAccessor::getAsNum(scope);
     }
 
     localCaps.asn32bit = true;
@@ -102,14 +102,14 @@ void Session::buildLocalCapabilities()
     localCaps.routeRefresh = true;
     localCaps.enhancedRouteRefresh = true;
 
-    bool grEnabled = procCfg.get<config::Bgp::BGP_GRACEFUL_RESTART>().load();
+    bool grEnabled = procCfg.get<&config::BgpRegistry::BGP_GRACEFUL_RESTART>().load();
     if (grEnabled)
     {
         localCaps.gracefulRestart = true;
-        localCaps.restartTime = procCfg.get<config::Bgp::BGP_GRACEFUL_RESTART_TIME>().load();
+        localCaps.restartTime = procCfg.get<&config::BgpRegistry::BGP_GRACEFUL_RESTART_TIME>().load();
     }
 
-    localCaps.multiSess = neighbor.configs.get<config::BgpNeighborSession::TRANSPORT_MULTI_SESSION>().load();
+    localCaps.multiSess = neighbor.configs.get<&config::BgpNeighborSessionRegistry::TRANSPORT_MULTI_SESSION>().load();
     localCaps.extendedMessage = true;
     localCaps.linkLocalNextHop = true;
 
@@ -122,8 +122,8 @@ void Session::buildLocalCapabilities()
             return; // neighbor not activated for this AF; no per-AF caps to add
         auto& afNbrCfgs = afNbr->configs;
 
-        bool rx = afNbrCfgs.get<config::BgpAfBase::ADDITIONAL_PATHS_RECEIVE>().load();
-        bool tx = afNbrCfgs.get<config::BgpAfBase::ADDITIONAL_PATHS_SEND>().load();
+        bool rx = afNbrCfgs.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_RECEIVE>().load();
+        bool tx = afNbrCfgs.get<&config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SEND>().load();
         uint8_t apSr = 0;
         if (rx) apSr |= BGP_ADD_PATH_RECEIVE;
         if (tx) apSr |= BGP_ADD_PATH_SEND;
@@ -133,9 +133,9 @@ void Session::buildLocalCapabilities()
             localCaps.addPath = true;
         }
 
-        bool orfBoth = afNbrCfgs.get<config::BgpNeighbor::ORF_BOTH>().load();
-        bool orfRecv = afNbrCfgs.get<config::BgpNeighbor::ORF_RECEIVE>().load();
-        bool orfSend = afNbrCfgs.get<config::BgpNeighbor::ORF_SEND>().load();
+        bool orfBoth = afNbrCfgs.get<&config::BgpNeighborRegistry::ORF_BOTH>().load();
+        bool orfRecv = afNbrCfgs.get<&config::BgpNeighborRegistry::ORF_RECEIVE>().load();
+        bool orfSend = afNbrCfgs.get<&config::BgpNeighborRegistry::ORF_SEND>().load();
         uint8_t orfSr = orfBoth ? BGP_ORF_BOTH
                       : ((orfRecv ? BGP_ORF_RECEIVE : 0) | (orfSend ? BGP_ORF_SEND : 0));
         if (orfSr)
@@ -186,7 +186,7 @@ void Session::initiateConnection()
 
     transport::tcp::ConnectOptions opts;
     opts.policy.pathMtuDiscovery =
-        base.get<config::BgpTransportBase::TRANSPORT_PATH_MTU_DISCOVERY>().load();
+        base.get<&config::BgpTransportBaseRegistry::TRANSPORT_PATH_MTU_DISCOVERY>().load();
 
     if (std::holds_alternative<AfiSafi>(multiSession))
     {
@@ -286,7 +286,7 @@ void Session::onFsmTransition(FsmState from, FsmState to, FsmEvent /*trigger*/)
 
             if (negotiated.multiSess)
             {
-                auto connectionMode = neighbor.getConfigs().get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
+                auto connectionMode = neighbor.getConfigs().get<&config::BgpNeighborSessionRegistry::TRANSPORT_CONNECTION_MODE>();
                 bool passive = connectionMode.hasValue() && connectionMode.load() == config::BgpConnectionMode::PASSIVE;
                 for (const auto& fam : negotiated.multiSessionFamilies)
                 {

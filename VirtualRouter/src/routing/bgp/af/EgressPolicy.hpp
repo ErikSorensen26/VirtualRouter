@@ -101,7 +101,7 @@ public:
     void prependLocalAs(Attributes& attrs, const NeighborConfigs& sesCfgs) const
     {
         const uint32_t confedId = getConfedId();
-        auto localAsField = sesCfgs.get<config::BgpNeighborSession::LOCAL_AS>();
+        auto localAsField = sesCfgs.get<&config::BgpNeighborSessionRegistry::LOCAL_AS>();
 
         if (!localAsField.hasValue())
         {
@@ -111,8 +111,8 @@ public:
         }
 
         const auto localAsTuple = localAsField.load();
-        const uint32_t localAs = localAsTuple.as();
-        const auto& localAsProps = localAsTuple.props();
+        const uint32_t localAs = localAsTuple.as;
+        const auto& localAsProps = localAsTuple.props;
 
         if (localAsProps.test(config::BgpLocalAsProps::NO_PREPEND))
             return; // no-prepend: advertise the AS-PATH unchanged
@@ -134,7 +134,7 @@ public:
      */
     uint32_t getClusterId() const
     {
-        auto cidField = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_CLUSTER_ID>();
+        auto cidField = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_CLUSTER_ID>();
         return cidField.hasValue() ? cidField.load() : ScopeAccessor::getRid(scope);
     }
 
@@ -145,7 +145,7 @@ public:
      */
     uint32_t getConfedId() const
     {
-        auto cidField = ScopeAccessor::getConfigs(scope).get<config::Bgp::BGP_CONFEDERATION_IDENTIFIER>();
+        auto cidField = ScopeAccessor::getConfigs(scope).get<&config::BgpRegistry::BGP_CONFEDERATION_IDENTIFIER>();
         return cidField.hasValue() ? cidField.load() : ScopeAccessor::getAsNum(scope);
     }
 
@@ -217,16 +217,16 @@ public:
         if (session.neighbor.isEbgp())
         {
             // RFC 4271 5.1.3: an eBGP speaker advertises its own interface address facing the peer.
-            if (!cfgs.get<config::BgpNeighbor::NEXT_HOP_UNCHANGED>().load() ||
-                cfgs.get<config::BgpNeighbor::NEXT_HOP_SELF_ALL>().load())
+            if (!cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_UNCHANGED>().load() ||
+                cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_SELF_ALL>().load())
                 pa.path.nextHop = localAddress(session, pa.path.nextHop);
 
             // SEND_COMMUNITY: strip communities for eBGP unless explicitly enabled.
-            bool sendStd = cfgs.get<config::BgpNeighbor::SEND_COMMUNITY>().load()
-                        || cfgs.get<config::BgpNeighbor::SEND_COMMUNITY_BOTH>().load()
-                        || cfgs.get<config::BgpNeighbor::SEND_COMMUNITY_STANDARD>().load();
-            bool sendExt = cfgs.get<config::BgpNeighbor::SEND_COMMUNITY_EXTENDED>().load()
-                        || cfgs.get<config::BgpNeighbor::SEND_COMMUNITY_BOTH>().load();
+            bool sendStd = cfgs.get<&config::BgpNeighborRegistry::SEND_COMMUNITY>().load()
+                        || cfgs.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_BOTH>().load()
+                        || cfgs.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_STANDARD>().load();
+            bool sendExt = cfgs.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_EXTENDED>().load()
+                        || cfgs.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_BOTH>().load();
 
             if (!sendStd)
                 pa.attrs.communities.clear();
@@ -239,10 +239,10 @@ public:
         }
         else
         {
-            if ((cfgs.get<config::BgpNeighbor::NEXT_HOP_SELF>().load() &&
+            if ((cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_SELF>().load() &&
                  route.sourceNeighbor &&
                  route.sourceNeighbor->getParent().getRouterId() != ScopeAccessor::getRid(scope)) ||
-                cfgs.get<config::BgpNeighbor::NEXT_HOP_SELF_ALL>().load())
+                cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_SELF_ALL>().load())
                 pa.path.nextHop = localAddress(session, pa.path.nextHop);
         }
     }
@@ -283,16 +283,16 @@ public:
 
         if (session.neighbor.isEbgp())
         {
-            if (!cfgs.get<config::BgpNeighbor::NEXT_HOP_UNCHANGED>().load() ||
-                cfgs.get<config::BgpNeighbor::NEXT_HOP_SELF_ALL>().load())
+            if (!cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_UNCHANGED>().load() ||
+                cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_SELF_ALL>().load())
                 pa.path.nextHop = localAddress(session, pa.path.nextHop);
         }
         else
         {
-            if ((cfgs.get<config::BgpNeighbor::NEXT_HOP_SELF>().load() &&
+            if ((cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_SELF>().load() &&
                  route.sourceNeighbor &&
                  route.sourceNeighbor->getParent().getRouterId() != ScopeAccessor::getRid(scope)) ||
-                cfgs.get<config::BgpNeighbor::NEXT_HOP_SELF_ALL>().load())
+                cfgs.get<&config::BgpNeighborRegistry::NEXT_HOP_SELF_ALL>().load())
                 pa.path.nextHop = localAddress(session, pa.path.nextHop);
         }
     }
@@ -402,9 +402,9 @@ public:
     bool sendStd(const NeighborAf& afNbr) const
     {
         const auto& c = afNbr.configs;
-        return c.get<config::BgpNeighbor::SEND_COMMUNITY>().load()
-            || c.get<config::BgpNeighbor::SEND_COMMUNITY_BOTH>().load()
-            || c.get<config::BgpNeighbor::SEND_COMMUNITY_STANDARD>().load();
+        return c.get<&config::BgpNeighborRegistry::SEND_COMMUNITY>().load()
+            || c.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_BOTH>().load()
+            || c.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_STANDARD>().load();
     }
 
     /**
@@ -414,8 +414,8 @@ public:
     bool sendExt(const NeighborAf& afNbr) const
     {
         const auto& c = afNbr.configs;
-        return c.get<config::BgpNeighbor::SEND_COMMUNITY_EXTENDED>().load()
-            || c.get<config::BgpNeighbor::SEND_COMMUNITY_BOTH>().load();
+        return c.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_EXTENDED>().load()
+            || c.get<&config::BgpNeighborRegistry::SEND_COMMUNITY_BOTH>().load();
     }
 
     /// True for the private-use AS ranges of RFC 6996 (16-bit and 32-bit).
@@ -436,9 +436,9 @@ public:
     void stripPrivateAsIfConfigured(std::vector<AsPathSegment>& asPath, const NeighborAf& afNbr) const
     {
         const auto& cfgs = afNbr.configs;
-        auto removePrivateAsField = cfgs.get<config::BgpNeighbor::REMOVE_PRIVATE_AS>();
+        auto removePrivateAsField = cfgs.get<&config::BgpNeighborRegistry::REMOVE_PRIVATE_AS>();
         const bool removePrivate = removePrivateAsField.hasValue();
-        const bool removeAll = removePrivate && removePrivateAsField.load().all();
+        const bool removeAll = removePrivate && removePrivateAsField.load().all;
 
         if (!removePrivate)
             return;

@@ -28,7 +28,7 @@ AuthHandler::AuthHandler(config::EigrpInterfaceRegistry& configs, security::auth
 
 uint16_t AuthHandler::buildAuthTLV(uint8_t* out)
 {
-    config::EigrpAuthType authType = configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load();
+    config::EigrpAuthType authType = configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().load();
     if (authType == config::EigrpAuthType::NONE)
         return 0;
 
@@ -44,10 +44,10 @@ uint16_t AuthHandler::buildAuthTLV(uint8_t* out)
     utils::write<uint16_t>(out + 2, digestLen);
     std::memset(out + 4, 0, 16 + digestLen);
 
-    if (authType == config::EigrpAuthType::SHA256 && configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().hasValue())
+    if (authType == config::EigrpAuthType::SHA256 && configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().hasValue())
     {
         // The password stays in the config; the digest field is filled in by signPacket at transmit time.
-        std::string keyPayload = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().load();
+        std::string keyPayload = configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().load();
         if (keyPayload.empty() || keyPayload.size() > 32)
             return 0;
     }
@@ -57,7 +57,7 @@ uint16_t AuthHandler::buildAuthTLV(uint8_t* out)
 
 bool AuthHandler::validateAuth(const uint8_t* eigrpStart, size_t size, const packet::TLV16Option* authOpt, const types::IPAddress& source)
 {
-    if (configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load() == config::EigrpAuthType::NONE)
+    if (configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().load() == config::EigrpAuthType::NONE)
         return true;
     if (!authOpt)
         return false;
@@ -65,7 +65,7 @@ bool AuthHandler::validateAuth(const uint8_t* eigrpStart, size_t size, const pac
     config::EigrpAuthType authType = static_cast<config::EigrpAuthType>(utils::read<uint16_t>(authOpt->value));
     uint16_t digestLen = utils::read<uint16_t>(authOpt->value + 2);
 
-    if (authType != configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load())
+    if (authType != configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().load())
         return false;
     if (authType == config::EigrpAuthType::MD5 && (authOpt->valueSize != 36 || digestLen != 16))
         return false;
@@ -87,11 +87,11 @@ bool AuthHandler::validateAuth(const uint8_t* eigrpStart, size_t size, const pac
     std::memset(scratch.data() + digestOffset, 0, digestLen);
 
     const uint8_t* received = eigrpStart + digestOffset;
-    bool hasKeychain = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().hasValue();
+    bool hasKeychain = configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().hasValue();
 
     if (authType == config::EigrpAuthType::MD5 && hasKeychain)
     {
-        std::string chainName = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().load();
+        std::string chainName = configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().load();
         const auto* chain = keyMgr.lookup(chainName);
         if (!chain) return false;
         uint8_t computed[security::authentication::MD5_DIGEST_LENGTH];
@@ -101,7 +101,7 @@ bool AuthHandler::validateAuth(const uint8_t* eigrpStart, size_t size, const pac
     else if (authType == config::EigrpAuthType::SHA256 && hasKeychain)
     {
         uint8_t computed[security::authentication::SHA256_DIGEST_LENGTH];
-        std::string secret = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().load();
+        std::string secret = configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().load();
         if (secret.empty() || secret.size() > 32) return false;
         // HMAC key: the secret followed by the raw IP source address.
         std::vector<uint8_t> key(secret.begin(), secret.end());
@@ -124,7 +124,7 @@ bool AuthHandler::validateAuth(const uint8_t* eigrpStart, size_t size, const pac
 
 bool AuthHandler::signPacket(uint8_t* eigrpStart, size_t size, const types::IPAddress& source)
 {
-    config::EigrpAuthType authType = configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load();
+    config::EigrpAuthType authType = configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().load();
     if (authType == config::EigrpAuthType::NONE)
         return true;
     if (size < packet::EigrpHeader::fixedSize)
@@ -143,9 +143,9 @@ bool AuthHandler::signPacket(uint8_t* eigrpStart, size_t size, const types::IPAd
 
     size_t valueOffset = tlvOffset + TLV_HEADER_SIZE;
     size_t digestOffset = valueOffset + AUTH_DIGEST_OFFSET;
-    if (!configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().hasValue())
+    if (!configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().hasValue())
         return false;
-    std::string chainName = configs.get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().load();
+    std::string chainName = configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().load();
 
     std::optional<security::authentication::KeyChain::Key> sendKey; // keeps the MD5 key string alive while it is hashed
     uint8_t sha256Key[32 + 16]; // secret (at most 32 bytes) followed by the source address (4 or 16 bytes)

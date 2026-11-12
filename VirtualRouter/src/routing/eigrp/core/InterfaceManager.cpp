@@ -27,7 +27,7 @@ void InterfaceManager::tryCreateInterface(interface::Interface& interface)
     interface::InterfaceKey key = interface.configs.key;
     if (eigrpInterfaceList.find(key) != eigrpInterfaceList.end())
         return;
-    auto ifaces = process.getConfigs().get<config::Eigrp::AF_INTERFACE>();
+    auto ifaces = process.getConfigs().get<&config::EigrpRegistry::AF_INTERFACE>();
     auto reg = ifaces.find(interface.configs.key);
     if (reg != ifaces.end()) createInterface(interface.configs.key, *reg->second);
 }

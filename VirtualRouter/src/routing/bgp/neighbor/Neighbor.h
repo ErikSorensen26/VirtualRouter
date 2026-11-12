@@ -28,6 +28,7 @@ namespace routing::bgp
 class BgpScope;
 class Session;
 class NeighborAf;
+class NeighborTable;
 
 /**
  * @brief Represents one configured (or dynamically-created) BGP neighbor.

@@ -44,7 +44,7 @@ Global::Global(GlobalProperties& props)
     initConfigs();
 
     configs->context().set(this);
-    configs->get<config::Global::HOSTNAME>().set(DEFAULT_HOSTNAME);
+    configs->get<&config::GlobalRegistry::HOSTNAME>().set(DEFAULT_HOSTNAME);
 
     hwManager.addHardware(props.stfs.hwConfigFile, props.fileSystem, props.enableDummies);
 
@@ -56,7 +56,7 @@ Global::Global(GlobalProperties& props)
     rxManager.setCorePool(props.rxThreadPool);
     rxManager.setCpuPolicy(props.rxQueuePolicy);
 
-    configs->get<config::Global::VRF_CONFIGS>().emplaceBack(DEFAULT_VRF);
+    configs->get<&config::GlobalRegistry::VRF_CONFIGS>().emplaceBack(DEFAULT_VRF);
 }
 
 Global::~Global()
@@ -91,12 +91,12 @@ void Global::initConfigs()
 
 void Global::setHostname(const std::string& name)
 {
-    getConfigs().get<config::Global::HOSTNAME>().set(name);
+    getConfigs().get<&config::GlobalRegistry::HOSTNAME>().set(name);
 }
 
 std::string Global::getHostname()
 {
-    return getConfigs().get<config::Global::HOSTNAME>().load();
+    return getConfigs().get<&config::GlobalRegistry::HOSTNAME>().load();
 }
 
 void Global::reset()
@@ -119,8 +119,8 @@ void Global::reset()
         configs->context().set(this);
     }
 
-    configs->get<config::Global::VRF_CONFIGS>().clear();
-    configs->get<config::Global::VRF_CONFIGS>().emplaceBack(DEFAULT_VRF);
+    configs->get<&config::GlobalRegistry::VRF_CONFIGS>().clear();
+    configs->get<&config::GlobalRegistry::VRF_CONFIGS>().emplaceBack(DEFAULT_VRF);
     setHostname(DEFAULT_HOSTNAME);
     setIPv6UnicastRouting(false);
     setAAA(false);

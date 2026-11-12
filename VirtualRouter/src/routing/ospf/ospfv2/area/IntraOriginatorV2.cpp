@@ -90,7 +90,7 @@ void IntraOriginatorV2::addNetworkLsa(const OspfInterfaceBase& baseIface, bool r
     NetworkLsaV2& network = std::get<NetworkLsaV2>(lsa);
 
     const InterfaceManager& ifaceMgr = context.getIfaceMgr();
-    bool prefixSuppression = ifaceMgr.getGlobalInterfaceConfigs(iface).get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load();
+    bool prefixSuppression = ifaceMgr.getGlobalInterfaceConfigs(iface).get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load();
 
     network.networkMask = prefixSuppression ? 0xFFFFFFFF : iface.interfaceAddress.getMask();
     network.attachedRouters = ifaceMgr.getNTable(iface).getNeighborRIDs();
@@ -151,8 +151,8 @@ void IntraOriginatorV2::addTransitLink(LsaBody& router, const OspfInterfaceBase&
         .type = OSPFV2_LINK_TRANSIT,
         .metric = iface.getCost()
     });
-    if (ifaceConfigs.get<config::OspfGlobalInterface::INCLUDE_SECONDARIES>().load() &&
-        ifaceConfigs.get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load())
+    if (ifaceConfigs.get<&config::OspfGlobalInterfaceRegistry::INCLUDE_SECONDARIES>().load() &&
+        ifaceConfigs.get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load())
         addSecondaryLinks(router, iface);
 }
 
@@ -166,8 +166,8 @@ void IntraOriginatorV2::addP2PLink(LsaBody& router, const OspfInterfaceBase& bas
         .type = OSPFV2_LINK_P2P,
         .metric = iface.getCost()
     });
-    if (ifaceConfigs.get<config::OspfGlobalInterface::INCLUDE_SECONDARIES>().load() &&
-        ifaceConfigs.get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load())
+    if (ifaceConfigs.get<&config::OspfGlobalInterfaceRegistry::INCLUDE_SECONDARIES>().load() &&
+        ifaceConfigs.get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load())
         addSecondaryLinks(router, iface);
 }
 
@@ -175,8 +175,8 @@ void IntraOriginatorV2::addStubLink(LsaBody& router, const OspfInterfaceBase& ba
 {
     const OspfInterface& iface = static_cast<const OspfInterface&>(baseIface);
     auto& ifaceConfigs = context.getIfaceMgr().getGlobalInterfaceConfigs(iface);
-    auto cost = ifaceConfigs.get<config::OspfGlobalInterface::BASE>().get().get<config::OspfInterface::COST>();
-    uint16_t metric = context.getProcessConfigs().get<config::Ospf::MAX_METRIC_INCLUDE_STUB>().load()
+    auto cost = ifaceConfigs.get<&config::OspfGlobalInterfaceRegistry::BASE>().get().get<&config::OspfInterfaceRegistry::COST>();
+    uint16_t metric = context.getProcessConfigs().get<&config::OspfRegistry::MAX_METRIC_INCLUDE_STUB>().load()
         ? 0xFFFF : cost.hasValue() ? cost.load() : iface.getCost();
     std::get<RouterLsaV2>(router).links.push_back(RouterLinkV2{
         .linkId = iface.interfaceAddress.v4(),
@@ -184,8 +184,8 @@ void IntraOriginatorV2::addStubLink(LsaBody& router, const OspfInterfaceBase& ba
         .type = OSPFV2_LINK_STUB,
         .metric = metric
     });
-    if (ifaceConfigs.get<config::OspfGlobalInterface::INCLUDE_SECONDARIES>().load() &&
-        ifaceConfigs.get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load())
+    if (ifaceConfigs.get<&config::OspfGlobalInterfaceRegistry::INCLUDE_SECONDARIES>().load() &&
+        ifaceConfigs.get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load())
         addSecondaryLinks(router, iface);
 }
 

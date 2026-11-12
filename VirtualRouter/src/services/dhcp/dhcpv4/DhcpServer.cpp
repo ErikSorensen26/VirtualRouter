@@ -15,6 +15,8 @@
 namespace services::dhcp
 {
 
+DhcpServer::~DhcpServer() = default;
+
 void DhcpServer::handlePacket(const packet::DhcpHeader& dhcp, const uint8_t* sourceMac, interface::Interface& iface)
 {
     if (dhcp.getMagicCookie() != DHCP_MAGIC_COOKIE)

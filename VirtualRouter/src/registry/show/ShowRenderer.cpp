@@ -16,7 +16,6 @@ namespace action
 {
 namespace
 {
-// Renders an already-found root element, so the hash-based overload never re-hashes a name just to look it up again.
 void renderShow(cli::Context& ctx, const show::Formats& formats, const show::Element& root,
                  show::ShowContext& values, std::span<const uint32_t> cmdWords)
 {
@@ -80,7 +79,6 @@ void runShow(cli::Context& ctx, uint32_t formatHash, show::ShowContext& values, 
 
 void runShow(cli::Context& ctx, std::string_view format, std::span<const uint32_t> words)
 {
-    // show::viewOf is disabled and tryShowOn is the only way a show resolves its ShowContext, so a SHOW_ACTION handler reaching this words-only overload has no data source.
     ctx.terminal.controller.print("% No data source for show format '" + std::string(format) + "'\r\n");
 }
 }

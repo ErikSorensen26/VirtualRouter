@@ -16,6 +16,7 @@
 #include "registry/config/global/GlobalRegistry.h"
 #include "bgp/BgpProcess.h"
 #include "bgp/BgpScope.h"
+#include "bgp/af/AddressFamilyInstance.h"
 #include "bgp/af/ScopeAccessor.h"
 #include "bgp/BgpTypes.hpp"
 #include "bgp/session/Session.h"
@@ -77,7 +78,7 @@ protected:
         vrf = global->getRoutingInstance("", types::AddressFamily::IPv4);
         vrf->getTcp().swapEngineForTesting(new transport::tcp::MockTcpEngine(*vrf));
 
-        bgpRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x01010101); // 1.1.1.1
+        bgpRegistry.get<&config::BgpRegistry::BGP_ROUTER_ID>().set(0x01010101); // 1.1.1.1
         proc = new routing::bgp::BgpProcess(bgpRegistry, kLocalAs, *global);
     }
 
@@ -93,8 +94,8 @@ protected:
         if (auto it = p.scopes.find(DEFAULT_VRF); it != p.scopes.end())
             return it->second;
 
-        auto* afVrf = p.configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
-        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<config::BgpAfVrf::IPV4_UNICAST>().get();
+        auto* afVrf = p.configs.get<&config::BgpRegistry::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
+        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<&config::BgpAfVrfRegistry::IPV4_UNICAST>().get();
         p.enqueueAddressFamily({BGP_AFI_IPV4, BGP_SAFI_UNICAST}, &afCfg, DEFAULT_VRF);
         routing::bgp::ScopeAccessor::getScheduler(p.scopes.at(DEFAULT_VRF)).waitIdle();
         return p.scopes.at(DEFAULT_VRF);
@@ -105,8 +106,8 @@ protected:
 
     static config::BgpAddressFamilyRegistry& afConfigsOn(routing::bgp::BgpProcess& p)
     {
-        auto* afVrf = p.configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
-        return afVrf->get<config::BgpAfVrf::IPV4_UNICAST>().get();
+        auto* afVrf = p.configs.get<&config::BgpRegistry::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
+        return afVrf->get<&config::BgpAfVrfRegistry::IPV4_UNICAST>().get();
     }
 
     // HELPERS
@@ -146,13 +147,13 @@ protected:
     typename routing::bgp::AddressFamily<AF>::type& enableAfOn(routing::bgp::BgpProcess& p)
     {
         routing::bgp::BgpScope& s = scopeOf(p);
-        if (auto* existing = s.findAddressFamily<AF>())
-            return const_cast<typename routing::bgp::AddressFamily<AF>::type&>(*existing);
+        if (auto* existing = s.findAddressFamily(AF))
+            return static_cast<typename routing::bgp::AddressFamily<AF>::type&>(*existing);
 
-        auto* afVrf = p.configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
-        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<config::BgpAfVrf::IPV4_UNICAST>().get();
+        auto* afVrf = p.configs.get<&config::BgpRegistry::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
+        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<&config::BgpAfVrfRegistry::IPV4_UNICAST>().get();
         s.enableAddressFamily(AF, afCfg);
-        return const_cast<typename routing::bgp::AddressFamily<AF>::type&>(*s.findAddressFamily<AF>());
+        return static_cast<typename routing::bgp::AddressFamily<AF>::type&>(*s.findAddressFamily(AF));
     }
 
     template <routing::bgp::AfiSafi AF>
@@ -160,7 +161,7 @@ protected:
 
     static routing::bgp::Neighbor* createNeighborOn(routing::bgp::BgpProcess& p, const types::IPAddress& addr)
     {
-        auto* cfg = p.configs.get<config::Bgp::NEIGHBOR>().emplaceBack(addr);
+        auto* cfg = p.configs.get<&config::BgpRegistry::NEIGHBOR>().emplaceBack(addr);
         if (!cfg) return nullptr;
         routing::bgp::BgpScope& s = scopeOf(p);
         routing::bgp::ScopeAccessor::getScheduler(s).waitIdle();
@@ -195,14 +196,14 @@ protected:
     // Creates a peer group backed by a real registry slot on `p`.
     static routing::bgp::PeerGroup& createPeerGroupOn(routing::bgp::BgpProcess& p, const std::string& name)
     {
-        auto* cfg = p.configs.get<config::Bgp::PEER_GROUP>().emplaceBack(name);
+        auto* cfg = p.configs.get<&config::BgpRegistry::PEER_GROUP>().emplaceBack(name);
         return getPeerTemplates(routing::bgp::ScopeAccessor::getNtable(scopeOf(p))).createPeerGroup(*cfg, name);
     }
     routing::bgp::PeerGroup& createPeerGroup(const std::string& name) { return createPeerGroupOn(*proc, name); }
 
     static routing::bgp::PeerSessionTemplate& createPeerSessionTemplateOn(routing::bgp::BgpProcess& p, const std::string& name)
     {
-        auto* cfg = p.configs.get<config::Bgp::TEMPLATE_PEER_SESSION>().emplaceBack(name);
+        auto* cfg = p.configs.get<&config::BgpRegistry::TEMPLATE_PEER_SESSION>().emplaceBack(name);
         return getPeerTemplates(routing::bgp::ScopeAccessor::getNtable(scopeOf(p))).createPeerSessionTemplate(*cfg, name);
     }
     routing::bgp::PeerSessionTemplate& createPeerSessionTemplate(const std::string& name) { return createPeerSessionTemplateOn(*proc, name); }
@@ -1908,7 +1909,7 @@ TEST_F(Internal_BgpTest, NeighborTable_CreateDynamicNeighbor_InheritsPeerGroupCo
     routing::bgp::PeerGroup& pg = createPeerGroup("DYNPEERS");
 
     // Configure REMOTE_AS on the peer-group's session registry.
-    pg.getSessionConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65099);
+    pg.getSessionConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65099);
 
     types::IPAddress dynAddr = mkV4(0x0A000010);
     routing::bgp::Neighbor* dyn = routing::bgp::ScopeAccessor::getNtable(scope()).createDynamicNeighbor(dynAddr, "DYNPEERS");
@@ -1916,7 +1917,7 @@ TEST_F(Internal_BgpTest, NeighborTable_CreateDynamicNeighbor_InheritsPeerGroupCo
     EXPECT_EQ(dyn->getConfigs().getPeerGroup(), nullptr);
     EXPECT_EQ(dyn->getConfigs().getDynamicGroup(), &pg);
 
-    auto remAs = dyn->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
+    auto remAs = dyn->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
     ASSERT_TRUE(remAs.hasValue());
     EXPECT_EQ(remAs.load(), 65099u);
 
@@ -1956,10 +1957,12 @@ TEST_F(Internal_BgpTest, Neighbor_AddDelGetAfNeighbor)
     addAfNeighbor(*nbr, afiSafi);
     EXPECT_EQ(&nbr->getAfNeighbor(afiSafi), &af);
 
+    // The freed node's address is routinely handed straight back to the next allocation, so presence is what shows the delete took.
     delAfNeighbor(*nbr, afiSafi);
+    EXPECT_EQ(nbr->findAfNeighbor(afiSafi), nullptr);
     addAfNeighbor(*nbr, afiSafi);
-    routing::bgp::NeighborAf& af2 = nbr->getAfNeighbor(afiSafi);
-    EXPECT_NE(&af2, &af);
+    ASSERT_NE(nbr->findAfNeighbor(afiSafi), nullptr);
+    EXPECT_EQ(nbr->getAfNeighbor(afiSafi).family.afi, BGP_AFI_IPV4);
 }
 
 TEST_F(Internal_BgpTest, Neighbor_IsEbgp_DifferentAsWithoutConfederation)
@@ -1973,13 +1976,13 @@ TEST_F(Internal_BgpTest, Neighbor_IsEbgp_DifferentAsWithoutConfederation)
     EXPECT_FALSE(nbr->isConfedEbgp());
 
     // REMOTE_AS == local AS -> iBGP, not eBGP.
-    nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(kLocalAs);
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(kLocalAs);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     EXPECT_FALSE(nbr->isEbgp());
     EXPECT_FALSE(nbr->isConfedEbgp());
 
     // REMOTE_AS != local AS, not in confederation peer list -> eBGP.
-    nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65099);
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65099);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     EXPECT_TRUE(nbr->isEbgp());
     EXPECT_FALSE(nbr->isConfedEbgp());
@@ -1992,10 +1995,10 @@ TEST_F(Internal_BgpTest, Neighbor_IsConfedEbgp_RemoteAsInConfederationPeers)
     ASSERT_NE(nbr, nullptr);
 
     constexpr uint32_t kConfedMemberAs = 65050;
-    nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(kConfedMemberAs);
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(kConfedMemberAs);
 
     // Add kConfedMemberAs to BGP_CONFEDERATION_PEERS.
-    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CONFEDERATION_PEERS>().add(kConfedMemberAs);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_CONFEDERATION_PEERS>().add(kConfedMemberAs);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     // REMOTE_AS is a confederation member (and != local AS) -> confed-eBGP, not plain eBGP.
@@ -2009,8 +2012,8 @@ TEST_F(Internal_BgpTest, Neighbor_BuildAttributeRanges_DiscardAndWithdraw)
     routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
     ASSERT_NE(nbr, nullptr);
 
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_DISCARD>().add(config::BgpPathAttribute{10, 12, true});   // discard
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().add(config::BgpPathAttribute{200, 201, true}); // treat-as-withdraw
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::PATH_ATTRIBUTE_DISCARD>().add(config::BgpPathAttribute{10, 12, true});   // discard
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().add(config::BgpPathAttribute{200, 201, true}); // treat-as-withdraw
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
     buildAttributeRanges(*nbr);
@@ -2031,9 +2034,9 @@ TEST_F(Internal_BgpTest, Neighbor_BuildAttributeRanges_DiscardAndWithdraw)
     EXPECT_FALSE(ranges.withdraw.test(10));
 
     // Re-building after clearing the list resets both bitsets.
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_DISCARD>().eraseMatching(
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::PATH_ATTRIBUTE_DISCARD>().eraseMatching(
         [](const config::BgpPathAttribute&) { return true; });
-    nbr->getConfigs().get<config::BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().eraseMatching(
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW>().eraseMatching(
         [](const config::BgpPathAttribute&) { return true; });
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
     buildAttributeRanges(*nbr);
@@ -2047,7 +2050,7 @@ TEST_F(Internal_BgpTest, Neighbor_BuildAttributeRanges_DiscardAndWithdraw)
 TEST_F(Internal_BgpTest, PeerGroup_SessionConfigInheritance_NeighborOverridesGroup)
 {
     routing::bgp::PeerGroup& pg = createPeerGroup("GRP1");
-    pg.getSessionConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65111);
+    pg.getSessionConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65111);
 
     types::IPAddress nbrAddr = mkV4(0x0A000004);
     routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
@@ -2057,21 +2060,21 @@ TEST_F(Internal_BgpTest, PeerGroup_SessionConfigInheritance_NeighborOverridesGro
 
     // Without a per-neighbor override, REMOTE_AS falls through to the group's value.
     {
-        auto remAs = nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
+        auto remAs = nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
         ASSERT_TRUE(remAs.hasValue());
         EXPECT_EQ(remAs.load(), 65111u);
     }
 
     // Setting REMOTE_AS directly on the neighbor overrides the inherited group value.
-    nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65222);
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65222);
     {
-        auto remAs = nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
+        auto remAs = nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
         ASSERT_TRUE(remAs.hasValue());
         EXPECT_EQ(remAs.load(), 65222u);
     }
 
     // The peer-group's own value is unaffected by the neighbor override.
-    auto groupRemAs = pg.getSessionConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
+    auto groupRemAs = pg.getSessionConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
     ASSERT_TRUE(groupRemAs.hasValue());
     EXPECT_EQ(groupRemAs.load(), 65111u);
 }
@@ -2083,7 +2086,7 @@ TEST_F(Internal_BgpTest, PeerGroup_AfConfig_PeerOwnedFieldsReadFromGroup)
 
     config::BgpNeighborRegistry* groupAf = pg.getAfConfigs(afiSafi);
     ASSERT_NE(groupAf, nullptr);
-    groupAf->get<config::BgpNeighbor::NEXT_HOP_SELF>().set(true);
+    groupAf->get<&config::BgpNeighborRegistry::NEXT_HOP_SELF>().set(true);
 
     types::IPAddress nbrAddr = mkV4(0x0A000005);
     routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
@@ -2093,20 +2096,20 @@ TEST_F(Internal_BgpTest, PeerGroup_AfConfig_PeerOwnedFieldsReadFromGroup)
     routing::bgp::NeighborAf& af = nbr->getAfNeighbor(afiSafi);
     ASSERT_TRUE(getAfConfigs(af).setPeerGroup(&pg));
 
-    EXPECT_TRUE(getAfConfigs(af).get<config::BgpNeighbor::NEXT_HOP_SELF>().load());
+    EXPECT_TRUE(getAfConfigs(af).get<&config::BgpNeighborRegistry::NEXT_HOP_SELF>().load());
 
     // Changing the group's value is reflected immediately for the peer-owned field.
-    groupAf->get<config::BgpNeighbor::NEXT_HOP_SELF>().set(false);
-    EXPECT_FALSE(getAfConfigs(af).get<config::BgpNeighbor::NEXT_HOP_SELF>().load());
+    groupAf->get<&config::BgpNeighborRegistry::NEXT_HOP_SELF>().set(false);
+    EXPECT_FALSE(getAfConfigs(af).get<&config::BgpNeighborRegistry::NEXT_HOP_SELF>().load());
 }
 
 TEST_F(Internal_BgpTest, PeerSessionTemplate_InheritancePrecedence_OverPeerGroup)
 {
     routing::bgp::PeerGroup& pg = createPeerGroup("GRP3");
-    pg.getSessionConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65300);
+    pg.getSessionConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65300);
 
     routing::bgp::PeerSessionTemplate& tmpl = createPeerSessionTemplate("SESSTMPL");
-    tmpl.getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(65400);
+    tmpl.getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65400);
 
     types::IPAddress nbrAddr = mkV4(0x0A000006);
     routing::bgp::Neighbor* nbr = createNeighbor(nbrAddr);
@@ -2116,7 +2119,7 @@ TEST_F(Internal_BgpTest, PeerSessionTemplate_InheritancePrecedence_OverPeerGroup
     EXPECT_FALSE(getMutableConfigs(*nbr).setPeerSessionTemplate(&tmpl));
 
     // Group value still wins since the template attach was rejected.
-    auto remAs = nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>();
+    auto remAs = nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
     ASSERT_TRUE(remAs.hasValue());
     EXPECT_EQ(remAs.load(), 65300u);
 }
@@ -2282,8 +2285,8 @@ TEST_F(Internal_BgpTest, Fsm_OpenSent_PeerHoldBelowMinimumHoldtime_RejectsToIdle
     ASSERT_NE(nbr, nullptr);
 
     // Configure MINIMUM_HOLDTIME on this neighbor's base transport config.
-    auto& baseCfg = nbr->getConfigs().get<config::BgpNeighborSession::BGP_BASE>().get();
-    baseCfg.get<config::BgpTransportBase::MINIMUM_HOLDTIME>().set(60);
+    auto& baseCfg = nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::BGP_BASE>().get();
+    baseCfg.get<&config::BgpTransportBaseRegistry::MINIMUM_HOLDTIME>().set(60);
 
     startPassive(*nbr);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
@@ -2498,7 +2501,7 @@ TEST_F(Internal_BgpTest, Fsm_ManualStop_FromActive_ReturnsToIdleAndResetsRetryCo
 TEST_F(Internal_BgpTest, Session_ResolveCollision_OpenConfirm_LocalRidHigher_KeepsOutgoingSession)
 {
     config::BgpRegistry ridRegistry;
-    ridRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x0A0000FF); // 10.0.0.255
+    ridRegistry.get<&config::BgpRegistry::BGP_ROUTER_ID>().set(0x0A0000FF); // 10.0.0.255
     routing::bgp::BgpProcess ridProc(ridRegistry, kLocalAs, *global);
 
     types::IPAddress peer = mkV4(0x0A00000F);
@@ -2743,7 +2746,7 @@ TEST_F(Internal_BgpTest, SessionEstablishment_RealLoopback_BothReachEstablishedW
     core::VirtualRouter* vrfB = globalB.getRoutingInstance("", types::AddressFamily::IPv4);
     vrfB->getTcp().swapEngineForTesting(new transport::tcp::MockTcpEngine(*vrfB));
     config::BgpRegistry procBRegistry;
-    procBRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x02020202); // 2.2.2.2
+    procBRegistry.get<&config::BgpRegistry::BGP_ROUTER_ID>().set(0x02020202); // 2.2.2.2
     routing::bgp::BgpProcess procB(procBRegistry, 65002, globalB);
 
     types::IPAddress addrA = mkV4(0x7F000001); // 127.0.0.1, used for both neighbor addrs
@@ -2905,7 +2908,7 @@ protected:
 
         routing::bgp::Neighbor* nbr = createNeighbor(peerAddr);
         addAfNeighbor(*nbr, const_cast<routing::bgp::AfiSafi&>(kAfiSafi));
-        nbr->getConfigs().get<config::BgpNeighborSession::REMOTE_AS>().set(remoteAs);
+        nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(remoteAs);
 
         auto session = std::make_unique<routing::bgp::Session>(*nbr, scope());
         session->getNegotiated().activeFamilies.insert(kAfiSafi);
@@ -3006,8 +3009,8 @@ TEST_F(Internal_BgpPolicyTest, Ingress_ConfedLoop_OwnAsInConfedSequence_Rejected
     installConnectedNextHop(0x0A000000, 24);
 
     constexpr uint32_t kConfedMemberAs = 65050;
-    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CONFEDERATION_IDENTIFIER>().set(65000);
-    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CONFEDERATION_PEERS>().add(kConfedMemberAs);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_CONFEDERATION_IDENTIFIER>().set(65000);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_CONFEDERATION_PEERS>().add(kConfedMemberAs);
 
     // Local AS (kLocalAs=65001) acts as the confed member; confedId=65000 != kLocalAs.
     auto peer = makePeer(mkV4(0x0A000004), 0x01010103, kConfedMemberAs);
@@ -3065,7 +3068,7 @@ TEST_F(Internal_BgpPolicyTest, Ingress_RrLoop_OwnClusterIdInClusterList_Rejected
     installConnectedNextHop(0x0A000000, 24);
 
     constexpr uint32_t kClusterId = 0x0000C0DE;
-    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_CLUSTER_ID>().set(kClusterId);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_CLUSTER_ID>().set(kClusterId);
 
     auto peer = makePeer(mkV4(0x0A000007), 0x01010105, kLocalAs); // iBGP
 
@@ -3120,7 +3123,7 @@ TEST_F(Internal_BgpPolicyTest, Ingress_EnforceFirstAs_Mismatch_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    ASSERT_TRUE(routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_ENFORCE_FIRST_AS>().load());
+    ASSERT_TRUE(routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_ENFORCE_FIRST_AS>().load());
 
     auto peer = makePeer(mkV4(0x0A000009), 0x01010107, 65099); // eBGP, REMOTE_AS=65099
 
@@ -3174,7 +3177,7 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaxAsLimit_Exceeded_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_MAX_AS_LIMIT>().set(3);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_MAX_AS_LIMIT>().set(3);
 
     auto peer = makePeer(mkV4(0x0A00000B), 0x01010109, 65099);
 
@@ -3202,7 +3205,7 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaxCommunityLimit_Exceeded_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_MAX_COMMUNITY_LIMIT>().set(2);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_MAX_COMMUNITY_LIMIT>().set(2);
 
     auto peer = makePeer(mkV4(0x0A00000C), 0x0101010A, 65099);
 
@@ -3231,7 +3234,7 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaxExtCommunityLimit_Exceeded_Rejected)
 {
     installConnectedNextHop(0x0A000000, 24);
 
-    routing::bgp::ScopeAccessor::getConfigs(scope()).get<config::Bgp::BGP_MAX_EXT_COMMUNITY_LIMIT>().set(1);
+    routing::bgp::ScopeAccessor::getConfigs(scope()).get<&config::BgpRegistry::BGP_MAX_EXT_COMMUNITY_LIMIT>().set(1);
 
     auto peer = makePeer(mkV4(0x0A00000D), 0x0101010B, 65099);
 
@@ -3260,7 +3263,7 @@ TEST_F(Internal_BgpPolicyTest, Ingress_AllowAsIn_OwnAsWithinOccurrences_Accepted
     installConnectedNextHop(0x0A000000, 24);
 
     auto peer = makePeer(mkV4(0x0A00000E), 0x0101010C, 65099);
-    getAfConfigs(peer.nbr->getAfNeighbor(kAfiSafi)).get<config::BgpNeighbor::ALLOWAS_IN>().set(true);
+    getAfConfigs(peer.nbr->getAfNeighbor(kAfiSafi)).get<&config::BgpNeighborRegistry::ALLOWAS_IN>().set(true);
     // ALLOWAS_IN_OCCURANCES left unset -> defaults to 1 occurrence allowed.
 
     routing::bgp::Attributes attrs;
@@ -3288,8 +3291,8 @@ TEST_F(Internal_BgpPolicyTest, Ingress_AllowAsIn_OwnAsExceedsOccurrences_Rejecte
 
     auto peer = makePeer(mkV4(0x0A00000F), 0x0101010D, 65099);
     auto& nbrAfCfg = getAfConfigs(peer.nbr->getAfNeighbor(kAfiSafi));
-    nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN>().set(true);
-    nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN_OCCURANCES>().set(1);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::ALLOWAS_IN>().set(true);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::ALLOWAS_IN_OCCURANCES>().set(1);
 
     routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
@@ -3346,8 +3349,8 @@ TEST_F(Internal_BgpPolicyTest, Ingress_LocalAsLoop_ConfiguredLocalAsInPath_Rejec
     auto peer = makePeer(mkV4(0x0A000011), 0x0101010F, 65099);
     auto& sessCfg = peer.nbr->getConfigs();
     config::BgpLocalAs la;
-    std::get<0>(la) = kLocalAsOverride;
-    sessCfg.getConfigs().get<config::BgpNeighborSession::LOCAL_AS>().set(la);
+    la.as = kLocalAsOverride;
+    sessCfg.getConfigs().get<&config::BgpNeighborSessionRegistry::LOCAL_AS>().set(la);
 
     routing::bgp::Attributes attrs;
     attrs.origin = BGP_ORIGIN_IGP;
@@ -3374,8 +3377,8 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaximumPrefix_LimitReached_PostsMaxPrefix
 
     auto peer = makePeer(mkV4(0x0A000012), 0x01010110, 65099);
     auto& nbrAfCfg = getAfConfigs(peer.nbr->getAfNeighbor(kAfiSafi));
-    nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX>().set(2);
-    nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX_WARNING_ONLY>().set(false);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX>().set(2);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX_WARNING_ONLY>().set(false);
 
     auto& af = enableAf<ExampleNlri::afi>();
     routing::bgp::Attributes attrs;
@@ -3414,8 +3417,8 @@ TEST_F(Internal_BgpPolicyTest, Ingress_MaximumPrefix_WarningOnly_DoesNotTearDown
 
     auto peer = makePeer(mkV4(0x0A000013), 0x01010111, 65099);
     auto& nbrAfCfg = getAfConfigs(peer.nbr->getAfNeighbor(kAfiSafi));
-    nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX>().set(1);
-    nbrAfCfg.get<config::BgpNeighbor::MAXIMUM_PREFIX_WARNING_ONLY>().set(true);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX>().set(1);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::MAXIMUM_PREFIX_WARNING_ONLY>().set(true);
 
     auto& af = enableAf<ExampleNlri::afi>();
     routing::bgp::Attributes attrs;
@@ -3501,7 +3504,7 @@ TEST_F(Internal_BgpPolicyTest, Update_DistanceRange_OverridesDefaultDistance)
     auto& af = enableAf<ExampleNlri::afi>();
 
     // Override admin distance to 50 for 192.18.0.0/24.
-    afConfigs().get<config::BgpAddressFamily::DISTANCE_RANGE>().add(
+    afConfigs().get<&config::BgpAddressFamilyRegistry::DISTANCE_RANGE>().add(
         config::BgpDistanceRange{uint8_t{50}, types::IPPrefix(0xC0120000u, 24, true), std::string{}});
 
     auto peer = makePeer(mkV4(0x0A000022), 0x02000003, 65099); // eBGP
@@ -3708,7 +3711,7 @@ TEST_F(Internal_BgpPolicyTest, RecursiveHost_DefaultEnabled_InstallsRouteOverHos
     installConnectedNextHop(0x0A0000FE, 32);
 
     auto& af = enableAf<ExampleNlri::afi>();
-    ASSERT_TRUE(afConfigs().get<config::BgpAddressFamily::BGP_RECURSIVE_HOST>().load());
+    ASSERT_TRUE(afConfigs().get<&config::BgpAddressFamilyRegistry::BGP_RECURSIVE_HOST>().load());
 
     auto peer = makePeer(mkV4(0x0A000035), 0x02000015, 65099); // eBGP
 
@@ -3734,7 +3737,7 @@ TEST_F(Internal_BgpPolicyTest, RecursiveHost_Disabled_SkipsInstallOverHostNextHo
     installConnectedNextHop(0x0A0000FE, 32);
 
     auto& af = enableAf<ExampleNlri::afi>();
-    afConfigs().get<config::BgpAddressFamily::BGP_RECURSIVE_HOST>().set(false);
+    afConfigs().get<&config::BgpAddressFamilyRegistry::BGP_RECURSIVE_HOST>().set(false);
 
     auto peer = makePeer(mkV4(0x0A000036), 0x02000016, 65099); // eBGP
 
@@ -3788,9 +3791,9 @@ TEST_F(Internal_BgpPolicyTest, SoftReconfig_SoftClearInbound_ReappliesIngressPol
 
     auto peer = makePeer(mkV4(0x0A000038), 0x02000018, 65099); // eBGP
     auto& nbrAfCfg = getAfConfigs(peer.nbr->getAfNeighbor(kAfiSafi));
-    nbrAfCfg.get<config::BgpNeighbor::SOFT_RECONFIGURATION>().set(true);
-    nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN>().set(true);
-    nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN_OCCURANCES>().set(0);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::SOFT_RECONFIGURATION>().set(true);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::ALLOWAS_IN>().set(true);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::ALLOWAS_IN_OCCURANCES>().set(0);
 
     auto& af = enableAf<ExampleNlri::afi>();
 
@@ -3811,7 +3814,7 @@ TEST_F(Internal_BgpPolicyTest, SoftReconfig_SoftClearInbound_ReappliesIngressPol
     EXPECT_FALSE(isInstalled(0xC01A0000, 24));
 
     // Relax the limit and replay the stored pre-policy route.
-    nbrAfCfg.get<config::BgpNeighbor::ALLOWAS_IN_OCCURANCES>().set(1);
+    nbrAfCfg.get<&config::BgpNeighborRegistry::ALLOWAS_IN_OCCURANCES>().set(1);
     { std::lock_guard lock(getSchedulerLock()); af.softClearInbound(peer.session->getPeerRid()); }
 
     EXPECT_TRUE(isInstalled(0xC01A0000, 24));
@@ -3848,7 +3851,7 @@ TEST_F(Internal_BgpPolicyTest, FINDING_NetworkCommand_PostConstructionConfigHasN
     auto& af = enableAf<ExampleNlri::afi>();
 
     // Configure NETWORK for a prefix AFTER the AF instance already exists.
-    afConfigs().get<config::BgpAddressFamily::NETWORK>().add(
+    afConfigs().get<&config::BgpAddressFamilyRegistry::NETWORK>().add(
         config::BgpNetwork{types::IPPrefix(0xC01D0000u, 24, true), false, std::string{}});
 
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();

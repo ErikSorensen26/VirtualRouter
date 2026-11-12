@@ -19,9 +19,7 @@ namespace config::serializer
  *
  * A thin, non-template wrapper around @c ConfigSerializer::serialize<Global>, so a caller wanting the rendered
  * text does not need to include ConfigSerializer.hpp, construct a @c ConfigWriter, or name the template arguments
- * itself. The actual instantiation is defined once, in GlobalRegistry's own .cpp (DEFINE_CONFIG_REGISTRY_INSTANTIATE)
- * — see ConfigSerializerExtern.hpp's doc for why that keeps the real walk out of every translation unit that only
- * wants to call it.
+ * itself.
  *
  * @param index  Built from the same command tree the live grammar uses, so a field serializes to the words that
  *               would actually set it.

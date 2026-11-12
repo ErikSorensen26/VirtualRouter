@@ -119,7 +119,7 @@ inline std::string formatValue(const interface::InterfaceKey& v)
  * @brief Formats a config enum's member name, e.g. `AreaType::STUB` -> "stub".
  *
  * The grammar spells enum members as the lowercase keyword it matched, and the
- * table @ref DEFINE_CONFIG_ENUM built stores names exactly as written in the
+ * table @ref registry::EnumTable reflects stores names exactly as written in the
  * member-list macro (upper case, by this codebase's convention) -- so this
  * lowercases what the table returns rather than assuming the table already
  * has CLI casing, which would silently drift if that convention ever changed.

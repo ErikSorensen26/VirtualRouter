@@ -1,20 +1,29 @@
 // VrfRegistry.cpp
 
 #include "VrfRegistry.h"
-#include "registry/serializer/ConfigSerializer.hpp"
-
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(Vrf, VRF_FIELD_LIST);
 
 #include <VirtualRouter.h>
 #include <Global.h>
 
-DEFINE_CONFIG_APPLIER(Vrf, ROUTER_OSPF, v, o, id)
+namespace config
 {
-    if (core::VirtualRouter* vrf = Context::cast<core::VirtualRouter*>(v); vrf)
-    {
-        if (o)
-            vrf->addOspf(*o, id);
-        else
-            vrf->removeOspf(id);
-    }
+consteval { config::defineHooks<config::VrfRegistry>(); }
+
+template <>
+const void* Registry<config::VrfRegistry>::callbacksBlob()
+{
+    static const typename [: config::hooksOf<^^config::VrfRegistry>() :] cb = {
+        .ROUTER_OSPF = withCb<
+            [](core::VirtualRouter& vrf, config::OspfRegistry* o, const uint16_t& id)
+            {
+                if (o)
+                    vrf.addOspf(*o, id);
+                else
+                    vrf.removeOspf(id);
+            }
+        >(),
+    };
+    return &cb;
+}
+
 }

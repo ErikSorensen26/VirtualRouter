@@ -178,7 +178,7 @@ std::pair<bool, bool> RouteAggregator::calculateSummary(SummaryRoute& s)
     r.reportedDistance = 0;
     r.hopCount = 0;
     r.tag = 0;
-    r.adminDistance = iface.getConfigs().get<config::Eigrp::INTERNAL_ADMIN_DISTANCE>().load();
+    r.adminDistance = iface.getConfigs().get<&config::EigrpRegistry::INTERNAL_ADMIN_DISTANCE>().load();
     r.routeType = RouteType::SUMMARY;
     r.flags = 0;
 

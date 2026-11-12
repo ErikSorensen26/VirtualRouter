@@ -26,16 +26,19 @@
 namespace config
 {
 /**
- * @brief Slots a registry occupies in the slot table. Every config enum terminates
- * with COUNT, so this is uniform across macro generated and hand written enums.
+ * @brief Slots a registry occupies in the slot table: one per declared field.
+ *
+ * PrefixList is the exception -- its registry is templated over the prefix
+ * family, so its slot count is the fixed field list it declares for each.
  */
-template <typename ENUM>
-    requires requires { ENUM::COUNT; }
-inline constexpr std::size_t registrySlotsV = static_cast<std::size_t>(ENUM::COUNT);
+template <typename RegistryT>
+inline constexpr std::size_t registrySlotsV = refl::fieldCount<RegistryT>();
+
+template <>
+inline constexpr std::size_t registrySlotsV<PrefixListSlot> = PrefixListSlot::slots;
 
 /// @brief Total slots across every registry, for sizing the flat slot table.
 template <typename... Ts>
-    requires (requires { typename Ts::type; Ts::type::COUNT; } && ...)
 constexpr std::size_t totalSlots(RegistryIdList<Ts...>)
 {
     return (static_cast<std::size_t>(0) + ... + registrySlotsV<typename Ts::type>);
@@ -82,10 +85,10 @@ constexpr uint16_t slotSpan(uint16_t registry)
 }
 
 /**
- * @brief True when a registry has a generated field-name hash table.
+ * @brief True when a registry has a field-name hash table.
  *
- * DEFINE_CONFIG_REGISTRY emits one. PrefixList, the one registry written by hand
- * (a template, one instantiation per prefix family), has none, so its fields
+ * Reflection derives one for every registry struct. PrefixList, a template with one
+ * instantiation per prefix family, has none, so its fields
  * cannot be named from the grammar. It still takes an id and reserves slots, it
  * just resolves nothing.
  */
@@ -113,8 +116,8 @@ constexpr uint16_t findRegistry(RegistryIdList<Ts...>, uint32_t nameHash)
 /**
  * @brief Field index for a hashed field name within one registry, or NOT_FOUND.
  *
- * NAME##Hashes[] is parallel to the enum and terminated by utils::tokenHash("COUNT"),
- * so the search stops before the terminator.
+ * HashConfigRegistry's table is parallel to the field list and terminated by
+ * utils::tokenHash("COUNT"), so the search stops before the terminator.
  */
 template <typename ENUM>
 constexpr uint16_t findField(uint32_t nameHash)
@@ -145,19 +148,6 @@ constexpr uint16_t findFieldIn(RegistryIdList<Ts...>, uint16_t registry, uint32_
 }
 
 /**
- * @brief True when a registry has a generated field tuple to index into.
- *
- * DEFINE_CONFIG_REGISTRY emits the ConfigRegistryOf specialization; PrefixList,
- * written by hand, has none, so its field types cannot be recovered from an
- * index. Same story as hasHashesV.
- */
-template <typename ENUM, typename = void>
-inline constexpr bool hasFieldsV = false;
-
-template <typename ENUM>
-inline constexpr bool hasFieldsV<ENUM, std::void_t<typename ConfigRegistryOf<ENUM>::type>> = true;
-
-/**
  * @brief Calls f.template operator()<FieldT>() for a field named at runtime.
  *
  * Every lookup below starts the same way: the grammar supplies a registry id and
@@ -166,13 +156,13 @@ inline constexpr bool hasFieldsV<ENUM, std::void_t<typename ConfigRegistryOf<ENU
  * which is the bulk of what each lookup would otherwise repeat. It is written
  * once here so each of them is only the question it actually asks.
  */
-template <typename ENUM, typename F, std::size_t... Is>
+template <typename RegistryT, typename F, std::size_t... Is>
 constexpr void visitFieldIn(uint16_t field, F&& f, std::index_sequence<Is...>)
 {
-    if constexpr (hasFieldsV<ENUM>)
+    if constexpr (hasFieldsV<RegistryT>)
         ([&]{
             if (field == Is)
-                f.template operator()<typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>>();
+                f.template operator()<typename RegistryT::template FieldTypeAt<Is>>();
         }(), ...);
 }
 
@@ -228,7 +218,7 @@ inline constexpr bool fieldHasAmbiguousSchemaV = false;
 
 template <typename FieldT>
 inline constexpr bool fieldHasAmbiguousSchemaV<FieldT, std::enable_if_t<fieldHasSchemaV<FieldT>>> =
-    SchemaOf<FieldT>::ambiguousEligible;
+    TupleInfo<SchemaOf<FieldT>>::ambiguousEligible;
 
 /**
  * @brief Where a "Schema::member" spelling's schema is stored, and how uniquely.
@@ -245,15 +235,15 @@ struct TupleFieldLookup
 };
 
 /// @brief Counts the fields of one registry storing a named ambiguous-eligible schema, into out.
-template <typename ENUM, std::size_t... Is>
+template <typename RegistryT, std::size_t... Is>
 constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t typeHash,
                              std::index_sequence<Is...>)
 {
-    if constexpr (hasFieldsV<ENUM>)
+    if constexpr (hasFieldsV<RegistryT>)
         ([&]{
-            using FieldT = typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>;
+            using FieldT = typename RegistryT::template FieldTypeAt<Is>;
             if constexpr (fieldHasAmbiguousSchemaV<FieldT>)
-                if (SchemaOf<FieldT>::typeHash == typeHash)
+                if (TupleInfo<SchemaOf<FieldT>>::typeHash == typeHash)
                 {
                     if (out.count == 0) { out.registry = registry; out.field = static_cast<uint16_t>(Is); }
                     ++out.count;
@@ -268,7 +258,7 @@ constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t 
  * has to be recovered. A field declares the schema itself rather than its Tuple
  * precisely so this is answerable: Tuple is structural and two schemas sharing a
  * shape would be indistinguishable through it. Only schemas declared with
- * DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS match here -- a plain schema's name is
+ * config::AmbiguousTuple match here -- a plain schema's name is
  * never mistaken for a grammar reference, so a typo'd "Registry::field" always
  * reports as an unknown registry instead of silently resolving as one.
  *
@@ -289,15 +279,15 @@ constexpr TupleFieldLookup findTupleField(RegistryIdList<Ts...>, uint32_t typeHa
 }
 
 /// @brief Calls @p f(registry, field) for every field of one registry storing a named ambiguous-eligible schema.
-template <typename ENUM, typename F, std::size_t... Is>
+template <typename RegistryT, typename F, std::size_t... Is>
 constexpr void forEachSchemaFieldIn(uint16_t registry, uint32_t typeHash, F&& f,
                                     std::index_sequence<Is...>)
 {
-    if constexpr (hasFieldsV<ENUM>)
+    if constexpr (hasFieldsV<RegistryT>)
         ([&]{
-            using FieldT = typename ConfigRegistryOfT<ENUM>::template FieldTypeAt<static_cast<ENUM>(Is)>;
+            using FieldT = typename RegistryT::template FieldTypeAt<Is>;
             if constexpr (fieldHasAmbiguousSchemaV<FieldT>)
-                if (SchemaOf<FieldT>::typeHash == typeHash)
+                if (TupleInfo<SchemaOf<FieldT>>::typeHash == typeHash)
                     f(registry, static_cast<uint16_t>(Is));
         }(), ...);
 }
@@ -347,7 +337,7 @@ constexpr uint32_t tupleSchemaHashAt(RegistryIdList<Ts...> list, uint16_t regist
     uint32_t hash = 0;
     visitField(list, registry, field, [&]<typename FieldT>{
         if constexpr (fieldHasSchemaV<FieldT>)
-            hash = SchemaOf<FieldT>::typeHash;
+            hash = TupleInfo<SchemaOf<FieldT>>::typeHash;
     });
     return hash;
 }
@@ -424,11 +414,10 @@ constexpr EnumResolution resolveEnumAt(RegistryIdList<Ts...> list, uint16_t regi
             {
                 ([&]{
                     if (member == Is)
-                        out = resolveEnumOn<std::remove_cvref_t<
-                            typename Schema::template FieldType<static_cast<typename Schema::Index>(Is)>>>(
+                        out = resolveEnumOn<std::remove_cvref_t<tup::ElementAt<Schema, Is>>>(
                                 typeHash, memberHash);
                 }(), ...);
-            }(std::make_index_sequence<Schema::count>{});
+            }(std::make_index_sequence<tupleMemberCount<Schema>()>{});
         }
     });
     return out;
@@ -467,7 +456,7 @@ constexpr FieldScope resolveScopeAt(RegistryIdList<Ts...> list, uint16_t registr
 /**
  * @brief Identifies the registry list *and* every field in it. Folds each registry's
  * field hashes in after its name, so inserting, renaming or reordering a field
- * inside a FIELD_LIST changes the value. Without that, a field inserted mid list
+ * in a registry struct changes the value. Without that, a field inserted mid list
  * would shift every index below it while leaving the file hash untouched, and a
  * stale binary would bind commands to the wrong fields.
  */

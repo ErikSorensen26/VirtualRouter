@@ -74,7 +74,7 @@ protected:
         global = new core::Global(props);
         global->getRoutingInstance()->getTcp().swapEngineForTesting(
             new MockTcpEngine(*global->getRoutingInstance()));
-        bgpRegistry.get<config::Bgp::BGP_ROUTER_ID>().set(0x01010101); // 1.1.1.1
+        bgpRegistry.get<&config::BgpRegistry::BGP_ROUTER_ID>().set(0x01010101); // 1.1.1.1
         proc = new BgpProcess(bgpRegistry, kLocalAs, *global);
     }
 
@@ -90,8 +90,8 @@ protected:
         if (auto it = proc->scopes.find(DEFAULT_VRF); it != proc->scopes.end())
             return it->second;
 
-        auto* afVrf = proc->configs.get<config::Bgp::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
-        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<config::BgpAfVrf::IPV4_UNICAST>().get();
+        auto* afVrf = proc->configs.get<&config::BgpRegistry::AF_VRF>().emplaceBack(std::string(DEFAULT_VRF));
+        config::BgpAddressFamilyRegistry& afCfg = afVrf->get<&config::BgpAfVrfRegistry::IPV4_UNICAST>().get();
         proc->enqueueAddressFamily({BGP_AFI_IPV4, BGP_SAFI_UNICAST}, &afCfg, DEFAULT_VRF);
         ScopeAccessor::getScheduler(proc->scopes.at(DEFAULT_VRF)).waitIdle();
         return proc->scopes.at(DEFAULT_VRF);

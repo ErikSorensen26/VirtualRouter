@@ -14,7 +14,6 @@
 #include "cli/modes/Context.hpp"
 #include "registry/config/ConfigTable.hpp"
 #include "registry/config/ConfigTraits.hpp"
-#include "registry/provider/RegistryProvider.hpp"
 #include "registry/show/ShowContext.hpp"
 #include "registry/show/ShowRenderer.h"
 #include "utils/Any.hpp"
@@ -25,8 +24,8 @@ namespace cli::execution
  * @brief Tries rendering @p formatHash against registry @p ENUM's live scope, if it backs a show at all.
  *
  * A show node carries no (registry, field) pair, so the live object comes from ctx.ctx/ctx.ctxRegistry, as
- * for a config write. ENUM backs a show only if its registry has a `ContextType` (a RegistryProvider-derived
- * protocol class, from DEFINE_CONFIG_REGISTRY_WITH_CONTEXT) whose `PropTree` is not NoPropTree; the live
+ * for a config write. ENUM backs a show only if its registry has a `ContextType` (a protocol class with a
+ * `[[= show::Statistic{}]]` member, from DEFINE_CONFIG_REGISTRY_WITH_CONTEXT) whose stat is a show::IsStat; the live
  * context's type is checked before the cast. Formats name no C++ type, so Interpreter::render reads their
  * `${name}` expressions out of whatever ShowContext it is given.
  *
@@ -36,25 +35,21 @@ namespace cli::execution
  * @param words      Hashes of the show token and the words typed after it.
  * @return True when ENUM matched ctx's live scope and the format rendered; false otherwise.
  */
-template <typename ENUM>
+template <typename Registry>
 bool tryShowOn(cli::Context& ctx, uint32_t formatHash, std::span<const uint32_t> words)
 {
-    if constexpr (config::hasConfigRegistryV<ENUM>)
+    if constexpr (config::hasFieldsV<Registry>)
     {
-        using Registry = config::ConfigRegistryOfT<ENUM>;
-
         if constexpr (requires { typename Registry::ContextType; })
         {
             using D = typename Registry::ContextType;
 
-            if constexpr (requires { typename D::PropTree; })
+            if constexpr (show::HasStat<D>)
             {
-                using TREE = typename D::PropTree;
-
-                if constexpr (!std::is_same_v<TREE, registry::NoPropTree>)
+                if constexpr (show::IsStat<show::StatType<D>>)
                 {
                     if (!ctx.ctx) return false;
-                    if (ctx.ctxRegistry != config::registryIdV<ENUM>) return false;
+                    if (ctx.ctxRegistry != config::registryIdV<Registry>) return false;
 
                     Registry* registry = static_cast<Registry*>(ctx.ctx);
 
@@ -62,11 +57,8 @@ bool tryShowOn(cli::Context& ctx, uint32_t formatHash, std::span<const uint32_t>
                     D* derived = ::utils::Any::cast<D*>(registry->context());
                     if (!derived) return false;
 
-                    // Optional: a protocol that collects show data lazily exposes takeSnapshot() to refresh stat() just before rendering.
-                    if constexpr (requires { derived->takeSnapshot(); })
-                        derived->stat() = derived->takeSnapshot();
-
-                    show::ShowContext values = show::ShowContext::of<TREE>(derived->stat());
+                    // Nothing to refresh first: the protocol publishes into its stat as its own state changes.
+                    show::ShowContext values = show::ShowContext::ofStat(show::statOf(*derived));
                     action::runShow(ctx, formatHash, values, words);
                     return true;
                 }
@@ -95,8 +87,8 @@ bool tryShowOn(cli::Context& ctx, uint32_t formatHash, std::span<const uint32_t>
  * @brief Renders the show format a "show" node names, against the caller's current scope.
  *
  * Walks config::RegistryEntries trying @ref tryShowOn against each registry until one matches ctx's live
- * scope and names a real PropTree. A further protocol needs only the same two declarations as Eigrp
- * (a RegistryProvider-derived class and DEFINE_CONFIG_REGISTRY_WITH_CONTEXT) to reach this path.
+ * scope and names a real stat. A further protocol needs only the same two declarations as Eigrp
+ * (a `[[= show::Statistic{}]]` member and DEFINE_CONFIG_REGISTRY_WITH_CONTEXT) to reach this path.
  * Defined in ShowExecutor.cpp because the body needs CliSession.h, which includes Executor.hpp and so
  * this header.
  *

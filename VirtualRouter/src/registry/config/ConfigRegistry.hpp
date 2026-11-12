@@ -8,215 +8,225 @@
 #define CONFIG_REGISTRY_HPP
 
 #include <algorithm>
-#include <concepts>
 #include <cstddef>
-#include <memory>
+#include <cstring>
 #include <mutex>
-#include <new>
 #include <stdexcept>
-#include <tuple>
 #include <utility>
 #include <vector>
-#include <RCU.hpp>
 #include <Any.hpp>
 
 #include "registry/config/ConfigTypes.hpp"
+#include "registry/config/ConfigTraits.hpp"
+#include "registry/config/Reflection.hpp"
 
 namespace config
 {
-enum class Global;
+/// @brief The registry struct a config field's member pointer belongs to.
+template <typename M>
+struct FieldOwner;
 
-/**
- * @brief Convert enum value to zero-based index for array/tuple access.
- *
- * @tparam E Enum constant
- * @return Constexpr size_t equal to static_cast<size_t>(E)
- */
-template <auto E>
-inline constexpr size_t toIndex = static_cast<size_t>(E);
-
-/**
- * @brief Declares the field list for a @ref ConfigRegistry as a named base class.
- *
- * Registries name their fields by deriving from this rather than passing the
- * pack to @ref ConfigRegistry directly, so that one field list can be shared by
- * several registries and matched by the @ref IsFieldTuple concept.
- *
- * @tparam Field Field types in enum order; position `i` must correspond to
- *               enum constant `i` of the owning registry's ENUM.
- */
-template <typename ...Field>
-struct FieldTuple
+template <typename Base, typename Field>
+struct FieldOwner<Field Base::*>
 {
-    using Type = std::tuple<Field...>; ///< The underlying tuple the registry stores.
+    using type = Base;
 };
 
 /**
- * @class ConfigRegistry
+ * @brief True when @p M names a config field of registry @p Base.
+ *
+ * Two registries' field lists are unrelated types, so a member pointer says on
+ * its own which registry it belongs to -- which is what tells an overload
+ * taking one registry's fields apart from one taking another's.
+ */
+template <auto M, typename Base>
+concept IsFieldOf = std::is_same_v<typename FieldOwner<decltype(M)>::type, Base>;
+
+/**
+ * @class Registry
  * @brief Hierarchical configuration registry with field masking and inheritance.
  *
- * Template-based registry that stores typed configuration fields indexed by an enum.
- * Supports parent-child relationships where children inherit parent field values
- * via masking. All fields are stored in a tuple and accessed by enum constant.
+ * `Base` is the deriving struct; its config field members, in declaration
+ * order, are this registry's fields, and `Base` is the registry's identity.
  *
- * Each enum value corresponds to one field in the tuple (`ENUM` must end in
- * `COUNT`, and `Fields...` -- AtomicField, OptionalAtomicField, etc. -- must
- * number exactly `ENUM::COUNT`). Defaults for AtomicFields come from the
- * `Entry` specializations DEFINE_CONFIG_REGISTRY generates (see
- * ConfigDefaultTable.hpp).
+ *     struct EigrpRegistry : config::Registry<EigrpRegistry>
+ *     {
+ *         [[= config::CB{}]] config::AtomicField<uint8_t> VARIANCE{1};
+ *     };
  *
- * ## Architectural Role
- * Child registries inherit from a parent via masking: an `INHERIT`-state
- * field defers to the mask's value until locally overridden.
+ * The marker is what gives `VARIANCE` its entry in the registry .cpp's `cb`
+ * object (see @ref defineHooks); nothing is named after anything.
  *
- * ## Lifecycle & Ownership
- * Field types hold `std::atomic` members and are non-movable, so the tuple
- * is placement-constructed directly into raw storage rather than built as a
- * temporary; see @ref makeFields.
+ * A registry needs no constructor, destructor or friend declaration of its own:
+ * the base default-constructs, the owner link is set through @ref setParent, and
+ * masking through @ref setMask. `sub` names the base class so a registry can
+ * still be addressed by its field-table identity (`X::sub`, `hasFieldsV`).
  *
- * ## Concurrency Model
- * `mu` protects concurrent field access/modification.
- *
- * @tparam Base   The registry type deriving from this one (CRTP).
- * @tparam ENUM   Enum type for field indexing.
- * @tparam Fields A @ref FieldTuple listing the field types, one per enum value.
- *
- * @see ConfigTypes.hpp, ConfigDefaultTable.hpp
+ * @tparam Base The registry struct deriving from this one (CRTP); it is also
+ *              the registry's identity, standing in for the enum the old
+ *              macro layer used to name its fields.
  */
-template <typename Base, typename ENUM, typename Fields>
-class ConfigRegistry : public ConfigRegistryFlag
+template <typename Base>
+class Registry : public ConfigRegistryFlag
 {
 public:
-    static_assert(IsFieldTuple<Fields>, "Must be a FieldTuple type.");
+    using sub  = Registry;
+    using type = Base;
 
-    using sub     = ConfigRegistry;
-    using type    = ENUM;
+    /**
+     * @brief The callbacks object @p Base's .cpp filled in, or nullptr when it defines none.
+     *
+     * Defined beside that object (`const [: config::hooksOf<^^Base>() :] cb = {...}`,
+     * then `return &cb;`) -- the one line tying a registry to its hooks. Declared
+     * here rather than in @p Base so no registry header mentions it, and left
+     * undefined for a registry with no annotated callbacks, since nothing odr-uses it.
+     */
+    static const void* callbacksBlob();
 
-    using FieldTuple = Fields::Type;
+    /// @brief The validators object @p Base's .cpp filled in; @ref callbacksBlob otherwise.
+    static const void* validatorsBlob();
 
-    template <ENUM i>
-    using FieldTypeAt = std::tuple_element_t<static_cast<size_t>(i), FieldTuple>;
-
-    static_assert(std::tuple_size_v<FieldTuple> == config::toIndex<ENUM::COUNT>);
-
-    ConfigRegistry()
-        : ctxProvider(),
-          fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
-          parent(this)
-    {}
-
-    ~ConfigRegistry()
+    /**
+     * @brief Number of config fields @p Base declares.
+     *
+     * A consteval function rather than a constant: the base class is
+     * instantiated while @p Base is still incomplete, so the answer cannot be
+     * computed until a member is actually used.
+     */
+    static consteval size_t fieldCount()
     {
-        removeMask();
-        for (ConfigRegistry* child : std::vector(derived))
-            child->removeMask();
-        std::destroy_at(&fields);
+        return refl::fieldCount<Base>();
     }
 
-    template <ENUM F>
-    FieldTypeAt<F>::type getDefault() const noexcept
-    requires IsAtomicField<FieldTypeAt<F>>
+    /// @brief Type of the field at index @p I, in declaration order.
+    template <std::size_t I>
+    using FieldTypeAt = refl::FieldTypeAt<Base, I>;
+
+    /// @brief Type of the field named by member pointer @p M.
+    template <auto M>
+    using FieldType = refl::FieldTypeAt<Base, refl::fieldIndexV<Base, M>>;
+
+    Registry() = default;
+    Registry(const Registry&) = delete;
+    Registry& operator=(const Registry&) = delete;
+
+    ~Registry()
     {
-        return Entry<ENUM, F>::template get<typename FieldTypeAt<F>::type>();
+        if (inherited)
+            inherited->unregisterDerived(this);
+        for (Registry* child : derived)
+        {
+            child->clearMaskFields();
+            child->inherited = nullptr;
+        }
     }
 
     /**
      * @brief Gets this registry's own context provider (call `.set(this)` from the owner).
-     *
-     * Every registry instance owns an independent @ref config::Context "Context"; it is
-     * @b not shared with or inherited from a masked parent/base registry
-     * (the masking constructor only copies it once, at construction, as a
-     * convenience default) nor from an enclosing registry when this instance
-     * lives inside a `RegistryContainer` field. Whatever object logically
-     * owns this specific registry must call `context().set(this)` on it
-     * directly for its fields' appliers to fire.
      *
      * @return Reference to this registry's own context provider.
      */
     config::Context& context() const noexcept { return ctxProvider; }
 
     /**
-     * @brief Returns a typed accessor for the field identified by enum constant `F`.
+     * @brief Returns the accessor for the field named by member pointer @p M.
      *
-     * The accessor type follows the field kind (`AtomicField` gives `AtomicFieldAccessor<F>`, and likewise for the other
-     * kinds); a `RegistryContainer` yields a direct reference to the contained value. Accessors carry the context
-     * provider and applier pointer so `set()`/`unset()` fire the live-notification callback.
+     *     ospf.get<&OspfRegistry::AREA_TYPE>()
      *
-     * @tparam F Enum constant identifying the field.
+     * The pointer is the whole name: reflection recovers the field's index,
+     * type, name and hooks from the member itself, so no enum stands between
+     * the caller and the field.
+     *
+     * @tparam M Pointer to one of @p Base's config field members.
      * @return An accessor object or reference for the requested field.
      */
-    template <ENUM F>
+    template <auto M>
     decltype(auto) get() noexcept;
 
-    /**
-     * @brief Const overload of @ref get(); returns a const accessor.
-     *
-     * @tparam F Enum constant identifying the field.
-     * @return A const accessor object or reference for the requested field.
-     */
-    template <ENUM F>
+    /// @brief Const overload of @ref get(); returns a const accessor.
+    template <auto M>
     decltype(auto) get() const noexcept;
 
     /**
-     * @brief Gets the copy of field `F` in the registry this one masks against (mutable).
+     * @brief Gets the copy of the field named by @p M in the registry this one masks against.
      *
-     * @tparam F Enum constant identifying the field
+     * @tparam M Pointer to one of @p Base's config field members.
      * @return Pointer to that field, or nullptr when this registry is not masked.
      */
-    template <ENUM F>
-    FieldTypeAt<F>* getInherited() noexcept
+    template <auto M>
+    FieldTypeAt<refl::fieldIndexV<Base, M>>* getInherited() noexcept
     {
         if (inherited)
-            return &inherited->getValue<F>();
+            return &inherited->template getValue<M>();
+        return nullptr;
+    }
+
+    /// @brief Const overload of @ref getInherited().
+    template <auto M>
+    const FieldTypeAt<refl::fieldIndexV<Base, M>>* getInherited() const noexcept
+    {
+        if (inherited)
+            return &inherited->template getValue<M>();
         return nullptr;
     }
 
     /**
-     * @brief Gets the copy of field `F` in the registry this one masks against (const).
+     * @brief Gets the field named by @p M (mutable).
      *
-     * @tparam F Enum constant identifying the field
-     * @return Pointer to that field, or nullptr when this registry is not masked.
+     * @tparam M Pointer to one of @p Base's config field members.
+     * @return Reference to the field object
      */
-    template <ENUM F>
-    const FieldTypeAt<F>* getInherited() const noexcept
-    {
-        if (inherited)
-            return &inherited->getValue<F>();
-        return nullptr;
-    }
-
-    /**
-     * @brief Gets a field by enum constant (mutable).
-     *
-     * @tparam F Enum constant identifying the field
-     * @return Reference to the field value
-     */
-    template <ENUM F>
+    template <auto M>
     decltype(auto) getValue() noexcept
     {
-        constexpr size_t I = config::toIndex<F>;
-        return (std::get<I>(fields));
+        return refl::fieldOf<Base, refl::fieldIndexV<Base, M>>(*static_cast<Base*>(this));
     }
 
-    /**
-     * @brief Gets a field by enum constant (const).
-     *
-     * @tparam F Enum constant identifying the field
-     * @return Const reference to the field value
-     */
-    template <ENUM F>
-    const FieldTypeAt<F>& getValue() const noexcept
+    /// @brief Gets the field named by @p M (const).
+    template <auto M>
+    const FieldTypeAt<refl::fieldIndexV<Base, M>>& getValue() const noexcept
     {
-        constexpr size_t I = config::toIndex<F>;
-        return (std::get<I>(fields));
+        return refl::fieldOf<Base, refl::fieldIndexV<Base, M>>(*static_cast<const Base*>(this));
     }
 
     /**
-     * @brief Checks whether this registry currently masks against another.
+     * @brief Gets the field at index @p I (mutable).
      *
-     * @return True when a mask is set, either by the masking constructor or by
-     * a later setMask().
+     * The index-addressed counterpart of @ref getValue, for the machinery that
+     * walks a registry's fields by position rather than naming one.
+     *
+     * @tparam I Zero-based field index, in declaration order.
      */
+    template <std::size_t I>
+    decltype(auto) getValueAt() noexcept
+    {
+        return refl::fieldOf<Base, I>(*static_cast<Base*>(this));
+    }
+
+    /// @brief Gets the field at index @p I (const).
+    template <std::size_t I>
+    const FieldTypeAt<I>& getValueAt() const noexcept
+    {
+        return refl::fieldOf<Base, I>(*static_cast<const Base*>(this));
+    }
+
+    /// @brief Returns the accessor for the field at index @p I; @ref wrapField in FieldAccessor.hpp.
+    template <std::size_t I>
+    decltype(auto) getAt() noexcept;
+
+    /**
+     * @brief The default a field was declared with.
+     *
+     * @tparam M Pointer to one of @p Base's config field members.
+     */
+    template <auto M>
+    FieldTypeAt<refl::fieldIndexV<Base, M>>::type getDefault() const noexcept
+    requires IsAtomicField<FieldTypeAt<refl::fieldIndexV<Base, M>>>
+    {
+        return getValue<M>().defaultValue();
+    }
+
+    /// @brief Checks whether this registry currently masks against another.
     bool isMasked() const noexcept
     {
         return inherited != nullptr;
@@ -225,50 +235,30 @@ public:
     /**
      * @brief (Re-)masks every maskable field against `mask`, or clears masking.
      *
-     * Points each maskable field's `mask` pointer at the matching field in `mask` (or clears it when `mask == nullptr`,
-     * e.g. detaching a neighbor from its peer group), so later `load()` calls on an `INHERIT` field walk the new pointer.
-     * Locally overridden (`CANNED`) values are untouched.
-     *
-     * @note This rewires value inheritance only; `ctxProvider` is not touched, so this registry keeps notifying whichever
-     * owner already called `context().set(...)`.
-     *
-     * @param mask The new mask/parent, or `nullptr` to clear masking (`INHERIT` fields fall back to their own defaults).
+     * @param mask Pointer to the new mask/parent registry, or `nullptr` to clear.
      */
-    void setMask(ConfigRegistry* mask)
+    void setMask(Registry* mask)
     {
         if (inherited && inherited != mask)
             inherited->unregisterDerived(this);
-        applyMask(mask, std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
+        applyMask(mask, std::make_index_sequence<fieldCount()>{});
         if (mask && mask != inherited)
             mask->registerDerived(this);
         inherited = mask;
     }
 
-    /**
-     * @brief Clears masking against the current parent, if any.
-     *
-     * Resets every `INHERIT`-state field to its own default and unregisters
-     * this registry from its (former) parent's derived list. A no-op if
-     * `inherited` is already `nullptr`.
-     */
+    /// @brief Clears masking against the current parent, if any.
     void removeMask()
     {
         if (!inherited)
             return;
-        removeMask(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
+        clearMaskFields();
         inherited->unregisterDerived(this);
         inherited = nullptr;
     }
 
     /**
      * @brief Rebinds `parent` to point at the owning registry.
-     *
-     * `RegistryContainer`/`OptionalRegistryContainer` fields default-construct
-     * their contained registry with no knowledge of what owns them, so
-     * `resolveParent()` on a fresh container child would always throw. Callers
-     * that hand out such a child (see `ConfigRegistry::get()`) call this first to
-     * wire it up, matching what `OwnedListFieldAccessor::emplaceBack()` does
-     * for map-backed children.
      *
      * @param p Pointer to the owning registry, type-erased into `utils::Any`.
      */
@@ -278,7 +268,7 @@ public:
     }
 
     /**
-     * @brief Recovers the owning object pointer stashed by @ref setParent (or set at construction).
+     * @brief Recovers the owning object pointer stashed by @ref setParent.
      *
      * @tparam P Expected owner type; must match the type the pointer was stored as.
      * @return Pointer to the owner, cast back to `P*`.
@@ -293,329 +283,152 @@ public:
     }
 
     /**
-     * @brief Invokes field `EF`'s applier, then cascades to every derived registry masking against it.
+     * @brief Invokes field @p I's hook, then cascades to every derived registry masking against it.
      *
-     * Called from an accessor's `set()`/`unset()` after the value itself is
-     * written; @p args are whatever that applier's signature needs (the new
-     * value, an add/remove flag for a list, ...). Cascading stops at a derived
-     * registry whose own copy of `EF` is `CANNED` -- an override shadows the
-     * parent, so the parent's new value has nothing to say about it -- unless
-     * @p derivedCall is false, meaning this is the original (non-cascaded)
-     * call on the field that actually changed, which always fires regardless
-     * of its own state.
-     *
-     * @tparam EF   Field being applied.
+     * @tparam I   Index of the field being applied.
      * @param derivedCall True when this call is itself a cascade from a
      *                    parent's runApplier, rather than the original call.
      */
-    template <ENUM EF, typename... Args>
+    template <std::size_t I, typename... Args>
     void runApplier(bool derivedCall, Args&&... args)
     {
-        using F = FieldTypeAt<EF>;
-        if (ctxProvider.hasValue())
-        {
-            if constexpr (RequiresContext<F>)
-                getValue<EF>().applierImpl(ctxProvider, std::forward<Args>(args)...);
-        }
+        using F = FieldTypeAt<I>;
+
+        if constexpr (refl::isCallback<Base, I>())
+            if (ctxProvider.hasValue())
+                callbackAt<I>()(ctxProvider, std::forward<Args>(args)...);
+
         if constexpr (IsMaskable<F>)
         {
-            for (ConfigRegistry* ctx : derived)
+            for (Registry* ctx : derived)
             {
-                F& derivedField = ctx->template getValue<EF>();
-                if (derivedCall && derivedField.state.load(std::memory_order_relaxed) != FieldState::INHERIT)
+                const F& derivedField = ctx->template getValueAt<I>();
+                if (derivedCall && derivedField.getState() != FieldState::INHERIT)
                     continue;
-                ctx->template runApplier<EF>(true, std::forward<Args>(args)...);
+                ctx->template runApplier<I>(true, std::forward<Args>(args)...);
             }
         }
     }
 
     /**
-     * @brief Runs field `EF`'s validator against a candidate value, if one is configured.
+     * @brief Runs field @p I's validator against a candidate value, if one is configured.
      *
-     * Called before a write actually lands, so a false return must stop the
-     * write rather than merely being logged. No cascade to derived
-     * registries -- unlike @ref runApplier, a validator only ever runs
-     * against the field a session is actually writing.
-     *
-     * @tparam EF Field being validated.
+     * @tparam I Index of the field being validated.
      * @param type Candidate value, passed by reference so the validator may
      *             normalize it in place as well as accept/reject it.
      * @return True when there is no validator, or the validator accepts @p type.
      */
-    template <ENUM EF, typename T>
+    template <std::size_t I, typename T>
     bool runValidator(T& type)
     {
-        using F = FieldTypeAt<EF>;
-        if constexpr (RequiresValidation<F>)
-        {
+        if constexpr (refl::isValidator<Base, I>())
             if (ctxProvider.hasValue())
-                return getValue<EF>().validatorImpl(ctxProvider, type);
-        }
+                return validatorAt<I>()(ctxProvider, type);
         return true;
     }
 
     /**
      * @brief Invokes @p f on the single field at runtime index @p idx.
      *
-     * Bridges a runtime index to the compile-time `get<ENUM>()` accessors, so
-     * callers that only know a field number (grammar dispatch, serialisation)
-     * can reach a typed field. @p f is called at most once; an out-of-range
-     * @p idx is silently a no-op.
-     *
      * @tparam F Callable accepting any one of the registry's field types.
-     * @param idx Zero-based field index, matching the ENUM constant's value.
+     * @param idx Zero-based field index, in declaration order.
      * @param f   Visitor invoked with a reference to the selected field.
      */
     template <typename F>
     void visit(size_t idx, F&& f)
     {
-        visitImpl(idx, std::forward<F>(f), std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
+        visitImpl(idx, std::forward<F>(f), std::make_index_sequence<fieldCount()>{});
     }
 
     mutable std::mutex mu; ///< Synchronization mutex for concurrent field access.
 
-    /**
-     * @brief Initialises every unbound @ref RegistryContainer field.
-     *
-     * Called by @ref RegistryDatabase right after a slot is constructed so each `RegistryContainer<U>` gets its own slot
-     * without a separate `emplace()`.
-     *
-     * @note The nested `U` is an independent `ConfigRegistry` with a blank `ctxProvider`, unrelated to this registry's
-     * masking or context; its owner must call `.context().set(owner)` itself for live notification.
-     *
-     * @tparam Entries  Pack of all entry types registered in the database.
-     * @param  db       The owning database used to allocate child slots.
-     */
-    template <typename... Entries>
-    void initContainers(RegistryDatabase<Entries...>& db)
-    {
-        initContainersImpl(db, std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
-    }
-
-    /**
-     * @brief Returns the context provider for this registry.
-     *
-     * Accessor constructors call this to obtain the provider reference so that
-     * `set()`/`unset()` can fire the applier callback when a live context is
-     * registered. Exposed as public so that the accessor implementation in
-     * FieldAccessor.hpp can reach it without friendship.
-     *
-     * @return Reference to this registry's own @ref config::Context "Context".
-     */
-    Context& getProvider()
-    {
-        return ctxProvider;
-    }
+    /// @brief The node whose value named this registry's own owning key, when it is an owned-list child.
+    uint32_t keyCommandIndex = NO_COMMAND_INDEX;
 
 private:
-    template <typename T, typename K, auto A, auto V>
-    friend class OwnedListField;
-
-    template <IsOwnedListField>
-    friend class OwnedListFieldAccessor;
-
-    friend Base;
-
     /**
-     * @brief Constructs a root registry with no parent.
+     * @brief The callback field @p I's `.cpp` supplied.
      *
-     * Initializes all fields with their generated default values.
-     *
-     * @param p Owner of this registry, retained for scope traversal.
+     * The object is a struct of function pointers in field order, so the entry
+     * is the field's ordinal among the callbacks (not its field index), read as
+     * a pointer rather than cast to a type only one translation unit completes.
      */
-    explicit ConfigRegistry(utils::Any& p) noexcept
-        : ctxProvider(),
-          fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
-          parent(p)
-    {}
-
-    /**
-     * @brief Constructs a child registry that inherits from a parent.
-     *
-     * All fields are initialized and then masked with parent field values.
-     * Child can override parent values on a per-field basis.
-     *
-     * @note `ctxProvider(mask.ctxProvider)` copies the mask's context pointer
-     * as a one-time construction-time default only -- it is not a live link.
-     * In practice this copy is almost always immediately overwritten: the
-     * real owner of this new registry (e.g. a `Neighbor`) is expected to call
-     * `context().set(this)` right after construction, which is what actually
-     * makes appliers fire against the correct owner.
-     *
-     * @param p Owner of this registry, retained for scope traversal.
-     * @param mask Registry of the same type whose values are inherited.
-     */
-    ConfigRegistry(utils::Any& p, ConfigRegistry& mask)
-        : ctxProvider(mask.ctxProvider),
-          fields(makeFields(std::make_index_sequence<std::tuple_size_v<FieldTuple>>{})),
-          parent(p),
-          inherited(&mask)
+    template <std::size_t I>
+    static auto callbackAt() noexcept
     {
-        applyMask(inherited, std::make_index_sequence<std::tuple_size_v<FieldTuple>>{});
+        using Sig = typename HookSig<FieldTypeAt<I>>::Apply;
+        constexpr std::size_t k = refl::annotationOrdinal<Base, I, ^^refl::CB>();
+        Sig fn;
+        std::memcpy(&fn, static_cast<const void* const*>(Base::callbacksBlob()) + k, sizeof(fn));
+        return fn;
     }
 
-    template <typename... Entries, size_t... I>
-    void initContainersImpl(RegistryDatabase<Entries...>& db, std::index_sequence<I...>)
+    /// @brief The validator field @p I's `.cpp` supplied; @ref callbackAt otherwise.
+    template <std::size_t I>
+    static auto validatorAt() noexcept
     {
-        ([&]<size_t Index>() {
-            using F = std::tuple_element_t<Index, FieldTuple>;
-            if constexpr (IsRefContainer<F> || IsOptionalRefContainer<F>)
-                db.autoInit(std::get<Index>(fields));
-        }.template operator()<I>(), ...);
-    }
-
-    /**
-     * @brief Builds the constructor argument tuple that @ref constructField applies for field `EF`.
-     *
-     * @tparam F  Field type stored at `EF`, deduced by the caller.
-     * @tparam EF Enum constant identifying the field's position.
-     */
-    template <typename F, ENUM EF>
-    static auto createField()
-    {
-        return std::tuple{std::in_place_type<Base>, std::in_place_index<config::toIndex<EF>>};
-    }
-
-    /**
-     * @brief Placement-constructs one field directly into its tuple slot.
-     *
-     * Field types (AtomicField, ListField, OwnedListField, ...) hold `std::atomic`
-     * members, so they are neither copyable nor movable and cannot be built as a
-     * temporary and then placed into the tuple -- each one must be constructed
-     * in its final address to begin with.
-     */
-    template <size_t I>
-    void constructField(FieldTuple* tup)
-    {
-        using F = std::tuple_element_t<I, FieldTuple>;
-        F* slot = &std::get<I>(*tup);
-        std::apply(
-            [&](auto&&... args) { std::construct_at(slot, std::forward<decltype(args)>(args)...); },
-            createField<F, static_cast<ENUM>(I)>());
-    }
-
-    /**
-     * Placement-constructs `fieldStorage` as a `FieldTuple` and binds `fields`
-     * to it, then constructs every element in place. Called from every
-     * constructor's initializer list, before the body runs.
-     */
-    template <size_t... I>
-    FieldTuple& makeFields(std::index_sequence<I...>) noexcept
-    {
-        FieldTuple* tup = std::launder(reinterpret_cast<FieldTuple*>(fieldStorage));
-        (constructField<I>(tup), ...);
-        return *tup;
+        using Sig = typename HookSig<FieldTypeAt<I>>::Validate;
+        constexpr std::size_t k = refl::annotationOrdinal<Base, I, ^^refl::VB>();
+        Sig fn;
+        std::memcpy(&fn, static_cast<const void* const*>(Base::validatorsBlob()) + k, sizeof(fn));
+        return fn;
     }
 
     /**
      * @brief Points each maskable field's `mask` pointer at `mask`'s field, or clears it.
-     *
-     * Only touches fields whose type exposes `setMask(const Field*)` (atomic /
-     * optional-atomic / value fields); other field kinds are left alone.
-     * `mask == nullptr` clears every such field's `mask` pointer to `nullptr`
-     * (the null check here must be on `mask`, the parameter -- not on this
-     * object's own `parent`, which is set at construction and effectively
-     * always non-null, so it can never signal "clear the mask").
      */
     template <size_t... I>
-    void applyMask(ConfigRegistry* mask, std::index_sequence<I...>) noexcept
+    void applyMask(Registry* mask, std::index_sequence<I...>) noexcept
     {
         ([&]<size_t Index>() {
-            using Field = std::tuple_element_t<Index, FieldTuple>;
-            auto& local = std::get<Index>(fields);
+            using Field = refl::FieldTypeAt<Base, Index>;
+            auto& local = refl::fieldOf<Base, Index>(*static_cast<Base*>(this));
             if constexpr (IsMaskable<Field>)
             {
                 const Field* parentField =
-                    mask ? &std::get<Index>(mask->fields) : nullptr;
+                    mask ? &refl::fieldOf<Base, Index>(*static_cast<Base*>(mask)) : nullptr;
                 local.setMask(parentField);
             }
         }.template operator()<I>(), ...);
     }
 
-    /**
-     * @brief Clears every maskable field's `mask` pointer (fold expression over index_sequence).
-     *
-     * Companion to @ref applyMask, called by the public @ref removeMask() with
-     * `mask` implicitly `nullptr` -- every `INHERIT`-state field then falls
-     * back to its own default rather than a parent's value.
-     */
+    /// @brief Clears every maskable field's `mask` pointer.
+    void clearMaskFields() noexcept
+    {
+        clearMaskImpl(std::make_index_sequence<fieldCount()>{});
+    }
+
     template <size_t... I>
-    void removeMask(std::index_sequence<I...>) noexcept
+    void clearMaskImpl(std::index_sequence<I...>) noexcept
     {
         ([&]<size_t Index>() {
-            using Field = std::tuple_element_t<Index, FieldTuple>;
-            auto& local = std::get<Index>(fields);
+            using Field = refl::FieldTypeAt<Base, Index>;
+            auto& local = refl::fieldOf<Base, Index>(*static_cast<Base*>(this));
             if constexpr (requires(Field& f) { f.clearMask(); })
-            {
                 local.clearMask();
-            }
         }.template operator()<I>(), ...);
     }
 
-    /**
-     * @brief Adds `ctx` to this registry's list of children masking against it.
-     *
-     * Called from @ref setMask when a child newly masks against this registry,
-     * so @ref removeMask() (no-arg, on `this`) knows to cascade to `ctx` too.
-     */
-    void registerDerived(ConfigRegistry* ctx)
+    void registerDerived(Registry* ctx)
     {
         derived.push_back(ctx);
     }
 
-    /**
-     * @brief Removes `ctx` from this registry's list of children masking against it.
-     *
-     * Called from @ref setMask when a child stops masking against this
-     * registry (re-masked elsewhere, or cleared). `ctx` must currently be
-     * present in `derived`.
-     */
-    void unregisterDerived(ConfigRegistry* ctx)
+    void unregisterDerived(Registry* ctx)
     {
-        derived.erase(std::find(
-            derived.begin(),
-            derived.end(),
-            ctx
-        ));
+        derived.erase(std::find(derived.begin(), derived.end(), ctx));
     }
 
-    /**
-     * @brief Expands the index pack and dispatches to whichever `Is` matches `idx`.
-     *
-     * Backs the public @ref visit(); the ternary fold is what turns a runtime
-     * index into a call against the matching compile-time `get<ENUM>()`.
-     */
     template <typename F, std::size_t... Is>
     void visitImpl(size_t idx, F&& f, std::index_sequence<Is...>)
     {
-        ((idx == Is ? (void)f(this->template get<static_cast<ENUM>(Is)>()) : void()), ...);
+        ((idx == Is ? (void)f(this->template getAt<Is>()) : void()), ...);
     }
 
-    mutable utils::Any ctxProvider; ///< Context provider notified by field appliers; see @ref context().
-
-    /// @brief Raw storage the field tuple is placement-constructed into; see @ref fields.
-    alignas(FieldTuple) unsigned char fieldStorage[sizeof(FieldTuple)];
-
-    FieldTuple& fields; ///< Reference to the field tuple, laundered out of its raw storage above.
-
-    utils::Any parent; ///< Type-erased pointer to the owning object, resolved back via @ref resolveParent.
-
-    ConfigRegistry* inherited{nullptr}; ///< Pointer to parent registry for field inheritance (nullptr if root).
-    std::vector<ConfigRegistry*> derived;
-
-public:
-    /**
-     * @brief The node whose value named this registry's own owning key, when
-     * it is an owned-list field's child (an OSPF area, a BGP neighbor, ...).
-     *
-     * An owned-list key can be spelled more than one way -- an OSPF area id
-     * as a plain number or dotted-decimal, both writing the same uint32_t --
-     * and the raw key alone carries no memory of which. Set once at
-     * @ref OwnedListFieldAccessor::emplaceBack, from the same node index a
-     * plain field's own commandIndex already records; NO_COMMAND_INDEX for
-     * every registry that is not such a child (the overwhelming majority).
-     */
-    uint32_t keyCommandIndex = NO_COMMAND_INDEX;
+    mutable utils::Any ctxProvider;              ///< Context provider notified by field appliers.
+    utils::Any parent;                           ///< Type-erased pointer to the owning object.
+    Registry* inherited{nullptr};                ///< Parent registry for field inheritance, or nullptr.
+    std::vector<Registry*> derived;              ///< Registries masking against this one.
 };
 }
 

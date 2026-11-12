@@ -97,7 +97,7 @@ void PacketDispatcherV3::handleIncoming(const packet::Ospfv3Header& ospfHeader, 
         return;
 
     // RFC 5340 §4.4.1: instance ID must match the interface's configured instance
-    if (ospfHeader.getInstanceID() != getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::INSTANCE_ID>().load())
+    if (ospfHeader.getInstanceID() != getIfaceGlobalBaseConfigs().get<&config::OspfGlobalInterfaceBaseRegistry::INSTANCE_ID>().load())
         return;
 
     if (ospfHeader.getType() == OSPFV3_TYPE_HELLO)

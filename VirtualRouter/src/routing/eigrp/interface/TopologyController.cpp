@@ -26,11 +26,11 @@ std::unordered_map<types::IPPrefix, TopologyEntry>& TopologyController::getTopol
 std::vector<const RouteInfo*> TopologyController::getAdvertisableRoutes()
 {
     std::vector<const RouteInfo*> routes;
-    if (iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load())
+    if (iface.configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().load())
         return routes;
 
     auto stubCfg = getStubConfig(iface.getConfigs());
-    const bool splitHorizon = iface.configs.get<config::EigrpInterface::SPLIT_HORIZON>().load();
+    const bool splitHorizon = iface.configs.get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().load();
 
     for (const auto& [_, entry] : dual.topologyTable.entries())
     {
@@ -69,10 +69,10 @@ std::vector<const RouteInfo*> TopologyController::getAdvertisableRoutes()
 std::vector<const RouteInfo*> TopologyController::filterAdvertisableRoutes(const std::vector<const RouteInfo*>& routes)
 {
     std::vector<const RouteInfo*> filtered;
-    if (routes.empty() || iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load()) return filtered;
+    if (routes.empty() || iface.configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().load()) return filtered;
 
     auto stubCfg = getStubConfig(iface.getConfigs());
-    const bool splitHorizon = iface.configs.get<config::EigrpInterface::SPLIT_HORIZON>().load();
+    const bool splitHorizon = iface.configs.get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().load();
 
     for (const auto* route : routes)
     {
