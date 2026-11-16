@@ -141,6 +141,12 @@ public:
      */
     CliSession* createSession(ConsoleController& console);
 
+    /// Creates a session that never touches the process terminal (no raw mode, banner or screen clear); for API front ends.
+    CliSession* createHeadlessSession(ConsoleController& console);
+
+    /// Destroys one session created by this engine and forgets it; a null or unknown pointer is ignored.
+    void destroySession(CliSession* session);
+
     /**
      * @brief Destroys all active CLI sessions and clears the internal registry.
      *

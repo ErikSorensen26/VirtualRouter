@@ -45,7 +45,8 @@
     X(Interface, InterfaceRegistry) \
     X(OspfArea, OspfAreaRegistry) \
     X(OspfInterface, OspfInterfaceRegistry) \
-    X(Ospf, OspfRegistry)
+    X(Ospf, OspfRegistry) \
+    X(OspfGlobalInterface, OspfGlobalInterfaceRegistry)
 
 namespace config
 {

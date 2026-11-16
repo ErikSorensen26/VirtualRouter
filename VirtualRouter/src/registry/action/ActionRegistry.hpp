@@ -124,27 +124,15 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
             else if constexpr (cli::execution::utils::isOptional<Elem>::value)
             {
                 typename Elem::value_type v{};
-                if constexpr (cli::execution::utils::DoubleValued<typename Elem::value_type>)
-                {
-                    if (cli::execution::utils::setDoubleTupleElement(v, value, extra))
-                    {
-                        elem = v;
-                        done = true;
-                    }
-                }
-                else if (cli::execution::utils::setTupleElement(v, value))
+                if (cli::execution::utils::setTupleElement(v, value, extra))
                 {
                     elem = v;
                     done = true;
                 }
             }
-            else if constexpr (cli::execution::utils::DoubleValued<Elem>)
-            {
-                done = cli::execution::utils::setDoubleTupleElement(elem, value, extra);
-            }
             else
             {
-                done = cli::execution::utils::setTupleElement(elem, value);
+                done = cli::execution::utils::setTupleElement(elem, value, extra);
             }
         }(), ...);
         return done;
@@ -387,7 +375,7 @@ private:
      * A bool Arg is set by being named, so `no` is the whole of its spelling. Everything else scans for the token
      * carrying the value (the enum keyword naming the member, or the placeholder supplying its text). The scan runs from
      * the end because a double-valued Arg's type keyword (`GigabitEthernet`) is a bare P_NONE word, so the placeholder
-     * behind it is the last pattern token and @ref setDoubleValue reads the two together, as
+     * behind it is the last pattern token and valueStart steps back to it, as
      * @ref cli::execution::utils::resolveKey does. @p toks is left advanced past what was read, so a Traversal sees only
      * the rest of the line.
      */
@@ -419,19 +407,11 @@ private:
             if (value->node.node().hasEnumChange())
                 args = static_cast<Arg>(value->node.node().regExt);
             else
-                cli::execution::utils::setValue(args, value);
-        }
-        else if constexpr (cli::execution::utils::DoubleValued<Arg>)
-        {
-            cli::Token* prev = found > 0 ? toks[found - 1] : nullptr;
-            if (prev)
-                cli::execution::utils::setDoubleValue(args, prev, value);
-            else
-                cli::execution::utils::setValue(args, value);
+                cli::execution::utils::takeValue(args, toks.subspan(found));
         }
         else
         {
-            cli::execution::utils::setValue(args, value);
+            cli::execution::utils::takeValue(args, toks.subspan(cli::execution::utils::valueStart<Arg>(found)));
         }
 
         toks = toks.subspan(found + 1);

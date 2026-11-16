@@ -63,6 +63,7 @@ private:
         bool accepted = false;
         std::string output;
         std::string json; ///< The show document; "{}" when the command declared no structure.
+        bool unavailable = false; ///< The command names a feature this router does not have.
     };
 
     /**

@@ -53,6 +53,10 @@ const void* Registry<config::GlobalRegistry>::callbacksBlob()
                     reg->context().set(&g);
                     reg->get<&config::EigrpNamedRegistry::AS>().set(key);
                 }
+                else
+                {
+                    g.removeEigrp(key);
+                }
             }
         >(),
         .ROUTER_OSPFV3 = withCb<

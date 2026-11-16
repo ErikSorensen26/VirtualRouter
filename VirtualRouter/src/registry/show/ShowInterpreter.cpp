@@ -3,10 +3,12 @@
 #include "ShowInterpreter.h"
 
 #include <charconv>
+#include <chrono>
 
 #include "command/show/nodes/CmdCondition.h"
 #include "command/show/nodes/ElementSchema.hpp"
 #include "utils/TokenHash.hpp"
+#include "utils/Time.h"
 #include "ShowEngine.h"
 
 namespace show
@@ -122,7 +124,10 @@ void Interpreter::node(Node n)
         case Element::Type::PROSE: textLine(n, true); break;
         case Element::Type::BLANK: out.blank(attrNumber(n, Attr::COUNT).value_or(1)); break;
         case Element::Type::SEP: separator(n); break;
-        case Element::Type::RAW: out.raw(n.text(), attrFlag(n, Attr::INDENTED)); break;
+        case Element::Type::RAW:
+            if (const std::string_view label = literal(n, Attr::LABEL); !label.empty()) structure.entry(label, {}, n.text());
+            out.raw(n.text(), attrFlag(n, Attr::INDENTED));
+            break;
         case Element::Type::KV: kv(n); break;
         case Element::Type::LEGEND: legend(n); break;
         case Element::Type::TABLE: table(n); break;
@@ -141,8 +146,18 @@ void Interpreter::indented(Node n)
 
 void Interpreter::textLine(Node n, bool prose)
 {
+    // A labelled element inside the line is a field of its own; only a line with none is recorded as free text.
+    recordLabels = structure.active();
+    labelsRecorded = 0;
     formatter::Composition c = compose(n);
-    structure.line(c.text.text());
+    recordLabels = false;
+    if (labelsRecorded == 0)
+    {
+        // A line that opens with "% " is the router refusing, not output: an API client reads it as an error.
+        const std::string_view said = c.text.text();
+        if (said.starts_with("% ")) structure.entry("error", {}, said.substr(2));
+        else structure.line(said);
+    }
     if (prose) out.prose(std::move(c));
     else out.line(std::move(c));
 }
@@ -302,7 +317,11 @@ void Interpreter::table(Node n)
 
     if (rows == 0)
         for (Node part : n)
-            if (part.type() == Element::Type::EMPTY) children(part);
+            if (part.type() == Element::Type::EMPTY)
+            {
+                const StructureRecorder::Mute silent(structure);
+                children(part);
+            }
     out.indentPop(saved);
 }
 
@@ -406,7 +425,11 @@ void Interpreter::repeat(Node n)
 
     if (shown == 0)
         for (Node c : n)
-            if (c.type() == Element::Type::EMPTY) children(c);
+            if (c.type() == Element::Type::EMPTY)
+            {
+                const StructureRecorder::Mute silent(structure);
+                children(c);
+            }
 
     out.indentPop(saved);
 }
@@ -526,7 +549,21 @@ void Interpreter::inlineInto(Node n, formatter::StyledText& text) const
         case Element::Type::PAD:
         case Element::Type::RJUST:
         case Element::Type::CENTER: fitted(n, text); break;
+        case Element::Type::DURATION: durationInto(n, text); break;
         default: inlineBody(n, text); break;
+    }
+
+    // The element's own text, without its brackets, is the value of its label.
+    if (recordLabels)
+    {
+        if (const std::string_view label = literal(n, Attr::LABEL); !label.empty())
+        {
+            std::string_view value = std::string_view(text.text()).substr(from + brackets.open.size());
+            while (!value.empty() && value.front() == ' ') value.remove_prefix(1);
+            while (!value.empty() && value.back() == ' ') value.remove_suffix(1);
+            structure.entry(label, {}, value);
+            ++labelsRecorded;
+        }
     }
     text.append(brackets.close);
 
@@ -561,6 +598,31 @@ void Interpreter::fitted(Node n, formatter::StyledText& text) const
     text.append(left, ' ');
     text.append(body);
     text.append(fill - left, ' ');
+}
+
+void Interpreter::durationInto(Node n, formatter::StyledText& text) const
+{
+    formatter::StyledText raw;
+    inlineBody(n, raw);
+    const std::string_view value = raw.text();
+
+    uint64_t seconds = 0;
+    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), seconds);
+    const Attribute* style = n.attribute(Attr::STYLE);
+    if (error != std::errc() || end != value.data() + value.size() || !style || style->form != Form::KEYWORD)
+    {
+        text.append(value);
+        return;
+    }
+
+    static const uint32_t hms = utils::tokenHash("hms"), uptime = utils::tokenHash("uptime"),
+                          words = utils::tokenHash("long"), sparse = utils::tokenHash("sparse");
+    const std::chrono::seconds length{static_cast<std::chrono::seconds::rep>(seconds)};
+    if (style->value == hms) text.append(utils::time::durationClock(length));
+    else if (style->value == uptime) text.append(utils::time::durationUptime(length));
+    else if (style->value == words) text.append(utils::time::durationWords(length, false));
+    else if (style->value == sparse) text.append(utils::time::durationWords(length, true));
+    else text.append(value); // `short` has no spelling of its own yet: the seconds stand.
 }
 
 void Interpreter::inlineBody(Node n, formatter::StyledText& text) const

@@ -36,6 +36,64 @@ static std::string_view trimRight(std::string_view s)
     return s;
 }
 
+// True when @p line runs a show command, directly or under `do`; only those produce output a filter can cut.
+static bool isShowLine(const std::string& line)
+{
+    std::istringstream words(line);
+    std::string first;
+    if (!(words >> first)) return false;
+    first = lowerStr(first);
+    if (first == "show") return true;
+    if (first != "do") return false;
+    std::string second;
+    words >> second;
+    return lowerStr(second) == "show";
+}
+
+// Cuts a trailing `| include|exclude|begin <pattern>` off @p line and returns it; the line is left alone when it has
+// none, or when it carries a second filter, since a chain would be read as part of the pattern.
+static CliSession::OutputFilter splitOutputFilter(std::string& line)
+{
+    CliSession::OutputFilter filter;
+    for (size_t bar = line.find('|'); bar != std::string::npos; bar = line.find('|', bar + 1))
+    {
+        std::istringstream rest(line.substr(bar + 1));
+        std::string word;
+        rest >> word;
+        const std::string mode = lowerStr(word);
+
+        CliSession::OutputFilter::Mode m = CliSession::OutputFilter::Mode::NONE;
+        if (mode == "include") m = CliSession::OutputFilter::Mode::INCLUDE;
+        else if (mode == "exclude") m = CliSession::OutputFilter::Mode::EXCLUDE;
+        else if (mode == "begin") m = CliSession::OutputFilter::Mode::BEGIN;
+        if (m == CliSession::OutputFilter::Mode::NONE) continue;
+
+        std::string pattern;
+        std::getline(rest, pattern);
+        pattern = trimLeft(pattern);
+        while (!pattern.empty() && std::isspace(static_cast<unsigned char>(pattern.back()))) pattern.pop_back();
+        if (pattern.empty()) continue;
+
+        // This CLI has no chained filters; a second `| include|exclude|begin` would be swallowed into the pattern
+        // and match the wrong lines, so leave the whole line intact and let its parse refuse it.
+        for (size_t next = pattern.find('|'); next != std::string::npos; next = pattern.find('|', next + 1))
+        {
+            std::istringstream after(pattern.substr(next + 1));
+            std::string keyword;
+            after >> keyword;
+            keyword = lowerStr(keyword);
+            if (keyword == "include" || keyword == "exclude" || keyword == "begin") return {};
+        }
+
+        filter.mode = m;
+        filter.pattern = pattern;
+        line.erase(bar);
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
+        return filter;
+    }
+    return filter;
+}
+
 static std::string getLastWord(const std::string& s)
 {
     std::istringstream ss(s);
@@ -363,6 +421,27 @@ bool CliSession::executeCommand(std::string& command, bool quiet)
     context.defaulted = false;
 
     if (command.empty()) return false;
+
+    // An output filter belongs to the outermost line; a `do` re-entering here must not clear it.
+    struct DepthGuard
+    {
+        CliSession& s;
+        explicit DepthGuard(CliSession& session) : s(session) { ++s.runDepth; }
+        ~DepthGuard() { if (--s.runDepth == 0) s.outputFilter = {}; }
+    } depthGuard(*this);
+
+    if (runDepth == 1) outputFilter = {};
+    if (command.back() != '?' && command.find('\t') == std::string::npos && isShowLine(command))
+    {
+        OutputFilter found = splitOutputFilter(command);
+        if (found.mode != OutputFilter::Mode::NONE) outputFilter = std::move(found);
+    }
+    typedWords.clear();
+    {
+        std::istringstream words(command);
+        std::string w;
+        while (words >> w) typedWords.push_back(w);
+    }
 
     ParseResult parsed = parseInput(command);
 

@@ -131,6 +131,21 @@ public:
 
 private:
 
+    /// @brief True while a line that ends in a show runs: traversals look entries up and never create them.
+    bool lookupOnly = false;
+
+    /// @brief The entries of an owned list a show left unnamed when it did not name exactly one, with their registry id.
+    std::vector<std::pair<void*, uint16_t>> unnamedEntries;
+
+    /// @brief True when that list held no entry at all.
+    bool unnamedListEmpty = false;
+
+    /// @brief The entry the current run of a fanned-out show is pinned to; null outside one.
+    std::pair<void*, uint16_t> pinnedEntry{nullptr, 0};
+
+    /// @brief One walk of a line; @ref execute repeats it per entry when a show names none or several.
+    bool executeOnce(std::span<Token> tokens);
+
     /**
      * @brief Writes the tuples staged so far, and empties the staging list.
      *

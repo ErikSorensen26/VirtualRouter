@@ -8,6 +8,7 @@
 #define SHOW_RENDERER_H
 
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "registry/show/ShowContext.hpp"
@@ -15,7 +16,16 @@
 
 namespace action
 {
-/// @brief Renders the show format @p format against its view and prints it; the typed @p words pick its cmd elements.
+/**
+ * @brief Keeps the lines of @p text that the running line's `| include|exclude|begin <regex>` lets through.
+ *
+ * @param ctx  Context whose session carries the filter.
+ * @param text Output with `\n` or `\r\n` line ends.
+ * @return @p text unchanged when the line has no filter.
+ */
+std::string filterOutput(cli::Context& ctx, const std::string& text);
+
+/// @brief Renders the show format @p format against the Global stat (see core::Global::stat); the typed @p words pick its cmd elements.
 void runShow(cli::Context& ctx, std::string_view format, std::span<const uint32_t> words);
 
 /**

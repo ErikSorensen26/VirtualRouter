@@ -103,6 +103,7 @@ public:
     CliSession& operator=(CliSession&&) = delete;
 
     show::JsonBuilder* showJson = nullptr; ///< When set, a show command renders its structure into this document instead of printing text.
+    bool showUnavailable = false;          ///< Set by a show for a feature this router lacks, so an API front end can answer with a status instead of the printed text.
 
     /**
      * @brief Executes one command line as typed, without reading the terminal.
@@ -146,6 +147,18 @@ public:
 
     // PUBLIC STATE (read by command handlers after execution)
 
+    /// @brief A `| include|exclude|begin <regex>` suffix the line being run carried; the suffix is cut off the line before it is parsed.
+    struct OutputFilter
+    {
+        enum class Mode { NONE, INCLUDE, EXCLUDE, BEGIN };
+        Mode mode = Mode::NONE;
+        std::string pattern;
+    };
+
+    OutputFilter outputFilter;              ///< The line being run's output filter; Mode::NONE when it has none.
+    std::vector<std::string> typedWords;    ///< The words of the line being run, minus any output filter.
+
+    bool  showNamedArgument  = false; ///< Set by a show whose line carried a two-word value (an interface, a prefix).
     bool  textLine           = false; ///< Set when the last command contained a LINE-pattern token.
     bool  isModeChanged      = false; ///< Set when the last command caused a mode transition.
 
@@ -156,6 +169,8 @@ public:
     CliEngine& engine;
 
 private:
+    int runDepth = 0; ///< How many executeCommand calls are active; a `do` re-enters it.
+
     /// @brief Outcome of one @ref parseInput call, carrying everything @ref executeCommand needs.
     struct ParseResult
     {

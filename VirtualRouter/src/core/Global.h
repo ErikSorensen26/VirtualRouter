@@ -28,6 +28,8 @@
 #include "security/keys/KeyChainManager.h"
 #include "ControlScheduler.h"
 #include "AddressFamily.hpp"
+#include "registry/show/Statistic.hpp"
+#include "registry/show/global/VersionShow.h"
 
 #define DEFAULT_HOSTNAME "router"
 #define DEFAULT_VRF ""
@@ -294,6 +296,10 @@ public:
      */
     VirtualRouter* getRoutingInstance(const std::string& name = DEFAULT_VRF, types::AddressFamily ad = types::AddressFamily::NONE);
 
+    /// @brief Calls @p fn on every VRF; the VRF table is not locked while @p fn runs.
+    template <typename Fn>
+    void forEachRoutingInstance(const Fn&& fn);
+
     /**
      * @brief Erases the VirtualRouter for a VRF_CONFIGS key already removed
      *        from the registry.
@@ -335,6 +341,16 @@ public:
      * @return `true` if a matching process was found and removed.
      */
     bool removeBgp(uint32_t as);
+
+    /**
+     * @brief Tears down every EIGRP process of autonomous system @p as, in every VRF and both address families.
+     *
+     * Called when the `router eigrp` entry for @p as is removed, while its registry still exists: the processes hold
+     * references into that registry and must be gone before it is.
+     *
+     * @param as EIGRP autonomous system number.
+     */
+    void removeEigrp(uint16_t as);
 
     // DHCP
 
@@ -407,6 +423,8 @@ public:
     bool routingEnabled = false; ///< Initial routing enable flag.
     bool testingMode = false;    ///< Testing mode flag.
 
+    [[= ::show::Statistic{}]] ::show::version::Stat stat; ///< What `show version` reads; built with the object.
+
     config::GlobalRegistry& getConfigs(); ///< Returns the global configuration registry.
 
     /**
@@ -430,6 +448,19 @@ public:
     qos::ingress::RxQueueManager rxManager;     ///< Hardware RX queue controller.
 };
 
+template <typename Fn>
+void Global::forEachRoutingInstance(const Fn&& fn)
+{
+    std::vector<VirtualRouter*> vrfs;
+    {
+        std::lock_guard<std::mutex> lock(routingInstanceMutex);
+        vrfs.reserve(routingInstances.size());
+        for (auto& [name, vrf] : routingInstances)
+            vrfs.push_back(&vrf);
+    }
+    for (VirtualRouter* vrf : vrfs)
+        fn(*vrf);
+}
 } // namespace core
 
 #endif // GLOBAL_H

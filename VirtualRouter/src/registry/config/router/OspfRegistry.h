@@ -128,6 +128,7 @@ namespace config
 {
 struct OspfRegistry : public Registry<OspfRegistry>
 {
+    using ContextType = routing::ospf::OspfProcess;
     OptionalAtomicField<uint16_t> PROCESS_ID;
     [[= config::CB{}]] [[= config::VB{}]] OwnedListField<config::OspfRegistry, std::string> IPV4_INSTANCES;
     [[= config::CB{}]] [[= config::VB{}]] OwnedListField<config::OspfRegistry, std::string> IPV6_INSTANCES;

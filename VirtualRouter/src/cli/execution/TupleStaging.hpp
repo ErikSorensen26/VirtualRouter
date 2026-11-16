@@ -87,27 +87,15 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
             {
                 using Opt = utils::OptionalInsideT<Elem>;
                 typename Opt::value_type v{};
-                if constexpr (utils::DoubleValued<typename Opt::value_type>)
-                {
-                    if (utils::setDoubleTupleElement(v, value, extra))
-                    {
-                        elem = v;
-                        done = true;
-                    }
-                }
-                else if (utils::setTupleElement(v, value))
+                if (utils::setTupleElement(v, value, extra))
                 {
                     elem = v;
                     done = true;
                 }
             }
-            else if constexpr (utils::DoubleValued<Elem>)
-            {
-                done = utils::setDoubleTupleElement(elem, value, extra);
-            }
             else
             {
-                done = utils::setTupleElement(elem, value);
+                done = utils::setTupleElement(elem, value, extra);
             }
         }(), ...);
         return done;

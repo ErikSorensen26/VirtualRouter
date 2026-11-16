@@ -115,23 +115,34 @@ inline std::string formatValue(const interface::InterfaceKey& v)
     return v.toString();
 }
 
+/// @brief An address family as the show headers spell it ("IPv4", "IPv6"); its values are sizes, not a 0..COUNT range, so it cannot register as an enum.
+inline std::string formatValue(types::AddressFamily v)
+{
+    switch (v)
+    {
+    case types::AddressFamily::IPv4: return "IPv4";
+    case types::AddressFamily::IPv6: return "IPv6";
+    default: return "none";
+    }
+}
+
 /**
- * @brief Formats a config enum's member name, e.g. `AreaType::STUB` -> "stub".
+ * @brief Formats a registered enum's member name exactly as declared, e.g. `AreaType::STUB` -> "STUB".
  *
- * The grammar spells enum members as the lowercase keyword it matched, and the
- * table @ref registry::EnumTable reflects stores names exactly as written in the
- * member-list macro (upper case, by this codebase's convention) -- so this
- * lowercases what the table returns rather than assuming the table already
- * has CLI casing, which would silently drift if that convention ever changed.
+ * The text is the enumerator's own spelling, with no case folding: an enum whose members must print lowercase is
+ * declared lowercase (`active`, `passive`), so what a reader sees in the declaration is what a show prints. A config
+ * enum's CLI keyword does not come from here -- the serializer asks the command tree which word writes the member
+ * (see CommandPathIndex::lookupEnumMember) -- so this only has to exist for the serializable-scalar check and for
+ * stats that publish an enum.
+ *
+ * @param v The enumerator to spell.
+ * @return The enumerator's declared name.
  */
 template <typename E>
 requires std::is_enum_v<E> && registry::hasEnumSchemaV<E>
 std::string formatValue(E v)
 {
-    std::string_view name = registry::enumMemberName<E>(static_cast<uint16_t>(v));
-    std::string out(name);
-    for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return out;
+    return std::string(registry::enumMemberName<E>(static_cast<uint16_t>(v)));
 }
 }
 

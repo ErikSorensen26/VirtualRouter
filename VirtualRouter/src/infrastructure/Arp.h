@@ -7,6 +7,7 @@
 #define ARP_H
 
 #include <chrono>
+#include <vector>
 #include <unordered_map>
 #include <AtomicHashMap.hpp>
 #include <StableHashMap.hpp>
@@ -71,6 +72,18 @@ public:
         std::chrono::steady_clock::time_point expiryTime; ///< Expiration time for this cache entry.
         std::chrono::steady_clock::time_point renewalTime; ///< Renewal time for this cache entry.
     };
+
+    /// @brief One ARP entry as a show reads it.
+    struct EntryView
+    {
+        types::IPv4Address ip;
+        types::Mac mac;
+        bool incomplete = false;
+        int64_t ageSeconds = -1; ///< Seconds since the entry was learned; -1 for a static one.
+    };
+
+    /// @brief Copies the cache out on the scheduler that owns it, so a show can read it from any other thread.
+    std::vector<EntryView> snapshot();
 
     /**
      * @brief Constructs the ARP instance for one interface.

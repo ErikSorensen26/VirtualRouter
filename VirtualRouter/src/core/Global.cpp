@@ -1,5 +1,6 @@
 // Global.cpp
 
+#include "registry/show/global/VersionShow.h"
 #include <string>
 #include <unordered_map>
 #include <mutex>
@@ -12,7 +13,7 @@
 #include "VirtualRouter.h"
 #include "interface/Interface.h"
 #include "hardware/HardwareManager.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 #include "bgp/BgpProcess.h"
 
 namespace core
@@ -37,6 +38,7 @@ Global::Global(GlobalProperties& props)
       scheduler(threadPool, timeManager),
       configs(props.registry ? props.registry : new config::GlobalRegistry()),
       routingEnabled(props.enableRouting),
+      stat(*this),
       engine(props.tree ? new cli::CliEngine(*this, props.stfs, *props.tree) : nullptr)
 {
     configOwner = (props.registry == nullptr);
@@ -173,6 +175,23 @@ bool Global::removeRoutingInstance(const std::string& name)
 {
     if (name == DEFAULT_VRF) return false;
     return routingInstances.erase(name) != 0;
+}
+
+void Global::removeEigrp(uint16_t as)
+{
+    // A process's destructor calls back into Global, so the lock is not held while one is destroyed.
+    std::vector<VirtualRouter*> vrfs;
+    {
+        std::lock_guard<std::mutex> lock(routingInstanceMutex);
+        vrfs.reserve(routingInstances.size());
+        for (auto& [name, vrf] : routingInstances)
+            vrfs.push_back(&vrf);
+    }
+    for (VirtualRouter* vrf : vrfs)
+    {
+        vrf->removeEigrpAutonomousSystem(as, types::AddressFamily::IPv4);
+        vrf->removeEigrpAutonomousSystem(as, types::AddressFamily::IPv6);
+    }
 }
 
 routing::bgp::BgpProcess* Global::addBgp(config::BgpRegistry& reg, uint32_t as)

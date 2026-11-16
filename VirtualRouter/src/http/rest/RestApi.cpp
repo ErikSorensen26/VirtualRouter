@@ -109,7 +109,7 @@ Api::Outcome Api::run(const std::string& line, bool wantJson)
 {
     cli::CliEngine& engine = *global.engine;
     RestConsole console;
-    SessionGuard guard{engine, engine.createBatchSession(console)};
+    SessionGuard guard{engine, engine.createHeadlessSession(console)};
     cli::CliSession& session = *guard.session;
 
     session.run("enable");
@@ -122,6 +122,7 @@ Api::Outcome Api::run(const std::string& line, bool wantJson)
     out.accepted = session.run(line);
     session.showJson = nullptr;
     out.output = console.take();
+    out.unavailable = session.showUnavailable;
 
     // The CLI opens its output with a line break meant to leave the prompt line.
     out.output.erase(0, out.output.find_first_not_of('\n'));
@@ -144,9 +145,15 @@ http::Response Api::show(const http::Request& request, const Match& match)
     const bool text = prefersText(request);
     const Outcome out = run(line, !text);
     if (!out.accepted) return refused(400, out.output);
+    if (out.unavailable) return jsonError(501, "that feature is not available on this router");
 
     if (text) return http::Response::of(200, "text/plain; charset=utf-8", out.output);
+    // A format that refuses with a "% ..." line records it as the document's only member, "error".
+    if (out.json.starts_with("{\"error\":")) return http::Response::of(501, "application/json", out.json + "\n");
     if (out.json != NO_STRUCTURE) return http::Response::of(200, "application/json", out.json + "\n");
+
+    // Nothing printed and nothing structured: the show has nothing to report, which is an empty document.
+    if (out.output.empty()) return http::Response::of(200, "application/json", "{}\n");
 
     JsonNode body = JsonNode::object();
     body.set("output", out.output);

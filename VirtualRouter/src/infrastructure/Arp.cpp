@@ -1,5 +1,6 @@
 // Arp.cpp
 
+#include <algorithm>
 #include <Global.h>
 #include <VirtualRouter.h>
 #include "registry/config/global/GlobalRegistry.h"
@@ -190,6 +191,30 @@ void Arp::removeArpEntry(types::IPv4Address ip, bool proxy)
         }
         arpTable.erase(ip);
     }
+}
+
+std::vector<Arp::EntryView> Arp::snapshot()
+{
+    std::vector<EntryView> out;
+    scheduler.postAndWait([&] {
+        const auto now = std::chrono::steady_clock::now();
+        const int64_t timeout = configs.get<&config::ArpRegistry::TIMEOUT>().load();
+        for (const auto& [ip, entry] : arpCache)
+        {
+            EntryView view;
+            view.ip = ip;
+            view.mac = entry.macAddress;
+            view.incomplete = entry.status != ArpCacheStatus::COMPLETE;
+            // A learned entry carries an expiry time; a static one never had its timers armed.
+            if (entry.expiryTime != std::chrono::steady_clock::time_point{})
+            {
+                const int64_t remaining = std::chrono::duration_cast<std::chrono::seconds>(entry.expiryTime - now).count();
+                view.ageSeconds = std::max<int64_t>(0, timeout - remaining);
+            }
+            out.push_back(view);
+        }
+    });
+    return out;
 }
 
 // Get MAC address for the given ip

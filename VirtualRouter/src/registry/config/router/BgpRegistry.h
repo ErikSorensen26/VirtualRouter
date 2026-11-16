@@ -18,6 +18,8 @@
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigBuilder.hpp"
 
+namespace routing::bgp { class BgpProcess; }
+
 namespace config
 {
 enum class BgpSlowPeerMode { STATIC, DYNAMIC, DYNAMIC_PERMANENT, COUNT };
@@ -338,6 +340,7 @@ namespace config
 {
 struct BgpRegistry : public Registry<BgpRegistry>
 {
+    using ContextType = routing::bgp::BgpProcess;
     AtomicField<uint32_t> AUTONOMOUS_SYSTEM{0};
     RegistryContainer<config::BgpTransportBaseRegistry> BGP_BASE;
     [[= config::CB{}]] OwnedListField<config::BgpAfVrfRegistry, std::string> AF_VRF;

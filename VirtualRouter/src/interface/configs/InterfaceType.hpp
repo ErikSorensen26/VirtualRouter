@@ -136,14 +136,14 @@ inline static std::string getInterfaceType(const InterfaceType type)
 /**
  * @brief Encodes an interface type and fractional interface number into a 32-bit key.
  *
- * The upper 8 bits carry the @ref InterfaceType; the lower 24 bits hold the
+ * The upper 8 bits carry the @ref InterfaceType, biased by one; the lower 24 bits hold the
  * interface number scaled by 256 (to represent sub-interface fractions like
  * GigabitEthernet0/0.1). The result is suitable for use as an unordered-map
  * key or as a stable interface identifier passed between subsystems.
  *
  * @param type  Interface type to encode.
  * @param id    Interface number, including fractional sub-interface component.
- * @return 32-bit key with type in bits [31:24] and fixed-point id in bits [23:0].
+ * @return 32-bit key with the biased type in bits [31:24] and fixed-point id in bits [23:0].
  */
 inline uint32_t encodeInterfaceKey(InterfaceType type, float id)
 {
@@ -151,15 +151,15 @@ inline uint32_t encodeInterfaceKey(InterfaceType type, float id)
     float clamped = std::max(0.0f, std::min(id, 65535.256f));
     uint32_t fixed = static_cast<uint32_t>(clamped * 256.0f);
     fixed &= 0x00FFFFFF;
-    return (static_cast<uint32_t>(typeEncoded) << 24) | fixed;
+    return ((static_cast<uint32_t>(typeEncoded) + 1) << 24) | fixed;
 }
 
 /**
  * @brief Decodes a 32-bit key back into its interface type and fractional interface number.
  *
  * Reverses the encoding produced by @ref encodeInterfaceKey: extracts the
- * @ref InterfaceType from bits [31:24] and reconstructs the floating-point
- * interface number from the fixed-point value in bits [23:0].
+ * @ref InterfaceType from bits [31:24], undoing the bias, and reconstructs the fixed-point
+ * interface number from bits [23:0].
  *
  * @param key  32-bit encoded interface key.
  * @return     Pair of `{InterfaceType, float id}`.
@@ -168,7 +168,7 @@ inline uint32_t encodeInterfaceKey(InterfaceType type, float id)
  */
 inline std::pair<InterfaceType, float> decodeInterfaceKey(uint32_t key)
 {
-    InterfaceType type = static_cast<InterfaceType>((key >> 24) & 0xFF);
+    InterfaceType type = static_cast<InterfaceType>(static_cast<uint8_t>(((key >> 24) & 0xFF) - 1));
     uint32_t fixed = key & 0x00FFFFFF;
     float id = static_cast<float>(fixed) / 256.0f;
     return { type, id };

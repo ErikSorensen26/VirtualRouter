@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "utils/TokenHash.hpp"
+#include "registry/show/Statistic.hpp"
 #include "registry/serializer/ValueFormat.hpp"
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigReference.hpp"
@@ -28,34 +29,51 @@
 
 namespace show
 {
-/// TODO add doxy
-struct Statistic {};
-
-/// TODO add doxy
+/// @brief The member of @p T marked `[[= show::Statistic{}]]`, or a null reflection when there is none.
 template <typename T>
 consteval std::meta::info statMetaOf()
 {
-    for (std::meta::info m : std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::current()))
-        if (!std::meta::annotations_of_with_type(m, ^^Statistic).empty())
+    // unchecked() + is_public rather than current(): clang-p2996 crashes on current() when this template comes from a PCH/preamble (clangd).
+    for (std::meta::info m : std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::unchecked()))
+        if (std::meta::is_public(m) && !std::meta::annotations_of_with_type(m, ^^Statistic).empty())
             return m;
     return std::meta::info{};
 }
 
-/// TODO add doxy comment
+/// @brief True when @p T is a complete class with a member marked `[[= show::Statistic{}]]`; a pointer to a stat is not one, which matters because ADL offers statOf() a child stat's pointer.
 template <typename T>
-concept HasStat = requires { sizeof(T); } && (statMetaOf<T>() != std::meta::info{});
+concept HasStat = std::is_class_v<T> && requires { sizeof(T); } && (statMetaOf<T>() != std::meta::info{});
 
-/// TODO add doxy comment
+/// @brief The member's own type: a stat is held by value, so the marker's slot is the stat itself.
+template <typename M>
+struct StatSlot
+{
+    using type = M;
+    static M& get(M& member) { return member; }
+};
+
+/// @brief The slot type of the member @p T marks.
 template <HasStat T>
-using StatType = [: std::meta::type_of(statMetaOf<T>()) :];
+using StatSlotOf = StatSlot<typename [: std::meta::remove_cvref(std::meta::type_of(statMetaOf<T>())) :]>;
 
-/// TODO add doxy comment
+/// @brief The type of the stat @p T publishes.
+template <HasStat T>
+using StatType = typename StatSlotOf<T>::type;
+
+/// @brief The stat @p owner publishes.
 template <HasStat T>
 StatType<T>& statOf(T& owner)
 {
-    return owner.[: statMetaOf<T>() :];
+    return StatSlotOf<T>::get(owner.[: statMetaOf<T>() :]);
 }
 
+/// @brief True when stat @p S can answer the format named by @p formatHash: it lists the formats it is spelled for, or lists none.
+template <typename S>
+constexpr bool statServes(uint32_t formatHash)
+{
+    if constexpr (requires { S::serves(formatHash); }) return S::serves(formatHash);
+    else return true;
+}
 
 /**
  * @brief A table of child stats the protocol publishes for a show to read.
@@ -134,11 +152,11 @@ struct IsAtomicT<std::atomic<T>> : std::true_type {};
 template <typename T>
 inline constexpr bool IsAtomic = IsAtomicT<T>::value;
 
-/// @brief The protocol object owning registry @p Reg, as that registry's context records it.
+/// @brief The protocol object owning registry @p Reg, as that registry's context records it; null while the registry has no live owner.
 template <typename Reg>
-typename Reg::ContextType& travOwner(Reg& reg)
+typename Reg::ContextType* travOwner(Reg& reg)
 {
-    return *utils::Any::cast<typename Reg::ContextType*>(reg.context());
+    return utils::Any::cast<typename Reg::ContextType*>(reg.context());
 }
 
 /**
@@ -154,7 +172,7 @@ typename Reg::ContextType& travOwner(Reg& reg)
 template <typename R, auto FIELD>
 struct Traverse
 {
-    using Field = typename R::template FieldTypeAt<FIELD>;
+    using Field = typename R::template FieldType<FIELD>;
     static_assert(config::IsRefContainer<Field> || config::IsOptionalRefContainer<Field> ||
                   config::IsOwnedListField<Field>,
         "a Traverse names a registry ref or an owned list of registries");
@@ -170,11 +188,16 @@ struct Traverse
     static std::vector<Stat*> entries(R& reg)
     {
         std::vector<Stat*> out;
+        // A registry exists from the moment its command is typed, but its owner only while the protocol object is up.
         if constexpr (isList)
+        {
             for (auto& [key, child] : reg.template get<FIELD>().get())
-                out.push_back(&statOf(travOwner(*child)));
+                if (auto* owner = travOwner(*child)) out.push_back(&statOf(*owner));
+        }
         else
-            out.push_back(&statOf(travOwner(reg.template get<FIELD>().get())));
+        {
+            if (auto* owner = travOwner(reg.template get<FIELD>().get())) out.push_back(&statOf(*owner));
+        }
         return out;
     }
 };
@@ -241,8 +264,9 @@ template <typename T>
 consteval std::vector<std::meta::info> propsOf()
 {
     std::vector<std::meta::info> out;
-    for (std::meta::info member : std::meta::members_of(^^T, std::meta::access_context::current()))
+    for (std::meta::info member : std::meta::members_of(^^T, std::meta::access_context::unchecked()))
     {
+        if (!std::meta::is_public(member)) continue;
         if (!std::meta::has_identifier(member)) continue;
         if (std::meta::is_nonstatic_data_member(member))
         {
@@ -266,15 +290,16 @@ consteval std::vector<std::meta::info> propsOf()
 template <typename T>
 consteval bool threadSafeMembers()
 {
-    for (std::meta::info member : std::meta::members_of(^^T, std::meta::access_context::current()))
+    for (std::meta::info member : std::meta::members_of(^^T, std::meta::access_context::unchecked()))
     {
+        if (!std::meta::is_public(member)) continue;
         if (!std::meta::is_nonstatic_data_member(member)) continue;
         const std::meta::info type = std::meta::type_of(member);
         if (std::meta::is_const(type)) continue;
         if (std::meta::has_template_arguments(type))
         {
             const std::meta::info tmpl = std::meta::template_of(type);
-            if (tmpl == ^^std::atomic || tmpl == ^^StatList) continue;
+            if (tmpl == ^^std::atomic || tmpl == ^^StatList || tmpl == ^^Traverse) continue;
         }
         return false;
     }

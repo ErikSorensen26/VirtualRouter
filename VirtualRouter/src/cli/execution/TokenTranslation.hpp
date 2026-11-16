@@ -98,12 +98,38 @@ concept DoubleKeyed =
  * wrapped prefix is still eligible. translateDoubleValue unwraps to match.
  *
  * Eligible, not obliged: which spelling a member arrives in is the grammar's
- * choice, and @ref translateEitherArity takes whichever was staged.
+ * choice, and @ref takeValue reads whichever was staged.
  */
 template <typename T>
 concept DoubleValued =
     DoubleKeyed<T>
  || (config::IsIgnoreCompare<T> && DoubleKeyed<std::remove_cvref_t<decltype(std::declval<T&>().value)>>);
+
+/**
+ * @brief Converts two consecutive tokens into a composite destination type `T`.
+ *
+ * Used where a single config value requires two tokens on the command line,
+ * such as an interface key (type + number) or an address+mask pair.
+ *
+ * @tparam T      Destination composite type.
+ * @param value   Output parameter populated on success.
+ * @param token1  First CLI token.
+ * @param token2  Second CLI token.
+ * @return True if both tokens could be combined into the requested type.
+ */
+template <typename T>
+bool translateDoubleValue(T& value, const Token& token1, const Token& token2)
+{
+    if constexpr (config::IsIgnoreCompare<T>)
+        return translateDoubleValue(value.value, token1, token2);
+    else if constexpr (std::is_same_v<T, interface::InterfaceKey>)
+        return cli::utils::extractInterfaceId(token1.value, token2.value, value);
+    else if constexpr (std::is_same_v<T, types::IPPrefix>)
+        return cli::utils::extractIPv4Prefix(token1, token2, value);
+    else if constexpr (std::is_same_v<T, types::IPv4Prefix>)
+        return cli::utils::extractIPv4Prefix(token1, token2, value);
+    return false;
+}
 
 /**
  * @brief Converts a single token's string value into the destination type `T`.
@@ -180,53 +206,46 @@ bool translateValue(T& value, const Token& token)
 }
 
 /**
- * @brief Converts two consecutive tokens into a composite destination type `T`.
+ * @brief Reads one value of type `T` from the front of @p toks, taking as many tokens as `T` is spelled with.
  *
- * Used where a single config value requires two tokens on the command line,
- * such as an interface key (type + number) or an address+mask pair.
+ * The one place that decides arity, so config writes, owned-list keys, action args and show all agree: a type in
+ * @ref DoubleValued takes two tokens (`GigabitEthernet 1`, `A.B.C.D MASK`) and falls back to one when the second
+ * word does not complete it or is absent (`A.B.C.D/nn`, which the single-token translation already reads); every
+ * other type takes one. It runs after the field is visited, since only then is `T` known.
  *
- * @tparam T      Destination composite type.
- * @param value   Output parameter populated on success.
- * @param token1  First CLI token.
- * @param token2  Second CLI token.
- * @return True if both tokens could be combined into the requested type.
+ * @param value Output parameter populated on success.
+ * @param toks  The tokens from the value's first word onward.
+ * @return How many tokens were consumed, or 0 when the value could not be read.
  */
 template <typename T>
-bool translateDoubleValue(T& value, const Token& token1, const Token& token2)
+size_t takeValue(T& value, std::span<Token*> toks)
 {
-    if constexpr (config::IsIgnoreCompare<T>)
-        return translateDoubleValue(value.value, token1, token2);
-    else if constexpr (std::is_same_v<T, interface::InterfaceKey>)
-        return cli::utils::extractInterfaceId(token1.value, token2.value, value);
-    else if constexpr (std::is_same_v<T, types::IPPrefix>)
-        return cli::utils::extractIPv4Prefix(token1, token2, value);
-    else if constexpr (std::is_same_v<T, types::IPv4Prefix>)
-        return cli::utils::extractIPv4Prefix(token1, token2, value);
-    return false;
+    if (toks.empty() || !toks[0]) return 0;
+
+    if constexpr (DoubleValued<T>)
+    {
+        if (toks.size() > 1 && toks[1] && translateDoubleValue(value, *toks[0], *toks[1]))
+            return 2;
+    }
+
+    return translateValue(value, *toks[0]) ? 1 : 0;
 }
 
 /**
- * @brief Translates however many tokens a double-valued type actually arrived with.
+ * @brief Index in a run where a value of type `T` begins, given the index of its last (pattern) word.
  *
- * A type being spelled with two words is a habit of the grammar, not a property
- * of the type: `summary-metric` takes a prefix as `10.0.0.0 255.255.255.0` under
- * one placeholder and as `10.0.0.0/24` under the sibling beside it, and both
- * write the same member. So the arity is counted from what was staged rather
- * than deduced from the destination, and a lone token falls through to the
- * single-token translation, which already reads CIDR.
+ * A two-word value starts at its literal first word, the one before the placeholder (`GigabitEthernet` before
+ * `1`), which is never a pattern token and so is not found by scanning for one. Shared by owned-list keys and
+ * action args, which both locate a value by its last word.
  *
- * @tparam T     Destination type.
- * @param value  Output parameter populated on success.
- * @param t1     First token; null means nothing was staged and the call fails.
- * @param t2     Second token, or null where the value was spelled with one word.
- * @return True if translation succeeded.
+ * @tparam T       The value's type.
+ * @param lastPos  Index of the value's last pattern word in the run.
+ * @return Index of the value's first word.
  */
 template <typename T>
-bool translateEitherArity(T& value, const Token* t1, const Token* t2)
+constexpr size_t valueStart(size_t lastPos)
 {
-    if (!t1) return false;
-    if (!t2) return translateValue(value, *t1);
-    return translateDoubleValue(value, *t1, *t2);
+    return (DoubleValued<T> && lastPos > 0) ? lastPos - 1 : lastPos;
 }
 
 /**
@@ -292,111 +311,44 @@ void setToggleValue(T toggle, cli::Context& ctx,
 }
 
 /**
- * @brief Translates a single token into a registry field value.
- *
- * Checks negate/default flags first via @ref handleValueReset. If neither is
- * set, translates the token via @ref translateValue and stores the
- * result with `field.set()`.
- *
- * @tparam T     Field type.
- * @param field  Target registry field.
- * @param ctx    Execution context.
- * @param t      Token pointer; may be null (returns false if translation is needed but token is absent).
- * @return True if the field was updated by any means.
- */
-template <typename T>
-requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool setFieldValue(T field, cli::Context& ctx, const Token* t)
-{
-    if (handleValueReset(field, ctx))
-        return true;
-
-    using type = typename T::Field::type;
-
-    if (!t) return false;
-
-    type value{};
-    if (!translateValue(value, *t))
-        return false;
-
-    field.set(value, t->node.nodeIndex());
-    return true;
-}
-
-/**
- * @brief Translates a token into a registry field, falling back to the default on failure.
- *
- * Calls @ref setFieldValue; if that returns false (token missing or invalid),
- * calls `field.setDefault()` so the field always ends up with a valid value.
- *
- * @tparam T     Field type.
- * @param field  Target registry field.
- * @param ctx    Execution context.
- * @param t      Token pointer; may be null.
- */
-template <typename T>
-requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-void setFieldValueWithFallback(T field, cli::Context& ctx, const Token* t)
-{
-    if (!setFieldValue(field, ctx, t))
-        field.setDefault();
-}
-
-/**
- * @brief Translates a single token into a raw (non-field) value.
- *
- * Unlike @ref setFieldValue, this operates on a plain value rather than a
- * registry field and has no negate/default handling.
- *
- * @tparam T     Destination value type.
- * @param value  Output parameter.
- * @param t      Token pointer; returns false if null.
- * @return True if translation succeeded.
- */
-template <typename T>
-inline bool setValue(T& value, const Token* t)
-{
-    if (!t) return false;
-    return translateValue(value, *t);
-}
-
-/**
- * @brief The deeper of two tokens' own nodes, for recording which one to serialize from.
+ * @brief The node to record as a value's provenance: the deeper of its words' own nodes.
  *
  * Mirrors TupleStaging.hpp's deepestMember for the same reason: a live field's
  * commandIndex is walked purely upward by CommandPathIndex::buildWords, so it
  * has to be the leaf the line actually reached ("<Ethernet>", the number, not
  * "Ethernet", the keyword above it) or the walk starts mid-tree and misses
  * whatever sits below the recorded node on the real path.
+ *
+ * @param toks The run the value was read from.
+ * @param used How many of its tokens @ref takeValue consumed.
+ * @return Node index to store with the value.
  */
-inline uint32_t deeperNode(const Token* t1, const Token* t2)
+inline uint32_t valueNode(std::span<Token*> toks, size_t used)
 {
-    if (!t1) return t2 ? t2->node.nodeIndex() : config::NO_COMMAND_INDEX;
-    if (!t2) return t1->node.nodeIndex();
+    const Token* first = toks[0];
+    if (used < 2) return first->node.nodeIndex();
 
-    const size_t depth1 = t1->node.depth();
-    const size_t depth2 = t2->node.depth();
-
-    return (depth2 > depth1 ? t2 : t1)->node.nodeIndex();
+    const Token* second = toks[1];
+    return (second->node.depth() > first->node.depth() ? second : first)->node.nodeIndex();
 }
 
 /**
- * @brief Translates two tokens into a composite registry field value.
+ * @brief Translates the front of a run into a registry field value.
  *
- * Used for commands whose single config field requires two CLI tokens (e.g.,
- * interface type + number, address + mask). Checks negate/default flags first.
+ * Checks negate/default flags first via @ref handleValueReset. If neither is
+ * set, reads the value via @ref takeValue and stores it with `field.set()`.
+ * A two-word value records the deeper of its words as the provenance, so
+ * serialization walks the path the line really took.
  *
  * @tparam T     Field type.
  * @param field  Target registry field.
  * @param ctx    Execution context.
- * @param t1     First token pointer; returns false if null.
- * @param t2     Second token pointer, or null where the value was spelled with
- *               one word.
+ * @param toks   The run starting at the value's first word; empty or null-led returns false.
  * @return True if the field was updated.
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-bool setDoubleFieldValue(T field, cli::Context& ctx, const Token* t1, const Token* t2)
+bool setFieldValue(T field, cli::Context& ctx, std::span<Token*> toks)
 {
     if (handleValueReset(field, ctx))
         return true;
@@ -404,75 +356,27 @@ bool setDoubleFieldValue(T field, cli::Context& ctx, const Token* t1, const Toke
     using type = typename T::Field::type;
 
     type value{};
-    if (!translateEitherArity(value, t1, t2))
-        return false;
+    const size_t used = takeValue(value, toks);
+    if (!used) return false;
 
-    field.set(value, deeperNode(t1, t2));
+    field.set(value, valueNode(toks, used));
     return true;
 }
 
 /**
- * @brief Translates two tokens into a composite registry field, falling back to default on failure.
- *
- * @tparam T     Field type.
- * @param field  Target registry field.
- * @param ctx    Execution context.
- * @param t1     First token pointer.
- * @param t2     Second token pointer.
- */
-template <typename T>
-requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
-void setDoubleFieldValueWithFallback(T& field, cli::Context& ctx, const Token* t1, const Token* t2)
-{
-    if (!setDoubleFieldValue(field, ctx, t1, t2))
-        field.setDefault();
-}
-
-/**
- * @brief Translates two tokens into a raw composite value.
- *
- * @tparam T     Destination composite type.
- * @param value  Output parameter.
- * @param t1     First token pointer; returns false if null.
- * @param t2     Second token pointer, or null where the value was spelled with
- *               one word.
- * @return True if translation succeeded.
- */
-template <typename T>
-inline bool setDoubleValue(T& value, const Token* t1, const Token* t2)
-{
-    return translateEitherArity(value, t1, t2);
-}
-
-/**
- * @brief Translates a single token into one element of a tuple-typed list entry.
+ * @brief Translates one or two tokens into one element of a tuple-typed list entry.
  *
  * @tparam T     Element type within the tuple.
  * @param field  Output element reference.
- * @param t      Token pointer; returns false if null.
+ * @param t      First token pointer; returns false if null.
+ * @param extra  Second token, or null where the value was spelled with one word.
  * @return True if translation succeeded.
  */
 template <typename T>
-inline bool setTupleElement(T& field, Token* t = nullptr)
+inline bool setTupleElement(T& field, Token* t, Token* extra = nullptr)
 {
-    if (!t) return false;
-    return translateValue(field, *t);
-}
-
-/**
- * @brief Translates two tokens into one composite element of a tuple-typed list entry.
- *
- * @tparam T     Composite element type.
- * @param field  Output element reference.
- * @param t1     First token pointer; returns false if null.
- * @param t2     Second token pointer, or null where the value was spelled with
- *               one word.
- * @return True if translation succeeded.
- */
-template <typename T>
-inline bool setDoubleTupleElement(T& field, Token* t1, Token* t2)
-{
-    return translateEitherArity(field, t1, t2);
+    Token* words[2] = {t, extra};
+    return takeValue(field, std::span<Token*>(words, extra ? 2 : 1)) > 0;
 }
 
 /// @brief True when T is a std::optional, whose members compare by presence.
@@ -643,6 +547,32 @@ void setOwnedField(T& field, cli::Context& ctx, typename T::Field::key& key,
 
 
 /**
+ * @brief True when the line carries a two-word value of any of the double types.
+ *
+ * Asked by show, which has no field to read a type from: it only needs to know whether the line named an
+ * argument, so every type @ref DoubleKeyed admits is read with @ref takeValue from each position.
+ *
+ * @param toks The line's tokens.
+ * @return True if some position reads as a two-word value.
+ */
+inline bool carriesDoubleValue(std::span<Token*> toks)
+{
+    auto reads = [&]<typename T>(size_t at)
+    {
+        T value{};
+        return takeValue(value, toks.subspan(at)) == 2;
+    };
+
+    for (size_t at = 0; at < toks.size(); ++at)
+        if (reads.template operator()<interface::InterfaceKey>(at)
+            || reads.template operator()<types::IPPrefix>(at)
+            || reads.template operator()<types::IPv4Prefix>(at))
+            return true;
+
+    return false;
+}
+
+/**
  * @brief Builds an owned-list key from the tokens that carry it.
  *
  * Some keys span two tokens -- an InterfaceKey is the type and the number,
@@ -650,41 +580,22 @@ void setOwnedField(T& field, cli::Context& ctx, typename T::Field::key& key,
  * rejects those outright rather than partially, so the arity is decided from
  * the key type rather than from how many tokens the line happened to carry.
  *
- * @p last is the pattern token that carries the value, same as the
- * single-token case -- `1` here. A double-keyed type also needs @p prev, but
- * that half is a literal keyword (`GigabitEthernet`), not a placeholder, so
- * it is P_NONE and would never be found by scanning for another pattern
- * token; it is simply whatever token sits right before @p last instead.
+ * The value is located by its last pattern token (`1` here); @ref valueStart
+ * steps back to the literal first word (`GigabitEthernet`) for a double-keyed
+ * type, and @ref takeValue reads from there.
  */
 template <typename Key>
 bool resolveKey(std::span<Token*> toks, Key& key)
 {
-    Token* last = nullptr;
-    size_t lastPos = 0;
     for (size_t idx = toks.size(); idx > 0; --idx)
     {
-        Token* t = toks[idx - 1];
+        const Token* t = toks[idx - 1];
         if (!t || t->pattern == P_NONE) continue;
-        last = t;
-        lastPos = idx - 1;
-        break;
+
+        return takeValue(key, toks.subspan(valueStart<Key>(idx - 1))) > 0;
     }
 
-    if (!last) return false;
-
-    if constexpr (DoubleKeyed<Key>)
-    {
-        if (lastPos == 0) return false;
-
-        Token* prev = toks[lastPos - 1];
-        if (!prev) return false;
-
-        return utils::translateDoubleValue(key, *prev, *last);
-    }
-    else
-    {
-        return utils::translateValue(key, *last);
-    }
+    return false;
 }
 }
 

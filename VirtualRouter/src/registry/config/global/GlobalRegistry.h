@@ -21,6 +21,8 @@
 #include "registry/config/policy/RouteMapRegistry.h"
 #include "registry/config/policy/PrefixListRegistry.h"
 
+namespace core { class Global; }
+
 namespace config {
 struct InterfaceRegistry;
 struct NdpBaseRegistry;
@@ -173,6 +175,7 @@ namespace config
 {
 struct GlobalRegistry : public Registry<GlobalRegistry>
 {
+    using ContextType = core::Global;
     AtomicField<bool> ARCHIVE{false};
     ValueField<std::string> BANNER;
     ValueField<std::string> BANNER_CONFIG_SAVE;

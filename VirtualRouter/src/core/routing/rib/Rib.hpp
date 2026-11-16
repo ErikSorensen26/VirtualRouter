@@ -281,6 +281,25 @@ public:
     }
 
     /**
+     * @brief Copies out the best route of every prefix, on the scheduler that owns the table.
+     *
+     * For a show: the table is only safe to walk on the scheduler thread, so this blocks until it has.
+     *
+     * @warning Deadlocks if called from a task already running on this RIB's queue.
+     */
+    std::vector<RibEntry<AddrType>> snapshot()
+    {
+        std::vector<RibEntry<AddrType>> out;
+        scheduler.postAndWait([&] {
+            out.reserve(table.size());
+            for (auto& kv : table)
+                if (RibEntry<AddrType>* best = kv.second->bestEntry())
+                    out.push_back(*best);
+        });
+        return out;
+    }
+
+    /**
      * @brief Returns the number of active routes in the RIB.
      */
     size_t size() const

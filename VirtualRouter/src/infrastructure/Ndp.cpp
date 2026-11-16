@@ -15,7 +15,7 @@
 #include "interface/Interface.h"
 #include "registry/config/interface/NdpRegistry.h"
 #include "registry/config/interface/InterfaceRegistry.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 
 namespace infrastructure
 {

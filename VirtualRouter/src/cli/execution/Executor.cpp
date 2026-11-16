@@ -4,6 +4,7 @@
  */
 
 #include "cli/execution/Executor.hpp"
+#include "cli/session/CliSession.h"
 
 #include <algorithm>
 #include <ranges>
@@ -22,6 +23,37 @@ namespace cli::execution
 
 bool Executor::execute(std::span<Token> tokens)
 {
+    unnamedEntries.clear();
+    unnamedListEmpty = false;
+    pinnedEntry = {nullptr, 0};
+
+    const bool ok = executeOnce(tokens);
+    if (ok || !lookupOnly || (unnamedEntries.empty() && !unnamedListEmpty)) return ok;
+
+    // A show that did not say which entry of a list it means covers each of them, in turn.
+    if (unnamedEntries.empty())
+    {
+        // An API client gets the empty document, which already says there is nothing.
+        if (!ctx.terminal.showJson) ctx.terminal.controller.print("% Nothing is configured to show\r\n");
+        return true;
+    }
+
+    const auto entries = std::move(unnamedEntries);
+    unnamedEntries.clear();
+    bool any = false;
+    for (const auto& entry : entries)
+    {
+        pinnedEntry = entry;
+        unnamedEntries.clear();
+        any |= executeOnce(tokens);
+    }
+    pinnedEntry = {nullptr, 0};
+    unnamedEntries.clear();
+    return any;
+}
+
+bool Executor::executeOnce(std::span<Token> tokens)
+{
         std::vector<Token*> staged;
 
         ctx.pendingCtxField = Context::NO_FIELD;
@@ -29,6 +61,24 @@ bool Executor::execute(std::span<Token> tokens)
         RegistryScope scope(ctx);
 
         std::vector<Token*> toks = utils::pairDeferredTokens(tokens);
+
+        lookupOnly = std::any_of(toks.begin(), toks.end(), [](const Token* t) { return t && t->isShow(); });
+        if (lookupOnly)
+        {
+            std::vector<Token*> inLineOrder;
+            inLineOrder.reserve(tokens.size());
+            for (Token& t : tokens)
+            {
+                if (std::find(toks.begin(), toks.end(), &t) != toks.end())
+                    inLineOrder.push_back(&t);
+                else if (t.deferred() && t.hasNode())
+                {
+                    t.deferredWrite = true;
+                    inLineOrder.push_back(&t);
+                }
+            }
+            toks = std::move(inLineOrder);
+        }
 
         orderByScope(toks);
 
@@ -59,6 +109,11 @@ bool Executor::execute(std::span<Token> tokens)
                 if (!commitStaged(staged)) return false;
 
                 i = utils::nextBound(toks, i, &Token::isShow);
+
+                const bool deeperShow = std::any_of(toks.begin() + static_cast<std::ptrdiff_t>(i), toks.end(),
+                                                    [](const Token* t) { return t && t->isShow(); });
+                if (deeperShow) continue;
+
                 if (!handleShow(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
             else if (tok.deferredWrite)
@@ -188,6 +243,7 @@ bool Executor::handleModeChange(std::span<Token*> toks, Scope retTo)
                 if (ctx.negate || ctx.defaulted)
                 {
                     field.reset();
+                    ctx.rescope(retTo.ptr, retTo.registry);
                     ok = true;
                     return;
                 }
@@ -212,6 +268,7 @@ bool Executor::handleModeChange(std::span<Token*> toks, Scope retTo)
                     if (ctx.negate || ctx.defaulted)
                     {
                         field.erase(key);
+                        ctx.rescope(retTo.ptr, retTo.registry);
                         ok = true;
                         return;
                     }
@@ -286,6 +343,42 @@ bool Executor::handleTraverse(std::span<Token*> toks)
 
                     Key key{};
                     bool resolved = utils::resolveKey<Key>(toks, key);
+
+                    if (lookupOnly)
+                    {
+                        using ChildReg = typename Field::type;
+                        const uint16_t childId = TreeNavigator::registryIdOf<ChildReg>();
+                        auto& entries = field.get();
+
+                        void* target = nullptr;
+                        if (resolved)
+                        {
+                            auto found = entries.find(key);
+                            if (found == entries.end()) return;
+                            target = static_cast<void*>(found->second);
+                        }
+                        else if (pinnedEntry.first && pinnedEntry.second == childId)
+                        {
+                            target = pinnedEntry.first;
+                        }
+                        else if (entries.size() == 1)
+                        {
+                            target = static_cast<void*>(entries.begin()->second);
+                        }
+                        else
+                        {
+                            unnamedListEmpty = entries.empty();
+                            for (const auto& [name, entry] : entries)
+                                unnamedEntries.emplace_back(static_cast<void*>(entry), childId);
+                            return;
+                        }
+
+                        ctx.pendingCtxField = Context::NO_FIELD;
+                        ctx.rescope(target, childId);
+                        ok = true;
+                        return;
+                    }
+
                     if (!resolved)
                     {
                         bool spelled = false;
@@ -330,6 +423,8 @@ bool Executor::handleShow(std::span<Token*> toks)
         for (Token* t : toks)
             if (t) words.push_back(::utils::tokenHash(t->value));
 
+        ctx.terminal.showNamedArgument = utils::carriesDoubleValue(toks);
+
         return execution::handleShow(ctx, bound, words);
     }
 
@@ -355,7 +450,6 @@ bool Executor::handleBitMapFlags(std::span<Token*> toks)
 bool Executor::handleValueChange(std::span<Token*> toks)
 {
         Token& value = *toks[0];
-        Token* extra = toks.size() > 1 ? toks[1] : nullptr;
 
         const tree::CommandNode& bound = value.node.node();
 
@@ -382,7 +476,7 @@ bool Executor::handleValueChange(std::span<Token*> toks)
                         }
                         else
                         {
-                            ok = utils::setFieldValue(accessor, ctx, &value);
+                            ok = utils::setFieldValue(accessor, ctx, toks);
                         }
                     }
                     else if constexpr (std::is_same_v<bool, Value>)
@@ -390,13 +484,9 @@ bool Executor::handleValueChange(std::span<Token*> toks)
                         utils::setToggleValue(accessor, ctx, value.nodeIdx);
                         ok = true;
                     }
-                    else if constexpr (utils::DoubleValued<Value>)
-                    {
-                        ok = utils::setDoubleFieldValue(accessor, ctx, &value, extra);
-                    }
                     else
                     {
-                        ok = utils::setFieldValue(accessor, ctx, &value);
+                        ok = utils::setFieldValue(accessor, ctx, toks);
                     }
                 }
                 else if constexpr (utils::ScalarListWritable<Field>)
@@ -404,15 +494,10 @@ bool Executor::handleValueChange(std::span<Token*> toks)
                     using Node = typename Field::element;
 
                     Node entry{};
-                    bool built = false;
+                    const size_t used = utils::takeValue(entry, toks);
 
-                    if constexpr (utils::DoubleValued<Node>)
-                        built = utils::setDoubleTupleElement(entry, &value, extra);
-                    else
-                        built = utils::setTupleElement(entry, &value);
-
-                    if (built)
-                        ok = utils::setListEntry(accessor, ctx, entry, utils::deeperNode(&value, extra));
+                    if (used)
+                        ok = utils::setListEntry(accessor, ctx, entry, utils::valueNode(toks, used));
                 }
                 else if constexpr (config::IsValueField<Field> && utils::IsTuple<typename Field::type>::value)
                 {

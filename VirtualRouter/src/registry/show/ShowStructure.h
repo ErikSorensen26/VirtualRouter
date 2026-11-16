@@ -42,6 +42,19 @@ public:
         JsonBuilder* document;
     };
 
+    /// @brief While one lives, the recorder writes nothing; the previous state returns when it is destroyed.
+    class Mute
+    {
+    public:
+        explicit Mute(StructureRecorder& recorder) : recorder(recorder), was(recorder.muted) { recorder.muted = true; }
+        Mute(const Mute&) = delete;
+        Mute& operator=(const Mute&) = delete;
+        ~Mute() { recorder.muted = was; }
+    private:
+        StructureRecorder& recorder;
+        bool was;
+    };
+
     /// @param document Where the structure is written; null (the default) makes every call a no-op.
     explicit StructureRecorder(JsonBuilder* document = nullptr) : document(document) {}
 
@@ -65,6 +78,9 @@ public:
      * @param value The entry's value text.
      */
     void entry(std::string_view label, std::string_view key, std::string_view value);
+
+    /// @brief True when a document is attached, so the calls below record something.
+    bool active() const noexcept { return document != nullptr && !muted; }
 
     /// @brief Records a line of free text under "lines" in the open object; blank lines are dropped.
     void line(std::string_view text);
@@ -122,6 +138,7 @@ private:
     };
 
     JsonBuilder* document;
+    bool muted = false;          ///< True inside an empty state, where the empty array already says there is nothing.
     std::vector<Column> columns; ///< The columns of the table being rendered, in order.
     size_t nextCell = 0;         ///< The next cell of the current row.
 };

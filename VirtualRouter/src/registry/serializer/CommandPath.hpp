@@ -163,7 +163,7 @@ public:
                 modedRegistries.insert(mode.registryId());
 
             cli::tree::Command root = mode.commands();
-            walk(root);
+            walk(root, 0);
         }
     }
 
@@ -275,9 +275,20 @@ private:
         return buildWords(it->second, gathered);
     }
 
-    /// @brief Depth-first walk indexing every node that binds a field, keyword, value, or rescope alike.
-    void walk(cli::tree::Command cmd)
+    /**
+     * @brief Depth-first walk indexing every node that binds a field, keyword, value, or rescope alike.
+     *
+     * A mode's `show` subtree is skipped: it rescopes into registries to read them, never to write, so a traversal
+     * there is not how any config line is spelled -- and, being met first in table order, it would otherwise win the
+     * tie-break over the config mode's own spelling (`show eigrp ipv4` for `address-family ipv4`).
+     *
+     * @param cmd   The node to index, with its subtree.
+     * @param depth 0 for a mode's root, 1 for its top-level commands.
+     */
+    void walk(cli::tree::Command cmd, size_t depth)
     {
+        if (depth == 1 && cmd.name() == "show") return;
+
         const cli::tree::CommandNode& n = cmd.node();
 
         if (n.hasTraverse())
@@ -309,7 +320,7 @@ private:
         }
 
         for (cli::tree::Command child : cmd)
-            walk(child);
+            walk(child, depth + 1);
     }
 
     /**

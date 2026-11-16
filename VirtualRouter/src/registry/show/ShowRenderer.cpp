@@ -2,7 +2,10 @@
 
 #include "ShowRenderer.h"
 
+#include <optional>
+#include <regex>
 #include <string>
+#include <vector>
 
 #include "cli/session/CliSession.h"
 #include "cli/session/CliEngine.h"
@@ -11,6 +14,57 @@
 #include "registry/show/ShowInterpreter.h"
 #include "registry/show/ShowEngine.h"
 #include "registry/show/ShowJson.h"
+#include "registry/show/global/VersionShow.h"
+
+namespace
+{
+/// @brief Decides, line by line, what a `| include|exclude|begin <regex>` filter lets through.
+class LineFilter
+{
+public:
+    explicit LineFilter(const cli::CliSession::OutputFilter& f) : filter(f)
+    {
+        if (filter.mode == cli::CliSession::OutputFilter::Mode::NONE) return;
+        try { re.emplace(filter.pattern); }
+        catch (const std::regex_error&) { re.reset(); } // Not a regex: it matches as plain text.
+    }
+
+    bool active() const { return filter.mode != cli::CliSession::OutputFilter::Mode::NONE; }
+
+    /// @brief True when @p line is kept; lines must be offered in order, since `begin` keeps from its first match on.
+    bool keep(const std::string& line)
+    {
+        using Mode = cli::CliSession::OutputFilter::Mode;
+        if (!active()) return true;
+        bool hit;
+        try
+        {
+            hit = re ? std::regex_search(line, *re) : line.find(filter.pattern) != std::string::npos;
+        }
+        catch (const std::regex_error&)
+        {
+            // A pattern can also fail while matching, not just when compiled (complexity or stack limits): fall back.
+            re.reset();
+            hit = line.find(filter.pattern) != std::string::npos;
+        }
+        switch (filter.mode)
+        {
+            case Mode::INCLUDE: return hit;
+            case Mode::EXCLUDE: return !hit;
+            case Mode::BEGIN:
+                started = started || hit;
+                return started;
+            case Mode::NONE: break;
+        }
+        return true;
+    }
+
+private:
+    const cli::CliSession::OutputFilter& filter;
+    std::optional<std::regex> re;
+    bool started = false;
+};
+}
 
 namespace action
 {
@@ -33,11 +87,38 @@ void renderShow(cli::Context& ctx, const show::Formats& formats, const show::Ele
     interpreter.render(show::Node(formats, root), cmdWords);
     const show::formatter::Output result = out.finish();
 
+    // Split into lines first, so an output filter can drop whole lines; a run of one style still goes out as one print.
+    LineFilter lineFilter(ctx.terminal.outputFilter);
+    const auto segments = result.segments(); // Held here: kept points into it.
+    std::vector<const show::formatter::Segment*> kept;
+    if (lineFilter.active())
+    {
+        std::vector<const show::formatter::Segment*> line;
+        std::string text;
+        const auto flush = [&] {
+            if (lineFilter.keep(text)) kept.insert(kept.end(), line.begin(), line.end());
+            line.clear();
+            text.clear();
+        };
+        for (const show::formatter::Segment& seg : segments)
+        {
+            line.push_back(&seg);
+            if (seg.text == "\n") flush();
+            else text += seg.text;
+        }
+        if (!line.empty()) flush();
+    }
+    else
+    {
+        for (const show::formatter::Segment& seg : segments) kept.push_back(&seg);
+    }
+
     // Runs of one style go out as one print, which is what the terminal pays for per call.
     std::string pending = "\r\n";
     cli::Style pendingStyle;
-    for (const show::formatter::Segment& seg : result.segments())
+    for (const show::formatter::Segment* segPtr : kept)
     {
+        const show::formatter::Segment& seg = *segPtr;
         const bool newline = seg.text == "\n";
         const cli::Style style = newline ? cli::Style{} : seg.style;
         if (style != pendingStyle && !pending.empty())
@@ -79,6 +160,26 @@ void runShow(cli::Context& ctx, uint32_t formatHash, show::ShowContext& values, 
 
 void runShow(cli::Context& ctx, std::string_view format, std::span<const uint32_t> words)
 {
-    ctx.terminal.controller.print("% No data source for show format '" + std::string(format) + "'\r\n");
+    show::ShowContext values = show::ShowContext::ofStat(show::statOf(ctx.terminal.engine.global));
+    runShow(ctx, format, values, words);
+}
+
+std::string filterOutput(cli::Context& ctx, const std::string& text)
+{
+    LineFilter lineFilter(ctx.terminal.outputFilter);
+    if (!lineFilter.active()) return text;
+
+    std::string out;
+    size_t start = 0;
+    while (start < text.size())
+    {
+        size_t end = text.find('\n', start);
+        const size_t next = end == std::string::npos ? text.size() : end + 1;
+        std::string line = text.substr(start, (end == std::string::npos ? text.size() : end) - start);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (lineFilter.keep(line)) out.append(text, start, next - start);
+        start = next;
+    }
+    return out;
 }
 }

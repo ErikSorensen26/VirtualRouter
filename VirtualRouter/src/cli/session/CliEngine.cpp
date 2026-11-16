@@ -4,6 +4,8 @@
 #include <Global.h>
 
 #include "CliEngine.h"
+
+#include <algorithm>
 #include "CliSession.h"
 #include "ConfigLoader.h"
 #include "registry/serializer/CommandPath.hpp"
@@ -42,6 +44,20 @@ CliSession* CliEngine::createSession(ConsoleController& ctr)
 {
     sessions.push_back(new CliSession(*this, ctr));
     return sessions.back();
+}
+
+CliSession* CliEngine::createHeadlessSession(ConsoleController& ctr)
+{
+    sessions.push_back(new CliSession(*this, ctr, /*enableDebug=*/false, /*interactive=*/false));
+    return sessions.back();
+}
+
+void CliEngine::destroySession(CliSession* session)
+{
+    const auto it = std::find(sessions.begin(), sessions.end(), session);
+    if (it == sessions.end()) return;
+    sessions.erase(it);
+    delete session;
 }
 
 void CliEngine::clearSessions()

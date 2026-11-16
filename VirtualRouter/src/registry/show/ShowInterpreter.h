@@ -110,7 +110,10 @@ private:
     /// @brief Renders an INDENT element: pushes the indent, renders its children, then restores it.
     void indented(Node n);
 
-    /// @brief Renders a LINE or PROSE element as one composed line, recording it to @ref structure first.
+    /// @brief Writes a DURATION element's whole seconds in its `style`; a value that is not a plain number, or the `short` style, is written as it is.
+    void durationInto(Node n, formatter::StyledText& text) const;
+
+    /// @brief Renders a LINE or PROSE element as one composed line; its labelled inline elements are recorded as fields, and a line with none is recorded as free text.
     void textLine(Node n, bool prose);
 
     /// @brief Renders a SEP element: a rule sized to the table width, the terminal width, or a literal/expression width.
@@ -261,7 +264,9 @@ private:
     };
 
     formatter::Builder& out;
-    StructureRecorder structure;         ///< Receives each section, entry, table and list as it renders; does nothing without a document.
+    mutable StructureRecorder structure; ///< Receives each section, entry, table and list as it renders; does nothing without a document.
+    mutable bool recordLabels = false;   ///< True while a line is composed: its labelled inline elements are recorded as fields.
+    mutable size_t labelsRecorded = 0;   ///< How many labelled inline elements the line being composed has recorded.
     ShowContext& values;
     mutable TextCache<Expression> expressions;          ///< Each ${...} body, parsed once per render.
     mutable TextCache<cmdcond::Condition> conditions;   ///< Each if-cmd / unless-cmd text, parsed once per render.

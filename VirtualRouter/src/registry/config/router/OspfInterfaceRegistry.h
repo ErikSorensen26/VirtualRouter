@@ -15,7 +15,7 @@
 #include "registry/EnumSchema.hpp"
 #include "registry/TupleSchema.hpp"
 
-#include "registry/FieldAccessor.hpp" // IWYU pragma: keep
+#include "registry/config/FieldAccessor.hpp" // IWYU pragma: keep
 
 namespace config
 {
@@ -90,7 +90,7 @@ struct OspfInterfaceRegistry : public Registry<OspfInterfaceRegistry>
 {
     RegistryContainer<OspfInterfaceBaseRegistry> BASE;
     AtomicField<bool> BFD{false};
-    OptionalAtomicField<uint16_t> COST;
+    [[= config::CB{}]] OptionalAtomicField<uint16_t> COST;
     AtomicField<bool> DATABASE_FILTER{false};
     [[= config::CB{}]] AtomicField<bool> DEMAND_CIRCUIT{false};
     [[= config::CB{}]] AtomicField<bool> DEMAND_CIRCUIT_IGNORE{false};
@@ -99,7 +99,7 @@ struct OspfInterfaceRegistry : public Registry<OspfInterfaceRegistry>
     AtomicField<bool> MTU_IGNORE{false};
     [[= config::CB{}]] ListField<OspfNeighbor> NEIGHBOR;
     [[= config::CB{}]] AtomicField<OspfNetworkType> NETWORK{OspfNetworkType::BROADCAST};
-    AtomicField<uint8_t> PRIORITY{1};
+    [[= config::CB{}]] AtomicField<uint8_t> PRIORITY{1};
     [[= config::CB{}]] AtomicField<bool> PASSIVE{false};
 };
 }

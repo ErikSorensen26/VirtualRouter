@@ -21,7 +21,7 @@ std::string_view trimmed(std::string_view text)
 
 StructureRecorder::Scope StructureRecorder::section(std::string_view label, std::string_view title)
 {
-    if (!document) return Scope();
+    if (!active()) return Scope();
     const std::string key = keyOf(label, title);
     if (key.empty()) return Scope();
 
@@ -31,20 +31,20 @@ StructureRecorder::Scope StructureRecorder::section(std::string_view label, std:
 
 void StructureRecorder::entry(std::string_view label, std::string_view key, std::string_view value)
 {
-    if (!document) return;
+    if (!active()) return;
     if (const std::string name = keyOf(label, key); !name.empty()) document->field(name, value);
 }
 
 void StructureRecorder::line(std::string_view text)
 {
-    if (!document) return;
+    if (!active()) return;
     if (const std::string_view line = trimmed(text); !line.empty()) document->line(line);
 }
 
 StructureRecorder::Scope StructureRecorder::table(std::string_view label)
 {
     columns.clear();
-    if (!document) return Scope();
+    if (!active()) return Scope();
 
     document->beginArray(label.empty() ? "table" : label);
     return Scope(document);
@@ -52,13 +52,13 @@ StructureRecorder::Scope StructureRecorder::table(std::string_view label)
 
 void StructureRecorder::column(std::string_view label, std::string_view title, bool visible)
 {
-    if (document) columns.push_back({ keyOf(label, title), visible });
+    if (active()) columns.push_back({ keyOf(label, title), visible });
 }
 
 StructureRecorder::Scope StructureRecorder::row()
 {
     nextCell = 0;
-    if (!document) return Scope();
+    if (!active()) return Scope();
 
     document->beginObject({});
     return Scope(document);
@@ -66,7 +66,7 @@ StructureRecorder::Scope StructureRecorder::row()
 
 void StructureRecorder::cell(std::string_view text)
 {
-    if (document && nextCell < columns.size() && columns[nextCell].visible && !columns[nextCell].key.empty())
+    if (active() && nextCell < columns.size() && columns[nextCell].visible && !columns[nextCell].key.empty())
         document->field(columns[nextCell].key, text);
     ++nextCell;
 }
@@ -78,7 +78,7 @@ void StructureRecorder::omittedCell()
 
 StructureRecorder::Scope StructureRecorder::array(std::string_view label)
 {
-    if (!document) return Scope();
+    if (!active()) return Scope();
 
     document->beginArray(label.empty() ? "items" : label);
     return Scope(document);
@@ -86,7 +86,7 @@ StructureRecorder::Scope StructureRecorder::array(std::string_view label)
 
 StructureRecorder::Scope StructureRecorder::item()
 {
-    if (!document) return Scope();
+    if (!active()) return Scope();
 
     document->beginObject({});
     return Scope(document);
@@ -94,6 +94,6 @@ StructureRecorder::Scope StructureRecorder::item()
 
 void StructureRecorder::element(std::string_view text)
 {
-    if (document) document->element(text);
+    if (active()) document->element(text);
 }
 }

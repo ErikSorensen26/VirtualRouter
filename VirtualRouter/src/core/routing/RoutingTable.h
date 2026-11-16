@@ -80,6 +80,12 @@ public:
         clearAll();
     }
 
+    /// @brief The best IPv4 route of every prefix; see Rib::snapshot.
+    std::vector<RibEntry<uint32_t>> snapshot4() { return rib4.snapshot(); }
+
+    /// @brief The best IPv6 route of every prefix; see Rib::snapshot.
+    std::vector<RibEntry<__uint128_t>> snapshot6() { return rib6.snapshot(); }
+
     // ROUTE INSTALLATION
 
     /**

@@ -43,6 +43,12 @@ template <>
 const void* Registry<config::OspfInterfaceRegistry>::callbacksBlob()
 {
     static const typename [: config::hooksOf<^^config::OspfInterfaceRegistry>() :] cb = {
+        .COST = withCb<
+            [](routing::ospf::OspfInterface& iface, uint16_t* cost)
+            {
+                iface.enqueueSyncCost();
+            }
+        >(),
         .DEMAND_CIRCUIT = withCb<
             [](routing::ospf::OspfInterface& iface, bool& demand)
             {
@@ -71,6 +77,12 @@ const void* Registry<config::OspfInterfaceRegistry>::callbacksBlob()
             [](routing::ospf::OspfInterface& iface, OspfNetworkType& ntype)
             {
                 iface.enqueueSyncNetworkType(ntype);
+            }
+        >(),
+        .PRIORITY = withCb<
+            [](routing::ospf::OspfInterface& iface, uint8_t& priority)
+            {
+                iface.enqueueSyncPriority();
             }
         >(),
         .PASSIVE = withCb<
