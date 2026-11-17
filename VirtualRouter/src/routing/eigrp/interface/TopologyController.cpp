@@ -132,6 +132,7 @@ void TopologyController::onNeighborDown(Neighbor& neighbor)
     neighbor.srtt.store(1.0, std::memory_order_release);
     neighbor.rttvar.store(0.5, std::memory_order_release);
     neighbor.rto.store(1.5, std::memory_order_release);
+    neighbor.publish();
     neighbor.clearReliable();
 
     // Remove the neighbor routes from topology

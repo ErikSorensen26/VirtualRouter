@@ -4,7 +4,7 @@
 
 #include "EigrpTypes.h"
 #include "registry/config/router/EigrpRegistry.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 
 namespace routing::eigrp
 {
