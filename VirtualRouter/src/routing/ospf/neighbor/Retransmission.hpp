@@ -63,7 +63,7 @@ public:
     Retransmission(OspfInterfaceBase& iface, const config::OspfRegistry& cfgs)
         : outboundLsus(iface, cfgs), outboundLsrs(iface, cfgs) {}
 
-    uint32_t dbdTimerId; ///< Active DBD retransmission timer ID; 0 when no DBD is pending acknowledgment.
+    uint32_t dbdTimerId = 0; ///< Active DBD retransmission timer ID; 0 when no DBD is pending acknowledgment.
 
     // RELIABILITY
 

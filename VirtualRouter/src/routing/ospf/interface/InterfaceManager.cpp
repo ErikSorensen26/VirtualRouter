@@ -137,6 +137,7 @@ OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& inter
 
     auto ifaceIt = ospfInterfaceList.try_emplace(key, process, interface, key);
     OspfInterface& ospfIface = ifaceIt.first->second;
+    ospfIface.createStatRow();
     ospfIface.updateOriginations();
     return ospfIface;
 }
@@ -148,6 +149,7 @@ OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& inter
 
     auto ifaceIt = ospfInterfaceList.try_emplace(key, process, interface, key, cfg);
     OspfInterface& ospfIface = ifaceIt.first->second;
+    ospfIface.createStatRow();
     ospfIface.updateOriginations();
     return ospfIface;
 }

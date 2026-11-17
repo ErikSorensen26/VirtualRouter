@@ -12,6 +12,8 @@
 #ifndef OSPF_INTERFACE_BASE_H
 #define OSPF_INTERFACE_BASE_H
 
+#include <memory>
+
 #include "ospf/FlagManager.hpp"
 #include "ospf/interface/InterfaceTimers.h"
 #include "ospf/interface/GracefulRestartManager.h"
@@ -25,6 +27,7 @@
 namespace interface { class Interface; }
 namespace config { struct OspfRegistry; struct OspfAreaRegistry; }
 namespace types { struct IPAddress; }
+namespace show::ospf { struct Interface; }
 
 namespace routing::ospf
 {
@@ -300,6 +303,14 @@ protected:
      * cost, timers, authentication, network type, and passive mode.
      */
     void syncConfigs();
+
+    /// @brief Adds this interface's row to the process stat; called once the derived interface is fully built.
+    void createStatRow();
+
+    /// @brief Republishes network type, role on the segment, cost, priority and peer count; a no-op until @ref createStatRow.
+    void publishStat();
+
+    std::shared_ptr<::show::ospf::Interface> statRow; ///< This interface's row in the process stat; null for virtual links.
 
     /**
      * @brief Applies updated Hello and Dead interval values to the running timers.

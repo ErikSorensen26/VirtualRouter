@@ -17,6 +17,25 @@
 
 namespace routing::ospf
 {
+std::vector<LsdbRow> Area::snapshotLsdb() const
+{
+    std::vector<LsdbRow> out;
+    lsdb.forEach([&](const LsaKey& key, const LsaRecord& record) {
+        LsdbRow row;
+        row.areaId = areaId;
+        row.lsaType = key.lsaType;
+        row.linkStateId = key.linkStateId;
+        row.advertisingRouter = key.advertisingRouter;
+        row.age = record.header.age;
+        row.options = record.header.options;
+        row.sequence = record.header.sequence;
+        row.checksum = record.header.checksum;
+        row.length = record.header.length;
+        out.push_back(row);
+    });
+    return out;
+}
+
 Area::Area(OspfProcess& base, uint32_t id)
     : process(base),
       areaId(id),
