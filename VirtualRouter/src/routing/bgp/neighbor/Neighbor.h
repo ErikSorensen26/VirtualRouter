@@ -13,6 +13,7 @@
 #define BGP_NEIGHBOR_H
 
 #include <bitset>
+#include <memory>
 #include <optional>
 #include <string>
 #include <ControlScheduler.h>
@@ -22,6 +23,8 @@
 #include "NeighborAf.h"
 
 class Internal_BgpTest;
+
+namespace show::bgp { struct Neighbor; }
 
 namespace routing::bgp
 {
@@ -179,6 +182,18 @@ private:
      * @param remoteAs The new `REMOTE_AS` value.
      */
     void syncEbgp(std::optional<uint32_t> remoteAs);
+
+    // STAT
+
+    /// @brief Publishes the session's FSM state to this peer's show row.
+    void publishState(FsmState state);
+
+    /// @brief Counts one message sent to / received from this peer in its show row.
+    void publishRouterId();
+    void countSent();
+    void countReceived();
+
+    std::shared_ptr<::show::bgp::Neighbor> row; ///< This peer's row in the process stat; lives as long as the neighbor.
 
     // HELPERS
 

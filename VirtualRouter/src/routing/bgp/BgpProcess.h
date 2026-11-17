@@ -7,6 +7,10 @@
 #ifndef BGP_PROCESS_H
 #define BGP_PROCESS_H
 
+#include <memory>
+
+#include "registry/show/Statistic.hpp"
+#include "registry/show/global/BgpShow.h"
 #include "BgpTypes.hpp"
 #include "af/DirtyState.hpp"
 #include "attributes/AttributeManager.hpp"
@@ -17,6 +21,8 @@ namespace config { struct BgpRegistry; struct BgpNeighborSessionRegistry; struct
 
 class Internal_BgpTest;
 class BenchmarkBgpTest;
+
+namespace show::bgp { struct Bgp; }
 
 namespace routing::bgp
 {
@@ -95,6 +101,8 @@ public:
     core::Global& global; ///< Owning system controller; set at construction. Used to resolve VRFs by name.
 
     const uint32_t asNumber; ///< Local AS number — immutable after construction.
+
+    [[= ::show::Statistic{}]] ::show::bgp::Bgp stat; ///< What `show bgp` reads; built with the object, ahead of the scopes that publish into it.
 
 private:
     friend class BgpScope;

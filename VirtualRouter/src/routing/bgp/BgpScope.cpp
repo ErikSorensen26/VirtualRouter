@@ -1,5 +1,6 @@
 // BgpScope.cpp
 
+#include "registry/show/global/BgpShow.h"
 #include <chrono>
 #include <variant>
 #include <unordered_set>
@@ -16,12 +17,19 @@
 
 namespace routing::bgp
 {
+::show::bgp::Bgp& BgpScope::processStat() const
+{
+    return process.stat;
+}
+
 BgpScope::BgpScope(BgpProcess& proc, core::VirtualRouter& vrf)
     : routingInstance(vrf),
       scheduler(vrf.getControlScheduler().create()),
       ntable(*this, proc.peerTemplates),
       process(proc)
 {
+    process.stat.add_vrf(vrf.getName());
+
     transport::tcp::ListenOptions opts;
     opts.policy.pathMtuDiscovery = process.configs.get<&config::BgpRegistry::BGP_BASE>().get()
         .get<&config::BgpTransportBaseRegistry::TRANSPORT_PATH_MTU_DISCOVERY>().load();
@@ -43,6 +51,7 @@ BgpScope::BgpScope(BgpProcess& proc, core::VirtualRouter& vrf)
 
 BgpScope::~BgpScope()
 {
+    process.stat.remove_vrf(routingInstance.getName());
     process.configs.context().reset();
 
     scheduler.waitIdle();
@@ -50,6 +59,8 @@ BgpScope::~BgpScope()
 
     sessions.clear();
     ntable.clear();
+    for (auto& [afi, family] : addressFamilies)
+        delete family;
     addressFamilies.clear();
 }
 
@@ -157,12 +168,15 @@ AfInstanceBase* BgpScope::findAddressFamily(const AfiSafi& afi)
     auto it = addressFamilies.find(afi);
     if (it == addressFamilies.end())
         return nullptr;
-    return it->second.get();
+    return it->second;
 }
 
 void BgpScope::disableAddressFamily(const AfiSafi& afi)
 {
-    addressFamilies.erase(afi);
+    const auto it = addressFamilies.find(afi);
+    if (it == addressFamilies.end()) return;
+    delete it->second;
+    addressFamilies.erase(it);
 }
 
 void BgpScope::enableAddressFamily(const AfiSafi& af, config::BgpAddressFamilyRegistry& cfgs)
@@ -170,7 +184,7 @@ void BgpScope::enableAddressFamily(const AfiSafi& af, config::BgpAddressFamilyRe
     if (addressFamilies.count(af))
         return;
     if (auto* instance = makeAddressFamilyInstance(af, cfgs, *this))
-        addressFamilies.emplace(af, std::unique_ptr<AfInstanceBase>(instance));
+        addressFamilies.emplace(af, instance);
 }
 
 void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept

@@ -22,7 +22,7 @@
 #include <VirtualRouter.h>
 
 #include "ScopeAccessor.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 #include "bgp/BgpTypes.hpp"
 #include "bgp/session/Session.h"
 #include "bgp/rib/RibTypes.hpp"
@@ -55,6 +55,7 @@ inline void Session::sendUpdate(const BuildUpdate<typename N::Nlri>& update)
     {
         BgpTx::buildUpdate<N>(*primaryConn, *this, update);
         primaryConn->flush();
+        countSent();
     }
 }
 
