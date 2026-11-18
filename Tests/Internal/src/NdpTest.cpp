@@ -5,7 +5,7 @@
 #include <chrono>
 #include <processing/PacketBuilder.hpp>
 #include <infrastructure/IPPacket.h>
-#include <registry/FieldAccessor.hpp>
+#include <registry/config/FieldAccessor.hpp>
 #include <registry/config/interface/NdpRegistry.h>
 #include <registry/config/interface/InterfaceRegistry.h>
 
