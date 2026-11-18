@@ -85,7 +85,8 @@ private:
     bool isAllocatedOrExcluded(uint32_t ip) const;
     bool isReserved(uint32_t ip) const;
 
-    mutable std::mutex poolMutex;
+    // Recursive: the operations that hold it call the public predicates, which take it themselves.
+    mutable std::recursive_mutex poolMutex;
 
     uint32_t baseAddress = 0;
     uint32_t lastAddress = 0;
