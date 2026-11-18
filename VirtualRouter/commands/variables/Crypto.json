@@ -1156,7 +1156,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "crypto-ipsec-sa-ipv6-detailed"
                 },
                 {
                     "description": "Show IPSEC IPv6 SA under an interface",

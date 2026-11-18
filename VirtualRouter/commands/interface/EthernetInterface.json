@@ -3494,6 +3494,7 @@
                 {
                     "description": "OSPF interface commands",
                     "name": "ospf",
+                    "traverse": "Interface::IP_OSPF",
                     "subcommands": [
                         {
                             "description": "Process ID",
@@ -3631,6 +3632,7 @@
                         {
                             "description": "Interface cost",
                             "name": "cost",
+                            "traverse": "OspfGlobalInterface::BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -3638,6 +3640,7 @@
                                 {
                                     "description": "Cost",
                                     "name": "<1-65535>",
+                                    "config": "OspfInterface::COST",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -3823,6 +3826,7 @@
                         {
                             "description": "Network type",
                             "name": "network",
+                            "traverse": "OspfGlobalInterface::BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -3830,6 +3834,8 @@
                                 {
                                     "description": "Specify OSPF broadcast multi-access network",
                                     "name": "broadcast",
+                                    "config": "OspfInterface::NETWORK",
+                                    "enum": "OspfNetworkType::BROADCAST",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -3840,6 +3846,8 @@
                                 {
                                     "description": "Specify OSPF NBMA network",
                                     "name": "non-broadcast",
+                                    "config": "OspfInterface::NETWORK",
+                                    "enum": "OspfNetworkType::NON_BROADCAST",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -3850,10 +3858,14 @@
                                 {
                                     "description": "Specify OSPF point-to-multipoint network",
                                     "name": "point-to-multipoint",
+                                    "config": "OspfInterface::NETWORK",
+                                    "enum": "OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST",
                                     "subcommands": [
                                         {
                                             "description": "Specify non-broadcast point-to-mpoint network",
                                             "name": "non-broadcast",
+                                            "config": "OspfInterface::NETWORK",
+                                            "enum": "OspfNetworkType::POINT_TO_MULTIPOINT",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -3870,6 +3882,8 @@
                                 {
                                     "description": "Specify OSPF point-to-point network",
                                     "name": "point-to-point",
+                                    "config": "OspfInterface::NETWORK",
+                                    "enum": "OspfNetworkType::POINT_TO_POINT",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -3905,6 +3919,7 @@
                         {
                             "description": "Router priority",
                             "name": "priority",
+                            "traverse": "OspfGlobalInterface::BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -3912,6 +3927,7 @@
                                 {
                                     "description": "Priority",
                                     "name": "<0-255>",
+                                    "config": "OspfInterface::PRIORITY",
                                     "subcommands": [
                                         {
                                             "description": "",
