@@ -45452,13 +45452,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "mfib-table-summary"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mfib-table"
                         },
                         {
                             "description": "MFIB timers",
@@ -45468,7 +45470,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mfib-timers"
                         }
                     ]
                 },
@@ -45484,7 +45487,8 @@
                                     "description": "",
                                     "name": "<Detail32>"
                                 }
-                            ]
+                            ],
+                            "show": "mka-default-policy"
                         },
                         {
                             "description": "MKA Pre-Shared-Key Key-Chains",
@@ -45494,7 +45498,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mka-keychains"
                         },
                         {
                             "description": "MKA Policy configuration information",
@@ -45514,7 +45519,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mka-policy"
                         },
                         {
                             "description": "MKA Sessions summary",
@@ -45570,7 +45576,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mka-sessions"
                         },
                         {
                             "description": "Global MKA statistics",
@@ -45606,7 +45613,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mka-statistics"
                         },
                         {
                             "description": "MKA Sessions summary & global statistics",
@@ -45616,7 +45624,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mka-summary"
                         }
                     ]
                 },
@@ -45640,7 +45649,8 @@
                                             "description": "",
                                             "name": "<Event1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "mlrib-common-log-error-all"
                                 }
                             ]
                         },
@@ -45656,7 +45666,8 @@
                                             "description": "",
                                             "name": "<Evi1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "mlrib-evpn-mac"
                                 },
                                 {
                                     "description": "VTEP Information",
@@ -45666,7 +45677,8 @@
                                             "description": "",
                                             "name": "<Evi1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "mlrib-evpn-vtep"
                                 }
                             ]
                         },
@@ -45696,7 +45708,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "mlrib-layer2-log-error-all"
                                 }
                             ]
                         }
@@ -45920,7 +45933,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor-capture-buffer"
                                         },
                                         {
                                             "description": "All capture buffers",
@@ -45934,7 +45948,8 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "monitor-capture-buffer"
                                                 }
                                             ]
                                         },
@@ -45944,7 +45959,8 @@
                                             "subcommands": [
                                                 {
                                                     "description": "Name of the first Capture Buffer",
-                                                    "name": "WORD"
+                                                    "name": "WORD",
+                                                    "show": "monitor-capture-buffer"
                                                 }
                                             ]
                                         }
@@ -45962,7 +45978,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor-capture"
                                         },
                                         {
                                             "description": "All capture points",
@@ -45972,7 +45989,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor-capture"
                                         }
                                     ]
                                 }
@@ -45994,7 +46012,8 @@
                                                     "description": "",
                                                     "name": "<All6>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores all logs by default.",
@@ -46004,7 +46023,8 @@
                                                     "description": "",
                                                     "name": "<All6>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores only major logs and error logs by default.",
@@ -46014,7 +46034,8 @@
                                                     "description": "",
                                                     "name": "<All6>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -46034,7 +46055,8 @@
                                                             "description": "",
                                                             "name": "<All7>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "monitor"
                                                 },
                                                 {
                                                     "description": "IPV4 ACL Error traces",
@@ -46044,7 +46066,8 @@
                                                             "description": "",
                                                             "name": "<All7>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "monitor"
                                                 },
                                                 {
                                                     "description": "IPV4 ACL Event traces",
@@ -46054,7 +46077,8 @@
                                                             "description": "",
                                                             "name": "<All7>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "monitor"
                                                 }
                                             ]
                                         },
@@ -46070,7 +46094,8 @@
                                                             "description": "",
                                                             "name": "<All8>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "monitor"
                                                 },
                                                 {
                                                     "description": "IPV6 ACL Error traces",
@@ -46080,7 +46105,8 @@
                                                             "description": "",
                                                             "name": "<All8>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "monitor"
                                                 },
                                                 {
                                                     "description": "IPV6 ACL Event traces",
@@ -46090,7 +46116,8 @@
                                                             "description": "",
                                                             "name": "<All8>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "monitor"
                                                 }
                                             ]
                                         }
@@ -46104,7 +46131,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show all the event traces",
@@ -46144,7 +46172,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "ARP Events",
@@ -46154,7 +46183,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "AToM traces",
@@ -46168,7 +46198,8 @@
                                                     "description": "",
                                                     "name": "<All11>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores all logs by default.",
@@ -46178,7 +46209,8 @@
                                                     "description": "",
                                                     "name": "<All11>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores only major logs and error logs by default.",
@@ -46188,7 +46220,8 @@
                                                     "description": "",
                                                     "name": "<All11>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -46204,7 +46237,8 @@
                                                     "description": "",
                                                     "name": "<All12>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "BFD Event",
@@ -46214,7 +46248,8 @@
                                                     "description": "",
                                                     "name": "<All12>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "BFD Packet",
@@ -46224,7 +46259,8 @@
                                                     "description": "",
                                                     "name": "<All12>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -46650,7 +46686,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show group traces",
@@ -46818,7 +46855,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show group traces",
@@ -46868,7 +46906,8 @@
                                             "description": "",
                                             "name": "<Merged1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show CEF traces",
@@ -47126,7 +47165,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Crypto Fault Detection event trace",
@@ -47136,7 +47176,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show group traces",
@@ -47304,7 +47345,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Display components which have enabled continuous display",
@@ -47314,7 +47356,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "display cpu-report",
@@ -47328,7 +47371,8 @@
                                                     "description": "",
                                                     "name": "<All19>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "display detailed cpu-report with this handle",
@@ -47344,7 +47388,8 @@
                                                         }
                                                     ]
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -47534,7 +47579,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "cts",
@@ -47544,7 +47590,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Data integrity events",
@@ -47554,7 +47601,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "DMVPN traces",
@@ -47608,7 +47656,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor-event-trace-dmvpn-all"
                                 },
                                 {
                                     "description": "Show EIGRP traces",
@@ -47648,7 +47697,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show group traces",
@@ -47782,7 +47832,8 @@
                                             "description": "",
                                             "name": "<System1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show group traces",
@@ -47856,7 +47907,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "EVPN traces",
@@ -47870,7 +47922,8 @@
                                                     "description": "",
                                                     "name": "<All22>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores all logs by default.",
@@ -47880,7 +47933,8 @@
                                                     "description": "",
                                                     "name": "<All22>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores only major logs and error logs by default.",
@@ -47890,7 +47944,8 @@
                                                     "description": "",
                                                     "name": "<All22>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -48184,7 +48239,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Flexvpn traces",
@@ -48264,7 +48320,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Flow traces",
@@ -48324,7 +48381,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show GDOI traces",
@@ -48404,7 +48462,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "traces",
@@ -48514,7 +48573,8 @@
                                                     "description": "",
                                                     "name": "<Parameters1>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -48526,7 +48586,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Interprocess event trace",
@@ -48536,7 +48597,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "IPv6",
@@ -48550,7 +48612,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "Selective Packet Discard",
@@ -48560,7 +48623,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "Static",
@@ -48570,7 +48634,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -48586,7 +48651,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS authentication traces",
@@ -48596,7 +48662,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS configuration traces",
@@ -48606,7 +48673,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS crimson traces",
@@ -48616,7 +48684,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS debug traces",
@@ -48626,7 +48695,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS Error traces",
@@ -48636,7 +48706,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS event traces",
@@ -48646,7 +48717,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS flex-algo traces",
@@ -48656,7 +48728,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS flooding speed traces",
@@ -48666,7 +48739,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS graceful reload traces",
@@ -48676,7 +48750,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS Global RIB traces",
@@ -48686,7 +48761,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS high availability traces",
@@ -48696,7 +48772,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS hello packet traces",
@@ -48706,7 +48783,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS locupdate traces",
@@ -48716,7 +48794,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS Local RIB traces",
@@ -48726,7 +48805,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS LSP generation traces",
@@ -48736,7 +48816,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS LSP log traces",
@@ -48746,7 +48827,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS MFI traces",
@@ -48756,7 +48838,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS nsf cisco traces",
@@ -48766,7 +48849,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS nsf ietf traces",
@@ -48776,7 +48860,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS nsf traces",
@@ -48786,7 +48871,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS OTV traces",
@@ -48796,7 +48882,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS packet traces",
@@ -48806,7 +48893,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS Redist traces",
@@ -48816,7 +48904,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS SPF traces",
@@ -48826,7 +48915,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS segment routing traces",
@@ -48836,7 +48926,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS srms traces",
@@ -48846,7 +48937,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS stagger traces",
@@ -48856,7 +48948,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS traffic engineering traces",
@@ -48866,7 +48959,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS TEAPP traces",
@@ -48876,7 +48970,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "IS-IS warning traces",
@@ -48886,7 +48981,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -48898,7 +48994,8 @@
                                             "description": "",
                                             "name": "<Error3>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "L2RIB traces",
@@ -48908,7 +49005,8 @@
                                             "description": "",
                                             "name": "<Error3>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "\"L2TP Proto Event Trace\"",
@@ -48918,7 +49016,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "l2vpn traces",
@@ -48928,7 +49027,8 @@
                                             "description": "",
                                             "name": "<Error4>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "L3-EVPN Events",
@@ -48938,7 +49038,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show group traces",
@@ -49028,7 +49129,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show group traces",
@@ -49068,7 +49170,8 @@
                                             "description": "",
                                             "name": "<Merged1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "List of trace buffers displayed sorted by time",
@@ -49086,7 +49189,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -49188,7 +49292,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "MLACP",
@@ -49198,7 +49303,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show MFI traces",
@@ -49278,7 +49384,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Multicast Events",
@@ -49292,7 +49399,8 @@
                                                     "description": "",
                                                     "name": "<All9>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -49304,7 +49412,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "object-group event trace",
@@ -49314,7 +49423,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show OCE traces",
@@ -49354,7 +49464,8 @@
                                             "description": "",
                                             "name": "<Merged1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show PM traces",
@@ -49404,7 +49515,8 @@
                                             "description": "",
                                             "name": "<Merged1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "show pfrv3 traces",
@@ -49530,7 +49642,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "PW/UDP traces",
@@ -49544,7 +49657,8 @@
                                                     "description": "",
                                                     "name": "<All26>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores all logs by default.",
@@ -49554,7 +49668,8 @@
                                                     "description": "",
                                                     "name": "<All26>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores only major logs and error logs by default.",
@@ -49564,7 +49679,8 @@
                                                     "description": "",
                                                     "name": "<All26>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -49580,7 +49696,8 @@
                                                     "description": "",
                                                     "name": "<All27>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores all logs by default.",
@@ -49590,7 +49707,8 @@
                                                     "description": "",
                                                     "name": "<All27>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores only major logs and error logs by default.",
@@ -49600,7 +49718,8 @@
                                                     "description": "",
                                                     "name": "<All27>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -49612,7 +49731,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Sampler traces",
@@ -49622,7 +49742,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show segment-routing traces",
@@ -49682,7 +49803,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Service Group event trace",
@@ -49692,7 +49814,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show SR POLICY traces",
@@ -49742,7 +49865,8 @@
                                             "description": "",
                                             "name": "<Merged1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Show SR SID traces",
@@ -49782,7 +49906,8 @@
                                             "description": "",
                                             "name": "<Merged1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "SSM traces",
@@ -49796,7 +49921,8 @@
                                                     "description": "",
                                                     "name": "<All28>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores both error and event logs.",
@@ -49806,7 +49932,8 @@
                                                     "description": "",
                                                     "name": "<All28>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -49822,7 +49949,8 @@
                                                     "description": "",
                                                     "name": "<All29>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "STP Critical traces",
@@ -49832,7 +49960,8 @@
                                                     "description": "",
                                                     "name": "<All29>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "STP Error traces",
@@ -49842,7 +49971,8 @@
                                                     "description": "",
                                                     "name": "<All29>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "STP Event traces",
@@ -49852,7 +49982,8 @@
                                                     "description": "",
                                                     "name": "<All29>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -50026,7 +50157,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "tunnel event trace",
@@ -50036,7 +50168,8 @@
                                             "description": "",
                                             "name": "<All9>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 },
                                 {
                                     "description": "Xconnect L2TPv3 traces",
@@ -50050,7 +50183,8 @@
                                                     "description": "",
                                                     "name": "<All30>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores all logs by default.",
@@ -50060,7 +50194,8 @@
                                                     "description": "",
                                                     "name": "<All30>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         },
                                         {
                                             "description": "This buffer stores only major logs and error logs by default.",
@@ -50070,7 +50205,8 @@
                                                     "description": "",
                                                     "name": "<All30>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "monitor"
                                         }
                                     ]
                                 },
@@ -50082,7 +50218,8 @@
                                             "description": "",
                                             "name": "<Error4>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "monitor"
                                 }
                             ]
                         }
@@ -50094,7 +50231,8 @@
                     "subcommands": [
                         {
                             "name": "FINISH",
-                            "description": ""
+                            "description": "",
+                            "show": "mpls-mldp-root"
                         }
                     ]
                 },
@@ -50130,7 +50268,8 @@
                                                                     "description": "",
                                                                     "name": "<Show>"
                                                                 }
-                                                            ]
+                                                            ],
+                                                            "show": "mvpn-ipv4-vrf-ingress-replication-egress-info"
                                                         }
                                                     ]
                                                 },
@@ -50140,11 +50279,13 @@
                                                     "subcommands": [
                                                         {
                                                             "description": "Wildcard group address",
-                                                            "name": "*"
+                                                            "name": "*",
+                                                            "show": "mvpn-ipv4-vrf-leaf-information"
                                                         },
                                                         {
                                                             "description": "Group address",
-                                                            "name": "A.B.C.D"
+                                                            "name": "A.B.C.D",
+                                                            "show": "mvpn-ipv4-vrf-leaf-information"
                                                         },
                                                         {
                                                             "description": "",
@@ -50162,9 +50303,11 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "mvpn-ipv4-vrf-leaf-information"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "mvpn-ipv4-vrf-auto-discovery"
                                         }
                                     ]
                                 }
@@ -50198,7 +50341,8 @@
                                                                     "description": "",
                                                                     "name": "<Show>"
                                                                 }
-                                                            ]
+                                                            ],
+                                                            "show": "mvpn-ipv6-vrf-ingress-replication-egress-info"
                                                         }
                                                     ]
                                                 },
@@ -50208,11 +50352,13 @@
                                                     "subcommands": [
                                                         {
                                                             "description": "Wildcard group address",
-                                                            "name": "*"
+                                                            "name": "*",
+                                                            "show": "mvpn-ipv6-vrf-leaf-information"
                                                         },
                                                         {
                                                             "description": "Group address",
-                                                            "name": "X:X:X:X::X"
+                                                            "name": "X:X:X:X::X",
+                                                            "show": "mvpn-ipv6-vrf-leaf-information"
                                                         },
                                                         {
                                                             "description": "",
@@ -50230,9 +50376,11 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "mvpn-ipv6-vrf-leaf-information"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "mvpn-ipv6-vrf-auto-discovery"
                                         }
                                     ]
                                 }
@@ -50250,7 +50398,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mvpn-pe"
                         },
                         {
                             "description": "Show MVPN replication database information",
@@ -50264,7 +50413,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "mvpn-replication-count"
                                 },
                                 {
                                     "description": "Show MVPN replication database for a replication id",
@@ -50290,7 +50440,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mvpn-replication"
                         },
                         {
                             "description": "Show MVPN remote PE VRF Route Import information",
@@ -50300,7 +50451,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "mvpn-vrfri"
                         }
                     ]
                 },
@@ -50316,7 +50468,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "netconf-counters"
                         },
                         {
                             "description": "Show NETCONF schema",
@@ -50326,7 +50479,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "netconf-schema"
                         },
                         {
                             "description": "Show NETCONF session information",
@@ -50336,7 +50490,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "netconf-session"
                         }
                     ]
                 },
@@ -50462,7 +50617,8 @@
                                             "description": "",
                                             "name": "<Detail26>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "network-clocks-synchronization-t0"
                                 },
                                 {
                                     "description": "Specify a T4 output source",
@@ -50504,7 +50660,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "network-clocks-synchronization"
                         }
                     ]
                 },
@@ -50520,7 +50677,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "nhrp-debug-condition"
                         },
                         {
                             "description": "NHRP event related information",
@@ -50534,7 +50692,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "nhrp-event-delayed-queue"
                                 }
                             ]
                         },
@@ -50550,13 +50709,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "nhrp-group-map"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "nhrp-group-map"
                         },
                         {
                             "description": "Display information for a route distinguisher",
@@ -50564,7 +50725,8 @@
                             "subcommands": [
                                 {
                                     "description": "VPN Route Distinguisher",
-                                    "name": "ASN:nn, IP-address:nn or 4BASN:nn"
+                                    "name": "ASN:nn, IP-address:nn or 4BASN:nn",
+                                    "show": "nhrp-rd"
                                 }
                             ]
                         },
@@ -50618,7 +50780,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "nhrp-stats"
                         },
                         {
                             "description": "View information about specific VRF",
@@ -50640,7 +50803,8 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "nhrp-vrf-event-delayed-queue"
                                                 }
                                             ]
                                         }
@@ -50662,7 +50826,8 @@
                                     "description": "",
                                     "name": "<Interface1>"
                                 }
-                            ]
+                            ],
+                            "show": "nid-interface"
                         }
                     ]
                 },
@@ -50682,13 +50847,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ntp-associations-detail"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ntp-associations"
                         },
                         {
                             "description": "NTP server/peer configs",
@@ -50698,7 +50865,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ntp-config"
                         },
                         {
                             "description": "NTP Information",
@@ -50708,7 +50876,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ntp-information"
                         },
                         {
                             "description": "NTP Packet statistics",
@@ -50726,7 +50895,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ntp-packets-mode-active"
                                         },
                                         {
                                             "description": "client statistics",
@@ -50736,7 +50906,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ntp-packets-mode-client"
                                         },
                                         {
                                             "description": "symmetric-passive statistics",
@@ -50746,7 +50917,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ntp-packets-mode-passive"
                                         },
                                         {
                                             "description": "server statistics",
@@ -50756,7 +50928,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ntp-packets-mode-server"
                                         },
                                         {
                                             "description": "xcast-client statistics",
@@ -50766,7 +50939,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ntp-packets-mode-xcast-client"
                                         },
                                         {
                                             "description": "xcast-server statistics",
@@ -50776,7 +50950,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ntp-packets-mode-xcast-server"
                                         }
                                     ]
                                 },
@@ -50784,7 +50959,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ntp-packets"
                         },
                         {
                             "description": "NTP status",
@@ -50794,7 +50970,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ntp-status"
                         }
                     ]
                 },
@@ -50822,7 +50999,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "object-group"
                 },
                 {
                     "description": "Opaque Database",
@@ -50846,7 +51024,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "odb-client"
                         }
                     ]
                 },
@@ -50983,7 +51162,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ospfv3-database"
                                 },
                                 {
                                     "description": "",
@@ -51213,7 +51393,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ospfv3"
                                 },
                                 {
                                     "description": "Address family",
@@ -51431,7 +51612,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ospfv3"
                                 },
                                 {
                                     "description": "",
@@ -51497,7 +51679,8 @@
                                                     "description": "",
                                                     "name": "<Borderrouters5>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ospfv3"
                                         },
                                         {
                                             "description": "VPN Routing/Forwarding instance name",
@@ -51507,7 +51690,8 @@
                                                     "description": "",
                                                     "name": "<Borderrouters5>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ospfv3"
                                         }
                                     ]
                                 },
@@ -51715,7 +51899,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ospfv3-database"
                         },
                         {
                             "description": "",
@@ -51929,7 +52114,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ospfv3"
                         },
                         {
                             "description": "Address family",
@@ -52131,7 +52317,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ospfv3"
                         },
                         {
                             "description": "",
@@ -52197,7 +52384,8 @@
                                             "description": "",
                                             "name": "<Badchecksum4>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ospfv3"
                                 },
                                 {
                                     "description": "VPN Routing/Forwarding instance name",
@@ -52207,7 +52395,8 @@
                                             "description": "",
                                             "name": "<Badchecksum4>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ospfv3"
                                 }
                             ]
                         },
@@ -52233,7 +52422,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "parser-atomic-config-statistics"
                                 }
                             ]
                         },
@@ -52249,7 +52439,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "parser-csb-flags"
                                 }
                             ]
                         },
@@ -52269,7 +52460,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "parser-encrypt-file-status"
                                         }
                                     ]
                                 }
@@ -52283,7 +52475,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "parser-memory"
                         },
                         {
                             "description": "Display parser statistics",
@@ -52293,7 +52486,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "parser-statistics"
                         },
                         {
                             "description": "Show view configuration",
@@ -52307,13 +52501,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "parser-view-all"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "parser-view"
                         }
                     ]
                 },
@@ -55146,7 +55342,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "policy-manager-events"
                         },
                         {
                             "description": "Policy Database",
@@ -55164,7 +55361,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "policy-manager-policy-detail"
                                 },
                                 {
                                     "description": "Policies for the specified subsystem",
@@ -55200,7 +55398,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "policy-manager-policy"
                         },
                         {
                             "description": "System and subsystem information",
@@ -55214,13 +55413,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "policy-manager-subsystem"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "policy-manager-subsystem"
                         }
                     ]
                 },
@@ -55452,7 +55653,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "policy-map-target-service-group"
                                 },
                                 {
                                     "description": "show target sub interface stats",
@@ -55706,7 +55908,8 @@
                                             "description": "",
                                             "name": "<WORD3>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "policy-map-type-packet-service"
                                 },
                                 {
                                     "description": "performance monitoring type policy-map",
@@ -55774,7 +55977,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "policy-map"
                 },
                 {
                     "description": "Show current privilege level",
@@ -55784,7 +55988,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "privilege"
                 },
                 {
                     "description": "Active network routing protocols",
@@ -55794,7 +55999,8 @@
                             "description": "",
                             "name": "<Interface1>"
                         }
-                    ]
+                    ],
+                    "show": "protocols"
                 },
                 {
                     "description": "Precision Time Protocol (IEEE 1588)",
@@ -55816,7 +56022,8 @@
                                                     "description": "",
                                                     "name": "<Domain1>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-clock"
                                         },
                                         {
                                             "description": "defaultDS dataset",
@@ -55826,7 +56033,8 @@
                                                     "description": "",
                                                     "name": "<Domain1>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-clock"
                                         },
                                         {
                                             "description": "parentDS dataset",
@@ -55836,7 +56044,8 @@
                                                     "description": "",
                                                     "name": "<Domain1>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-clock"
                                         },
                                         {
                                             "description": "timePropertiesDS dataset",
@@ -55846,7 +56055,8 @@
                                                     "description": "",
                                                     "name": "<Domain1>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-clock"
                                         },
                                         {
                                             "description": "transparentClockDefaultDS dataset",
@@ -55856,7 +56066,8 @@
                                                     "description": "",
                                                     "name": "<Domain1>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-clock"
                                         }
                                     ]
                                 },
@@ -55868,7 +56079,8 @@
                                             "description": "",
                                             "name": "<Domain2>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ptp-clock"
                                 }
                             ]
                         },
@@ -55888,7 +56100,8 @@
                                                     "description": "",
                                                     "name": "<Domain2>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-port"
                                         },
                                         {
                                             "description": "Inter-op Multiprofile portDS dataset",
@@ -55898,7 +56111,8 @@
                                                     "description": "",
                                                     "name": "<Domain2>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-port"
                                         },
                                         {
                                             "description": "portDS dataset",
@@ -55908,7 +56122,8 @@
                                                     "description": "",
                                                     "name": "<Domain2>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-port"
                                         },
                                         {
                                             "description": "transparentClockPortDS dataset",
@@ -55918,7 +56133,8 @@
                                                     "description": "",
                                                     "name": "<Domain2>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ptp-port"
                                         }
                                     ]
                                 },
@@ -55930,7 +56146,8 @@
                                             "description": "",
                                             "name": "<Detail26>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ptp-port"
                                 },
                                 {
                                     "description": "PTP virtual port information",
@@ -55940,7 +56157,8 @@
                                             "description": "",
                                             "name": "<Domain1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ptp-port"
                                 }
                             ]
                         }
@@ -55964,7 +56182,7 @@
                                     "subcommands": [
                                         {
                                             "description": "IP address or hostname",
-                                            "name": "Hostname or A.B.C.D",
+                                            "name": "A.B.C.D",
                                             "subcommands": [
                                                 {
                                                     "description": "",
@@ -56048,13 +56266,15 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "pw-udp-vc-vcid"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "pw-udp-vc"
                         }
                     ]
                 },
@@ -56070,7 +56290,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "qbm-client"
                         },
                         {
                             "description": "QBM pool information",
@@ -56090,7 +56311,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "qbm-pool"
                         }
                     ]
                 },
@@ -56110,13 +56332,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "qos-event-all"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "qos-event"
                         },
                         {
                             "description": "Display trace log",
@@ -56130,7 +56354,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "qos-trace-all"
                                 },
                                 {
                                     "description": "Error traces only",
@@ -56140,7 +56365,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "qos-trace-error"
                                 },
                                 {
                                     "description": "Event traces only",
@@ -56150,7 +56376,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "qos-trace-event"
                                 },
                                 {
                                     "description": "Warning traces only",
@@ -56160,13 +56387,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "qos-trace-warning"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "qos-trace"
                         }
                     ]
                 },
@@ -56186,7 +56415,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "radius-server-group"
                                 },
                                 {
                                     "description": "Shows the properties for all the server-group",
@@ -56196,7 +56426,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "radius-server-group-all"
                                 }
                             ]
                         },
@@ -56208,7 +56439,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "radius-statistics"
                         },
                         {
                             "description": "Show RADIUS table information",
@@ -56222,7 +56454,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "radius-table-attributes"
                                 }
                             ]
                         }
@@ -56250,7 +56483,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "redirect-group"
                         },
                         {
                             "description": "Redirect translations for a session",
@@ -56310,7 +56544,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "redirect-translations"
                         }
                     ]
                 },
@@ -56336,7 +56571,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "redundancy-interchassis"
                         }
                     ]
                 },
@@ -56348,7 +56584,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "region"
                 },
                 {
                     "description": "Function registry information",
@@ -56362,7 +56599,8 @@
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "show": "registry-brief"
                         },
                         {
                             "description": "Registry Call Statistics",
@@ -56376,7 +56614,8 @@
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "show": "registry-calls"
                         },
                         {
                             "description": "Examine a specific registry",
@@ -56389,7 +56628,8 @@
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "show": "registry-name"
                         },
                         {
                             "description": "Registry statistics",
@@ -56402,13 +56642,15 @@
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "show": "registry-statistics"
                         },
                         {
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "registry"
                 },
                 {
                     "description": "Scheduled reload information",
@@ -56428,7 +56670,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "reload"
                 },
                 {
                     "description": "Display Resource Usage/Relations and more details",
@@ -56442,7 +56685,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "resource-usage"
                         },
                         {
                             "description": "Display Details about monitors",
@@ -56456,7 +56700,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "resource-usage"
                                 },
                                 {
                                     "description": "Select all monitors",
@@ -56466,7 +56711,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "resource-usage"
                                 }
                             ]
                         },
@@ -56484,7 +56730,8 @@
                                             "subcommands": [
                                                 {
                                                     "description": "Select a Resource User Type",
-                                                    "name": "user"
+                                                    "name": "user",
+                                                    "show": "resource-usage"
                                                 }
                                             ]
                                         },
@@ -56494,7 +56741,8 @@
                                             "subcommands": [
                                                 {
                                                     "description": "Select a Resource User Type",
-                                                    "name": "user"
+                                                    "name": "user",
+                                                    "show": "resource-usage"
                                                 }
                                             ]
                                         }
@@ -56512,7 +56760,8 @@
                                     "subcommands": [
                                         {
                                             "description": "Select a Resource User Type",
-                                            "name": "user-type"
+                                            "name": "user-type",
+                                            "show": "resource-usage"
                                         }
                                     ]
                                 },
@@ -56522,7 +56771,8 @@
                                     "subcommands": [
                                         {
                                             "description": "Select a Resource User Type",
-                                            "name": "user-type"
+                                            "name": "user-type",
+                                            "show": "resource-usage"
                                         }
                                     ]
                                 }
@@ -56540,7 +56790,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "resource-usage"
                                 },
                                 {
                                     "description": "Display details of all configured Resource Policies",
@@ -56550,7 +56801,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "resource-usage"
                                 }
                             ]
                         },
@@ -56580,7 +56832,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "resource-usage"
                                         },
                                         {
                                             "description": "Specify All Resource User Type",
@@ -56600,7 +56853,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "resource-usage"
                                         }
                                     ]
                                 }
@@ -56618,7 +56872,8 @@
                                             "description": "",
                                             "name": "<Brief1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "resource-usage"
                                 },
                                 {
                                     "description": "Display details of all Resource User Types",
@@ -56628,7 +56883,8 @@
                                             "description": "",
                                             "name": "<Brief1>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "resource-usage"
                                 }
                             ]
                         }
@@ -56650,13 +56906,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "resource-group-memory"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "resource-group"
                         },
                         {
                             "description": "Resource group memory statistics",
@@ -56666,13 +56924,15 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "resource-group-memory"
                         },
                         {
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "resource-group"
                 },
                 {
                     "description": "RGF groups and statistics",
@@ -56696,7 +56956,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "rgf-buffers"
                         },
                         {
                             "description": "Show all RGF Groups",
@@ -56716,7 +56977,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "rgf-groups"
                         },
                         {
                             "description": "Show RGF history",
@@ -56732,7 +56994,8 @@
                                         }
                                     ]
                                 }
-                            ]
+                            ],
+                            "show": "rgf-history"
                         },
                         {
                             "description": "Show RGF FSM Event Statistics",
@@ -56742,7 +57005,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "rgf-statistics"
                         }
                     ]
                 },
@@ -56758,7 +57022,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "rib-client"
                         },
                         {
                             "description": "RIB graceful reload information",
@@ -56768,7 +57033,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "rib-tables"
                         }
                     ]
                 },
@@ -56794,7 +57060,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "route-map-all"
                         },
                         {
                             "description": "dynamic route-map information",
@@ -56870,7 +57137,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "route-map"
                 },
                 {
                     "description": "route-tag information",
@@ -56888,23 +57156,27 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "route-tag-list"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "route-tag-list"
                         },
                         {
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "route-tag"
                 },
                 {
                     "description": "Current operating configuration",
                     "name": "running-config",
+                    "action": "PrivExec::SHOW_RUNNING_CONFIG",
                     "subcommands": [
                         {
                             "description": "",
@@ -57152,7 +57424,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "sampler"
                 },
                 {
                     "description": "show SASL information",
@@ -57166,7 +57439,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "sasl-all"
                         },
                         {
                             "description": "show SASL contexts",
@@ -57176,7 +57450,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "sasl-context"
                         },
                         {
                             "description": "show SASL mechanisms",
@@ -57186,7 +57461,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "sasl-mechanisms"
                         },
                         {
                             "description": "Display configured profile",
@@ -57200,7 +57476,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "sasl-profile"
                                 },
                                 {
                                     "description": "show all configured profiles",
@@ -57210,7 +57487,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "sasl-profile"
                                 }
                             ]
                         }
@@ -57228,7 +57506,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "scalable-queue-statistics"
                         }
                     ]
                 },
@@ -57244,7 +57523,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "segment-routing-attributes"
                         },
                         {
                             "description": "SR clients",
@@ -57268,13 +57548,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-client-all"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "segment-routing-client"
                         },
                         {
                             "description": "SR MPLS Info",
@@ -57322,13 +57604,15 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "segment-routing-mpls-gb-lock"
                                         },
                                         {
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-mpls-gb"
                                 },
                                 {
                                     "description": "SR Local Block Lock Info",
@@ -57352,7 +57636,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "segment-routing-mpls-lb-assigned-sids"
                                         },
                                         {
                                             "description": "SR Local Block Lock Info",
@@ -57362,13 +57647,15 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "segment-routing-mpls-lb-lock"
                                         },
                                         {
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-mpls-lb"
                                 },
                                 {
                                     "description": "Mapping server maps",
@@ -57408,7 +57695,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-mpls-nsf"
                                 },
                                 {
                                     "description": "SR Operation State",
@@ -57418,7 +57706,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-mpls-state"
                                 }
                             ]
                         },
@@ -57444,7 +57733,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-perf-stat-all"
                                 },
                                 {
                                     "description": "Clear Perf stat for all algo",
@@ -57460,7 +57750,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "segment-routing-perf-stat"
                         },
                         {
                             "description": "Snapshots",
@@ -57484,13 +57775,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-snapshot-all"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "segment-routing-snapshot"
                         },
                         {
                             "description": "",
@@ -57518,7 +57811,8 @@
                                                             "subcommands": [
                                                                 {
                                                                     "description": "Destinatio of the path",
-                                                                    "name": "destination"
+                                                                    "name": "destination",
+                                                                    "show": "segment-routing-traffic-eng-cspf-ipv4-source-destination"
                                                                 }
                                                             ]
                                                         }
@@ -57540,7 +57834,8 @@
                                                             "subcommands": [
                                                                 {
                                                                     "description": "Destinatio of the path",
-                                                                    "name": "destination"
+                                                                    "name": "destination",
+                                                                    "show": "segment-routing-traffic-eng-cspf-ipv6-source-destination"
                                                                 }
                                                             ]
                                                         }
@@ -57594,7 +57889,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "segment-routing-traffic-eng-first-hop-resolution"
                                 },
                                 {
                                     "description": "SR Policy information",
@@ -57742,7 +58038,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "segment-routing-traffic-eng-policy-all"
                                         },
                                         {
                                             "description": "SR Policy Name",
@@ -57768,7 +58065,8 @@
                                                     "description": "",
                                                     "name": "<Detail40>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "segment-routing-traffic-eng-policy-pending-free"
                                         }
                                     ]
                                 },
@@ -57800,7 +58098,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "segment-routing-traffic-eng-topology-ipv4"
                                         },
                                         {
                                             "description": "IPv6 topology details",
@@ -57814,19 +58113,22 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "segment-routing-traffic-eng-topology-ipv6"
                                                 },
                                                 {
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "segment-routing-traffic-eng-topology-ipv6"
                                         }
                                     ]
                                 }
                             ]
                         }
-                    ]
+                    ],
+                    "show": "segment-routing-srv6-capabilities-parameters"
                 },
                 {
                     "description": "Service Overlay show commands",
@@ -57844,7 +58146,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-overlay-applications-active"
                                 },
                                 {
                                     "description": "Service Overlay registered applications",
@@ -57854,7 +58157,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-overlay-applications-registered"
                                 },
                                 {
                                     "description": "Service Overlay summary",
@@ -57864,7 +58168,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-overlay-applications-summary"
                                 }
                             ]
                         },
@@ -57880,7 +58185,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-overlay-dp-stats"
                                 },
                                 {
                                     "description": "Service Overlay summary",
@@ -57890,7 +58196,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-overlay-dp-summary"
                                 }
                             ]
                         },
@@ -57902,7 +58209,8 @@
                                     "description": "",
                                     "name": "<Tunnel2>"
                                 }
-                            ]
+                            ],
+                            "show": "service-overlay-interface"
                         },
                         {
                             "description": "Service Overlay Data Path Statistics",
@@ -57912,7 +58220,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "service-overlay-stats"
                         },
                         {
                             "description": "Service Overlay summary",
@@ -57922,7 +58231,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "service-overlay-summary"
                         }
                     ]
                 },
@@ -57958,7 +58268,8 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-routing-capabilities-manager-group"
                                 },
                                 {
                                     "description": "Display Capabilities Manager Internal Information",
@@ -57968,7 +58279,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-routing-capabilities-manager-internal"
                                 },
                                 {
                                     "description": "Display Capabilities of Local Origin",
@@ -57988,19 +58300,22 @@
                                                         }
                                                     ]
                                                 }
-                                            ]
+                                            ],
+                                            "show": "service-routing-capabilities-manager-local-group"
                                         },
                                         {
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-routing-capabilities-manager-local"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "service-routing-capabilities-manager"
                         },
                         {
                             "description": "Show Service-Routing internal database entry",
@@ -58014,7 +58329,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "service-routing-database"
                         },
                         {
                             "description": "Service-Routing feature plugins",
@@ -58048,13 +58364,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-routing-plugins-detailed"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "service-routing-plugins"
                         },
                         {
                             "description": "Show connected XMCP clients",
@@ -58082,7 +58400,8 @@
                                                     "description": "",
                                                     "name": "<Detail42>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "service-routing-xmcp-clients"
                                         },
                                         {
                                             "description": "IPv6 address of a single client to display",
@@ -58092,7 +58411,8 @@
                                                     "description": "",
                                                     "name": "<Detail42>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "service-routing-xmcp-clients"
                                         },
                                         {
                                             "description": "",
@@ -58102,7 +58422,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-routing-xmcp-clients"
                                 },
                                 {
                                     "description": "Show XMCP server configuration and status",
@@ -58112,7 +58433,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "service-routing-xmcp-server"
                                 }
                             ]
                         }
@@ -58126,7 +58448,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "sessions"
                 },
                 {
                     "description": "Site-manager Show Commands",
@@ -58148,7 +58471,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "site-manager-master-application-table"
                                 },
                                 {
                                     "description": "",
@@ -58170,7 +58494,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "site-manager-master-status"
                                 },
                                 {
                                     "description": "Display traffic-class information",
@@ -58196,13 +58521,15 @@
                                                                             "description": "",
                                                                             "name": "<Show>"
                                                                         }
-                                                                    ]
+                                                                    ],
+                                                                    "show": "site-manager-master-traffic-classes-dca-application-detail"
                                                                 },
                                                                 {
                                                                     "description": "",
                                                                     "name": "<Show>"
                                                                 }
-                                                            ]
+                                                            ],
+                                                            "show": "site-manager-master-traffic-classes-dca-application"
                                                         }
                                                     ]
                                                 },
@@ -58214,13 +58541,15 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "site-manager-master-traffic-classes-dca-detail"
                                                 },
                                                 {
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "site-manager-master-traffic-classes-dca"
                                         },
                                         {
                                             "description": "Display summary of traffic classes",
@@ -58230,13 +58559,15 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "site-manager-master-traffic-classes-summary"
                                         },
                                         {
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "site-manager-master-traffic-classes"
                                 }
                             ]
                         },
@@ -58264,7 +58595,8 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "site-manager-vrf-master-application-table"
                                                 },
                                                 {
                                                     "description": "",
@@ -58286,7 +58618,8 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "site-manager-vrf-master-status"
                                                 },
                                                 {
                                                     "description": "Display traffic-class information",
@@ -58298,7 +58631,8 @@
                                                             "subcommands": [
                                                                 {
                                                                     "description": "Filter by a patricular application",
-                                                                    "name": "application"
+                                                                    "name": "application",
+                                                                    "show": "site-manager-vrf-master-traffic-classes-dca-application"
                                                                 },
                                                                 {
                                                                     "description": "Display traffic classes with added details",
@@ -58308,13 +58642,15 @@
                                                                             "description": "",
                                                                             "name": "<Show>"
                                                                         }
-                                                                    ]
+                                                                    ],
+                                                                    "show": "site-manager-vrf-master-traffic-classes-dca-detail"
                                                                 },
                                                                 {
                                                                     "description": "",
                                                                     "name": "<Show>"
                                                                 }
-                                                            ]
+                                                            ],
+                                                            "show": "site-manager-vrf-master-traffic-classes-dca"
                                                         },
                                                         {
                                                             "description": "Display summary of traffic classes",
@@ -58324,13 +58660,15 @@
                                                                     "description": "",
                                                                     "name": "<Show>"
                                                                 }
-                                                            ]
+                                                            ],
+                                                            "show": "site-manager-vrf-master-traffic-classes-summary"
                                                         },
                                                         {
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "site-manager-vrf-master-traffic-classes"
                                                 }
                                             ]
                                         }
@@ -58338,7 +58676,8 @@
                                 }
                             ]
                         }
-                    ]
+                    ],
+                    "show": "site-manager-border-channels"
                 },
                 {
                     "description": "Software MAC filter",
@@ -58348,7 +58687,8 @@
                             "description": "",
                             "name": "<Interface1>"
                         }
-                    ]
+                    ],
+                    "show": "smf-ethernet"
                 },
                 {
                     "description": "Snapshot parameters and statistics",
@@ -58358,7 +58698,8 @@
                             "description": "",
                             "name": "<Interface1>"
                         }
-                    ]
+                    ],
+                    "show": "snapshot-ethernet"
                 },
                 {
                     "description": "snmp statistics",
@@ -58382,7 +58723,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "snmp-community"
                         },
                         {
                             "description": "show snmp contacts",
@@ -58432,7 +58774,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "snmp-group"
                         },
                         {
                             "description": "show snmp hosts",
@@ -58442,7 +58785,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "snmp-host"
                         },
                         {
                             "description": "show snmp location",
@@ -58480,7 +58824,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "snmp-mib-bulkstat-transfer"
                                         }
                                     ]
                                 },
@@ -58570,7 +58915,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "snmp-mib"
                         },
                         {
                             "description": "show snmp monitor",
@@ -58656,7 +59002,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "snmp-user"
                         },
                         {
                             "description": "show snmp views",
@@ -58672,7 +59019,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "snmp"
                 },
                 {
                     "description": "Simple network time protocol",
@@ -58682,7 +59030,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "sntp"
                 },
                 {
                     "description": "Socket Details",
@@ -58722,7 +59071,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "sockets"
                 },
                 {
                     "description": "Spanning tree topology",
@@ -58740,7 +59090,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "spanning-tree-active"
                         },
                         {
                             "description": "Show spanning tree backbonefast status",
@@ -58874,7 +59225,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "spanning-tree-inconsistentports"
                         },
                         {
                             "description": "Show Max STP instances",
@@ -58884,7 +59236,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "spanning-tree-instances"
                         },
                         {
                             "description": "Spanning Tree interface status and configuration",
@@ -58948,7 +59301,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "spanning-tree-mst-configuration"
                                 },
                                 {
                                     "description": "show detailed information",
@@ -58958,7 +59312,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "spanning-tree-mst-detail"
                                 },
                                 {
                                     "description": "Spanning tree interface status and configuration",
@@ -59006,7 +59361,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "spanning-tree-mst"
                         },
                         {
                             "description": "Show Spanning pathcost options",
@@ -59178,7 +59534,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "spanning-tree-root"
                         },
                         {
                             "description": "Summary of port states",
@@ -59192,13 +59549,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "spanning-tree-summary-totals"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "spanning-tree-summary"
                         },
                         {
                             "description": "Show spanning tree uplinkfast status",
@@ -59224,7 +59583,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "spanning-tree"
                 },
                 {
                     "description": "",
@@ -59264,7 +59624,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "ssh-history"
                 },
                 {
                     "description": "Segment Switching Manager Status",
@@ -59278,7 +59639,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ssm-cdb"
                         },
                         {
                             "description": "Segment Switching Manager Feature Settings",
@@ -59292,7 +59654,8 @@
                                             "description": "",
                                             "name": "<X27>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ssm-feature-id"
                                 }
                             ]
                         },
@@ -59348,13 +59711,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ssm-group-summary"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ssm-group"
                         },
                         {
                             "description": "Segment Switching Manager IDs",
@@ -59364,7 +59729,8 @@
                                     "description": "",
                                     "name": "<All32>"
                                 }
-                            ]
+                            ],
+                            "show": "ssm-id"
                         },
                         {
                             "description": "Memory usage information",
@@ -59396,7 +59762,8 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "ssm-memory-chunk-variable-queue"
                                                 },
                                                 {
                                                     "description": "Memory consumed by segment",
@@ -59406,7 +59773,8 @@
                                                             "description": "",
                                                             "name": "<Show>"
                                                         }
-                                                    ]
+                                                    ],
+                                                    "show": "ssm-memory-chunk-variable-segment"
                                                 }
                                             ]
                                         }
@@ -59420,13 +59788,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ssm-memory-detail"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ssm-memory"
                         },
                         {
                             "description": "Segment Switching Manager Segment Settings",
@@ -59456,7 +59826,8 @@
                                                     "description": "",
                                                     "name": "<Show>"
                                                 }
-                                            ]
+                                            ],
+                                            "show": "ssm-segment-id-locks"
                                         },
                                         {
                                             "description": "",
@@ -59470,7 +59841,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ssm-segment-id"
                                 }
                             ]
                         },
@@ -59482,7 +59854,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "ssm-stats"
                         },
                         {
                             "description": "Segment Switching Manager Switch Settings",
@@ -59496,7 +59869,8 @@
                                             "description": "",
                                             "name": "<X27>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ssm-switch-id"
                                 }
                             ]
                         }
@@ -59520,7 +59894,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "stacks"
                 },
                 {
                     "description": "Hot Standby Router Protocol (HSRP) information",
@@ -59558,7 +59933,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "standby-all"
                         },
                         {
                             "description": "",
@@ -60020,7 +60396,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "standby-capability"
                         },
                         {
                             "description": "Group initialization delay",
@@ -60030,7 +60407,8 @@
                                     "description": "",
                                     "name": "<BDVIF3>"
                                 }
-                            ]
+                            ],
+                            "show": "standby-delay"
                         },
                         {
                             "description": "Internal HSRP information",
@@ -60070,7 +60448,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "standby-internal"
                         },
                         {
                             "description": "HSRP neighbors",
@@ -60146,12 +60525,18 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "standby"
                 },
                 {
                     "description": "Contents of startup configuration",
                     "name": "startup-config",
+                    "action": "PrivExec::SHOW_STARTUP_CONFIG",
                     "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        },
                         {
                             "description": "",
                             "name": "<Linenum2>"
@@ -60226,13 +60611,15 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "subsys-running"
                         },
                         {
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "subsys"
                 },
                 {
                     "description": "Show system information",
@@ -60250,7 +60637,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "system-insecure-configuration"
                                 },
                                 {
                                     "description": "Insecure configuratoin profile information",
@@ -60260,7 +60648,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "system-insecure-profile"
                                 }
                             ]
                         },
@@ -60354,7 +60743,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "system-resources"
                         }
                     ]
                 },
@@ -60386,7 +60776,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "tacacs"
                 },
                 {
                     "description": "Status of TCP connections",
@@ -60450,13 +60841,15 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "tcp-brief-numeric"
                                 },
                                 {
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "tcp-brief"
                         },
                         {
                             "description": "Primary terminal line",
@@ -60544,7 +60937,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "tcp"
                 },
                 {
                     "description": "Show system information for Tech-Support",
@@ -61062,7 +61456,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "tech-support"
                 },
                 {
                     "description": "Template information",
@@ -61096,7 +61491,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "template-brief"
                         },
                         {
                             "description": "Display the Global template information",
@@ -61248,103 +61644,140 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "template"
                 },
                 {
                     "description": "Display terminal configuration parameters",
-                    "name": "terminal"
+                    "name": "terminal",
+                    "show": "terminal"
                 },
                 {
                     "description": "Throughput statistics",
-                    "name": "test-throughput"
+                    "name": "test-throughput",
+                    "show": "test-throughput"
                 },
                 {
                     "description": "Time range",
-                    "name": "time-range"
+                    "name": "time-range",
+                    "show": "time-range"
                 },
                 {
                     "description": "Topology instance information",
-                    "name": "topology"
+                    "name": "topology",
+                    "show": "topology"
                 },
                 {
                     "description": "Tracking information",
-                    "name": "track"
+                    "name": "track",
+                    "show": "track"
                 },
                 {
                     "description": "Traffic-engineering",
-                    "name": "traffic-eng"
+                    "name": "traffic-eng",
+                    "show": "traffic-eng"
                 },
                 {
                     "description": "Show configured tunnels",
-                    "name": "tunnel"
+                    "name": "tunnel",
+                    "show": "tunnel"
                 },
                 {
                     "description": "List  User defined Fields (UDFs)",
-                    "name": "udf"
+                    "name": "udf",
+                    "show": "udf"
                 },
                 {
                     "description": "UDP Details",
-                    "name": "udp"
+                    "name": "udp",
+                    "show": "udp"
                 },
                 {
                     "description": "display information about unix: file system",
-                    "name": "unix:"
+                    "name": "unix:",
+                    "show": "unix"
                 },
                 {
                     "description": "Display information about terminal lines",
-                    "name": "users"
+                    "name": "users",
+                    "show": "users"
                 },
                 {
                     "description": "System hardware and software status",
-                    "name": "version"
+                    "name": "version",
+                    "action": "PrivExec::SHOW_VERSION",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
                 },
                 {
                     "description": "Virtual Forwarding Instance information",
-                    "name": "vfi"
+                    "name": "vfi",
+                    "show": "vfi"
                 },
                 {
                     "description": "VLAN Range",
-                    "name": "vlan-range"
+                    "name": "vlan-range",
+                    "show": "vlan-range"
                 },
                 {
                     "description": "Virtual LANs Information",
-                    "name": "vlans"
+                    "name": "vlans",
+                    "show": "vlans"
                 },
                 {
                     "description": "Virtual NETwork instance information",
-                    "name": "vnet"
+                    "name": "vnet",
+                    "show": "vnet-counters"
                 },
                 {
                     "description": "VPN Routing/Forwarding instance information",
-                    "name": "vrf"
+                    "name": "vrf",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ],
+                    "action": "PrivExec::SHOW_VRF"
                 },
                 {
                     "description": "VRRP information",
-                    "name": "vrrp"
+                    "name": "vrrp",
+                    "show": "vrrp"
                 },
                 {
                     "description": "Virtual Template interface information",
-                    "name": "vtemplate"
+                    "name": "vtemplate",
+                    "show": "vtemplate"
                 },
                 {
                     "description": "Display VXLAN information",
-                    "name": "vxlan"
+                    "name": "vxlan",
+                    "show": "vxlan"
                 },
                 {
                     "description": "Info on current tty line",
-                    "name": "whoami"
+                    "name": "whoami",
+                    "show": "whoami"
                 },
                 {
                     "description": "Xconnect information",
-                    "name": "xconnect"
+                    "name": "xconnect",
+                    "show": "xconnect"
                 },
                 {
                     "description": "Cross-OS Library Information and Traces",
-                    "name": "xos"
+                    "name": "xos",
+                    "show": "xos"
                 },
                 {
                     "description": "Show the ODM XSD for the command",
-                    "name": "xsd-format"
+                    "name": "xsd-format",
+                    "show": "xsd-format"
                 }
             ]
         },
