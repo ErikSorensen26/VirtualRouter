@@ -23,7 +23,7 @@
 #include <ospf/topology/RoutingTable.h>
 #include <ByteUtils.hpp>
 #include <VirtualRouter.h>
-#include <registry/FieldAccessor.hpp>
+#include <registry/config/FieldAccessor.hpp>
 #include <types/IPAddress.h>
 #include <mutex>
 
