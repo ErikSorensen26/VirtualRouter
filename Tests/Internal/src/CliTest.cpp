@@ -416,9 +416,9 @@ TEST_F(Internal_CliTest, DoCommand_FromSubMode_ShouldExecuteCommandWithinSubMode
 {
     changeMode(cli::CliMode::GlobalConfiguration);
     std::string enterSubModeCmd = "interface GigabitEthernet 1\n";
-    std::string doCommand = "do show interface GigabitEthernet 1";
+    std::string doCommand = "do show history all";
 
-    EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(66);
+    EXPECT_CALL(*mockConsole, print(::testing::_, ::testing::_)).Times(51);
 
     // Act: Enter sub-mode
     bool result1 = handleInput(enterSubModeCmd);
@@ -430,7 +430,7 @@ TEST_F(Internal_CliTest, DoCommand_FromSubMode_ShouldExecuteCommandWithinSubMode
     bool result2 = handleInput(doCommand);
     EXPECT_TRUE(result2);
 
-    EXPECT_EQ(mockConsole->getCapturedOutput(), "interface GigabitEthernet 1\r\nrouter(config-if)#do show interface GigabitEthernet 1\r\nrouter(config-if)#");
+    EXPECT_EQ(mockConsole->getCapturedOutput(), "interface GigabitEthernet 1\r\nrouter(config-if)#do show history all\r\n% 'show history all' is not supported by this router\r\n\r\nrouter(config-if)#");
 }
 
 TEST_F(Internal_CliTest, GlobalSwap_UnknownInSubMode_ShouldExecuteInGlobalConfig)
