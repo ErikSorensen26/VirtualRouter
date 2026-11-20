@@ -19,13 +19,17 @@
 
 #include <cctype>
 #include <cstdint>
+#include <meta>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 #include <Mac.h>
 #include "IPAddress.h"
 #include "registry/EnumSchema.hpp"
+#include "registry/show/Annotations.hpp"
 #include "interface/configs/InterfaceType.hpp"
 
 namespace config::serializer
@@ -127,22 +131,61 @@ inline std::string formatValue(types::AddressFamily v)
 }
 
 /**
- * @brief Formats a registered enum's member name exactly as declared, e.g. `AreaType::STUB` -> "STUB".
+ * @brief The text a show prints for an enum member: its `Label` annotation when one is written, its declared name otherwise.
  *
- * The text is the enumerator's own spelling, with no case folding: an enum whose members must print lowercase is
- * declared lowercase (`active`, `passive`), so what a reader sees in the declaration is what a show prints. A config
- * enum's CLI keyword does not come from here -- the serializer asks the command tree which word writes the member
- * (see CommandPathIndex::lookupEnumMember) -- so this only has to exist for the serializable-scalar check and for
- * stats that publish an enum.
+ * Built from the declaration itself, so a renamed or added member can never leave a separate table behind.
  *
  * @param v The enumerator to spell.
- * @return The enumerator's declared name.
+ * @return The member's display text; empty when @p E declares no member with @p v's value.
+ */
+template <typename E>
+requires std::is_enum_v<E>
+std::string enumText(E v)
+{
+    static constexpr auto texts = std::define_static_array([] {
+        std::vector<std::pair<std::underlying_type_t<E>, const char*>> out;
+        template for (constexpr std::meta::info m : std::define_static_array(std::meta::enumerators_of(^^E)))
+        {
+            if constexpr (m == std::meta::enumerators_of(^^E).back() && std::meta::identifier_of(m) == "COUNT")
+                continue; // A trailing COUNT names no member.
+            std::string_view text = std::meta::identifier_of(m);
+            if (const auto labels = std::meta::annotations_of_with_type(m, ^^show::Label); !labels.empty())
+                text = std::meta::extract<show::Label>(labels.front()).text;
+            out.emplace_back(std::to_underlying([: m :]), std::define_static_string(text));
+        }
+        return out;
+    }());
+    for (const auto& [value, text] : texts)
+        if (value == std::to_underlying(v)) return std::string(text);
+    return {};
+}
+
+/**
+ * @brief Formats a registered enum's member: its `Label` annotation, or its declared name.
+ *
+ * With no annotation the text is the enumerator's own spelling, with no case folding: an enum whose members must
+ * print lowercase is declared lowercase (`active`, `passive`), so what a reader sees in the declaration is what a
+ * show prints. A config enum's CLI keyword does not come from here -- the serializer asks the command tree which word
+ * writes the member (see CommandPathIndex::lookupEnumMember) -- so a label never changes what a config line accepts.
+ *
+ * @param v The enumerator to spell.
+ * @return The member's display text.
  */
 template <typename E>
 requires std::is_enum_v<E> && registry::hasEnumSchemaV<E>
 std::string formatValue(E v)
 {
+    if (std::string text = enumText(v); !text.empty()) return text;
     return std::string(registry::enumMemberName<E>(static_cast<uint16_t>(v)));
+}
+}
+
+namespace show
+{
+/// @brief A VRF's name as a show prints it: the default VRF is stored as "" and printed as "default".
+inline std::string vrfLabel(const std::string& name)
+{
+    return name.empty() ? "default" : name;
 }
 }
 
