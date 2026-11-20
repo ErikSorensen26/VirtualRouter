@@ -1,14 +1,16 @@
 /**
- * @file AtomicStack.hpp
+ * @file Stack.hpp
  * @brief Lock-free atomic LIFO stack for concurrent access.
+ * @ingroup TYPES
  */
 
-#ifndef ATOMIC_STACK_HPP
-#define ATOMIC_STACK_HPP
+#ifndef TYPES_LOCKFREE_STACK_HPP
+#define TYPES_LOCKFREE_STACK_HPP
 
 #include <atomic>
+#include <RCU.hpp>
 
-namespace types
+namespace types::lockfree
 {
 
 /**
@@ -29,30 +31,35 @@ namespace types
  *
  * ## Lifecycle & Ownership
  * Each pushed value is heap-allocated in an internal `Node`. Popped values
- * transfer ownership back to the caller; nodes are deleted immediately after
- * the value is copied out. The destructor frees any remaining nodes; all
- * concurrent access must have ceased before destruction.
+ * transfer ownership back to the caller. The destructor frees any remaining
+ * nodes; all concurrent access must have ceased before destruction.
  *
- * @warning The ABA problem is not mitigated. Do not use this stack when the
- * same pointer value can be reused across concurrent push/pop pairs without
- * an epoch or hazard-pointer scheme.
+ * ## Memory (RCU)
+ * A pop reads the head and its `next` under a `utils::RCU::Guard`, and the
+ * popped node is retired through `utils::RCU` rather than deleted, so no node
+ * another popper may still be reading is freed. Because a node's address
+ * cannot be reused while any guard that saw it is open, the head CAS cannot
+ * succeed against a recycled node either (no ABA). The node is retired after
+ * the guard is released, since `utils::RCU::retire` can run `synchronize()`.
+ *
+ * @warning Never call pop while holding a `utils::RCU::Guard`: it retires the popped node.
  *
  * @tparam T Value type to store. Must be copy-constructible. Prefer small
  *           value types to avoid per-push heap allocation overhead.
  */
 template<typename T>
-class AtomicStack {
+class Stack {
 private:
     struct Node {
         T data;
         Node* next;
         Node(T d) : data(d), next(nullptr) {}
     };
-    std::atomic<Node*> head; ///< Top of the stack; null when empty.
+    std::atomic<Node*> head{nullptr}; ///< Top of the stack; null when empty.
 
 public:
     /// Frees any remaining nodes; concurrent access must have ceased.
-    ~AtomicStack()
+    ~Stack()
     {
         Node* n = head.load();
         while (n)
@@ -73,32 +80,36 @@ public:
      */
     void push(T val) {
         Node* newNode = new Node(val);
-        newNode->next = head.load();
-        // Atomic compare-and-swap to update head
-        while (!head.compare_exchange_strong(newNode->next, newNode));
+        newNode->next = head.load(std::memory_order_relaxed);
+        // The node is filled before the release that publishes it as the head.
+        while (!head.compare_exchange_weak(newNode->next, newNode, std::memory_order_release, std::memory_order_relaxed));
     }
 
     /**
      * @brief Pops the top value from the stack.
      *
-     * Removes the head node via a CAS retry loop and copies its value into
-     * `result`. Returns false immediately if the stack is empty.
+     * Removes the head node via a CAS retry loop under an RCU guard, copies
+     * its value into `result`, then retires the node through RCU.
      *
      * @param[out] result Receives the popped value on success.
      * @return True if a value was popped; false if the stack was empty.
      */
     bool pop(T& result) {
-        Node* oldHead = head.load();
-        while (oldHead && !head.compare_exchange_strong(oldHead, oldHead->next));
-        if (!oldHead) return false;
-
-        result = oldHead->data;
-        delete oldHead;
+        Node* oldHead;
+        {
+            // Held across the next read and the CAS: the node cannot be freed or reused while it is open.
+            utils::RCU::Guard guard;
+            oldHead = head.load(std::memory_order_acquire);
+            while (oldHead && !head.compare_exchange_weak(oldHead, oldHead->next, std::memory_order_acq_rel, std::memory_order_acquire));
+            if (!oldHead) return false;
+            result = oldHead->data;
+        }
+        utils::RCU::retireObject(oldHead);
         return true;
     }
 };
 
-} // namespace types
+} // namespace types::lockfree
 
-#endif // ATOMIC_STACK_HPP
+#endif // TYPES_LOCKFREE_STACK_HPP
 

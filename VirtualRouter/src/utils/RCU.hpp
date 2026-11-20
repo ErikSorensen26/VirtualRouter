@@ -303,6 +303,36 @@ public:
     }
 
     /**
+     * @brief Blocks until every entry retired before this call has been deleted, deleters included.
+     *
+     * Use it after a retire when the object's destructor must have run before the caller goes on, e.g. because
+     * the destructor touches something the caller is about to free. Entries retired by other threads after the
+     * call starts are not waited for. Keeps advancing the epoch and reclaiming until the ring has caught up with
+     * the position it saw on entry, then takes the reclaim lock once so a reclaimer thread still inside a deleter
+     * has finished (the tail moves before the deleter runs).
+     *
+     * @warning Never call it while holding a Guard (the caller's own epoch would hold the entries back forever),
+     *          from inside a deleter (the reclaim lock is held), or while another thread's Guard can stay open
+     *          indefinitely.
+     */
+    static void drain() noexcept
+    {
+        const uint64_t target = retireHead.load(std::memory_order_acquire);
+
+        while (retireTail.load(std::memory_order_acquire) < target)
+        {
+            synchronize();
+            tryReclaim();
+            if (retireTail.load(std::memory_order_acquire) < target)
+                std::this_thread::yield();
+        }
+
+        while (reclaimLock.test_and_set(std::memory_order_acquire))
+            std::this_thread::yield();
+        reclaimLock.clear(std::memory_order_release);
+    }
+
+    /**
      * @brief Enqueues a deletion callback to be invoked once safe.
      *
      * Lock-free fast path; blocks on a full ring. Safe under a Guard.
