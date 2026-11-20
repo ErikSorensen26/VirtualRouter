@@ -457,9 +457,10 @@ Value Interpreter::listOf(Node n, uint32_t& scope) const
     std::string_view body = n.str(a->value);
     while (!body.empty() && body.front() == ' ') body.remove_prefix(1);
     while (!body.empty() && body.back() == ' ') body.remove_suffix(1);
-    scope = utils::tokenHash(body);
+    const Expression& list = expression(body);
+    scope = list.listName().value_or(utils::tokenHash(body));
 
-    Value v = expression(body).evaluate(values);
+    Value v = list.evaluate(values);
     if (!v.isList && !v.text.empty())
     {
         Value one = std::move(v);

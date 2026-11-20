@@ -56,11 +56,21 @@ public:
     /**
      * @brief Tells whether the whole expression is just one name.
      *
-     * Lets the interpreter read such a value in place with ShowContext::peek() instead of copying it.
+     * Lets the interpreter read such a value in place with ShowContext::peek() instead of copying it. A name called
+     * with an argument, `networks(@1)`, is not read in place: the call has to be made.
      *
      * @return The name's token hash, or nullopt for any other expression.
      */
     std::optional<uint32_t> variable() const;
+
+    /**
+     * @brief The name a list is looked up by when the whole expression is a name, with or without an argument.
+     *
+     * `networks` and `networks(@1)` are both the list `networks`: the rows of either are found under that name.
+     *
+     * @return The name's token hash, or nullopt for any other expression.
+     */
+    std::optional<uint32_t> listName() const;
 
 private:
     class Parser;
@@ -78,6 +88,7 @@ private:
         Kind kind = Kind::LIT;
         int a = -1, b = -1, c = -1;
         uint32_t tok = 0;
+        int arg = 0; ///< For a VAR called as `name(@N)`: the N, from 1; 0 for a plain name.
         Value value;
     };
 

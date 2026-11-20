@@ -10,7 +10,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 #include "utils/TokenHash.hpp"
@@ -29,6 +31,28 @@ struct Value
     std::string text;
     std::vector<Value> items;
     bool isList = false;
+};
+
+/**
+ * @brief The values typed on the line, and which of them each prop the format called was handed.
+ * @ingroup SHOW
+ *
+ * `${networks(@1)}` calls the prop `networks` with the first typed value. The call is recorded under the prop's name so
+ * that the rows of the list it returns, which the interpreter reads by that same name, are fetched from the same call.
+ */
+struct CallArgs
+{
+    std::span<const std::string> values;                   ///< The typed values; `@1` is values[0].
+    const std::unordered_map<uint32_t, int>* calls = nullptr; ///< Prop name -> the `@N` it was called with.
+
+    /// @brief The text prop @p prop was called with; nothing when it was called with none or that position was not typed.
+    std::optional<std::string_view> of(uint32_t prop) const
+    {
+        if (!calls) return std::nullopt;
+        const auto it = calls->find(prop);
+        if (it == calls->end() || it->second < 1 || static_cast<size_t>(it->second) > values.size()) return std::nullopt;
+        return std::string_view(values[static_cast<size_t>(it->second) - 1]);
+    }
 };
 
 /**
@@ -91,6 +115,8 @@ public:
         reset();
         root = other.root; owned = other.owned; destroy = other.destroy;
         fn = other.fn; scope = other.scope; fallback = other.fallback;
+        arguments = other.arguments; calls = std::move(other.calls);
+        strict = other.strict; unknownRead = other.unknownRead;
         frames = std::move(other.frames); cache = std::move(other.cache);
         other.owned = nullptr;
         return *this;
@@ -118,7 +144,13 @@ public:
 
         auto it = cache.find(tok);
         if (it == cache.end()) it = cache.emplace(tok, resolve(tok)).first;
-        if (!it->second) return nullptr;
+        if (!it->second)
+        {
+            // FIRST, LAST and INDEX are the loop markers show.xsd documents for `repeat`; no stat declares them, so
+            // reading one is not a read of a prop the stat lacks.
+            if (tok != "FIRST"_tok && tok != "LAST"_tok && tok != "INDEX"_tok) unknownRead = true;
+            return nullptr;
+        }
 
         const Fetched& fetched = *it->second;
         const Value* at = &fetched.value;
@@ -147,6 +179,29 @@ public:
     }
 
     /**
+     * @brief Like lookup(), for a prop the format called with `@N`: `${networks(@1)}`.
+     *
+     * @param tok   Token hash of the prop's name.
+     * @param index The N of `@N`, from 1.
+     * @param out   Receives the value when the prop exists.
+     * @return True when the prop exists.
+     */
+    bool lookupCall(uint32_t tok, int index, Value& out) const
+    {
+        // What was read before this call, the prop itself or rows under it, was read without the argument.
+        const auto [it, inserted] = calls.try_emplace(tok, index);
+        if (inserted || it->second != index)
+        {
+            it->second = index;
+            cache.clear();
+        }
+        return lookup(tok, out);
+    }
+
+    /// @brief The values typed on the line, which `@N` names by position; they must outlive the context.
+    void setArguments(std::span<const std::string> values) { arguments = values; }
+
+    /**
      * @brief Makes @p other answer for names this context does not have.
      *
      * Lets a format render with real values where they exist and stand-ins elsewhere (see PlaceholderScope).
@@ -154,6 +209,24 @@ public:
      * @param other The context to fall back to; it must outlive every lookup on this one.
      */
     void fallBackTo(const ShowContext& other) { fallback = &other; }
+
+    /**
+     * @brief Makes a render that reads a name nothing here declares count as not served.
+     *
+     * A stat serves a format when every prop the sections the typed words select read exists on it. A context told to
+     * require known names remembers a read of any other name, and unserved() then says so. Left off, such a name reads
+     * as empty, which is what a format printing the state of a missing feature relies on.
+     */
+    void requireKnownNames() { strict = true; }
+
+    /// @brief True when requireKnownNames() was called.
+    bool requiresKnownNames() const { return strict; }
+
+    /// @brief True when known names are required and a render has read one this context and its fallback do not declare.
+    bool unserved() const { return strict && unknownRead; }
+
+    /// @brief True when a prop the format reads was called with an `@N`, so the typed values were put to use.
+    bool argumentsUsed() const { return !calls.empty(); }
 
     /**
      * @brief Starts iterating a list: props nested under it narrow to @p index, and `ITEM` reads @p item.
@@ -168,7 +241,7 @@ public:
     void leave() { frames.pop_back(); }
 
 private:
-    using LookupFn = bool(*)(uint32_t tok, void* root, Value& out);
+    using LookupFn = bool(*)(uint32_t tok, void* root, const CallArgs& args, Value& out);
     using ScopeFn = void(*)(uint32_t tok, void* root, std::vector<uint32_t>& out);
 
     /// @brief One list being iterated: which list, the current position in it and the item there.
@@ -201,9 +274,10 @@ private:
     {
         Fetched fetched;
         const ShowContext* from = this;
-        if (!fn(tok, root, fetched.value))
+        if (!fn(tok, root, CallArgs{arguments, &calls}, fetched.value))
         {
-            if (!fallback || !fallback->fn(tok, fallback->root, fetched.value)) return std::nullopt;
+            if (!fallback || !fallback->fn(tok, fallback->root, CallArgs{fallback->arguments, &fallback->calls}, fetched.value))
+                return std::nullopt;
             from = fallback;
         }
         from->scope(tok, from->root, fetched.chain);
@@ -223,6 +297,10 @@ private:
     LookupFn fn;
     ScopeFn scope;
     const ShowContext* fallback = nullptr;
+    std::span<const std::string> arguments;      ///< The values typed on the line.
+    mutable std::unordered_map<uint32_t, int> calls; ///< Prop name -> the `@N` it was called with.
+    bool strict = false;                   ///< Set by requireKnownNames().
+    mutable bool unknownRead = false;      ///< A peek() found no declaration for its name.
     std::vector<Frame> frames;
     mutable std::unordered_map<uint32_t, std::optional<Fetched>> cache;
 };
@@ -262,20 +340,26 @@ constexpr bool declares(uint32_t tok)
     return declaresOver<T>(tok, std::make_index_sequence<refl::propCount<T>()>{});
 }
 
-/// @brief The stat behind one entry of a list: a borrowed pointer, or a value an external prop returned.
+/// @brief The stat behind one entry of a list: a borrowed reference, a borrowed pointer, or a value an external prop returned.
 template <typename Kid>
 decltype(auto) statOf(Kid& kid)
 {
-    if constexpr (requires { *kid; }) return *kid;
+    if constexpr (IsStatRef<std::remove_cvref_t<Kid>>) return kid.get();
+    else if constexpr (requires { *kid; }) return *kid;
     else return (kid);
 }
 
-/// @brief The children a list member holds: the vector itself, or the published table as it stands now.
+/// @brief The children a list member holds, in a form the binder can iterate: a vector or view as is, a StatList as a fresh guarded view.
 template <typename C>
 std::vector<C>& kidsOf(std::vector<C>& kids) { return kids; }
 
 template <typename C>
-typename StatList<C>::View kidsOf(StatList<C>& kids) { return kids.items(); }
+const std::vector<C>& kidsOf(const std::vector<C>& kids) { return kids; }
+
+/// @brief A view a stat holds as a member: its borrowed children, read in place.
+template <typename C>
+const StatRefs<C>& kidsOf(const StatRefs<C>& kids) { return kids; }
+
 
 /// @brief Sizes a list prop: one placeholder per child, since each item's text is a prop of the child, not of the list.
 template <typename Kids>
@@ -286,7 +370,7 @@ void fillPlaceholders(Value& out, Kids& kids)
 }
 
 template <typename T, typename Self>
-bool bindOver(uint32_t tok, Self& self, Value& out);
+bool bindOver(uint32_t tok, Self& self, Value& out, const CallArgs& args);
 
 /**
  * @brief Fills @p out with one item per child, each the child's own answer for @p tok.
@@ -300,7 +384,7 @@ bool bindOver(uint32_t tok, Self& self, Value& out);
  * @return False when a child has no answer, which a caller that checked reaches() never sees.
  */
 template <typename Child, typename Kids>
-bool fillItems(uint32_t tok, Value& out, Kids& kids)
+bool fillItems(uint32_t tok, Value& out, const CallArgs& args, Kids& kids)
 {
     out.isList = true;
     out.items.clear();
@@ -308,7 +392,7 @@ bool fillItems(uint32_t tok, Value& out, Kids& kids)
     for (auto& kid : kids)
     {
         Value item;
-        if (!bindOver<Child>(tok, statOf(kid), item)) return false;
+        if (!bindOver<Child>(tok, statOf(kid), item, args)) return false;
         out.items.push_back(std::move(item));
     }
     return true;
@@ -321,7 +405,7 @@ bool fillItems(uint32_t tok, Value& out, Kids& kids)
  *         neither its items nor anything under them declares it.
  */
 template <typename T, typename Child, typename Kids>
-bool bindList(uint32_t tok, uint32_t name, Value& out, Kids&& kids)
+bool bindList(uint32_t tok, uint32_t name, Value& out, const CallArgs& args, Kids&& kids)
 {
     if (tok == name)
     {
@@ -329,7 +413,7 @@ bool bindList(uint32_t tok, uint32_t name, Value& out, Kids&& kids)
         return true;
     }
     if (declares<T>(tok) || !refl::reaches<Child>(tok)) return false;
-    return fillItems<Child>(tok, out, kids);
+    return fillItems<Child>(tok, out, args, kids);
 }
 
 /**
@@ -344,7 +428,7 @@ bool bindList(uint32_t tok, uint32_t name, Value& out, Kids&& kids)
  * @return True when prop @p I answers @p tok.
  */
 template <typename T, std::size_t I, typename Self>
-bool bindOne(uint32_t tok, Self& self, Value& out)
+bool bindOne(uint32_t tok, Self& self, Value& out, const CallArgs& args)
 {
     constexpr std::meta::info member = refl::propTable<T>[I];
     constexpr uint32_t name = refl::propHash<T, I>;
@@ -352,44 +436,64 @@ bool bindOne(uint32_t tok, Self& self, Value& out)
     // A spliced member function is only valid once called, so the kind comes from the reflection, not the type.
     if constexpr (std::meta::is_function(member))
     {
-        using Ret = std::remove_cvref_t<decltype(self.[:member:]())>;
+        using Ret = refl::ReturnOf<member>;
         if constexpr (IsStatList<Ret>)
         {
-            auto kids = self.[:member:]();
-            return bindList<T, StatListChild<Ret>>(tok, name, out, kids);
+            // Not this prop's name and not under it: nothing to call.
+            if (tok != name && (declares<T>(tok) || !refl::reaches<StatListChild<Ret>>(tok))) return false;
+
+            bool bound = false;
+            const bool called = refl::callProp<member>(self, args.of(name), [&](auto&& kids) {
+                bound = bindList<T, StatListChild<Ret>>(tok, name, out, args, kids);
+            });
+            // A prop that was not called (its parameter has no value) is still this prop's: it shows nothing.
+            return called ? bound : true;
         }
         else if (tok == name)
         {
-            out.text = config::serializer::formatValue(self.[:member:]());
+            refl::callProp<member>(self, args.of(name), [&](auto&& result) { out.text = propText(result); });
             return true;
         }
     }
     else
     {
         using Member = decltype(self.[:member:]);
-        if constexpr (IsTraverse<Member>)
+        if constexpr (IsStatTraverse<Member>)
         {
             using Child = typename Member::Stat;
-            auto kids = Member::entries(self.registry());
-            if (tok == name)
+            auto kids = self.[:member:].get(self.registry());
+            if constexpr (Member::isList) return bindList<T, Child>(tok, name, out, args, kids);
+            else
             {
-                fillPlaceholders(out, kids);
+                if (tok == name)
+                {
+                    fillPlaceholders(out, kids);
+                    return true;
+                }
+                if (declares<T>(tok) || !refl::reaches<Child>(tok)) return false;
+                // One child is not a list to narrow, so its props are this stat's props.
+                out.text = kids.empty() ? std::string{} : kids.front()->fetch(tok);
                 return true;
             }
-            if (declares<T>(tok) || !refl::reaches<Child>(tok)) return false;
-            if constexpr (Member::isList) return fillItems<Child>(tok, out, kids);
-            // One child is not a list to narrow, so its props are this stat's props.
-            out.text = kids.empty() ? std::string{} : kids.front()->fetch(tok);
+        }
+        else if constexpr (IsStatViewMarker<Member>)
+        {
+            if (tok != name) return false;
+            auto&& value = self.[:member:].get(self.registry());
+            if constexpr (requires { value.hasValue(); })
+                out.text = value.hasValue() ? propText(value.load()) : std::string{};
+            else
+                out.text = propText(value.load());
             return true;
         }
         else if constexpr (IsStatList<Member>)
         {
-            return bindList<T, StatListChild<Member>>(tok, name, out, kidsOf(self.[:member:]));
+            return bindList<T, StatListChild<Member>>(tok, name, out, args, kidsOf(self.[:member:]));
         }
         else if (tok == name)
         {
-            if constexpr (IsAtomic<Member>) out.text = config::serializer::formatValue(self.[:member:].load());
-            else out.text = config::serializer::formatValue(self.[:member:]);
+            if constexpr (IsAtomic<Member>) out.text = propText(self.[:member:].load());
+            else out.text = propText(self.[:member:]);
             return true;
         }
     }
@@ -397,18 +501,18 @@ bool bindOne(uint32_t tok, Self& self, Value& out)
 }
 
 template <typename T, typename Self, std::size_t... Is>
-bool bindEach(uint32_t tok, Self& self, Value& out, std::index_sequence<Is...>)
+bool bindEach(uint32_t tok, Self& self, Value& out, const CallArgs& args, std::index_sequence<Is...>)
 {
     bool found = false;
-    ((found = bindOne<T, Is>(tok, self, out) || found), ...);
+    ((found = bindOne<T, Is>(tok, self, out, args) || found), ...);
     return found;
 }
 
 /// @brief Reads prop @p tok of @p self into @p out; false when @p self has no such prop.
 template <typename T, typename Self>
-bool bindOver(uint32_t tok, Self& self, Value& out)
+bool bindOver(uint32_t tok, Self& self, Value& out, const CallArgs& args)
 {
-    return bindEach<T>(tok, self, out, std::make_index_sequence<refl::propCount<T>()>{});
+    return bindEach<T>(tok, self, out, args, std::make_index_sequence<refl::propCount<T>()>{});
 }
 
 template <typename T>
@@ -442,14 +546,14 @@ bool chainUnderOne(uint32_t tok, std::vector<uint32_t>& out)
     // A spliced member function is only valid once called, so the kind comes from the reflection, not the type.
     if constexpr (std::meta::is_function(member))
     {
-        using Ret = std::remove_cvref_t<decltype(std::declval<T&>().[:member:]())>;
+        using Ret = refl::ReturnOf<member>;
         if constexpr (!IsStatList<Ret>) return false;
         else return chainTo<StatListChild<Ret>>(tok, name, shadowed, true, out);
     }
     else
     {
         using Member = decltype(std::declval<T&>().[:member:]);
-        if constexpr (IsTraverse<Member>)
+        if constexpr (IsStatTraverse<Member>)
         {
             // A lone child's props are this stat's props, so only a list of children nests tok under this name.
             return chainTo<typename Member::Stat>(tok, name, shadowed, Member::isList, out);
@@ -482,9 +586,9 @@ bool chainUnder(uint32_t tok, std::vector<uint32_t>& out)
 
 /// @brief Reads prop @p tok of @p self into @p out; false when @p self has no such prop.
 template <typename T, typename Self>
-bool fetchValue(uint32_t tok, Self& self, Value& out)
+bool fetchValue(uint32_t tok, Self& self, Value& out, const CallArgs& args)
 {
-    return bindOver<T>(tok, self, out);
+    return bindOver<T>(tok, self, out, args);
 }
 
 /// @brief The lists @p tok is nested under, outermost first.
@@ -499,7 +603,7 @@ template <show::IsStat S>
 ShowContext ShowContext::ofStat(S& stat)
 {
     return ShowContext(&stat,
-        [](uint32_t tok, void* r, Value& out) { return show::binding::fetchValue<S>(tok, *static_cast<S*>(r), out); },
+        [](uint32_t tok, void* r, const CallArgs& args, Value& out) { return show::binding::fetchValue<S>(tok, *static_cast<S*>(r), out, args); },
         [](uint32_t tok, void*, std::vector<uint32_t>& out) { show::binding::scopeOf<S>(tok, out); });
 }
 
@@ -516,7 +620,7 @@ template <typename TREE>
 ShowContext ShowContext::of(typename TREE::Root& root)
 {
     return ShowContext(&root,
-        [](uint32_t tok, void* r, Value& out) {
+        [](uint32_t tok, void* r, const CallArgs&, Value& out) {
             return TREE::visitProp(tok, *static_cast<typename TREE::Root*>(r),
                                    [&](auto&& v) { toValue(std::move(v), out); });
         },

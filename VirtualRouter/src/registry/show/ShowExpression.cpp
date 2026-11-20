@@ -239,6 +239,20 @@ private:
         {
             e.nodes[static_cast<size_t>(n)].kind = Kind::VAR;
             e.nodes[static_cast<size_t>(n)].tok = utils::tokenHash(name);
+
+            // `name(@N)`: the prop is called with the Nth typed value.
+            skipSpace();
+            if (pos < src.size() && src[pos] == '(')
+            {
+                ++pos;
+                if (!accept("@")) return fail();
+                int index = 0;
+                const auto [end, error] = std::from_chars(src.data() + pos, src.data() + src.size(), index);
+                if (error != std::errc() || index < 1) return fail();
+                pos = static_cast<size_t>(end - src.data());
+                if (!accept(")")) return fail();
+                e.nodes[static_cast<size_t>(n)].arg = index;
+            }
         }
         return n;
     }
@@ -284,6 +298,13 @@ Expression::Expression(std::string_view body)
 
 std::optional<uint32_t> Expression::variable() const
 {
+    if (root >= 0 && nodes[static_cast<size_t>(root)].kind == Kind::VAR && nodes[static_cast<size_t>(root)].arg == 0)
+        return nodes[static_cast<size_t>(root)].tok;
+    return std::nullopt;
+}
+
+std::optional<uint32_t> Expression::listName() const
+{
     if (root >= 0 && nodes[static_cast<size_t>(root)].kind == Kind::VAR) return nodes[static_cast<size_t>(root)].tok;
     return std::nullopt;
 }
@@ -307,7 +328,8 @@ Value Expression::eval(int at, const ShowContext& ctx) const
         case Kind::VAR:
         {
             Value v;
-            ctx.lookup(n.tok, v);
+            if (n.arg > 0) ctx.lookupCall(n.tok, n.arg, v);
+            else ctx.lookup(n.tok, v);
             return v;
         }
         case Kind::NOT: return boolean(!truth(eval(n.a, ctx)));
