@@ -21,10 +21,9 @@
 #include "bgp/BgpTypes.hpp"
 #include "NeighborConfigs.hpp"
 #include "NeighborAf.h"
+#include "registry/show/global/BgpShow.h"
 
 class Internal_BgpTest;
-
-namespace show::bgp { struct Neighbor; }
 
 namespace routing::bgp
 {
@@ -156,6 +155,7 @@ private:
     friend NeighborTable;
     friend PeerTemplateTable;
     friend Session;
+    friend struct ::show::bgp::Neighbor; // reads session and ntable for `show bgp`
 
     uint32_t rid = 0; ///< Peer's BGP Router ID (network-byte-order); 0 until OPEN is received.
 
@@ -185,15 +185,12 @@ private:
 
     // STAT
 
-    /// @brief Publishes the session's FSM state to this peer's show row.
+    /// @brief Stamps this peer's show row when @p state is Established, and clears it otherwise.
     void publishState(FsmState state);
 
     /// @brief Counts one message sent to / received from this peer in its show row.
-    void publishRouterId();
     void countSent();
     void countReceived();
-
-    std::shared_ptr<::show::bgp::Neighbor> row; ///< This peer's row in the process stat; lives as long as the neighbor.
 
     // HELPERS
 
@@ -244,6 +241,11 @@ private:
     core::ProcessQueue scheduler;
     NeighborConfigs configs;
 
+public:
+    /// What `show bgp neighbors` reads. It lives and dies with the peer, and sits after `configs` because it is built from them; `mutable` because a show only ever holds a const peer.
+    [[= ::show::Statistic{}]] mutable ::show::bgp::Neighbor stat{*this, configs.getConfigs()};
+
+private:
     struct Private
     {
         private:

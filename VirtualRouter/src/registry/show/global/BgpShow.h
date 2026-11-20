@@ -7,148 +7,123 @@
 #ifndef SHOW_BGP_SHOW_H
 #define SHOW_BGP_SHOW_H
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <mutex>
 #include <string>
-#include <string_view>
-#include <utility>
 #include <vector>
 
-#include "registry/show/Dotted.hpp"
+#include <IPAddress.h>
+#include "registry/config/router/BgpRegistry.h"
 #include "registry/show/ShowBuilder.hpp"
 #include "registry/show/global/ProtocolsShow.h"
 
+namespace routing::bgp
+{
+class BgpProcess;
+class Neighbor;
+}
+
 namespace show::bgp
 {
-/// @brief routing::bgp::FsmState, in declaration order, spelled the way a summary prints a session that is not up.
-inline constexpr std::array<std::string_view, 6> fsmNames{"Idle", "Connect", "Active", "OpenSent", "OpenConfirm", "Established"};
-
-/// @brief The FsmState code of an established session.
-inline constexpr uint8_t ESTABLISHED = 5;
-
-/// @brief One BGP peer as a format reads it; member names are the ones bgp-process-summary.xml and bgp-process-neighbors.xml spell.
-struct Neighbor : StatBase<Neighbor>
+/// @brief routing::bgp::FsmState, in declaration order, printed by its label.
+enum class FsmState : uint8_t
 {
-    Neighbor(std::string address, std::string vrf_name) : neighbor_address(std::move(address)), neighbor_vrf(std::move(vrf_name)) {}
+    IDLE [[= show::Label{"Idle"}]],
+    CONNECT [[= show::Label{"Connect"}]],
+    ACTIVE [[= show::Label{"Active"}]],
+    OPEN_SENT [[= show::Label{"OpenSent"}]],
+    OPEN_CONFIRM [[= show::Label{"OpenConfirm"}]],
+    ESTABLISHED [[= show::Label{"Established"}]],
+    COUNT
+};
 
-    const std::string neighbor_address;
-    const std::string neighbor_vrf;
+/// @brief Whether a peer is in another AS, printed by its label.
+enum class LinkType : uint8_t
+{
+    INTERNAL [[= show::Label{"internal"}]],
+    EXTERNAL [[= show::Label{"external"}]],
+    COUNT
+};
 
-    uint32_t neighbor_remote_as() const { return remote_as_.load(std::memory_order_relaxed); }
-    std::string neighbor_router_id() const { return dotted(rid_.load(std::memory_order_relaxed)); }
-    std::string neighbor_link_type() const { return ebgp_.load(std::memory_order_relaxed) ? "external" : "internal"; }
+/**
+ * @brief One BGP peer as a format reads it; member names are the ones bgp-process-summary.xml and bgp-process-neighbors.xml spell.
+ *
+ * Everything the peer or its session holds is read from the live routing::bgp::Neighbor; the message counts and the
+ * moment the session came up are kept here, the only place they live.
+ */
+struct Neighbor : StatRoot<Neighbor, config::BgpNeighborSessionRegistry>
+{
+    /**
+     * @param owner The peer this row describes; must outlive the stat.
+     * @param reg   The peer's session registry; must outlive the stat.
+     */
+    Neighbor(routing::bgp::Neighbor& owner, config::BgpNeighborSessionRegistry& reg) : StatRoot(reg), owner(owner) {}
 
-    std::string neighbor_state() const
-    {
-        const uint8_t s = state_.load(std::memory_order_relaxed);
-        return std::string(s < fsmNames.size() ? fsmNames[s] : std::string_view{"Unknown"});
-    }
+    types::IPAddress neighbor_address() const;
+    std::string neighbor_vrf() const;                 ///< The VRF the peering runs in; the default VRF is spelled "default".
+    types::IPv4Address neighbor_router_id() const;    ///< Unspecified until the peer's OPEN arrives.
+    LinkType neighbor_link_type() const;
+    FsmState neighbor_state() const;                  ///< Idle while the peer has no session.
+    StatView<&config::BgpNeighborSessionRegistry::REMOTE_AS> neighbor_remote_as; ///< Empty until `remote-as` is configured.
+    std::atomic<uint64_t> neighbor_msg_rcvd{0};
+    std::atomic<uint64_t> neighbor_msg_sent{0};
 
-    /// @brief "true" or "false": the text a format's `if="${neighbor_established}"` test reads.
-    std::string neighbor_established() const
-    {
-        return state_.load(std::memory_order_relaxed) == ESTABLISHED ? "true" : "false";
-    }
-
-    uint64_t neighbor_msg_rcvd() const { return rcvd_.load(std::memory_order_relaxed); }
-    uint64_t neighbor_msg_sent() const { return sent_.load(std::memory_order_relaxed); }
+    /// @brief True when the session is established.
+    bool neighbor_established() const { return neighbor_state() == FsmState::ESTABLISHED; }
 
     /// @brief Seconds the session has been established, read against the clock at the moment of the fetch; 0 while it is not.
     uint64_t neighbor_uptime() const
     {
-        const int64_t since = up_since_.load(std::memory_order_relaxed);
+        const int64_t since = upSince.load(std::memory_order_relaxed);
         if (since == 0) return 0;
         const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
         return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
             std::chrono::steady_clock::duration(now - since)).count());
     }
 
-    /// @brief Publishes the session's FSM state, stamping the clock when it becomes established and clearing it when it leaves.
-    void set_state(uint8_t state)
+    /**
+     * @brief Stamps the clock when the session becomes established and clears it when it leaves.
+     * @param established True when the session just reached Established.
+     */
+    void set_established(bool established)
     {
-        const uint8_t old = state_.exchange(state, std::memory_order_relaxed);
-        if (state == ESTABLISHED && old != ESTABLISHED)
-            up_since_.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_relaxed);
-        else if (state != ESTABLISHED)
-            up_since_.store(0, std::memory_order_relaxed);
+        upSince.store(established ? std::chrono::steady_clock::now().time_since_epoch().count() : 0, std::memory_order_relaxed);
     }
 
-    void set_remote_as(uint32_t as) { remote_as_.store(as, std::memory_order_relaxed); }
-    void set_router_id(uint32_t rid) { rid_.store(rid, std::memory_order_relaxed); }
-    void set_ebgp(bool ebgp) { ebgp_.store(ebgp, std::memory_order_relaxed); }
-    void count_sent() { sent_.fetch_add(1, std::memory_order_relaxed); }
-    void count_received() { rcvd_.fetch_add(1, std::memory_order_relaxed); }
+    void count_sent() { neighbor_msg_sent.fetch_add(1, std::memory_order_relaxed); }
+    void count_received() { neighbor_msg_rcvd.fetch_add(1, std::memory_order_relaxed); }
 
 private:
-    std::atomic<uint8_t> state_{0};
-    std::atomic<uint32_t> remote_as_{0};
-    std::atomic<uint32_t> rid_{0};
-    std::atomic<bool> ebgp_{false};
-    std::atomic<uint64_t> sent_{0};
-    std::atomic<uint64_t> rcvd_{0};
-    std::atomic<int64_t> up_since_{0};
+    routing::bgp::Neighbor& owner;
+    std::atomic<int64_t> upSince{0}; ///< steady_clock ticks the session became established at; 0 while it is not.
 };
 static_assert(refl::threadSafeMembers<Neighbor>(), "a Neighbor stat member must be const, an atomic, or a StatList");
 
-/// @brief The BGP process as a format reads it.
-struct Bgp : StatBase<Bgp>
+/// @brief The BGP process as a format reads it; the router id is read from the live routing::bgp::BgpProcess.
+struct Bgp : StatRoot<Bgp, config::BgpRegistry>
 {
-    explicit Bgp(uint32_t as) : as_number(as) {}
+    /**
+     * @param owner The process this stat describes; must outlive the stat.
+     * @param reg   The process's registry; must outlive the stat.
+     */
+    Bgp(routing::bgp::BgpProcess& owner, config::BgpRegistry& reg) : StatRoot(reg), owner(owner) {}
 
-    const uint32_t as_number;
-    StatList<Neighbor> neighbors;
-
-    /// @brief True for the show formats whose props this stat is spelled for.
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("bgp-process-summary") || h == ::utils::tokenHash("bgp-process-neighbors") || h == ::utils::tokenHash("ip-protocols"); }
-
-    std::string router_id() const { return dotted(rid_.load(std::memory_order_relaxed)); }
+    StatView<&config::BgpRegistry::AUTONOMOUS_SYSTEM> as_number;
+    types::IPv4Address router_id() const;       ///< Unspecified until the process settles on one.
+    StatRefs<Neighbor> neighbors() const;       ///< Every peer, borrowed from the rows the peer objects own.
 
     /// @brief This process as one row of `show ip protocols`.
     std::vector<ProtocolStat> protocols() const
     {
-        ProtocolStat row;
-        row.protocol = "bgp " + std::to_string(as_number);
-        row.router_id = router_id();
-        return {row};
+        return {ProtocolStat("bgp " + std::to_string(registry().get<&config::BgpRegistry::AUTONOMOUS_SYSTEM>().load()), router_id(), {})};
     }
 
-    /// @brief The VRFs the process runs in, comma-separated; the default VRF is spelled "default".
-    std::string vrfs() const
-    {
-        std::lock_guard<std::mutex> lock(vrfLock_);
-        std::string out;
-        for (const std::string& name : vrfs_)
-        {
-            if (!out.empty()) out += ", ";
-            out += vrfLabel(name);
-        }
-        return out;
-    }
-
-    /// @brief Publishes the router id the process settled on.
-    void publish(uint32_t rid) { rid_.store(rid, std::memory_order_relaxed); }
-
-    void add_vrf(const std::string& name)
-    {
-        std::lock_guard<std::mutex> lock(vrfLock_);
-        vrfs_.push_back(name);
-    }
-
-    void remove_vrf(const std::string& name)
-    {
-        std::lock_guard<std::mutex> lock(vrfLock_);
-        std::erase(vrfs_, name);
-    }
+    std::string vrfs() const;                   ///< The VRFs the process runs in, comma-separated; the default VRF is spelled "default".
 
 private:
-    std::atomic<uint32_t> rid_{0};
-    mutable std::mutex vrfLock_;
-    std::vector<std::string> vrfs_;
+    routing::bgp::BgpProcess& owner;
 };
-static_assert(refl::threadSafeMembers<Bgp>(), "a Bgp stat member must be const, an atomic, or a StatList");
 }
 
 #endif // SHOW_BGP_SHOW_H

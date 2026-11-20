@@ -9,7 +9,7 @@
 
 #include <memory>
 
-#include "registry/show/Statistic.hpp"
+#include "registry/show/Annotations.hpp"
 #include "registry/show/global/BgpShow.h"
 #include "BgpTypes.hpp"
 #include "af/DirtyState.hpp"
@@ -63,6 +63,7 @@ class BgpScope;
  */
 class BgpProcess
 {
+    friend struct ::show::bgp::Bgp; // reads scopes for `show bgp`
 public:
     /**
      * @brief Constructs the process for the given AS.

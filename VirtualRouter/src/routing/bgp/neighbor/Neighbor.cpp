@@ -1,6 +1,5 @@
 // Neighbor.cpp
 
-#include "registry/show/Dotted.hpp"
 #include <VirtualRouter.h>
 
 #include "registry/show/global/BgpShow.h"
@@ -36,38 +35,27 @@ Neighbor::Neighbor(PeerGroup& dynCfgs, const types::IPAddress& ipAddress, Neighb
 
 Neighbor::~Neighbor()
 {
-    ntable.scope.processStat().neighbors.remove(row);
     scheduler.release();
     priv.afNeighbors.clear();
 }
 
 void Neighbor::publishState(FsmState state)
 {
-    if (row) row->set_state(static_cast<uint8_t>(state));
-}
-
-void Neighbor::publishRouterId()
-{
-    if (row) row->set_router_id(rid);
+    stat.set_established(state == FsmState::ESTABLISHED);
 }
 
 void Neighbor::countSent()
 {
-    if (row) row->count_sent();
+    stat.count_sent();
 }
 
 void Neighbor::countReceived()
 {
-    if (row) row->count_received();
+    stat.count_received();
 }
 
 void Neighbor::initialize()
 {
-    row = std::make_shared<::show::bgp::Neighbor>(neighborAddress.toString(), ::show::vrfLabel(ntable.scope.routingInstance.getName()));
-    auto remoteAs = configs.get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
-    if (remoteAs.hasValue()) row->set_remote_as(remoteAs.load());
-    ntable.scope.processStat().neighbors.push_front(row);
-
     configs.getConfigs().context().set(this);
     configs.getConfigs().get<&config::BgpNeighborSessionRegistry::BGP_BASE>().get().context().set(this);
 
@@ -199,19 +187,16 @@ BgpScope& Neighbor::getScope() const noexcept
 
 void Neighbor::syncEbgp(std::optional<uint32_t> remoteAs)
 {
-    if (row) row->set_remote_as(remoteAs.value_or(0));
     if (!remoteAs)
     {
         priv.isEbgp.store(false, std::memory_order_release);
         priv.inConfed.store(false, std::memory_order_release);
-        if (row) row->set_ebgp(false);
         return;
     }
     const bool inConfed = ntable.isPeerConfed(*remoteAs);
     priv.inConfed.store(inConfed, std::memory_order_release);
     priv.isEbgp.store(*remoteAs != ScopeAccessor::getAsNum(ntable.scope) && !inConfed,
                       std::memory_order_release);
-    if (row) row->set_ebgp(priv.isEbgp.load(std::memory_order_relaxed));
 }
 
 bool Neighbor::isEbgp() const noexcept
