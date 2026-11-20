@@ -3,16 +3,16 @@
 #include "OspfDatabaseShow.h"
 
 #include <algorithm>
-#include <cstdio>
-#include <map>
 #include <tuple>
 
-#include "registry/show/Dotted.hpp"
+#include "routing/ospf/area/Area.h"
+#include "routing/ospf/database/LsdbTable.h"
 
 namespace show::ospfdb
 {
 namespace
 {
+// TODO use an enum
 const char* typeHeading(uint16_t type)
 {
     switch (type)
@@ -30,6 +30,7 @@ const char* typeHeading(uint16_t type)
     }
 }
 
+// TODO Use an enum
 const char* typeName(uint16_t type)
 {
     switch (type)
@@ -57,50 +58,52 @@ std::string optionNames(uint8_t options)
         if (options & b.bit) out += (out.empty() ? "" : ", ") + std::string(b.name);
     return out.empty() ? "None" : out;
 }
-
-constexpr uint16_t MAX_AGE = 3600;
-
-// "0x" and @p digits hex digits, the way an LSA header prints its options, sequence and checksum.
-std::string hex(uint32_t value, int digits)
-{
-    char buf[16];
-    std::snprintf(buf, sizeof(buf), "0x%0*X", digits, value);
-    return buf;
-}
 }
 
-std::vector<AreaStat> areasOf(const std::vector<routing::ospf::LsdbRow>& rows)
-{
-    std::map<std::pair<uint32_t, uint16_t>, std::vector<routing::ospf::LsdbRow>> groups;
-    for (const auto& row : rows)
-        groups[{row.areaId, row.lsaType}].push_back(row);
+using routing::ospf::loadHeader;
 
-    std::vector<AreaStat> out;
-    for (auto& [key, group] : groups)
+uint16_t LsaStat::ls_age() const { return loadHeader(record.header).age; }
+uint8_t LsaStat::options() const { return loadHeader(record.header).options; }
+uint32_t LsaStat::ls_seq_number() const { return loadHeader(record.header).sequence; }
+uint16_t LsaStat::checksum() const { return loadHeader(record.header).checksum; }
+uint16_t LsaStat::length() const { return loadHeader(record.header).length; }
+std::string LsaStat::options_names() const { return optionNames(options()); }
+std::string LsaStat::ls_type() const { return typeName(key.lsaType); }
+
+types::IPv4Address Area::area() const { return owner.areaId; }
+
+std::vector<TypeStat> Area::types() const
+{
+    struct Found
     {
-        std::ranges::sort(group, [](const auto& a, const auto& b) {
-            return std::tie(a.linkStateId, a.advertisingRouter) < std::tie(b.linkStateId, b.advertisingRouter);
-        });
+        routing::ospf::LsaKey key;
+        const routing::ospf::LsaRecord* record;
+    };
 
-        AreaStat area;
-        area.lsa_type_name = typeHeading(key.second);
-        area.area = ::show::dotted(key.first);
-        for (const auto& r : group)
+    // Held across the walk and the grouping; the rows borrow records the show's guard keeps alive.
+    utils::RCU::Guard guard;
+    std::vector<Found> found;
+    owner.lsdb.forEachShown([&](const routing::ospf::LsaKey& key, const routing::ospf::LsaRecord& record) {
+        found.push_back({key, &record});
+    });
+    std::ranges::sort(found, [](const Found& a, const Found& b) {
+        return std::tie(a.key.lsaType, a.key.linkStateId, a.key.advertisingRouter) <
+               std::tie(b.key.lsaType, b.key.linkStateId, b.key.advertisingRouter);
+    });
+
+    // One group per LS type, each listed in the order just sorted.
+    std::vector<TypeStat> out;
+    for (size_t i = 0; i < found.size();)
+    {
+        size_t end = i;
+        std::vector<LsaStat> rows;
+        while (end < found.size() && found[end].key.lsaType == found[i].key.lsaType)
         {
-            LsaStat lsa;
-            lsa.ls_age = std::to_string(r.age);
-            lsa.maxage = r.age >= MAX_AGE ? "true" : "false";
-            lsa.options_names = optionNames(r.options);
-            lsa.options = hex(r.options, 2);
-            lsa.ls_type = typeName(r.lsaType);
-            lsa.link_state_id = ::show::dotted(r.linkStateId);
-            lsa.advertising_router = ::show::dotted(r.advertisingRouter);
-            lsa.ls_seq_number = hex(r.sequence, 8);
-            lsa.checksum = hex(r.checksum, 4);
-            lsa.length = std::to_string(r.length);
-            area.lsas.push_back(std::move(lsa));
+            rows.emplace_back(found[end].key, *found[end].record);
+            ++end;
         }
-        out.push_back(std::move(area));
+        out.emplace_back(owner.areaId, typeHeading(found[i].key.lsaType), std::move(rows));
+        i = end;
     }
     return out;
 }

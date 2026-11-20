@@ -85,6 +85,50 @@ struct LsaHeader final
 static_assert(sizeof(LsaHeader) == 12, "Unexpected LsaHeader size");
 
 /**
+ * @brief Writes @p src into an installed record's header one field at a time, each as an atomic store.
+ *
+ * A show reads installed headers from another thread (see @ref loadHeader); writing them through std::atomic_ref keeps
+ * every field whole. Fields can still be seen from two different instances mid-update, which a show tolerates.
+ *
+ * @param dst The installed record's header.
+ * @param src The header to install.
+ */
+inline void storeHeader(LsaHeader& dst, const LsaHeader& src) noexcept
+{
+    std::atomic_ref(dst.sequence).store(src.sequence, std::memory_order_relaxed);
+    std::atomic_ref(dst.checksum).store(src.checksum, std::memory_order_relaxed);
+    std::atomic_ref(dst.length).store(src.length, std::memory_order_relaxed);
+    std::atomic_ref(dst.age).store(src.age, std::memory_order_relaxed);
+    std::atomic_ref(dst.options).store(src.options, std::memory_order_relaxed);
+}
+
+/**
+ * @brief Writes an installed record's age as an atomic store, for a show reading it on another thread.
+ * @param h   The installed record's header.
+ * @param age LS age, in seconds.
+ */
+inline void storeAge(LsaHeader& h, uint16_t age) noexcept
+{
+    std::atomic_ref(h.age).store(age, std::memory_order_relaxed);
+}
+
+/**
+ * @brief Reads an installed record's header from a thread other than the LSDB's, one atomic load per field.
+ * @param h The installed record's header.
+ * @return A copy of the header.
+ */
+inline LsaHeader loadHeader(const LsaHeader& h) noexcept
+{
+    LsaHeader out;
+    out.sequence = std::atomic_ref(const_cast<uint32_t&>(h.sequence)).load(std::memory_order_relaxed);
+    out.checksum = std::atomic_ref(const_cast<uint16_t&>(h.checksum)).load(std::memory_order_relaxed);
+    out.length = std::atomic_ref(const_cast<uint16_t&>(h.length)).load(std::memory_order_relaxed);
+    out.age = std::atomic_ref(const_cast<uint16_t&>(h.age)).load(std::memory_order_relaxed);
+    out.options = std::atomic_ref(const_cast<uint8_t&>(h.options)).load(std::memory_order_relaxed);
+    return out;
+}
+
+/**
  * @brief Compact per-record status flags packed into a single byte.
  * @ingroup OSPF_DATABASE
  */
@@ -373,7 +417,7 @@ struct LsaRecordRef final
 
 // LSDB INDEX TYPES
 
-using U_LSDB = UMap<LsaKey, LsaRecord*>;   ///< Primary unordered index: full key → record pointer.
+using U_LSDB = UMap<LsaKey, LsaRecord*>; ///< Primary key index: full key → record pointer; lock-free for readers on other threads (a show), written only by the area's scheduler.
 using A_LSDB = UMap<LsaAdvKey, UMap<uint32_t, LsaRecord*>>; ///< Advertiser index: (type, advRtr) → { lsid → record* }.
 using T_LSDB = UMap<uint32_t, UMap<LsaKey, LsaRecord*>>;    ///< Type index: lsaType → { full key → record* }.
 using O_LSDB = OMap<LsaKey, LsaRecord>;    ///< Ordered primary store; owns the LsaRecord objects.

@@ -117,7 +117,6 @@ Neighbor* NeighborTable::createNeighbor(uint32_t rid, const types::IPAddress& ip
     // Neighbor constructor takes types::IPAddress& (non-const), so make a mutable copy
     types::IPAddress ip = ipAddress;
     auto [ins, ok] = neighbors.try_emplace(rid, iface, tmgr, rid, ip, isUnicast);
-    iface.publishStat();
     return &ins->second;
 }
 
@@ -129,7 +128,6 @@ void NeighborTable::deleteNeighbor(uint32_t rid, bool /*unicast*/)
     // Formally tear down adjacency: flushes LSAs and clears retransmission lists
     it->second.setState(Neighbor::State::DOWN);
     neighbors.erase(it);
-    iface.publishStat();
 }
 
 void NeighborTable::cancelAllInactiveTimers()

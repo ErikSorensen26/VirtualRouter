@@ -21,8 +21,7 @@
 #include "ospf/transmission/OspfPacket.hpp"
 #include "ospf/database/LsaKey.hpp"
 #include "ospf/neighbor/Retransmission.hpp"
-
-namespace show::ospf { struct Neighbor; }
+#include "registry/show/global/OspfNeighborShow.h"
 
 namespace routing::ospf
 {
@@ -160,7 +159,7 @@ public:
     // ROLE
 
     Role getRole() { return role; }
-    void setRole(Role r) { role = r; publish(); }
+    void setRole(Role r) { role = r; }
     bool isMaster() { return getRole() == Role::MASTER; }
 
     /**
@@ -174,8 +173,6 @@ public:
 
     OspfInterfaceBase& getIface() const { return iface; }
 
-    /// @brief Copies this neighbor's state, role, priority and declared DR/BDR into its published show row.
-    void publish();
 
     std::atomic<uint32_t> dr{0};  ///< DR router ID declared in the neighbor's last Hello.
     std::atomic<uint32_t> bdr{0}; ///< BDR router ID declared in the neighbor's last Hello.
@@ -218,11 +215,12 @@ public:
     std::atomic<bool> helpingRestart{false};  ///< True while this router is acting as a graceful-restart helper for this neighbor (RFC 3623).
     std::chrono::steady_clock::time_point helperDeadline{}; ///< Wall-clock time the current helper-mode grace period ends.
 
+    /// What `show ip ospf neighbor` reads. It lives and dies with the neighbor; `mutable` because a show only ever holds a const neighbor.
+    [[= ::show::Statistic{}]] mutable ::show::ospf::Neighbor stat{*this};
+
 private:
     State state = State::DOWN;
     Role role = Role::NONE;
-
-    std::shared_ptr<::show::ospf::Neighbor> row; ///< This neighbor's row in the process stat; lives as long as the neighbor.
 
     Retransmission rtr;       ///< Holds LSU and LSR retransmission lists for this neighbor.
     OspfInterfaceBase& iface;
