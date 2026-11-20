@@ -16,6 +16,12 @@ namespace routing::eigrp
 {
 class EigrpInterface;
 class Eigrp;
+}
+
+namespace show::eigrp { struct Eigrp; }
+
+namespace routing::eigrp
+{
 
 /**
  * @brief Facade that combines the @ref DualEngine and @ref TopologyTable for
@@ -49,6 +55,7 @@ class EigrpTopology
 {
 public:
     friend class ::Internal_EigrpTest;
+    friend struct ::show::eigrp::Eigrp; // walks dual's topology table for `show eigrp topology`
     friend class EigrpInterface;
 
     /**

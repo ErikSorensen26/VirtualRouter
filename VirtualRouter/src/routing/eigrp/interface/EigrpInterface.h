@@ -30,11 +30,12 @@
 #include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/FieldAccessor.hpp"
-#include "registry/show/Statistic.hpp"
+#include "registry/show/Annotations.hpp"
 #include "registry/show/global/EigrpInterfaceShow.h"
 
 namespace interface { class Interface; class InterfaceConfigs; }
 namespace config { class EigrpRegistry; }
+namespace show::eigrp { struct Interface; struct Eigrp; }
 
 class Internal_EigrpTest;
 
@@ -128,6 +129,8 @@ private:
     friend class ReliableTransport;
     friend class EigrpPacketBuilder;
     friend class TLVBuilder;
+    friend struct ::show::eigrp::Interface; // reads upNeighbors for `show eigrp interfaces`
+    friend struct ::show::eigrp::Eigrp;     // reads upNeighbors for `show eigrp neighbors`
 
     /**
      * @brief Registers a neighbor formed on this interface in the owning
@@ -278,9 +281,6 @@ public:
     [[= ::show::Statistic{}]] ::show::eigrp::Interface stat; ///< What `show eigrp interfaces` reads; reached through the process registry's af-interface list, so it must stay public.
 private:
     std::set<Neighbor*> upNeighbors;                         ///< Adjacencies currently UP here, kept by Neighbor::setState.
-
-    /// @brief Republishes the UP-adjacency count and their mean SRTT to @ref stat.
-    void publishStat();
 
     types::IPAddress ifaceAddress; ///< Primary IP address of this interface.
 

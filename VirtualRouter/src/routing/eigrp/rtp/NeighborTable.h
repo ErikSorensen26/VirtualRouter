@@ -7,6 +7,7 @@
 #define EIGRP_NEIGHBOR_TABLE_H
 
 #include <unordered_set>
+#include <unordered_map>
 #include <IPAddress.h>
 #include "Neighbor.h"
 

@@ -7,25 +7,30 @@
 #ifndef SHOW_EIGRP_INTERFACE_SHOW_H
 #define SHOW_EIGRP_INTERFACE_SHOW_H
 
-#include <atomic>
 #include <cstdint>
 
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/show/ShowBuilder.hpp"
+
+namespace routing::eigrp
+{
+class EigrpInterface;
+}
 
 namespace show::eigrp
 {
 /// @brief One EIGRP interface as a format reads it; member names are the ones eigrp-interfaces.xml spells.
 struct Interface : StatBase<Interface>
 {
-    explicit Interface(interface::InterfaceKey key) : if_name(key) {}
+    /// @param owner The interface this stat describes; must outlive the stat.
+    explicit Interface(routing::eigrp::EigrpInterface& owner) : owner(owner) {}
 
-    /// @brief Serves no format on its own: it is only reached through the process stat's interfaces traversal, and a stat that lists nothing would claim every show.
-    static constexpr bool serves(uint32_t) { return false; }
+    interface::InterfaceKey if_name() const; ///< The interface EIGRP runs on.
+    uint32_t if_peers() const;               ///< Adjacencies up on this interface.
+    uint32_t if_srtt() const;                ///< Mean of those adjacencies' SRTT, in milliseconds.
 
-    const interface::InterfaceKey if_name; ///< The interface EIGRP runs on.
-    std::atomic<uint32_t> if_peers{0};     ///< Adjacencies up on this interface.
-    std::atomic<uint32_t> if_srtt{0};      ///< Mean of those adjacencies' SRTT, in milliseconds.
+private:
+    routing::eigrp::EigrpInterface& owner;
 };
 static_assert(refl::threadSafeMembers<Interface>(), "an Interface stat member must be const, an atomic, or a StatList");
 }

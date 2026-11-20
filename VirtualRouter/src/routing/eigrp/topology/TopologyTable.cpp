@@ -91,7 +91,9 @@ void TopologyTable::pruneExpired()
     for (auto it = topologyEntries.begin(); it != topologyEntries.end();)
     {
         if (it->second.valid && it->second.valid < now)
+        {
             it = topologyEntries.erase(it);
+        }
         else
             it++;
     }
@@ -118,4 +120,5 @@ void TopologyTable::pruneNeighbor(const types::IPAddress& neighborIp)
 
     pruneExpired();
 }
+
 } // namespace routing::eigrp
