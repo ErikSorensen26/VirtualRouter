@@ -113,9 +113,11 @@ void Ndp::clear()
 
 uint8_t* Ndp::getMac(uint8_t* out, types::IPv6Address ip)
 {
-    if (ndpTable.findAndWrite<48>(ip, out))
-        return out;
-    return nullptr;
+    const std::optional<types::Mac> mac = ndpTable.get(ip);
+    if (!mac)
+        return nullptr;
+    utils::write<uint64_t, 6>(out, mac->mac);
+    return out;
 }
 
 void Ndp::completeNdpEntry(types::IPv6Address targetIp, NdpCacheEntry& entry, types::Mac mac)
@@ -132,7 +134,7 @@ void Ndp::completeNdpEntry(types::IPv6Address targetIp, NdpCacheEntry& entry, ty
     entry.state      = NudState::REACHABLE;
     entry.retries    = 0;
 
-    ndpTable.insert(targetIp, mac);
+    ndpTable.insertOrAssign(targetIp, mac);
 
     auto refreshPeriod = configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::NUD_REFRESH_PERIOD>();
     if (refreshPeriod.hasValue())
@@ -168,7 +170,7 @@ void Ndp::addNdpEntry(types::IPv6Address targetIp, types::Mac targetMac, bool pr
         ndpCache[targetIp] = std::move(entry);
 
         // Add to table
-        ndpTable.insert(targetIp, targetMac);
+        ndpTable.insertOrAssign(targetIp, targetMac);
     }
 }
 

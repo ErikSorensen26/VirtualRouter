@@ -9,12 +9,13 @@
 #include <chrono>
 #include <vector>
 #include <unordered_map>
-#include <AtomicHashMap.hpp>
-#include <StableHashMap.hpp>
+#include <lockfree/UnorderedMap.hpp>
 #include <queue>
 #include <IPAddress.h>
 #include <Mac.h>
 #include <ControlScheduler.h>
+#include <string>
+#include "interface/configs/InterfaceType.hpp"
 
 namespace core { class Global; }
 namespace interface { class Interface; }
@@ -35,9 +36,11 @@ namespace infrastructure
  * incoming replies, handles proxy-ARP entries, and queues packets that are
  * waiting for a next-hop MAC to be resolved.
  *
- * The data-plane table (`arpTable`) is an `AtomicHashMap` readable lock-free
- * from any thread. The control-plane cache (`arpCache`) is only accessed on
- * the interface control scheduler, so no mutex is required for either path.
+ * The data-plane table (`arpTable`) is a lock-free map readable from any thread
+ * and written only on the scheduler. The control-plane cache (`arpCache`) is a lock-free map of
+ * @ref ArpCacheEntry objects: only the interface control scheduler writes it,
+ * and a show reads an entry's public getters in place from any thread under an
+ * RCU guard, since a dropped entry is retired through RCU.
  *
  * @ingroup INFRASTRUCTURE
  */
@@ -58,32 +61,59 @@ public:
     };
 
     /**
-     * @struct ArpCacheEntry
-     * @brief Control-plane ARP cache entry: resolution state, timers, and packets queued on it.
+     * @class ArpCacheEntry
+     * @brief Control-plane ARP cache entry, written in place by the scheduler, plus the scheduler's own resolution state.
+     *
+     * The entry holds data, not a show: `show arp` builds a row that reads it (see show::arp::Entry) rather than the
+     * entry spelling the format's props itself. Its getters are safe from any thread while the reader holds an RCU
+     * guard, since a dropped entry is retired through RCU; everything else is private to the scheduler that owns it.
      */
-    struct ArpCacheEntry
+    class ArpCacheEntry
     {
+    public:
+        // Defined in Arp.cpp: the packet queue member needs processing::PacketBuilder complete.
+        ArpCacheEntry(types::IPv4Address address, interface::InterfaceKey iface);
+        ~ArpCacheEntry();
+
+        types::IPv4Address address() const noexcept { return ip; }
+        types::Mac mac() const noexcept { return macAddress.load(std::memory_order_relaxed); }
+        interface::InterfaceKey interface() const noexcept { return ifKey; }
+        ArpCacheStatus state() const noexcept { return status.load(std::memory_order_relaxed); }
+
+        /// @brief When a reply last resolved the entry, in steady-clock time; the epoch when none has, as for a static entry.
+        std::chrono::steady_clock::time_point learnedAt() const noexcept
+        {
+            return std::chrono::steady_clock::time_point(std::chrono::steady_clock::duration(learned.load(std::memory_order_relaxed)));
+        }
+
+    private:
+        friend class Arp;
+        friend class ::Internal_ArpTest;
+
+        const types::IPv4Address ip;
+        const interface::InterfaceKey ifKey; ///< The interface whose cache holds the entry.
+        std::atomic<ArpCacheStatus> status{ArpCacheStatus::INCOMPLETE}; ///< Current resolution state.
+        std::atomic<types::Mac> macAddress{};                           ///< MAC address associated with the IP.
+        std::atomic<int64_t> learned{0};                                ///< steady_clock ticks when a reply resolved it; 0 for static or unresolved.
+
+        // Scheduler only.
         std::queue<processing::PacketBuilder> queue;         ///< Packets queued while waiting on resolution.
-        ArpCacheStatus status = ArpCacheStatus::INCOMPLETE;  ///< Current resolution state.
-        uint32_t expireTimerId = 0; ///< Timer id for the lifespan of the arp entry.
-        uint32_t requestTimerId = 0; ///< Timer id for arp requests.
-        types::Mac macAddress; ///< MAC address associated with the IP.
-        uint32_t retries = 0; ///< Request or renewal-probe attempts sent so far.
-        std::chrono::steady_clock::time_point expiryTime; ///< Expiration time for this cache entry.
-        std::chrono::steady_clock::time_point renewalTime; ///< Renewal time for this cache entry.
+        uint32_t expireTimerId = 0;                          ///< Timer id for the lifespan of the arp entry.
+        uint32_t requestTimerId = 0;                         ///< Timer id for arp requests.
+        uint32_t retries = 0;                                ///< Request or renewal-probe attempts sent so far.
+        std::chrono::steady_clock::time_point expiryTime;    ///< Expiration time for this cache entry.
+        std::chrono::steady_clock::time_point renewalTime;   ///< Renewal time for this cache entry.
     };
 
-    /// @brief One ARP entry as a show reads it.
-    struct EntryView
-    {
-        types::IPv4Address ip;
-        types::Mac mac;
-        bool incomplete = false;
-        int64_t ageSeconds = -1; ///< Seconds since the entry was learned; -1 for a static one.
-    };
+    /// @brief The cache, keyed by address in host order.
+    using Cache = types::lockfree::UnorderedMap<uint32_t, ArpCacheEntry*>;
 
-    /// @brief Copies the cache out on the scheduler that owns it, so a show can read it from any other thread.
-    std::vector<EntryView> snapshot();
+    /**
+     * @brief The cache as a show reads it, in place, from any thread.
+     * @warning A loop over it holds its own RCU guard; hold a `utils::RCU::Guard` to use an entry after the loop ends,
+     *          since a dropped entry is retired through RCU.
+     */
+    const Cache& cache() const noexcept { return arpCache; }
 
     /**
      * @brief Constructs the ARP instance for one interface.
@@ -202,8 +232,14 @@ private:
     interface::Interface& iface; ///< Pointer to the associated network interface.
 
     config::ArpRegistry& configs; ///< Per-interface ARP configuration (timeout, probe interval, etc.).
-    types::StableHashMap<types::IPv4Address, ArpCacheEntry> arpCache; ///< ARP cache mapping IPs to MAC addresses and expiration times.
-    types::AtomicHashMap<types::IPv4Address, types::Mac> arpTable; ///< Dataplane ARP table mapping IPs to MAC.
+    Cache arpCache; ///< ARP cache mapping IPs to their entries; written only on the scheduler.
+
+    // Scheduler-side cache access; dropEntry retires the entry, so never call it under an RCU guard.
+    ArpCacheEntry* findEntry(types::IPv4Address ip) const;
+    ArpCacheEntry& ensureEntry(types::IPv4Address ip);
+    void dropEntry(types::IPv4Address ip);
+
+    types::lockfree::UnorderedMap<types::IPv4Address, types::Mac> arpTable; ///< Dataplane ARP table mapping IPs to MAC.
     std::unordered_map<types::IPv4Address, types::Mac> proxyTable; ///< Proxy table for static entries.
 
     uint32_t incompletes = 0;
@@ -223,10 +259,10 @@ protected:
     /**
      * @brief Completes an incomplete arp entry to the arp cache table
      *
-     * @param entry The cache entry being resolved, keyed by its target IP.
+     * @param cache The cache entry being resolved.
      * @param targetMac The MAC of the resolved arp entry.
      */
-    void completeArpEntry(std::pair<const types::IPv4Address, ArpCacheEntry>& entry, types::Mac targetMac);
+    void completeArpEntry(ArpCacheEntry& cache, types::Mac targetMac);
 
     /**
      * @brief Cancels all timers for an entry and removes it from both the cache

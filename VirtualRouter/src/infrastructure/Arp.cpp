@@ -9,6 +9,7 @@
 #include <ByteUtils.hpp>
 
 #include "Arp.h"
+#include "RCU.hpp"
 #include "interface/Interface.h"
 #include "packet/headers/ArpHeader.hpp"
 #include "processing/PacketBuilder.hpp"
@@ -54,6 +55,13 @@ void Arp::initiateArp()
                 addStaticArpEntry(entry.address, entry.mac);
         }
     );
+
+    // The interface's own addresses are rows of the table too: they resolve to its own MAC and never age.
+    const types::Mac ownMac = iface.configs.getMac();
+    if (const types::IPv4Prefix primary = iface.configs.ipv4.getPrimaryPrefix(); primary.addr)
+        addArpEntry(types::IPv4Address(primary.addr), ownMac);
+    for (const types::IPv4Prefix& secondary : iface.configs.ipv4.getSecondaryPrefixList(true))
+        addArpEntry(types::IPv4Address(secondary.addr), ownMac);
     running.store(true, std::memory_order_release);
 }
 
@@ -73,16 +81,12 @@ void Arp::shutdown()
 
 void Arp::clear()
 {
-    for (auto& [_, cache] : arpCache)
-    {
-        if (cache.expireTimerId)
-            scheduler.cancel(cache.expireTimerId);
-        if (cache.requestTimerId)
-            scheduler.cancel(cache.requestTimerId);
-    }
+    std::vector<uint32_t> cached;
+    for (auto& [ip, entry] : arpCache) cached.push_back(ip);
 
     // Clear resources
-    arpCache.clear();
+    for (uint32_t ip : cached)
+        dropEntry(types::IPv4Address(ip));
     arpTable.clear();
     incompletes = 0;
 }
@@ -100,13 +104,14 @@ void Arp::addArpEntry(types::IPv4Address targetIp, types::Mac targetMac, bool pr
     }
     else
     {
-        ArpCacheEntry entry;
-        entry.macAddress = targetMac;
-        entry.status = ArpCacheStatus::COMPLETE;
-        arpCache[targetIp] = std::move(entry);
+        // A fresh entry replaces whatever was cached, timers and queued packets included.
+        dropEntry(targetIp);
+        ArpCacheEntry& entry = ensureEntry(targetIp);
+        entry.macAddress.store(targetMac, std::memory_order_relaxed);
+        entry.status.store(ArpCacheStatus::COMPLETE, std::memory_order_relaxed);
 
         // Add to table
-        arpTable.insert(targetIp, targetMac);
+        arpTable.insertOrAssign(targetIp, targetMac);
     }
 }
 
@@ -124,52 +129,53 @@ void Arp::removeStaticArpEntry(types::IPv4Address targetIp, bool proxy)
     });
 }
 
-void Arp::completeArpEntry(std::pair<const types::IPv4Address, ArpCacheEntry>& entry, types::Mac targetMac)
+void Arp::completeArpEntry(ArpCacheEntry& cache, types::Mac targetMac)
 {
-    auto& cache = entry.second;
+    const types::IPv4Address ip = cache.ip;
 
     auto now = std::chrono::steady_clock::now();
 
-    if (cache.status == ArpCacheStatus::COMPLETE && global.getConfigs().get<&config::GlobalRegistry::IP_STICKY_ARP>().load())
+    if (cache.state() == ArpCacheStatus::COMPLETE && global.getConfigs().get<&config::GlobalRegistry::IP_STICKY_ARP>().load())
         return;
 
     // Cancel old timer if already present
     if (cache.expireTimerId) scheduler.cancel(cache.expireTimerId);
     if (cache.requestTimerId) scheduler.cancel(cache.requestTimerId);
 
-    if (cache.status == ArpCacheStatus::INCOMPLETE && incompletes != 0)
+    if (cache.state() == ArpCacheStatus::INCOMPLETE && incompletes != 0)
         --incompletes;
 
     // Build the entry
-    cache.status = ArpCacheStatus::COMPLETE;
-    cache.macAddress = targetMac;
+    cache.status.store(ArpCacheStatus::COMPLETE, std::memory_order_relaxed);
+    cache.macAddress.store(targetMac, std::memory_order_relaxed);
+    cache.learned.store(now.time_since_epoch().count(), std::memory_order_relaxed);
     cache.retries = 0;
     cache.expiryTime = now + std::chrono::seconds(configs.get<&config::ArpRegistry::TIMEOUT>().load());
 
     // Update the data-plane table
-    arpTable.insert(entry.first, targetMac);
+    arpTable.insertOrAssign(ip, targetMac);
     cache.renewalTime = now + std::chrono::seconds((configs.get<&config::ArpRegistry::TIMEOUT>().load() * 8) / 10); // Renewal is 80 percent
 
     // Refresh vs expire logic
     cache.requestTimerId = scheduler.postAfter(
         cache.renewalTime,
-        [this, ip = entry.first](uint32_t) { renewArpEntry(ip); }
+        [this, ip](uint32_t) { renewArpEntry(ip); }
     );
 
     cache.expireTimerId = scheduler.postAfter(
         cache.expiryTime,
-        [this, ip = entry.first](uint32_t) { removeArpEntry(ip); }
+        [this, ip](uint32_t) { removeArpEntry(ip); }
     );
 
-    processQueuedPackets(entry.first, targetMac);
+    processQueuedPackets(ip, targetMac);
 }
 
 void Arp::renewArpEntry(types::IPv4Address ip)
 {
-    if (auto it = arpCache.find(ip); it != arpCache.end())
+    if (ArpCacheEntry* entry = findEntry(ip))
     {
-        it->second.requestTimerId = 0;
-        sendRequest(ip, it->second);
+        entry->requestTimerId = 0;
+        sendRequest(ip, *entry);
     }
 }
 
@@ -181,46 +187,49 @@ void Arp::removeArpEntry(types::IPv4Address ip, bool proxy)
     }
     else
     {
-        if (auto cacheIt = arpCache.find(ip); cacheIt != arpCache.end())
-        {
-            if (cacheIt->second.expireTimerId)
-                scheduler.cancel(cacheIt->second.expireTimerId);
-            if (cacheIt->second.requestTimerId)
-                scheduler.cancel(cacheIt->second.requestTimerId);
-            arpCache.erase(ip);
-        }
+        dropEntry(ip);
         arpTable.erase(ip);
     }
 }
 
-std::vector<Arp::EntryView> Arp::snapshot()
+Arp::ArpCacheEntry::ArpCacheEntry(types::IPv4Address address, interface::InterfaceKey iface) : ip(address), ifKey(iface) {}
+
+Arp::ArpCacheEntry::~ArpCacheEntry() = default;
+
+Arp::ArpCacheEntry* Arp::findEntry(types::IPv4Address ip) const
 {
-    std::vector<EntryView> out;
-    scheduler.postAndWait([&] {
-        const auto now = std::chrono::steady_clock::now();
-        const int64_t timeout = configs.get<&config::ArpRegistry::TIMEOUT>().load();
-        for (const auto& [ip, entry] : arpCache)
-        {
-            EntryView view;
-            view.ip = ip;
-            view.mac = entry.macAddress;
-            view.incomplete = entry.status != ArpCacheStatus::COMPLETE;
-            // A learned entry carries an expiry time; a static one never had its timers armed.
-            if (entry.expiryTime != std::chrono::steady_clock::time_point{})
-            {
-                const int64_t remaining = std::chrono::duration_cast<std::chrono::seconds>(entry.expiryTime - now).count();
-                view.ageSeconds = std::max<int64_t>(0, timeout - remaining);
-            }
-            out.push_back(view);
-        }
-    });
-    return out;
+    return arpCache.get(ip.addr).value_or(nullptr);
+}
+
+Arp::ArpCacheEntry& Arp::ensureEntry(types::IPv4Address ip)
+{
+    if (ArpCacheEntry* entry = findEntry(ip)) return *entry;
+    auto* entry = new ArpCacheEntry(ip, iface.configs.key);
+    arpCache.insert(ip.addr, entry);
+    return *entry;
+}
+
+void Arp::dropEntry(types::IPv4Address ip)
+{
+    ArpCacheEntry* entry = findEntry(ip);
+    if (!entry) return;
+    if (entry->expireTimerId) scheduler.cancel(entry->expireTimerId);
+    if (entry->requestTimerId) scheduler.cancel(entry->requestTimerId);
+    if (!arpCache.erase(ip.addr)) return;
+    // Queued packets hold TX frames, so they are released now, while the interface is alive; shows never read them.
+    std::queue<processing::PacketBuilder>().swap(entry->queue);
+    // The rest is retired, not deleted: a show may be reading it under its guard.
+    utils::RCU::retireObject(entry);
 }
 
 // Get MAC address for the given ip
 bool Arp::getMac(uint8_t* out, types::IPv4Address targetIp)
 {
-    return arpTable.findAndWrite<48>(targetIp, out);
+    const std::optional<types::Mac> mac = arpTable.get(targetIp);
+    if (!mac)
+        return false;
+    utils::write<uint64_t, 6>(out, mac->mac);
+    return true;
 }
 
 // Enqueue a packet for ARP resolution and send once resolved
@@ -229,7 +238,7 @@ void Arp::resolveAndSend(types::IPv4Address targetIp, processing::PacketBuilder&
     if (!global.getConfigs().get<&config::GlobalRegistry::IP_ARP_INCOMPLETE>().load())
         return;
 
-    bool cached = arpCache.contains(targetIp);
+    bool cached = findEntry(targetIp) != nullptr;
 
     // Entry limit enforcement, only enforce if a new entry is required
     if (!cached)
@@ -240,13 +249,13 @@ void Arp::resolveAndSend(types::IPv4Address targetIp, processing::PacketBuilder&
     }
 
     // Make new entry if not already made
-    ArpCacheEntry& cache = arpCache[targetIp];
+    ArpCacheEntry& cache = ensureEntry(targetIp);
 
     auto& queue = cache.queue;
 
-    if (cache.status == ArpCacheStatus::COMPLETE)
+    if (cache.state() == ArpCacheStatus::COMPLETE)
     {
-        sendQueuedPacket(packetToSend, cache.macAddress);
+        sendQueuedPacket(packetToSend, cache.mac());
         return;
     } 
 
@@ -282,18 +291,17 @@ void Arp::receiveReply(const packet::ArpHeader& receivedReply)
         std::memcmp(mac, ETHERNET_MAC_BROADCAST, 6) == 0))
         return;
 
-    if (auto cacheIt = arpCache.find(senderIp); cacheIt != arpCache.end())
+    if (ArpCacheEntry* cache = findEntry(senderIp))
     {
-        if (arpCache[senderIp].status == ArpCacheStatus::COMPLETE &&
+        if (cache->state() == ArpCacheStatus::COMPLETE &&
             global.getConfigs().get<&config::GlobalRegistry::IP_STICKY_ARP>().load())
             return;
 
-        completeArpEntry(*cacheIt, utils::read<uint64_t, 6>(mac));
+        completeArpEntry(*cache, utils::read<uint64_t, 6>(mac));
     }
     else if (garp)
     {
-        auto [it, ok] = arpCache.emplace(senderIp, ArpCacheEntry{});
-        completeArpEntry(*it, utils::read<uint64_t, 6>(mac));
+        completeArpEntry(ensureEntry(senderIp), utils::read<uint64_t, 6>(mac));
     }
     else return;
 }
@@ -303,7 +311,7 @@ void Arp::receiveRequest(const packet::ArpHeader& request, types::Mac sourceMac)
     types::IPv4Address targetIp = request.raw->targetIpAddress;
     types::IPv4Address senderIp = request.raw->senderIpAddress;
 
-    if (configs.get<&config::ArpRegistry::AUTHORIZED>().load() && !arpCache.contains(senderIp))
+    if (configs.get<&config::ArpRegistry::AUTHORIZED>().load() && !findEntry(senderIp))
         return;
 
     // Drop invalid request (e.g., 0.0.0.0 or identical source/target)
@@ -343,11 +351,11 @@ void Arp::receiveRequest(const packet::ArpHeader& request, types::Mac sourceMac)
 
 void Arp::processQueuedPackets(types::IPv4Address targetIp, types::Mac macAddress)
 {
-    auto cacheIt = arpCache.find(targetIp);
-    if (cacheIt == arpCache.end())
+    ArpCacheEntry* entry = findEntry(targetIp);
+    if (!entry)
         return;
 
-    auto& packets = cacheIt->second.queue;
+    auto& packets = entry->queue;
 
     while (!packets.empty())
     {
@@ -379,7 +387,7 @@ void Arp::scheduleRequest(types::IPv4Address targetIp, ArpCacheEntry& entry)
 
     uint32_t interval;
     uint32_t maxRetries;
-    if (entry.status == ArpCacheStatus::INCOMPLETE)
+    if (entry.state() == ArpCacheStatus::INCOMPLETE)
     {
         interval = 1; // 1-second retransmit interval for initial ARP resolution
         maxRetries = global.getConfigs().get<&config::GlobalRegistry::IP_ARP_INCOMPLETE_RETRY>().load();
@@ -406,11 +414,10 @@ void Arp::scheduleRequest(types::IPv4Address targetIp, ArpCacheEntry& entry)
     entry.requestTimerId = scheduler.postAfter(
         std::chrono::steady_clock::now() + std::chrono::seconds(interval),
         [this, targetIp](uint32_t) {
-            auto it = arpCache.find(targetIp);
-            if (it != arpCache.end())
+            if (ArpCacheEntry* entry = findEntry(targetIp))
             {
-                it->second.requestTimerId = 0;
-                scheduleRequest(targetIp, it->second);
+                entry->requestTimerId = 0;
+                scheduleRequest(targetIp, *entry);
             }
         }
     );

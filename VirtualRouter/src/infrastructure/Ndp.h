@@ -14,7 +14,7 @@
 #include <IPAddress.h>
 #include <Mac.h>
 #include <ControlScheduler.h>
-#include <AtomicHashMap.hpp>
+#include <lockfree/UnorderedMap.hpp>
 
 #include "interface/configs/InterfaceConfigs.h"
 #include "packet/PacketStructure.h"
@@ -45,7 +45,7 @@ uint8_t* calculateEui64(uint8_t* out, const uint8_t* prefix, const uint8_t* mac)
  *
  * ## Concurrency Model
  * All cache mutations run on the interface control scheduler. The data-plane neighbor
- * table (`ndpTable`) is an AtomicHashMap readable lock-free from any thread. All
+ * table (`ndpTable`) is a lock-free map readable from any thread. All
  * timer callbacks, receive handlers, and cache updates execute on the scheduler thread.
  */
 class Ndp
@@ -231,7 +231,7 @@ public:
     /**
      * @brief Looks up a cached MAC address for fast-path forwarding.
      *
-     * Lock-free read from the data-plane AtomicHashMap.
+     * Lock-free read from the data-plane map.
      *
      * @param out Output buffer (must be at least 6 bytes).
      * @param ip  IPv6 address to resolve.
@@ -354,7 +354,7 @@ private:
     config::NdpRegistry& configs;                       ///< Per-interface NDP configuration.
 
     // Data-plane table (lock-free reads from forwarding path)
-    types::AtomicHashMap<types::IPv6Address, types::Mac> ndpTable;        ///< Fast-path MAC lookup table.
+    types::lockfree::UnorderedMap<types::IPv6Address, types::Mac> ndpTable;        ///< Fast-path MAC lookup table.
 
     // Control-plane cache (scheduler-serialized)
     std::unordered_map<types::IPv6Address, NdpCacheEntry> ndpCache;       ///< Neighbor cache (dynamic + static).

@@ -1,53 +1,51 @@
 /**
  * @file ArpShow.h
- * @brief The stat `show arp` hands its format (show/formats/arp.xml).
+ * @brief The rows `show arp` and `show ip arp` read (show/formats/arp.xml), listed by core::Global's stat.
+ * @ingroup SHOW_GLOBAL
  */
 
 #ifndef SHOW_ARP_SHOW_H
 #define SHOW_ARP_SHOW_H
 
 #include <cstdint>
-#include <string>
-#include <vector>
 
+#include <IPAddress.h>
+#include <Mac.h>
+#include <RCU.hpp>
+#include "infrastructure/Arp.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/show/ShowBuilder.hpp"
 
-namespace core
-{
-class Global;
-}
-
 namespace show::arp
 {
-/// @brief One ARP entry as the `arp` format reads it.
-struct ArpStat : StatBase<ArpStat>
-{
-    ArpStat() = default;
+/// @brief The network protocol ARP resolves addresses for, printed by its label.
+enum class Protocol : uint8_t { INTERNET [[= show::Label{"Internet"}]], COUNT };
 
-    std::string protocol = "Internet";
-    std::string address;
-    std::string hardware_addr;
-    std::string type = "ARPA";
-    std::string interface;
-    std::string incomplete = "false"; ///< "true" or "false": the text the format's `if=` test reads.
-    int32_t age_min = -1;             ///< Minutes since the entry was learned; -1 for a static or local one.
-};
+/// @brief The hardware type of the addresses ARP carries, printed by its label.
+enum class HardwareType : uint8_t { ARPA [[= show::Label{"ARPA"}]], COUNT };
 
-/// @brief Every ARP entry of every interface as a show reads it; built per command for the reason @ref show::interfaces::Stat is.
-class Stat : public StatRoot<Stat, core::Global>
+/**
+ * @brief One ARP cache entry as `show arp` reads it: a view of the entry the interface's cache holds.
+ *
+ * Every prop reads the live entry when a format asks, and the row stores no copy of it. The row holds no guard of its
+ * own: the guard the caller holds for the whole show is what keeps the entry alive while it is read.
+ */
+struct Entry : StatBase<Entry>
 {
 public:
-    /// @brief Reads every interface's cache once: the router's own addresses first, then the learned entries; a nonzero @p only narrows it to one interface.
-    explicit Stat(core::Global& global, const interface::InterfaceKey& only = {});
+    /// @param entry The cache entry the row stands for; the caller's guard keeps it alive while the show reads it.
+    explicit Entry(const infrastructure::Arp::ArpCacheEntry* entry) : entry(entry) {}
 
-    /// @brief True for the show formats whose props this stat is spelled for.
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("arp"); }
-
-    std::vector<ArpStat> arp() const { return rows_; }
+    const Protocol arp_protocol = Protocol::INTERNET; ///< ARP resolves IPv4 addresses only.
+    types::IPv4Address arp_address() const;
+    int32_t arp_age_min() const;                      ///< Minutes since the MAC was learned; -1 for a static or unresolved entry.
+    types::Mac arp_hardware_addr() const;
+    bool arp_incomplete() const;                      ///< True until the entry resolves; the format prints "Incomplete" for it.
+    const HardwareType arp_type = HardwareType::ARPA; ///< Ethernet hardware.
+    interface::InterfaceKey arp_interface() const;
 
 private:
-    std::vector<ArpStat> rows_;
+    const infrastructure::Arp::ArpCacheEntry* const entry;
 };
 }
 
