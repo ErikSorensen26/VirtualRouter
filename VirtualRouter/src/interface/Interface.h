@@ -19,6 +19,8 @@
 #include "infrastructure/Arp.h"
 #include "infrastructure/Ndp.h"
 #include "interface/configs/InterfaceConfigs.h"
+#include "registry/show/Annotations.hpp"
+#include "registry/show/global/InterfaceShow.h"
 
 namespace core { class VirtualRouter; }
 namespace config { struct InterfaceRegistry; }
@@ -328,6 +330,8 @@ public:
 
     infrastructure::Arp arp; ///< ARP module instance (ipv4).
     infrastructure::Ndp ndp; ///< NDP module instance (ipv6).
+
+    [[= ::show::Statistic{}]] ::show::interfaces::Interface stat; ///< What the interface shows read, through Global's stat; must stay public for show::statOf.
 
     // DHCP CLIENT STATE
 

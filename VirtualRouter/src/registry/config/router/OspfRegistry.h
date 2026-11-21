@@ -45,6 +45,7 @@ namespace config
 {
 struct OspfAreaRegistry : public Registry<OspfAreaRegistry>
 {
+    using ContextType = routing::ospf::Area;
     ValueField<config::OspfIPsec> IPSEC;
     AtomicField<config::OspfAuthType> AUTHENTICATION_TYPE{config::OspfAuthType::NULL_AUTH};
     OptionalAtomicField<uint32_t> DEFAULT_COST;

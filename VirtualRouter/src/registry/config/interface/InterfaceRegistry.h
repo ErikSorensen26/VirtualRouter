@@ -30,7 +30,7 @@
 
 struct IncompleteIf {};
 
-namespace interface { struct InterfaceKey; }
+namespace interface { struct InterfaceKey; class Interface; }
 
 namespace config
 {
@@ -70,6 +70,7 @@ namespace config
 {
 struct InterfaceRegistry : public Registry<InterfaceRegistry>
 {
+    using ContextType = interface::Interface;
     ValueField<std::string> AAA_CONNECTION_INFO;
     RegistryContainer<ArpRegistry> ARP;
     AtomicField<uint32_t> BANDWIDTH{100000};
@@ -97,6 +98,7 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     OptionalAtomicField<IncompleteIf> HISTORY_BPS;
     OptionalAtomicField<IncompleteIf> HISTORY_PPS;
     AtomicField<uint32_t> HOLD_QUEUE_LENGTH{40};
+    AtomicField<uint32_t> HOLD_QUEUE_IN{75};
     OptionalAtomicField<IncompleteIf> IP_ACCESS_GROUP;
     [[= config::CB{}]] OptionalAtomicField<types::IPv4Prefix> IP_ADDRESS;
     [[= config::CB{}]] ListField<InterfaceSecondaryAddress> IP_ADDRESS_SECONDARY;

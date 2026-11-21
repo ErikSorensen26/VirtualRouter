@@ -12,7 +12,7 @@
 #include <vector>
 #include <type_traits>
 #include <algorithm>
-#include <AtomicStack.hpp>
+#include <lockfree/Stack.hpp>
 
 namespace utils
 {
@@ -194,7 +194,7 @@ private:
     std::vector<Ctx> callbacksByType[static_cast<uint8_t>(CbType::COUNT)];      ///< Per-event-type callback lists; indexed by the uint8_t value of CbType.
     std::unordered_map<uint32_t, CbType> idToType;                              ///< Reverse map from registration ID to event type; used by unregister().
     uint32_t nextId = 1;                                                         ///< Next ID to allocate when unusedIds is empty.
-    types::AtomicStack<uint32_t> unusedIds;                                      ///< Recycled IDs from previous unregister() calls.
+    types::lockfree::Stack<uint32_t> unusedIds;                                  ///< Recycled IDs from previous unregister() calls.
 };
 } // namespace utils
 

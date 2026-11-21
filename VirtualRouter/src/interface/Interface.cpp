@@ -34,6 +34,7 @@ Interface::Interface(const InterfaceCreation& cfgs)
     configs(*this, cfgs.interfaceType, cfgs.interfaceId, cfgs.info, cfgs.cfg),
     arp(*this),
     ndp(*this),
+    stat(*this, configs.getConfigs()),
     debug(cfgs.debug),
     threadsRunning(false)
 {
@@ -100,12 +101,14 @@ bool Interface::setIPv4(types::IPv4Prefix prefix, bool secondary)
     if (!secondary)
     {
         configs.ipv4.setPrimaryAddress(prefix);
+        arp.addStaticArpEntry(types::IPv4Address(prefix.addr), configs.getMac());
         sendGratuitous();
         stateChange(IPEvent::IPV4_READY, prefix);
     }
     else
     {
         configs.ipv4.addSecondaryAddress(prefix);
+        arp.addStaticArpEntry(types::IPv4Address(prefix.addr), configs.getMac());
         sendGratuitous();
         stateChange(IPEvent::IPV4_SECONDARY_READY, prefix);
     }
@@ -157,12 +160,14 @@ void Interface::removeIPv4(const types::IPv4Prefix* prefix)
     {
         removed = configs.ipv4.getPrimaryPrefix();
         configs.ipv4.removePrimaryAddress();
+        arp.removeStaticArpEntry(types::IPv4Address(removed.addr));
         stateChange(IPEvent::IPV4_DEL, removed);
     }
     else
     {
         removed = *prefix;
         configs.ipv4.removeSecondaryAddress(*prefix);
+        arp.removeStaticArpEntry(types::IPv4Address(prefix->addr));
         stateChange(IPEvent::IPV4_DEL, *prefix);
     }
 }
@@ -172,13 +177,17 @@ void Interface::removeAllIPv4()
     // Primary
     types::IPv4Prefix removed = configs.ipv4.getPrimaryPrefix();
     configs.ipv4.removePrimaryAddress();
+    arp.removeStaticArpEntry(types::IPv4Address(removed.addr));
     stateChange(IPEvent::IPV4_DEL, removed);
 
     // Secondary
     std::vector<types::IPv4Prefix> secondary = configs.ipv4.getSecondaryPrefixList(true);
     configs.ipv4.clearSecondaryAddresses();
     for (const auto& ip : secondary)
+    {
+        arp.removeStaticArpEntry(types::IPv4Address(ip.addr));
         stateChange(IPEvent::IPV4_DEL, ip);
+    }
 }
 
 void Interface::removeIPv6(const types::IPv6Prefix* prefix)

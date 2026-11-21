@@ -22,7 +22,7 @@
  *
  * This group contains the fundamental value types used throughout the router:
  * IP address and prefix representations (IPv4, IPv6, and dual-stack), along with
- * lock-free containers (RadixTree, LpcTrie, AtomicHashMap, AtomicStack) and
+ * lock-free containers (RadixTree, LpcTrie, lockfree::UnorderedMap, lockfree::Vector, lockfree::Stack) and
  * low-level utilities (NetworkSpan).
  *
  * None of these types own protocol state. They are plain value types or

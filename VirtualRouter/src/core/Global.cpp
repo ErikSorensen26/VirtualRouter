@@ -1,11 +1,13 @@
 // Global.cpp
 
-#include "registry/show/global/VersionShow.h"
+#include "registry/show/global/GlobalShow.h"
 #include <string>
 #include <unordered_map>
 #include <mutex>
 
 #include "Global.h"
+
+#include <memory>
 #include "cli/session/CliEngine.h"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/global/VrfRegistry.h"
@@ -38,7 +40,7 @@ Global::Global(GlobalProperties& props)
       scheduler(threadPool, timeManager),
       configs(props.registry ? props.registry : new config::GlobalRegistry()),
       routingEnabled(props.enableRouting),
-      stat(*this),
+      stat(*configs),
       engine(props.tree ? new cli::CliEngine(*this, props.stfs, *props.tree) : nullptr)
 {
     configOwner = (props.registry == nullptr);
@@ -119,6 +121,9 @@ void Global::reset()
         configs = nullptr;
         initConfigs();
         configs->context().set(this);
+        // The stat reads the registry it was built on, so it is rebuilt on the new one.
+        std::destroy_at(&stat);
+        std::construct_at(&stat, *configs);
     }
 
     configs->get<&config::GlobalRegistry::VRF_CONFIGS>().clear();
