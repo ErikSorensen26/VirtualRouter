@@ -297,11 +297,15 @@ private:
      * The node carries only a format name hash (CommandNode::showFormatHash(), see
      * hasShow()); which live object it reads comes from ctx's current scope, resolved
      * against config::RegistryEntries the same way handleTraverse resolves a container
-     * -- see execution::handleShow (ShowExecutor.hpp) for that walk. @p toks is the show
-     * token plus every word typed after it up to the next command (nextBound's span in
-     * execute()); their hashes pick among the format's cmd/if-cmd sections.
+     * -- see execution::handleShow (ShowExecutor.hpp) for that walk. The words handed on
+     * are those of @p line from the first token of @p run to its end: a keyword is hashed,
+     * to pick among the format's cmd/if-cmd sections, and a pattern's text stays as typed,
+     * for the format to read as `${arg}`.
+     *
+     * @param run  The run of show tokens; nextBound's span in execute().
+     * @param line Every token of the line once its deferred words are paired, in typed order.
      */
-    bool handleShow(std::span<Token*> toks);
+    bool handleShow(std::span<Token*> run, std::span<Token*> line);
 
     /**
      * @brief Applies a run of flags to the one bitmap field they share.

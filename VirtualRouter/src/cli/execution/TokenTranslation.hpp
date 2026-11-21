@@ -1,6 +1,7 @@
 /**
  * @file TokenTranslation.hpp
  * @brief Turning CLI tokens into typed config values, for the executor and the action registry.
+ * @ingroup CLI_PARSER
  */
 
 #ifndef TOKEN_TRANSLATION_HPP
@@ -545,32 +546,6 @@ void setOwnedField(T& field, cli::Context& ctx, typename T::Field::key& key,
     field.emplaceBack(key, cmdIdx);
 }
 
-
-/**
- * @brief True when the line carries a two-word value of any of the double types.
- *
- * Asked by show, which has no field to read a type from: it only needs to know whether the line named an
- * argument, so every type @ref DoubleKeyed admits is read with @ref takeValue from each position.
- *
- * @param toks The line's tokens.
- * @return True if some position reads as a two-word value.
- */
-inline bool carriesDoubleValue(std::span<Token*> toks)
-{
-    auto reads = [&]<typename T>(size_t at)
-    {
-        T value{};
-        return takeValue(value, toks.subspan(at)) == 2;
-    };
-
-    for (size_t at = 0; at < toks.size(); ++at)
-        if (reads.template operator()<interface::InterfaceKey>(at)
-            || reads.template operator()<types::IPPrefix>(at)
-            || reads.template operator()<types::IPv4Prefix>(at))
-            return true;
-
-    return false;
-}
 
 /**
  * @brief Builds an owned-list key from the tokens that carry it.
