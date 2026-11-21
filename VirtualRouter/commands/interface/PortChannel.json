@@ -166,10 +166,25 @@
                 {
                     "description": "Queue length",
                     "name": "<0-4096>",
+                    "deferred": "HQ",
                     "subcommands": [
+                        {
+                            "description": "Input queue",
+                            "name": "in",
+                            "config": "Interface::HOLD_QUEUE_IN",
+                            "resolver": "HQ",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
                         {
                             "description": "Output queue",
                             "name": "out",
+                            "config": "Interface::HOLD_QUEUE_LENGTH",
+                            "resolver": "HQ",
                             "subcommands": [
                                 {
                                     "description": "",
