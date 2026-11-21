@@ -137,6 +137,7 @@ uint32_t propertyFlag(std::string_view p)
     if (p == "recurse_show_all")     return CommandNode::RECURSE_SHOW_ALL;
     if (p == "mode_exit")            return CommandNode::MODE_EXIT;
     if (p == "carries_scope")        return CommandNode::MODE_CHANGE_CARRIES_SCOPE;
+    if (p == "traverse_all")         return CommandNode::TRAVERSE_ALL;
     throw std::runtime_error("cli::grammar: unknown property '" + std::string(p) + "'");
 }
 
@@ -919,17 +920,25 @@ struct TreeEmitter
         // A show format name; renders against the caller's current scope, binds no field.
         if (const std::string* fmt = keyValue(KEY_SHOW))
         {
-            if (n.hasConfig() || n.hasAction() || n.hasTraverse())
+            // A traversal may carry its show: regId stays the field it rescopes into, and the format's hash rides in reserved.
+            if (n.hasAction() || (n.hasConfig() && !isTraverseKey))
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' names " + std::string(KEY_SHOW) + " alongside "
-                    + std::string(KEY_CONFIG) + ", " + std::string(KEY_ACTION) + " or "
-                    + std::string(KEY_TRAVERSE) + "; regId holds one binding");
+                    + std::string(KEY_CONFIG) + " or " + std::string(KEY_ACTION) + "; regId holds one binding");
 
             if (fmt->empty())
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' has an empty " + std::string(KEY_SHOW));
 
-            bindShow(n, *fmt);
+            if (isTraverseKey)
+            {
+                n.reserved = ::utils::tokenHash(*fmt);
+                n.flags |= CommandNode::SHOW;
+            }
+            else
+            {
+                bindShow(n, *fmt);
+            }
         }
 
         const bool configDropped = argUnbound && !n.hasConfig() && !n.hasAction();
@@ -952,6 +961,12 @@ struct TreeEmitter
 
         if (const std::string* key = keyValue(KEY_RESOLVER); key && !configDropped)
             bindResolver(n, *key, emitName);
+
+        if ((n.flags & CommandNode::TRAVERSE_ALL) && !n.hasResolver() && !isTraverseKey)
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' has property 'traverse_all' but names no " + std::string(KEY_RESOLVER)
+                + " or " + std::string(KEY_TRAVERSE)
+                + "; traverse_all only qualifies a resolver or a traversal");
 
         if (const std::string* csv = keyValue(KEY_RECURSE_EXCLUDE))
             bindRecurseExclude(n, *csv, emitName, false);
@@ -1023,6 +1038,11 @@ struct TreeEmitter
                 n.flags |= CommandNode::TRAVERSE;
                 expect = scope.registry;
             }
+
+            if ((n.flags & CommandNode::SHOW) && !(n.flags & CommandNode::TRAVERSE))
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_SHOW) + " beside a deferred " + std::string(KEY_TRAVERSE)
+                    + "; only a plain traversal can carry a show");
         }
 
         return member(src, KEY_SUBCOMMANDS);
