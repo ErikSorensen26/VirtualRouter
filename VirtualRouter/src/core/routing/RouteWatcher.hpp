@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <vector>
 #include <ControlScheduler.h>
-#include <AtomicStack.hpp>
+#include <lockfree/Stack.hpp>
 
 #include "fib/Fib.hpp"
 #include "rib/RibBucket.hpp"
@@ -181,7 +181,7 @@ private:
     Fib<Addr>&             fib;           ///< FIB reference used for re-resolution in address watches.
     ProcessQueue        scheduler;     ///< Scheduler queue for serialising callback delivery.
     std::atomic<WatchId>   nextId{1};     ///< Monotone counter for new watch IDs.
-    types::AtomicStack<uint32_t> availableIds; ///< Recycled watch IDs.
+    types::lockfree::Stack<uint32_t> availableIds; ///< Recycled watch IDs.
 
     /**
      * @brief Mask the host bits of an address prefix.
