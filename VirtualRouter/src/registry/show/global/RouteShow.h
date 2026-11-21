@@ -1,6 +1,7 @@
 /**
  * @file RouteShow.h
- * @brief The stat `show ip route` hands its format (show/formats/ip-route.xml).
+ * @brief The rows Global's stat lists for `show ip route`, `show ipv6 route` and `show ip route summary`.
+ * @ingroup SHOW_GLOBAL
  */
 
 #ifndef SHOW_ROUTE_SHOW_H
@@ -9,104 +10,143 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include <IPAddress.h>
+#include <RCU.hpp>
+#include "interface/configs/InterfaceType.hpp"
 #include "registry/show/ShowBuilder.hpp"
 
 namespace core
 {
-class Global;
+template <typename AddrType> struct RibEntry;
 }
 
 namespace show::route
 {
-/// @brief One route as a row of the routing table.
-struct RouteStat : StatBase<RouteStat>
+/// @brief The code `show ip route` prints for a route's source, by its label; COUNT (printed empty) for an unknown source.
+enum class Code : uint8_t
 {
-    RouteStat() = default;
-
-    std::string code;             ///< "C", "S", "D", "O", "B", ...
-    std::string subtype;          ///< "IA", "E2", ... for the OSPF kinds; empty otherwise.
-    std::string best = "false";   ///< "true" marks a candidate default route, which the format flags with `*`.
-    std::string prefix;           ///< "192.168.1.0/24".
-    std::string connected = "false";
-    std::string distance;
-    std::string metric;
-    std::string next_hop;         ///< Empty for a directly connected route.
-    std::string age;              ///< Empty: the RIB does not time-stamp its entries.
-    std::string interface;
-    std::string extra_hops;       ///< One "[AD/metric] via gateway, interface" line per further equal-cost next hop.
+    C [[= show::Label{"C"}]],
+    S [[= show::Label{"S"}]],
+    D [[= show::Label{"D"}]],
+    EX [[= show::Label{"EX"}]],
+    O [[= show::Label{"O"}]],
+    B [[= show::Label{"B"}]],
+    R [[= show::Label{"R"}]],
+    ND [[= show::Label{"ND"}]],
+    COUNT
 };
 
-/// @brief The routes of one classful network, which the format prints under a "is subnetted" heading.
-struct NetworkStat : StatBase<NetworkStat>
+/// @brief The OSPF route kind printed beside the code, by its label; COUNT (printed empty) for every other route.
+enum class Subtype : uint8_t
 {
-    NetworkStat() = default;
+    IA [[= show::Label{"IA"}]],
+    E2 [[= show::Label{"E2"}]],
+    N2 [[= show::Label{"N2"}]],
+    COUNT
+};
 
-    std::string network;            ///< "10.0.0.0/8" when the subnets differ in length, else the common "192.168.1.0/24".
-    std::string variably_subnetted = "false";
-    uint32_t subnets = 0;
-    uint32_t masks = 0;
-    std::vector<RouteStat> routes;
+/// @brief The protocol that installed a route, by its label, so a format can keep one protocol's routes; COUNT (printed empty) for an unknown source.
+enum class Source : uint8_t
+{
+    CONNECTED [[= show::Label{"CONNECTED"}]],
+    STATIC [[= show::Label{"STATIC"}]],
+    EIGRP [[= show::Label{"EIGRP"}]],
+    OSPF [[= show::Label{"OSPF"}]],
+    BGP [[= show::Label{"BGP"}]],
+    RIP [[= show::Label{"RIP"}]],
+    DYNAMIC [[= show::Label{"DYNAMIC"}]],
+    COUNT
+};
+
+/// @brief One route as a row of the routing table: a view of the RIB's own published best entry.
+struct RouteStat : StatBase<RouteStat>
+{
+    explicit RouteStat(const core::RibEntry<uint32_t>* entry) : entry(entry) {}
+
+    Code route_code() const;
+    Subtype route_subtype() const;
+    Source route_source() const;           ///< Every OSPF kind reads as OSPF and every EIGRP kind as EIGRP.
+    bool route_best() const;               ///< True for a candidate default route, which the format flags with `*`.
+    types::IPPrefix route_prefix() const;
+    bool route_connected() const;          ///< True when the first next hop is directly connected.
+    uint32_t route_distance() const;       ///< Administrative distance.
+    uint64_t route_metric() const;
+    std::optional<types::IPAddress> route_next_hop() const; ///< Unset for a directly connected route.
+    const uint32_t route_age = 0;          ///< Seconds; 0 because the RIB does not time-stamp its entries.
+    interface::InterfaceKey route_interface() const;
+    std::string route_extra_hops() const;  ///< One "[AD/metric] via gateway, interface" line per further equal-cost next hop.
+
+private:
+    const core::RibEntry<uint32_t>* const entry;
 };
 
 /**
- * @brief The default VRF's IPv4 routing table as `show ip route` reads it.
+ * @brief The routes of one classful network, which the format prints under a "is subnetted" heading.
  *
- * Built per command rather than held by Global, for the reason @ref show::interfaces::Stat is.
+ * Holds no guard of its own: the guard the caller holds for the whole show is what keeps alive every RIB entry its
+ * routes point at.
  */
-class Stat : public StatRoot<Stat, core::Global>
+struct NetworkStat : StatBase<NetworkStat>
 {
 public:
     /**
-     * @brief Reads the table once.
-     *
-     * @param only    When set, keeps one protocol's routes ("connected", "ospf", ...).
-     * @param address When set, keeps only the route a packet to it would take: the longest prefix that holds it.
+     * @param network The group's heading prefix.
+     * @param masks   Distinct prefix lengths among the routes.
+     * @param routes  The group's routes, sorted by prefix.
      */
-    explicit Stat(core::Global& global, const std::optional<std::string>& only = std::nullopt,
-                  const std::optional<uint32_t>& address = std::nullopt);
+    NetworkStat(std::optional<types::IPPrefix> network, uint32_t masks, std::vector<RouteStat> routes)
+        : net_network(network), net_variably_subnetted(masks > 1), net_subnets(static_cast<uint32_t>(routes.size())),
+          net_masks(masks), net_routes(std::move(routes)) {}
 
-    /// @brief True for the show formats whose props this stat is spelled for.
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("ip-route"); }
-
-    std::string gateway() const { return gateway_; }
-    std::string gateway_network() const { return gateway_.empty() ? std::string{} : "0.0.0.0"; }
-    std::vector<NetworkStat> networks() const { return networks_; }
-
-private:
-    std::string gateway_;
-    std::vector<NetworkStat> networks_;
+    const std::optional<types::IPPrefix> net_network; ///< The classful network when the subnets differ in length, else their common prefix; unset for the bare default route.
+    const bool net_variably_subnetted;
+    const uint32_t net_subnets;
+    const uint32_t net_masks;           ///< Distinct prefix lengths among the subnets.
+    const std::vector<RouteStat> net_routes;
 };
 }
 
 namespace show::route6
 {
-/// @brief One IPv6 route as a row of `show ipv6 route`.
-struct RouteStat : StatBase<RouteStat>
+/// @brief The code `show ipv6 route` prints for a route's source, by its label; COUNT (printed empty) for an unknown source.
+enum class Code : uint8_t
 {
-    RouteStat() = default;
-
-    std::string code;
-    std::string prefix;     ///< "2001:db8::/64".
-    std::string distance;
-    std::string metric;
-    std::string next_hop;   ///< Empty for a directly connected route.
-    std::string interface;
+    C [[= show::Label{"C"}]],
+    S [[= show::Label{"S"}]],
+    D [[= show::Label{"D"}]],
+    EX [[= show::Label{"EX"}]],
+    O [[= show::Label{"O"}]],
+    OI [[= show::Label{"OI"}]],
+    OE2 [[= show::Label{"OE2"}]],
+    ON2 [[= show::Label{"ON2"}]],
+    B [[= show::Label{"B"}]],
+    R [[= show::Label{"R"}]],
+    ND [[= show::Label{"ND"}]],
+    COUNT
 };
 
-/// @brief The default VRF's IPv6 routing table; built per command, as @ref show::route::Stat is.
-class Stat : public StatRoot<Stat, core::Global>
+/**
+ * @brief One IPv6 route as a row of `show ipv6 route`: a view of the RIB's own published best entry.
+ *
+ * Holds no guard of its own: the guard the caller holds for the whole show is what keeps the entry alive while it is
+ * read.
+ */
+struct RouteStat : StatBase<RouteStat>
 {
-public:
-    explicit Stat(core::Global& global);
+    explicit RouteStat(const core::RibEntry<__uint128_t>* entry) : entry(entry) {}
 
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("ipv6-route"); }
-
-    std::vector<RouteStat> routes() const { return routes_; }
+    Code route6_code() const;
+    types::IPPrefix route6_prefix() const;
+    uint32_t route6_distance() const;       ///< Administrative distance.
+    uint64_t route6_metric() const;
+    std::optional<types::IPAddress> route6_next_hop() const; ///< Unset for a directly connected route.
+    interface::InterfaceKey route6_interface() const;
 
 private:
-    std::vector<RouteStat> routes_;
+    const core::RibEntry<__uint128_t>* const entry;
 };
 }
 
@@ -115,39 +155,15 @@ namespace show::routesummary
 /// @brief One route source's line of `show ip route summary`.
 struct SourceStat : StatBase<SourceStat>
 {
-    SourceStat() = default;
+    SourceStat(std::string source, uint32_t networks, uint32_t subnets, uint64_t memory)
+        : src_route_source(std::move(source)), src_networks(networks), src_subnets(subnets), src_memory(memory) {}
 
-    std::string route_source;   ///< "connected", "static", "ospf 1", ...
-    uint32_t networks = 0;      ///< Distinct classful networks the source's routes fall in.
-    uint32_t subnets = 0;       ///< Routes.
-    uint32_t replicates = 0;
-    uint32_t overhead = 0;
-    uint64_t memory = 0;        ///< Bytes the routes take.
-};
-
-/// @brief The IPv4 table counted by the source that installed each route; built per command.
-class Stat : public StatRoot<Stat, core::Global>
-{
-public:
-    explicit Stat(core::Global& global);
-
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("ip-route-summary"); }
-
-    std::string table_name() const { return "default"; }
-    std::string table_id() const { return "0x0"; }
-    std::string maximum_paths() const;
-    std::vector<SourceStat> sources() const { return sources_; }
-    uint32_t total_networks() const { return networks_; }
-    uint32_t total_subnets() const { return subnets_; }
-    uint32_t total_replicates() const { return 0; }
-    uint32_t total_overhead() const { return 0; }
-    uint64_t total_memory() const { return memory_; }
-
-private:
-    std::vector<SourceStat> sources_;
-    uint32_t networks_ = 0;
-    uint32_t subnets_ = 0;
-    uint64_t memory_ = 0;
+    const std::string src_route_source; ///< "connected", "static", "ospf 1", ...
+    const uint32_t src_networks;        ///< Distinct classful networks the source's routes fall in.
+    const uint32_t src_subnets;         ///< Routes.
+    const uint32_t src_replicates = 0;  ///< The RIB keeps no replicated routes.
+    const uint32_t src_overhead = 0;    ///< Bytes; the RIB does not account overhead apart from the routes.
+    const uint64_t src_memory;          ///< Bytes the routes take.
 };
 }
 

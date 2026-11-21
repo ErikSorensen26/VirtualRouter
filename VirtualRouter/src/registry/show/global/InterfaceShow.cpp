@@ -3,13 +3,10 @@
 #include "InterfaceShow.h"
 
 #include <algorithm>
-#include <tuple>
 
 #include "core/Global.h"
-#include "registry/show/Dotted.hpp"
 #include "core/VirtualRouter.h"
 #include "interface/Interface.h"
-#include "interface/InterfaceManager.h"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/interface/InterfaceRegistry.h"
 
@@ -17,52 +14,113 @@ namespace show::interfaces
 {
 namespace
 {
-const char* yesNo(bool v) { return v ? "true" : "false"; }
+bool adminUpOf(const interface::Interface& iface) { return !iface.shutdownFlag.load(std::memory_order_relaxed); }
+bool lineUpOf(const interface::Interface& iface) { return adminUpOf(iface) && iface.carrierFlag.load(std::memory_order_relaxed); }
 }
 
-Stat::Stat(core::Global& global, const interface::InterfaceKey& only) : StatRoot(global)
+interface::InterfaceKey Interface::if_name() const { return owner.configs.key; }
+
+std::string Interface::if_vrf() const
 {
-    global.forEachRoutingInstance([&](core::VirtualRouter& vrf) {
-        for (const auto& [key, iface] : vrf.getInterfaceManager().snapshot())
-        {
-            if (!iface) continue;
-            if (only.getId() != 0 && iface->configs.key != only) continue;
-            InterfaceStat row;
-            row.name = iface->configs.key.toString();
-            row.interface = row.name;
-            row.vrf = ::show::vrfLabel(vrf.getName());
+    core::VirtualRouter* vrf = owner.getVRF();
+    return vrf ? ::show::vrfLabel(vrf->getName()) : std::string{};
+}
 
-            if (iface->configs.ipv4.hasPrimaryAddress())
-            {
-                row.ip_address = iface->configs.ipv4.getPrimaryAddress().toString();
-                row.ipv4_address = iface->configs.ipv4.getPrimaryPrefix(true).toString();
-                row.ip_enabled = "true";
-                row.broadcast_address = "255.255.255.255";
-            }
+types::IPAddress Interface::if_ip_address() const
+{
+    return owner.configs.ipv4.hasPrimaryAddress() ? types::IPAddress(owner.configs.ipv4.getPrimaryAddress()) : types::IPAddress{};
+}
 
-            auto& globals = global.getConfigs();
-            row.proxy_arp = globals.get<&config::GlobalRegistry::IP_ARP_PROXY>().load() ? "true" : "false";
-            row.icmp_redirects = globals.get<&config::GlobalRegistry::IP_ICMP_REDIRECT_HOST>().load() ||
-                                 globals.get<&config::GlobalRegistry::IP_ICMP_REDIRECT_SUBNET>().load() ? "always sent" : "never sent";
+types::IPPrefix Interface::if_ipv4_address() const
+{
+    return owner.configs.ipv4.hasPrimaryAddress() ? types::IPPrefix(owner.configs.ipv4.getPrimaryPrefix(true)) : types::IPPrefix{};
+}
 
-            const bool adminUp = !iface->shutdownFlag.load(std::memory_order_relaxed);
-            const bool lineUp = adminUp && iface->carrierFlag.load(std::memory_order_relaxed);
-            row.status = !adminUp ? "administratively down" : lineUp ? "up" : "down";
-            row.protocol = lineUp ? "up" : "down";
-            row.admin_up = yesNo(adminUp);
-            row.line_up = yesNo(lineUp);
+bool Interface::if_ip_enabled() const { return owner.configs.ipv4.hasPrimaryAddress(); }
 
-            row.mac_address = iface->configs.getMac().toString();
-            row.burned_in_address = iface->configs.hwInfo.mac.toString();
-            if (auto description = iface->configs.getConfigs().get<&config::InterfaceRegistry::DESCRIPTION>(); description.hasValue())
-                row.description = description.load();
-            row.mtu = iface->configs.getConfigs().get<&config::InterfaceRegistry::MTU>().load();
-            row.bandwidth = iface->configs.getBandwidth();
-            row.packets_input = iface->rxFrames.load(std::memory_order_relaxed);
+types::IPAddress Interface::if_broadcast_address() const
+{
+    return owner.configs.ipv4.hasPrimaryAddress() ? types::IPAddress(uint32_t{0xFFFFFFFF}) : types::IPAddress{};
+}
 
-            rows_.push_back(std::move(row));
-        }
-    });
-    std::ranges::sort(rows_, [](const InterfaceStat& a, const InterfaceStat& b) { return std::tie(a.vrf, a.name) < std::tie(b.vrf, b.name); });
+bool Interface::if_proxy_arp() const
+{
+    core::VirtualRouter* vrf = owner.getVRF();
+    return vrf && vrf->getGlobal().getConfigs().get<&config::GlobalRegistry::IP_ARP_PROXY>().load();
+}
+
+std::string Interface::if_icmp_redirects() const
+{
+    core::VirtualRouter* vrf = owner.getVRF();
+    if (!vrf) return "never sent";
+    auto& globals = vrf->getGlobal().getConfigs();
+    const bool sent = globals.get<&config::GlobalRegistry::IP_ICMP_REDIRECT_HOST>().load() ||
+                      globals.get<&config::GlobalRegistry::IP_ICMP_REDIRECT_SUBNET>().load();
+    return sent ? "always sent" : "never sent";
+}
+
+LinkState Interface::if_admin_state() const { return adminUpOf(owner) ? LinkState::UP : LinkState::DOWN; }
+LinkState Interface::if_line_state() const { return lineUpOf(owner) ? LinkState::UP : LinkState::DOWN; }
+bool Interface::if_admin_up() const { return adminUpOf(owner); }
+bool Interface::if_line_up() const { return lineUpOf(owner); }
+LinkState Interface::if_status() const
+{
+    if (!adminUpOf(owner)) return LinkState::ADMINISTRATIVELY_DOWN;
+    return lineUpOf(owner) ? LinkState::UP : LinkState::DOWN;
+}
+
+LinkState Interface::if_protocol() const { return if_line_state(); }
+
+std::string Interface::if_addresses() const
+{
+    std::string out;
+    const auto add = [&](const types::IPv6Address& a) {
+        if (!out.empty()) out += ", ";
+        out += a.toString();
+    };
+    if (const types::IPv6Address local = owner.configs.ipv6.getLocalAddress(); local.addr) add(local);
+    for (const types::IPv6Address& a : owner.configs.ipv6.getRoutableList()) add(a);
+    return out;
+}
+
+types::Mac Interface::if_burned_in_address() const { return owner.configs.hwInfo.mac; }
+
+uint32_t Interface::if_bandwidth() const { return owner.configs.getBandwidth(); }
+
+uint32_t Interface::if_keepalive() const
+{
+    return registry().get<&config::InterfaceRegistry::KEEPALIVE>().load()
+               ? registry().get<&config::InterfaceRegistry::KEEPALIVE_PERIOD>().load()
+               : 0;
+}
+
+uint32_t Interface::if_arp_timeout() const
+{
+    return registry().get<&config::InterfaceRegistry::ARP>().get().get<&config::ArpRegistry::TIMEOUT>().load();
+}
+
+uint16_t Interface::if_vlan_id() const { return 0; }
+
+uint64_t Interface::if_packets_input() const { return owner.rxFrames.load(std::memory_order_relaxed); }
+
+uint32_t Interface::if_txload() const
+{
+    const uint64_t kbps = if_output_bps.load(std::memory_order_relaxed) / 1000;
+    const uint32_t bandwidth = if_bandwidth();
+    return bandwidth ? static_cast<uint32_t>(std::clamp<uint64_t>(kbps * 255 / bandwidth, 1, 255)) : 1;
+}
+
+uint32_t Interface::if_rxload() const
+{
+    const uint64_t kbps = if_input_bps.load(std::memory_order_relaxed) / 1000;
+    const uint32_t bandwidth = if_bandwidth();
+    return bandwidth ? static_cast<uint32_t>(std::clamp<uint64_t>(kbps * 255 / bandwidth, 1, 255)) : 1;
+}
+
+uint32_t Interface::if_reliability() const
+{
+    const uint64_t packets = if_packets_input() + if_packets_output.load(std::memory_order_relaxed);
+    const uint64_t errors = if_input_errors.load(std::memory_order_relaxed) + if_output_errors.load(std::memory_order_relaxed);
+    return packets ? static_cast<uint32_t>(255 - std::min<uint64_t>(errors * 255 / packets, 255)) : 255;
 }
 }
