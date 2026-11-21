@@ -1,6 +1,6 @@
 /**
  * @file ArpActions.h
- * @brief Actions bound from the ARP `clear`, `show` and `debug` grammar branches.
+ * @brief Actions bound from the ARP `clear` and `debug` grammar branches.
  * @ingroup ACTION
  */
 
@@ -15,7 +15,6 @@
 #include "registry/action/ActionBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "cli/modes/Context.hpp"
-#include "registry/show/ShowRenderer.h"
 #include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
 
@@ -41,17 +40,6 @@ struct [[= config::TupleSchema{}]] ClearIpArp
 };
 }
 
-// show arp [<interface> [detail]]: the interface filter and detail flag are independent.
-namespace action
-{
-struct [[= config::TupleSchema{}]] ShowArp
-{
-    std::optional<::interface::InterfaceKey> iface{};
-    bool detail{};
-    bool operator==(const ShowArp&) const = default;
-};
-}
-
 #define ARP_ACTION_LIST(X, T) \
     /* clear arp-cache / clear ip arp */ \
     COMPLEX_ACTION(X, T, CLEAR_ARP_CACHE, ClearArpCache) \
@@ -72,19 +60,6 @@ struct [[= config::TupleSchema{}]] ShowArp
     SIMPLE_ACTION(X, T, DEBUG_ARP_TABLE) \
     SIMPLE_ACTION(X, T, DEBUG_ARP_TIMER) \
     SIMPLE_ACTION(X, T, DEBUG_ARP_ALL) \
-    \
-    /* show arp -- bare form */ \
-    COMPLEX_ACTION(X, T, SHOW_ARP, ShowArp) \
-    SHOW_ACTION(X, T, SHOW_ARP_SUMMARY, "arp-summary") \
-    SHOW_ACTION(X, T, SHOW_ARP_APPLICATION, "arp-application") \
-    SHOW_ACTION(X, T, SHOW_ARP_TRAFFIC_DETAIL, "arp-traffic-detail") \
-    SHOW_ACTION(X, T, SHOW_ARP_VRF_DETAIL, "arp-vrf-detail") \
-    \
-    /* show ip arp -- IP ARP table form */ \
-    SHOW_ACTION(X, T, SHOW_IP_ARP, "ip-arp") \
-    SHOW_ACTION(X, T, SHOW_IP_ARP_SUMMARY, "ip-arp-summary") \
-    SHOW_ACTION(X, T, SHOW_IP_ARP_DETAIL_VRF, "ip-arp-detail-vrf") \
-    SHOW_ACTION(X, T, SHOW_IP_ARP_STATISTICS_VRF, "ip-arp-statistics-vrf") \
 
 DEFINE_ACTION_REGISTRY(ArpActions, cli::Context, ARP_ACTION_LIST)
 #undef ARP_ACTION_LIST

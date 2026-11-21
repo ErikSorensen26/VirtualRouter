@@ -1,6 +1,6 @@
 /**
  * @file BgpActions.h
- * @brief Actions bound from the BGP `clear`, `show` and `debug` grammar branches.
+ * @brief Actions bound from the BGP `clear` and `debug` grammar branches.
  * @ingroup ACTION
  */
 
@@ -15,7 +15,6 @@
 #include "registry/action/ActionBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "cli/modes/Context.hpp"
-#include "registry/show/ShowRenderer.h"
 #include "types/IPAddress.h"
 #include "types/EnumBitMap.hpp"
 
@@ -156,27 +155,6 @@ enum class BgpDebugEvent
     SIMPLE_ACTION(X, T, DEBUG_BGP_INTERNAL) \
     SIMPLE_ACTION(X, T, DEBUG_BGP_RANGE) \
     COMPLEX_ACTION(X, T, DEBUG_BGP_EVENTS, types::EnumBitMap<BgpDebugEvent>) \
-    \
-    /* show bgp -- mainstream operator surface */ \
-    SHOW_ACTION(X, T, SHOW_BGP_SUMMARY, "bgp-summary") \
-    SHOW_ACTION(X, T, SHOW_BGP_ALL, "bgp-all") \
-    SHOW_ACTION(X, T, SHOW_BGP_DETAIL, "bgp-detail") \
-    SHOW_ACTION(X, T, SHOW_BGP_NEIGHBORS, "bgp-neighbors") \
-    SHOW_ACTION(X, T, SHOW_BGP_SESSIONS, "bgp-sessions") \
-    SHOW_ACTION(X, T, SHOW_BGP_INSTANCES, "bgp-instances") \
-    SHOW_ACTION(X, T, SHOW_BGP_UPDATE_GROUP, "bgp-update-group") \
-    SHOW_ACTION(X, T, SHOW_BGP_UPDATE_SOURCES, "bgp-update-sources") \
-    SHOW_ACTION(X, T, SHOW_BGP_PEER_TEMPLATE, "bgp-peer-template") \
-    SHOW_ACTION(X, T, SHOW_BGP_LABELS, "bgp-labels") \
-    SHOW_ACTION(X, T, SHOW_BGP_NEXTHOPS, "bgp-nexthops") \
-    SHOW_ACTION(X, T, SHOW_BGP_RIB_FAILURE, "bgp-rib-failure") \
-    SHOW_ACTION(X, T, SHOW_BGP_CLUSTER_IDS, "bgp-cluster-ids") \
-    SHOW_ACTION(X, T, SHOW_BGP_REPLICATION, "bgp-replication") \
-    SHOW_ACTION(X, T, SHOW_BGP_GRACEFUL_RELOAD, "bgp-graceful-reload") \
-    SHOW_ACTION(X, T, SHOW_BGP_FLAP_STATISTICS, "bgp-all-flap-statistics") \
-    SHOW_ACTION(X, T, SHOW_BGP_BESTPATH_COMPARE, "bgp-bestpath-compare") \
-    SHOW_ACTION(X, T, SHOW_BGP_NEIGHBORS_ADVERTISED_COUNT, "bgp-neighbors-advertised-count") \
-    SHOW_ACTION(X, T, SHOW_BGP_PROCESS_VRF_ALL, "bgp-process-vrf-all") \
 
 DEFINE_ACTION_REGISTRY(BgpActions, cli::Context, BGP_ACTION_LIST)
 #undef BGP_ACTION_LIST

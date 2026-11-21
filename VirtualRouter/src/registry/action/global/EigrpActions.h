@@ -1,6 +1,6 @@
 /**
  * @file EigrpActions.h
- * @brief Actions bound from the EIGRP `clear`, `show` and `debug` grammar branches.
+ * @brief Actions bound from the EIGRP `clear` and `debug` grammar branches.
  * @ingroup ACTION
  */
 
@@ -14,7 +14,6 @@
 #include "registry/action/ActionBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "cli/modes/Context.hpp"
-#include "registry/show/ShowRenderer.h"
 #include "types/IPAddress.h"
 #include "types/EnumBitMap.hpp"
 #include "interface/configs/InterfaceType.hpp"
@@ -90,17 +89,6 @@ enum class EigrpDebugTransmit
     COUNT
 };
 
-namespace action
-{
-struct [[= config::TupleSchema{}]] ShowEigrpEvents
-{
-    uint32_t start{};
-    std::optional<uint32_t> end{};
-    bool reverse{};
-    bool operator==(const ShowEigrpEvents&) const = default;
-};
-}
-
 #define EIGRP_ACTION_LIST(X, T) \
     /* clear eigrp */ \
     COMPLEX_ACTION(X, T, CLEAR_NEIGHBORS, ClearNeighbor) \
@@ -130,24 +118,6 @@ struct [[= config::TupleSchema{}]] ShowEigrpEvents
     SIMPLE_ACTION(X, T, DEBUG_EIGRP_SPATH) \
     SIMPLE_ACTION(X, T, DEBUG_EIGRP_TIMERS) \
     SIMPLE_ACTION(X, T, DEBUG_EIGRP_FRR) \
-    \
-    /* show eigrp ipv4/ipv6 -- accounting/interfaces/timers/traffic/events are AF-split formats; perf-stats, neighbors and the events filters are not */ \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV4_ACCOUNTING, "eigrp-ipv4-accounting") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV6_ACCOUNTING, "eigrp-ipv6-accounting") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV4_INTERFACES, "eigrp-ipv4-interfaces") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV6_INTERFACES, "eigrp-ipv6-interfaces") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV4_TIMERS, "eigrp-ipv4-timers") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV6_TIMERS, "eigrp-ipv6-timers") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV4_TRAFFIC, "eigrp-ipv4-traffic") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV6_TRAFFIC, "eigrp-ipv6-traffic") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV4_EVENTS, "eigrp-ipv4-events") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_IPV6_EVENTS, "eigrp-ipv6-events") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_NEIGHBORS, "eigrp-vrf-neighbors") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_PERF_STATS, "eigrp-perf-stats") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_EVENTS_ERRMSG, "eigrp-events-filter") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_EVENTS_SIA, "eigrp-events-filter") \
-    SHOW_ACTION(X, T, SHOW_EIGRP_EVENTS_TYPE, "eigrp-events-filter") \
-    COMPLEX_ACTION(X, T, SHOW_EIGRP_EVENTS_RANGE, ShowEigrpEvents) \
 
 DEFINE_ACTION_REGISTRY(EigrpActions, cli::Context, EIGRP_ACTION_LIST)
 #undef EIGRP_ACTION_LIST

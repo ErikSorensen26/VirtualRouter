@@ -55,19 +55,6 @@ constexpr uint16_t findActionIn(RegistryIdList<Ts...>, uint16_t registry, uint32
     return found;
 }
 
-/// @brief The show format an entry renders, in a registry known only at runtime; empty for one that is not a show.
-template <typename... Ts>
-constexpr std::string_view actionShowFormatIn(RegistryIdList<Ts...>, uint16_t registry, uint16_t entry)
-{
-    uint16_t i = 0;
-    std::string_view format;
-    ([&]{
-        if (i++ != registry || entry >= registrySlotsV<typename Ts::type>) return;
-        format = showFormat(static_cast<typename Ts::type>(entry));
-    }(), ...);
-    return format;
-}
-
 template <typename Fn, typename = void>
 struct ActionEntryArgOrVoid { using type = void; };
 template <typename Fn>

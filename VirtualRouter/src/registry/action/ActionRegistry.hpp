@@ -6,7 +6,7 @@
 
 /**
  * @defgroup ACTION Action Registry
- * @brief Commands that run code instead of writing a config field: show, write and other one-shot actions.
+ * @brief Commands that run code instead of writing a config field: write, clear and other one-shot actions.
  */
 
 #ifndef ACTION_REGISTRY_HPP
@@ -111,12 +111,7 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
                 return;
             }
 
-            if constexpr (std::is_same_v<Elem, std::span<const uint32_t>>)
-            {
-                // Filled from the line's keywords instead; see fillShowMembers.
-                return;
-            }
-            else if constexpr (std::is_same_v<Elem, bool>)
+            if constexpr (std::is_same_v<Elem, bool>)
             {
                 elem = !ctxNegate(ctx);
                 done = true;
@@ -168,13 +163,6 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
 
     return filled;
 }
-}
-
-/// @brief Appends the hash of every keyword in @p toks to @p out, in typed order, and every value with the keyword before it; the format's cmds pick among the hashes.
-inline void collectShowHashes(std::span<cli::Token*> toks, std::vector<uint32_t>& out)
-{
-    std::transform(toks.begin(), toks.end(), std::back_inserter(out),
-        [&](cli::Token* t) { return utils::tokenHash(t->value); });
 }
 
 /**
@@ -297,9 +285,7 @@ private:
     template <typename Arg>
     static void resolveArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
     {
-        if constexpr (std::is_same_v<Arg, std::vector<uint32_t>>)
-            resolveShowArgs(toks, args);
-        else if constexpr (cli::execution::utils::IsTuple<Arg>::value)
+        if constexpr (cli::execution::utils::IsTuple<Arg>::value)
             resolveTupleArg(toks, args, ctx);
         else if constexpr (types::isEnumBitMapV<Arg>)
             resolveBitMapArg(toks, args, ctx);
@@ -325,29 +311,7 @@ private:
         if (!members.empty())
             action::detail::fillActionTuple(ctx, args, members);
 
-        fillShowMembers(toks, args);
-
         toks = toks.subspan(toks.size());
-    }
-
-    /// @brief Fills a ShowHashes Arg from the keywords on the line; consumes the span like a tuple does.
-    static void resolveShowArgs(std::span<cli::Token*>& toks, std::vector<uint32_t>& args)
-    {
-        collectShowHashes(toks, args);
-        toks = toks.subspan(toks.size());
-    }
-
-    /// @brief Fills every ShowHashes member of a tuple Arg from the keywords on the line.
-    template <typename Arg>
-    static void fillShowMembers(std::span<cli::Token*> toks, Arg& args)
-    {
-        [&]<size_t... Is>(std::index_sequence<Is...>)
-        {
-            ([&]{
-                if constexpr (std::is_same_v<config::tup::ElementAt<Arg, Is>, std::vector<uint32_t>>)
-                    collectShowHashes(toks, config::tup::get<Is>(args));
-            }(), ...);
-        }(std::make_index_sequence<config::tup::sizeV<Arg>>{});
     }
 
     /**
