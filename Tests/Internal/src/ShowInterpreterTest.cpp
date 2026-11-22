@@ -17,10 +17,10 @@
 
 namespace
 {
-// `show version` as the grammar types it; SHOW_VERSION renders the format named "version".
+// `show version` as the grammar types it; its "show" node renders the format named "version".
 constexpr const char* GRAMMAR = R"({ "prompt": "(config)#", "commands": [
     { "name": "show", "description": "", "subcommands": [
-        { "name": "version", "description": "", "action": "PrivExec::SHOW_VERSION", "subcommands": [
+        { "name": "version", "description": "", "show": "version", "subcommands": [
             { "name": "hardware", "description": "", "subcommands": [
                 { "name": "ports", "description": "", "subcommands": [
                     { "name": "brief", "description": "", "subcommands": [
@@ -136,6 +136,107 @@ constexpr const char* NESTED = R"(<show>
 }
 
 class Internal_ShowInterpreterTest : public ::testing::Test {};
+
+namespace
+{
+// A stat whose props take the value of the `@N` a format wrote.
+struct CallStat : show::StatBase<CallStat>
+{
+    std::string echo(const std::string* text) const { return text ? *text : "none"; }                      // pointer: null when not typed
+    std::string loud(const std::string& text) const { return text + "!"; }                                  // value: not called when not typed
+    std::string twice(std::optional<uint32_t> n) const { return n ? std::to_string(*n * 2) : "unset"; }    // optional: not called when not typed
+    std::string plain() const { return "plain"; }
+};
+
+bool call(show::ShowContext& ctx, std::string_view name, int index, std::string& text)
+{
+    show::Value v;
+    const bool known = ctx.lookupCall(utils::tokenHash(name), index, v);
+    text = v.text;
+    return known;
+}
+}
+
+TEST_F(Internal_ShowInterpreterTest, ACallNamesAPropAndTheValueItIsHanded)
+{
+    const show::Expression expr("echo(@1)");
+    EXPECT_FALSE(expr.variable().has_value());                   // a call is not read in place
+    EXPECT_EQ(expr.listName(), utils::tokenHash("echo"));        // its rows are found under the name
+
+    const show::Expression plain("echo");
+    EXPECT_EQ(plain.variable(), utils::tokenHash("echo"));
+    EXPECT_EQ(plain.listName(), utils::tokenHash("echo"));
+}
+
+TEST_F(Internal_ShowInterpreterTest, ABadCallReadsNothing)
+{
+    CallStat stat;
+    show::ShowContext ctx = show::ShowContext::ofStat(stat);
+    for (const char* body : {"echo(@0)", "echo(5)", "echo(@)", "echo(@1", "echo(@1))x"})
+        EXPECT_TRUE(show::Expression(body).evaluate(ctx).text.empty()) << body;
+}
+
+TEST_F(Internal_ShowInterpreterTest, APointerParameterThatWasNotTypedIsPassedNull)
+{
+    CallStat stat;
+    const std::vector<std::string> typed{"hello"};
+    std::string text;
+
+    show::ShowContext none = show::ShowContext::ofStat(stat);
+    EXPECT_TRUE(call(none, "echo", 1, text));
+    EXPECT_EQ(text, "none");
+
+    show::ShowContext given = show::ShowContext::ofStat(stat);
+    given.setArguments(typed);
+    EXPECT_TRUE(call(given, "echo", 1, text));
+    EXPECT_EQ(text, "hello");
+
+    show::ShowContext beyond = show::ShowContext::ofStat(stat);
+    beyond.setArguments(typed);
+    EXPECT_TRUE(call(beyond, "echo", 2, text)); // only one value was typed
+    EXPECT_EQ(text, "none");
+}
+
+TEST_F(Internal_ShowInterpreterTest, AnyOtherParameterThatWasNotTypedSkipsTheCall)
+{
+    CallStat stat;
+    const std::vector<std::string> typed{"hello", "7", "seven"};
+    std::string text;
+
+    show::ShowContext none = show::ShowContext::ofStat(stat);
+    EXPECT_TRUE(call(none, "loud", 1, text));   // the prop is still known, it shows nothing
+    EXPECT_TRUE(text.empty());
+    EXPECT_TRUE(call(none, "twice", 1, text));
+    EXPECT_TRUE(text.empty());
+
+    show::ShowContext given = show::ShowContext::ofStat(stat);
+    given.setArguments(typed);
+    EXPECT_TRUE(call(given, "loud", 1, text));
+    EXPECT_EQ(text, "hello!");
+    EXPECT_TRUE(call(given, "twice", 2, text));
+    EXPECT_EQ(text, "14");
+    EXPECT_TRUE(call(given, "twice", 3, text)); // "seven" is not a number
+    EXPECT_TRUE(text.empty());
+}
+
+TEST_F(Internal_ShowInterpreterTest, ACallReadsAgainWhatWasReadBeforeIt)
+{
+    CallStat stat;
+    const std::vector<std::string> typed{"hello"};
+    show::ShowContext ctx = show::ShowContext::ofStat(stat);
+    ctx.setArguments(typed);
+
+    show::Value v;
+    ASSERT_TRUE(ctx.lookup(utils::tokenHash("echo"), v));
+    EXPECT_EQ(v.text, "none");                    // read plain first
+
+    std::string text;
+    EXPECT_TRUE(call(ctx, "echo", 1, text));
+    EXPECT_EQ(text, "hello");                     // the call's argument wins, not the cached answer
+
+    EXPECT_TRUE(ctx.lookup(utils::tokenHash("plain"), v));
+    EXPECT_EQ(v.text, "plain");                   // a prop that takes nothing is unaffected
+}
 
 TEST_F(Internal_ShowInterpreterTest, NoWordsRendersEverything)
 {

@@ -283,8 +283,8 @@ TEST_F(Internal_CliLiveTest, TwoOspfRoutersReachFullAndTheCliShowsThem)
     EXPECT_TRUE(contains(fromB, "FULL")) << fromB;
 
     // The higher router id is the master of the database exchange, the other the slave.
-    EXPECT_TRUE(contains(fromA, "SLAVE")) << fromA;
-    EXPECT_TRUE(contains(fromB, "MASTER")) << fromB;
+    EXPECT_TRUE(contains(fromA, "slave")) << fromA;
+    EXPECT_TRUE(contains(fromB, "master")) << fromB;
 
     const std::string interfaces = a.run("show ip ospf 1 interfaces");
     std::cerr << "A interfaces:\n" << interfaces;
@@ -292,7 +292,7 @@ TEST_F(Internal_CliLiveTest, TwoOspfRoutersReachFullAndTheCliShowsThem)
     EXPECT_FALSE(contains(interfaces, "No OSPF interfaces")) << interfaces;
 
     // What the interface commands set is what the protocol runs and what the CLI reports.
-    EXPECT_TRUE(contains(interfaces, "POINT_TO_POINT")) << interfaces;
+    EXPECT_TRUE(contains(interfaces, "point-to-point")) << interfaces;
     const std::string config = a.run("show running-config");
     EXPECT_TRUE(contains(config, "ip ospf priority 5")) << config;
     EXPECT_TRUE(contains(config, "ip ospf network point-to-point")) << config;
