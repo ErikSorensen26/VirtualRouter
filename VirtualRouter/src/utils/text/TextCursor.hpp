@@ -1,6 +1,6 @@
 /**
  * @file TextCursor.hpp
- * @brief The pieces shared by the hand-written text parsers in Json.hpp and Xml.hpp.
+ * @brief The pieces shared by the hand-written text parsers behind Json.hpp and Xml.hpp.
  * @ingroup UTILS
  */
 
@@ -20,8 +20,8 @@ namespace utils
  * @ingroup UTILS
  *
  * Only what Json.hpp's and Xml.hpp's parsers do identically lives here: a read cursor over borrowed text, UTF-8
- * encoding of a decoded code point, and whole-file reading. Their grammars, node types, escaping and writers stay
- * in their own headers.
+ * encoding of a decoded code point, and whole-file reading. Their grammars, node types, escaping and writers stay in
+ * their own files.
  *
  * Meant as a private base, so a parser calls @ref peek and @ref get unqualified
  * while the cursor stays an implementation detail of it.
@@ -34,6 +34,8 @@ class TextCursor
 {
 protected:
     /**
+     * @brief Starts reading at the beginning of @p text.
+     *
      * @param text   Borrowed for the lifetime of the parse; must outlive the parser.
      * @param name   Format name for error messages, e.g. "json".
      */
@@ -47,6 +49,8 @@ protected:
      *
      * The single exit for every parse failure; `[[noreturn]]` so callers can use
      * it in place of a value.
+     *
+     * @param msg What went wrong.
      *
      * @throws std::runtime_error always, as "<format> parse error at byte N: <msg>".
      */
@@ -112,6 +116,9 @@ private:
  * The four branches are the four UTF-8 lengths, chosen by how many bits @p cp
  * needs. @p cp is not validated: a lone surrogate encodes as three bytes in the
  * CESU-8 style rather than being rejected, so callers that care check first.
+ *
+ * @param out String appended to.
+ * @param cp Code point.
  */
 inline void appendUtf8(std::string& out, uint32_t cp)
 {
@@ -148,6 +155,8 @@ inline void appendUtf8(std::string& out, uint32_t cp)
  *
  * @param path Filesystem path to read.
  * @param who  Caller name for error messages, e.g. "utils::json::load".
+ * @return The file's bytes.
+ *
  * @throws std::runtime_error if the file cannot be opened or ends early.
  */
 inline std::string readFile(const std::string& path, const char* who)

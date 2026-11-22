@@ -1,13 +1,12 @@
 // JsonTest.cpp
 
 #include <gtest/gtest.h>
-#include <utils/Json.hpp>
+#include <utils/text/Json.hpp>
 #include <cstdio>
 #include <fstream>
 #include <string>
 
 using utils::json::JsonNode;
-using utils::json::JsonParser;
 
 namespace
 {
@@ -467,8 +466,7 @@ TEST_F(Internal_JsonLoadTest, ThrowsOnEmptyFile)
 
 TEST_F(Internal_JsonTest, ParserInstanceParsesOneDocument)
 {
-    JsonParser p(R"({"a": 1})");
-    JsonNode n = p.parseDocument();
+    JsonNode n = utils::json::parse(R"({"a": 1})");
     EXPECT_DOUBLE_EQ(n["a"].asNumber(), 1.0);
 }
 

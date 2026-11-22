@@ -1,13 +1,12 @@
 // XmlTest.cpp
 
 #include <gtest/gtest.h>
-#include <utils/Xml.hpp>
+#include <utils/text/Xml.hpp>
 #include <cstdio>
 #include <fstream>
 #include <string>
 
 using utils::xml::Element;
-using utils::xml::XmlParser;
 
 namespace
 {
@@ -403,8 +402,7 @@ TEST_F(Internal_XmlLoadTest, ThrowsOnEmptyFile)
 
 TEST_F(Internal_XmlTest, ParserInstanceParsesOneDocument)
 {
-    XmlParser p("<a/>");
-    EXPECT_EQ(p.parseDocument().element, "a");
+    EXPECT_EQ(parse("<a/>").element, "a");
 }
 
 // BUILDER / WRITER
