@@ -7,10 +7,11 @@
 #ifndef ENUM_REGISTRY_HPP
 #define ENUM_REGISTRY_HPP
 
+#include <array>
 #include <string_view>
 #include <cstdint>
 
-// --- Internal helper macros ---
+// INTERNAL HELPER MACROS
 #define ENUMREG_ENUM_DECL(name, str)   name,
 #define ENUMREG_STRING_DECL(name, str) str,
 #define ENUMREG_CASE_DECL(name, str)   case types::hash(str): return Enum::name;
@@ -22,6 +23,10 @@ namespace types
  * @brief FNV-1a 64-bit hash of a string; not cryptographic.
  *
  * Used by DECLARE_ENUM_REGISTRY::fromString to match enum names in constant time.
+ *
+ * @param str String to hash.
+ *
+ * @return The hash.
  *
  * @warning fromString() switches on this hash, not the string itself: a
  * collision between two of a given enum's name strings would silently
@@ -52,7 +57,7 @@ constexpr uint64_t hash(std::string_view str)
  * DECLARE_ENUM_REGISTRY(Command, COMMAND_LIST)
  *
  * The LIST_MACRO must call X(Name, "string") for every value. The generated
- * enum gains implicit COUNT and UNKNOWN sentinels; toString() returns
+ * enum gains an implicit UNKNOWN sentinel; toString() returns
  * "unknown" for out-of-range values and fromString() returns UNKNOWN on miss.
  */
 #define DECLARE_ENUM_REGISTRY(EnumName, LIST_MACRO)                     \
@@ -60,7 +65,6 @@ constexpr uint64_t hash(std::string_view str)
     enum class EnumName                                                 \
     {                                                                   \
         LIST_MACRO(ENUMREG_ENUM_DECL)                                   \
-        COUNT,                                                          \
         UNKNOWN                                                         \
     };                                                                  \
                                                                         \
@@ -68,11 +72,10 @@ constexpr uint64_t hash(std::string_view str)
     {                                                                   \
         using Enum = EnumName;                                          \
                                                                         \
-        static constexpr std::array<std::string_view,                   \
-            static_cast<std::size_t>(Enum::COUNT)> strings =            \
+        static constexpr auto strings = std::to_array<std::string_view>(\
         {                                                               \
             LIST_MACRO(ENUMREG_STRING_DECL)                             \
-        };                                                              \
+        });                                                             \
                                                                         \
         static constexpr std::string_view toString(Enum value)          \
         {                                                               \
@@ -91,8 +94,7 @@ constexpr uint64_t hash(std::string_view str)
                                                                         \
         static constexpr bool isValid(Enum value)                       \
         {                                                               \
-            return static_cast<std::size_t>(value)                      \
-                 < static_cast<std::size_t>(Enum::COUNT);               \
+            return static_cast<std::size_t>(value) < strings.size();    \
         }                                                               \
     };
 

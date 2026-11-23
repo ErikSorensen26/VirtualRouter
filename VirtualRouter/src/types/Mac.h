@@ -7,10 +7,13 @@
 #ifndef MAC_HPP
 #define MAC_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
+
+#include "utils/text/TextAnnotations.hpp" // IWYU pragma: keep
 
 namespace types
 {
@@ -25,6 +28,8 @@ struct Mac
     /**
      * @brief Constructs from text, accepting either "H.H.H" or "hh:hh:hh:hh:hh:hh".
      *
+     * @param str MAC text.
+     *
      * @warning Leaves the address zero when @p str does not parse; use
      * Mac::tryParse() where a malformed value must be detected.
      */
@@ -38,6 +43,9 @@ struct Mac
 
     /**
      * @brief Reads either "H.H.H" or "hh:hh:hh:hh:hh:hh".
+     *
+     * @param str MAC text.
+     * @param out Receives the address.
      * @return False, leaving @p out untouched, when @p str does not parse.
      */
     static bool tryParse(std::string_view str, Mac& out);
@@ -50,11 +58,15 @@ struct Mac
      * lowercase hex digits, zero-padded -- the exact spelling the MAC parser
      * reads back unchanged.
      */
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
+
+    /// @brief The length of toString()'s dotted-hex text ("hhhh.hhhh.hhhh", 14 characters), without making it.
+    [[= utils::Size{}]] constexpr size_t size() const noexcept { return 14; }
 
     /// @brief Raw 48-bit address in the low bytes. @c Mac() leaves this uninitialized, unlike the sibling IP address types, which zero it.
     uint64_t mac;
 };
+static_assert(utils::SelfFormatted<Mac>);
 }
 
 namespace std

@@ -58,40 +58,20 @@ char* writeIPv6(char* out, __uint128_t addr)
 {
     static constexpr char DIGITS[] = "0123456789abcdef";
 
-    uint16_t groups[8];
-    for (int i = 0; i < 8; ++i)
-        groups[i] = static_cast<uint16_t>((addr >> ((7 - i) * 16)) & 0xFFFF);
-
-    int bestStart = -1, bestLen = 0;
-    int runStart = -1, runLen = 0;
-    for (int i = 0; i < 8; ++i)
-    {
-        if (groups[i] == 0)
-        {
-            if (runStart < 0) runStart = i;
-            ++runLen;
-            if (runLen > bestLen) { bestLen = runLen; bestStart = runStart; }
-        }
-        else
-        {
-            runStart = -1;
-            runLen = 0;
-        }
-    }
-    if (bestLen < 2) bestStart = -1; // A lone zero group is spelled out, not compressed.
+    const V6Groups v6 = v6Groups(addr);
 
     char* const begin = out;
     for (int i = 0; i < 8; )
     {
-        if (i == bestStart)
+        if (i == v6.zeroStart)
         {
             *out++ = ':';
             *out++ = ':';
-            i += bestLen;
+            i += v6.zeroLength;
             continue;
         }
         if (out != begin && out[-1] != ':') *out++ = ':';
-        const unsigned g = groups[i];
+        const unsigned g = v6.groups[i];
         if (g >= 0x1000) *out++ = DIGITS[g >> 12];
         if (g >= 0x100) *out++ = DIGITS[(g >> 8) & 0xF];
         if (g >= 0x10) *out++ = DIGITS[(g >> 4) & 0xF];
