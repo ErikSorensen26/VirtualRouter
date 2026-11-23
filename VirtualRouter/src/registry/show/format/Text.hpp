@@ -1,5 +1,5 @@
 /**
- * @file ShowText.hpp
+ * @file Text.hpp
  * @brief Styled text and the width, alignment and wrapping helpers the show layout engine builds on.
  * @ingroup SHOW
  */
@@ -13,6 +13,7 @@
 #include <charconv>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,10 +28,6 @@
 
 #ifndef SHOW_ENGINE
 #define SHOW_ENGINE __attribute__((noinline, cold))
-#endif
-
-#ifndef SHOW_INLINE
-#define SHOW_INLINE [[gnu::always_inline]] inline
 #endif
 
 namespace show::formatter
@@ -59,9 +56,6 @@ enum class Overflow : uint8_t
     ELLIPSIS  ///< Cut to the column width minus three characters, with "..." appended.
 };
 
-/// @brief Letter case to force text into.
-enum class Case : uint8_t { LOWER, UPPER };
-
 /// @brief What a section writes when nothing was emitted inside it.
 enum class OnEmpty : uint8_t
 {
@@ -69,9 +63,6 @@ enum class OnEmpty : uint8_t
     DROP,    ///< Discards the section's heading as well, as if it had never been opened.
     MESSAGE  ///< Writes the section's configured placeholder text in place of a body.
 };
-
-/// @brief How a `<duration>` element is meant to render its value; the interpreter does not currently dispatch on it.
-enum class DurationStyle : uint8_t { HMS, HMS_SHORT, UPTIME, LONG, LONG_SPARSE };
 
 /// @brief A half-open byte range of a StyledText drawn in one style.
 struct StyleRun
@@ -100,6 +91,13 @@ inline std::string_view trimRight(std::string_view text) noexcept
 {
     while (!text.empty() && text.back() == ' ') text.remove_suffix(1);
     return text;
+}
+
+/// @brief @p text without its leading and trailing spaces.
+inline std::string_view trimSpaces(std::string_view text) noexcept
+{
+    while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+    return trimRight(text);
 }
 
 /// @brief The byte range of each newline-separated line of @p text; always at least one, and the last may be empty.
@@ -226,11 +224,30 @@ public:
     /// @brief Appends another StyledText, shifting its style runs to follow what is already here.
     void append(const StyledText& other)
     {
+        append(std::string_view(other.content), std::span<const StyleRun>(other.styleRuns));
+    }
+
+    /// @brief Appends @p text and style runs whose offsets are relative to it, shifting them to follow what is already here.
+    void append(std::string_view text, std::span<const StyleRun> runs)
+    {
         const size_t offset = content.size();
-        content.append(other.content);
-        for (const StyleRun& run : other.styleRuns)
+        content.append(text);
+        for (const StyleRun& run : runs)
             styleRuns.push_back({run.begin + offset, run.end + offset, run.style});
     }
+
+    /// @brief Adds one style run over text that is already here.
+    void addRun(const StyleRun& run) { styleRuns.push_back(run); }
+
+    /// @brief Empties the text and its runs but keeps their capacity, so a scratch value can be reused without allocating.
+    void clear() noexcept
+    {
+        content.clear();
+        styleRuns.clear();
+    }
+
+    /// @brief Reserves room for @p bytes of text.
+    void reserve(size_t bytes) { content.reserve(bytes); }
 
     /// @brief Direct access to the plain text, for a caller that writes into it and keeps the style runs valid itself.
     std::string& buffer() noexcept { return content; }
@@ -256,6 +273,14 @@ public:
     /// @brief Styles every byte from @p from on that no earlier run already styles.
     void applyStyle(size_t from, const cli::Style& style)
     {
+        // The usual case: every run ends before @p from, so the new run is simply the tail and nothing is rebuilt.
+        const bool clear = std::ranges::all_of(styleRuns, [from](const StyleRun& run) { return run.end <= from; });
+        if (clear)
+        {
+            if (from < content.size()) styleRuns.push_back({from, content.size(), style});
+            return;
+        }
+
         std::vector<StyleRun> merged;
         size_t cursor = from;
         for (const StyleRun& run : styleRuns)
@@ -272,14 +297,6 @@ public:
         }
         if (cursor < content.size()) merged.push_back({cursor, content.size(), style});
         styleRuns = std::move(merged);
-    }
-
-    /// @brief Uppercases every ASCII lowercase letter from byte @p from on; style runs are untouched.
-    void upperFrom(size_t from)
-    {
-        for (size_t index = from; index < content.size(); ++index)
-            if (content[index] >= 'a' && content[index] <= 'z')
-                content[index] = static_cast<char>(content[index] - 'a' + 'A');
     }
 
     /// @brief Trims trailing spaces, dropping or shrinking any style run that only covered them.
@@ -314,18 +331,6 @@ public:
         return parts;
     }
 
-    /// @brief Moves the plain text out, leaving this object's text empty.
-    std::string releaseText() noexcept
-    {
-        return std::move(content);
-    }
-
-    /// @brief Moves the style runs out, leaving this object with none.
-    std::vector<StyleRun> releaseRuns() noexcept
-    {
-        return std::move(styleRuns);
-    }
-
 private:
     std::string content;                ///< The plain text.
     std::vector<StyleRun> styleRuns;     ///< Style runs over @c content, in no particular order.
@@ -349,18 +354,11 @@ inline void advanceTo(StyledText& line, size_t& cursor, size_t target)
 /// @brief @p text preceded by @p indent spaces.
 inline StyledText withIndent(size_t indent, const StyledText& text)
 {
-    StyledText line = StyledText::spaces(indent);
+    StyledText line;
+    line.reserve(indent + text.width());
+    line.append(indent, ' ');
     line.append(text);
     return line;
-}
-
-/// @brief Appends @p value to @p out in decimal without allocating.
-template <class T>
-void appendNumber(std::string& out, T value)
-{
-    std::array<char, 64> buffer{};
-    const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
-    out.append(buffer.data(), result.ptr);
 }
 
 /// @brief A line of output plus how many columns its wrapped continuation lines are indented further; unset means none.

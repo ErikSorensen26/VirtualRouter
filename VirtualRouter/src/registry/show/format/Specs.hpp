@@ -1,5 +1,5 @@
 /**
- * @file ShowSpecs.hpp
+ * @file Specs.hpp
  * @brief Layout specs for columns, tables, sections, key/value blocks and legends.
  * @ingroup SHOW
  */
@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-#include "ShowText.hpp"
+#include "registry/show/format/Text.hpp"
 
 namespace show::formatter
 {
@@ -59,9 +59,6 @@ struct ColSpec
     Overflow overflow = Overflow::SPILL;
     bool countHeader = true;
 
-    constexpr ColSpec left() const { return with(&ColSpec::cellAlign, Align::LEFT); }
-    constexpr ColSpec right() const { return with(&ColSpec::cellAlign, Align::RIGHT); }
-    constexpr ColSpec center() const { return with(&ColSpec::cellAlign, Align::CENTER); }
     constexpr ColSpec hleft() const { return with(&ColSpec::headAlign, std::optional(Align::LEFT)); }
     constexpr ColSpec hright() const { return with(&ColSpec::headAlign, std::optional(Align::RIGHT)); }
     constexpr ColSpec hcenter() const { return with(&ColSpec::headAlign, std::optional(Align::CENTER)); }
@@ -74,7 +71,6 @@ struct ColSpec
     constexpr ColSpec wrap() const { return with(&ColSpec::overflow, Overflow::WRAP); }
     constexpr ColSpec truncate() const { return with(&ColSpec::overflow, Overflow::TRUNCATE); }
     constexpr ColSpec ellipsis() const { return with(&ColSpec::overflow, Overflow::ELLIPSIS); }
-    constexpr ColSpec spill() const { return with(&ColSpec::overflow, Overflow::SPILL); }
     constexpr ColSpec headerCounts(bool counts) const { return with(&ColSpec::countHeader, counts); }
     constexpr ColSpec key(std::string_view name) const { return with(&ColSpec::jsonKey, name); }
 private:
@@ -147,7 +143,6 @@ struct SectSpec
     constexpr SectSpec indent(size_t columns) const { return with(&SectSpec::indentWidth, static_cast<uint16_t>(columns)); }
     constexpr SectSpec blankBefore() const { return with(&SectSpec::blankBeforeOn, true); }
     constexpr SectSpec blankAfter() const { return with(&SectSpec::blankAfterOn, true); }
-    constexpr SectSpec onEmptyKeep() const { return with(&SectSpec::emptyMode, OnEmpty::KEEP); }
     constexpr SectSpec onEmptyDrop() const { return with(&SectSpec::emptyMode, OnEmpty::DROP); }
     constexpr SectSpec key(std::string_view name) const { return with(&SectSpec::jsonKey, name); }
 
@@ -207,7 +202,6 @@ struct LegendSpec
     bool keepHeadingOn = false;
 
     constexpr LegendSpec sep(std::string_view text) const { return with(&LegendSpec::separator, text); }
-    constexpr LegendSpec vertical() const { return with(&LegendSpec::inlineOn, false); }
     constexpr LegendSpec perLine(size_t count) const { return with(&LegendSpec::perLineCount, count); }
     constexpr LegendSpec cont(size_t columns) const { return with(&LegendSpec::contIndent, std::optional(columns)); }
     constexpr LegendSpec headingAlone() const { return with(&LegendSpec::headingAloneOn, true); }
