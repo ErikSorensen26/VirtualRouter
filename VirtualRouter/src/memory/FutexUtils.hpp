@@ -52,7 +52,6 @@ inline bool futexWait(std::atomic<uint32_t>& word, uint32_t expected, int timeou
  * @brief Wakes up to @p count threads sleeping in futexWait() on @p word.
  * @param word  Futex word to wake waiters on.
  * @param count Maximum number of waiters to wake; defaults to all of them.
- * @return Number of waiters actually woken, or 0 if the syscall failed.
  */
 inline void futexWake(std::atomic<uint32_t>& word, int count = INT_MAX) noexcept
 {
