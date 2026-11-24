@@ -1,6 +1,6 @@
 /**
  * @file OspfShow.h
- * @brief The stats `show ip ospf` formats read: one per neighbor, one per interface, and the process itself.
+ * @brief The stat of an OSPF process as the `show ip ospf` formats read it.
  * @ingroup SHOW_GLOBAL
  */
 
@@ -12,69 +12,30 @@
 #include <utility>
 #include <vector>
 
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/router/OspfRegistry.h"
 #include "routing/ospf/area/Area.h"
-#include "registry/show/global/OspfDatabaseShow.h"
-#include "registry/show/global/OspfNeighborShow.h"
-#include "registry/show/global/ProtocolsShow.h"
-#include "registry/show/ShowBuilder.hpp"
+#include "registry/show/stats/ospf/OspfDatabaseShow.h"
+#include "registry/show/stats/ospf/OspfInterfaceShow.h"
+#include "registry/show/stats/ospf/OspfNeighborShow.h"
+#include "registry/show/stats/global/ProtocolsShow.h"
+#include "registry/show/data/Stat.hpp"
 
 namespace routing::ospf
 {
 class Neighbor;
-class OspfInterfaceBase;
 class OspfProcess;
 }
 
 namespace show::ospf
 {
-/// @brief config::OspfNetworkType, in declaration order, printed by its label.
-enum class NetworkType : uint8_t
-{
-    BROADCAST [[= show::Label{"broadcast"}]],
-    NON_BROADCAST [[= show::Label{"non-broadcast"}]],
-    POINT_TO_MULTIPOINT [[= show::Label{"point-to-multipoint"}]],
-    POINT_TO_MULTIPOINT_BROADCAST [[= show::Label{"point-to-multipoint-broadcast"}]],
-    POINT_TO_POINT [[= show::Label{"point-to-point"}]],
-    COUNT
-};
-
-/// @brief What an interface reports for itself on its segment, printed by its label.
-enum class IfState : uint8_t
-{
-    DOWN [[= show::Label{"down"}]],
-    P2P [[= show::Label{"p2p"}]],
-    DR [[= show::Label{"dr"}]],
-    BDR [[= show::Label{"bdr"}]],
-    DROTHER [[= show::Label{"drother"}]],
-    COUNT
-};
-
-/// @brief One OSPF-enabled interface as a format reads it; every prop reads the live routing::ospf::OspfInterfaceBase.
-struct Interface : StatBase<Interface>
-{
-    /// @param owner The interface this row describes; must outlive the stat.
-    explicit Interface(routing::ospf::OspfInterfaceBase& owner) : owner(owner) {}
-
-    interface::InterfaceKey if_name() const;   ///< Empty for a virtual link.
-    types::IPPrefix if_address() const;        ///< The transmit address with its prefix length.
-    types::IPv4Address if_area() const;
-    NetworkType if_network_type() const;
-    IfState if_state() const;                  ///< Combined from the network type and the DR/BDR election.
-    uint32_t if_cost() const;
-    uint8_t if_priority() const;
-    uint32_t if_peers() const;                 ///< Neighbors on the interface.
-
-private:
-    routing::ospf::OspfInterfaceBase& owner;
-};
-
 /// @brief One OSPF process as a format reads it; the process's own values are read from the live routing::ospf::OspfProcess.
 struct Ospf : StatRoot<Ospf, config::OspfRegistry>
 {
     /**
+     * @brief Builds the stat of one OSPF process.
+     *
      * @param owner The process this stat describes; must outlive the stat.
      * @param reg   The process's registry; must outlive the stat.
      */

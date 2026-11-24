@@ -10,9 +10,9 @@
 #include <cstdint>
 #include <string>
 
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/show/ShowBuilder.hpp"
+#include "registry/show/data/Stat.hpp"
 
 namespace routing::ospf
 {
@@ -24,16 +24,15 @@ namespace show::ospf
 /// @brief routing::ospf::Neighbor::Role, in declaration order, printed by its label.
 enum class Role : uint8_t
 {
-    SLAVE [[= show::Label{"slave"}]],
-    MASTER [[= show::Label{"master"}]],
-    NONE [[= show::Label{"none"}]],
-    COUNT
+    SLAVE [[= utils::Label{"slave"}]],
+    MASTER [[= utils::Label{"master"}]],
+    NONE [[= utils::Label{"none"}]]
 };
 
 /// @brief One OSPF neighbor as a format reads it; every prop reads the live routing::ospf::Neighbor.
 struct Neighbor : StatBase<Neighbor>
 {
-    /// @param owner The neighbor this row describes; must outlive the stat.
+    /// @brief A row for the neighbor @p owner, which must outlive the stat.
     explicit Neighbor(routing::ospf::Neighbor& owner) : owner(owner) {}
 
     types::IPAddress neighbor_address() const;

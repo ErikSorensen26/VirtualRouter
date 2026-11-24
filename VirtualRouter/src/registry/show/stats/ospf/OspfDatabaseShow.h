@@ -12,9 +12,9 @@
 #include <utility>
 #include <vector>
 
-#include <IPAddress.h>
-#include <RCU.hpp>
-#include "registry/show/ShowBuilder.hpp"
+#include "types/IPAddress.h"
+#include "utils/RCU.hpp"
+#include "registry/show/data/Stat.hpp"
 #include "routing/ospf/database/LsaKey.hpp"
 
 namespace routing::ospf
@@ -32,6 +32,8 @@ struct LsaStat : StatBase<LsaStat>
     static constexpr uint16_t MAX_AGE = 3600;
 
     /**
+     * @brief Builds the row of one LSA.
+     *
      * @param key    The LSA's key in its area's LSDB.
      * @param record The LSDB's record of it; the caller's guard keeps it alive while the show reads it.
      */
@@ -68,6 +70,8 @@ struct TypeStat : StatBase<TypeStat>
 {
 public:
     /**
+     * @brief Builds the group of one LS type in one area.
+     *
      * @param area          The area the group is listed under.
      * @param lsa_type_name The group's heading.
      * @param lsas          The group's rows, ordered by link state id, then advertising router.
@@ -83,7 +87,7 @@ public:
 /// @brief One OSPF area as the database listing reads it; the area owns it and the process stat reaches it through its registry.
 struct Area : StatBase<Area>
 {
-    /// @param owner The area this stat describes; must outlive the stat.
+    /// @brief Describes the area @p owner, which must outlive the stat.
     explicit Area(routing::ospf::Area& owner) : owner(owner) {}
 
     types::IPv4Address area() const;          ///< The area id.

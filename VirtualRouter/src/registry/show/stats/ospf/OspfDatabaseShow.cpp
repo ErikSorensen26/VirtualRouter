@@ -1,10 +1,11 @@
 // OspfDatabaseShow.cpp
 
-#include "OspfDatabaseShow.h"
+#include "registry/show/stats/ospf/OspfDatabaseShow.h"
 
 #include <algorithm>
 #include <tuple>
 
+#include "packet/headers/embedded/ospf/Ospfv2LSAHeader.hpp"
 #include "routing/ospf/area/Area.h"
 #include "routing/ospf/database/LsdbTable.h"
 
@@ -12,38 +13,36 @@ namespace show::ospfdb
 {
 namespace
 {
-// TODO use an enum
 const char* typeHeading(uint16_t type)
 {
     switch (type)
     {
-        case 1:  return "Router Link States";
-        case 2:  return "Net Link States";
-        case 3:  return "Summary Net Link States";
-        case 4:  return "Summary ASB Link States";
-        case 5:  return "Type-5 AS External Link States";
-        case 7:  return "Type-7 AS External Link States";
-        case 9:  return "Type-9 Opaque Link Area Link States";
-        case 10: return "Type-10 Opaque Area Link States";
-        case 11: return "Type-11 Opaque AS Link States";
+        case OSPFV2_LSA_ROUTER: return "Router Link States";
+        case OSPFV2_LSA_NETWORK: return "Net Link States";
+        case OSPFV2_LSA_SUM_NET: return "Summary Net Link States";
+        case OSPFV2_LSA_SUM_ASBR: return "Summary ASB Link States";
+        case OSPFV2_LSA_EXTERNAL: return "Type-5 AS External Link States";
+        case OSPFV2_LSA_NSSA: return "Type-7 AS External Link States";
+        case OSPFV2_LSA_OPAQUE_LINK: return "Type-9 Opaque Link Area Link States";
+        case OSPFV2_LSA_OPAQUE_AREA: return "Type-10 Opaque Area Link States";
+        case OSPFV2_LSA_OPAQUE_AS: return "Type-11 Opaque AS Link States";
         default: return "Link States";
     }
 }
 
-// TODO Use an enum
 const char* typeName(uint16_t type)
 {
     switch (type)
     {
-        case 1:  return "Router Links";
-        case 2:  return "Network Links";
-        case 3:  return "Summary Links(Network)";
-        case 4:  return "Summary Links(AS Boundary Router)";
-        case 5:  return "AS External Link";
-        case 7:  return "NSSA External Link";
-        case 9:  return "Opaque Link Local";
-        case 10: return "Opaque Area";
-        case 11: return "Opaque AS";
+        case OSPFV2_LSA_ROUTER: return "Router Links";
+        case OSPFV2_LSA_NETWORK: return "Network Links";
+        case OSPFV2_LSA_SUM_NET: return "Summary Links(Network)";
+        case OSPFV2_LSA_SUM_ASBR: return "Summary Links(AS Boundary Router)";
+        case OSPFV2_LSA_EXTERNAL: return "AS External Link";
+        case OSPFV2_LSA_NSSA: return "NSSA External Link";
+        case OSPFV2_LSA_OPAQUE_LINK: return "Opaque Link Local";
+        case OSPFV2_LSA_OPAQUE_AREA: return "Opaque Area";
+        case OSPFV2_LSA_OPAQUE_AS: return "Opaque AS";
         default: return "Unknown";
     }
 }
