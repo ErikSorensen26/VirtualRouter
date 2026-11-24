@@ -1,6 +1,6 @@
 // InterfaceShow.cpp
 
-#include "InterfaceShow.h"
+#include "registry/show/stats/interface/InterfaceShow.h"
 
 #include <algorithm>
 
@@ -16,6 +16,12 @@ namespace
 {
 bool adminUpOf(const interface::Interface& iface) { return !iface.shutdownFlag.load(std::memory_order_relaxed); }
 bool lineUpOf(const interface::Interface& iface) { return adminUpOf(iface) && iface.carrierFlag.load(std::memory_order_relaxed); }
+
+// A rate as the n/255 load IOS prints: at least 1, and 1 when the bandwidth is unknown.
+uint32_t loadOf(uint64_t bps, uint32_t bandwidthKbps)
+{
+    return bandwidthKbps ? static_cast<uint32_t>(std::clamp<uint64_t>(bps / 1000 * 255 / bandwidthKbps, 1, 255)) : 1;
+}
 }
 
 interface::InterfaceKey Interface::if_name() const { return owner.configs.key; }
@@ -103,19 +109,9 @@ uint16_t Interface::if_vlan_id() const { return 0; }
 
 uint64_t Interface::if_packets_input() const { return owner.rxFrames.load(std::memory_order_relaxed); }
 
-uint32_t Interface::if_txload() const
-{
-    const uint64_t kbps = if_output_bps.load(std::memory_order_relaxed) / 1000;
-    const uint32_t bandwidth = if_bandwidth();
-    return bandwidth ? static_cast<uint32_t>(std::clamp<uint64_t>(kbps * 255 / bandwidth, 1, 255)) : 1;
-}
+uint32_t Interface::if_txload() const { return loadOf(if_output_bps.load(std::memory_order_relaxed), if_bandwidth()); }
 
-uint32_t Interface::if_rxload() const
-{
-    const uint64_t kbps = if_input_bps.load(std::memory_order_relaxed) / 1000;
-    const uint32_t bandwidth = if_bandwidth();
-    return bandwidth ? static_cast<uint32_t>(std::clamp<uint64_t>(kbps * 255 / bandwidth, 1, 255)) : 1;
-}
+uint32_t Interface::if_rxload() const { return loadOf(if_input_bps.load(std::memory_order_relaxed), if_bandwidth()); }
 
 uint32_t Interface::if_reliability() const
 {

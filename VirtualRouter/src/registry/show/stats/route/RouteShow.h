@@ -13,52 +13,51 @@
 #include <utility>
 #include <vector>
 
-#include <IPAddress.h>
-#include <RCU.hpp>
+#include "types/IPAddress.h"
+#include "utils/RCU.hpp"
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/show/ShowBuilder.hpp"
+#include "registry/show/data/Stat.hpp"
 
 namespace core
 {
+class Global;
+class VirtualRouter;
 template <typename AddrType> struct RibEntry;
 }
 
 namespace show::route
 {
-/// @brief The code `show ip route` prints for a route's source, by its label; COUNT (printed empty) for an unknown source.
+/// @brief The code `show ip route` prints for a route's source, by its label.
 enum class Code : uint8_t
 {
-    C [[= show::Label{"C"}]],
-    S [[= show::Label{"S"}]],
-    D [[= show::Label{"D"}]],
-    EX [[= show::Label{"EX"}]],
-    O [[= show::Label{"O"}]],
-    B [[= show::Label{"B"}]],
-    R [[= show::Label{"R"}]],
-    ND [[= show::Label{"ND"}]],
-    COUNT
+    C [[= utils::Label{"C"}]],
+    S [[= utils::Label{"S"}]],
+    D [[= utils::Label{"D"}]],
+    EX [[= utils::Label{"EX"}]],
+    O [[= utils::Label{"O"}]],
+    B [[= utils::Label{"B"}]],
+    R [[= utils::Label{"R"}]],
+    ND [[= utils::Label{"ND"}]]
 };
 
-/// @brief The OSPF route kind printed beside the code, by its label; COUNT (printed empty) for every other route.
+/// @brief The OSPF route kind printed beside the code, by its label.
 enum class Subtype : uint8_t
 {
-    IA [[= show::Label{"IA"}]],
-    E2 [[= show::Label{"E2"}]],
-    N2 [[= show::Label{"N2"}]],
-    COUNT
+    IA [[= utils::Label{"IA"}]],
+    E2 [[= utils::Label{"E2"}]],
+    N2 [[= utils::Label{"N2"}]]
 };
 
-/// @brief The protocol that installed a route, by its label, so a format can keep one protocol's routes; COUNT (printed empty) for an unknown source.
+/// @brief The protocol that installed a route, by its label, so a format can keep one protocol's routes.
 enum class Source : uint8_t
 {
-    CONNECTED [[= show::Label{"CONNECTED"}]],
-    STATIC [[= show::Label{"STATIC"}]],
-    EIGRP [[= show::Label{"EIGRP"}]],
-    OSPF [[= show::Label{"OSPF"}]],
-    BGP [[= show::Label{"BGP"}]],
-    RIP [[= show::Label{"RIP"}]],
-    DYNAMIC [[= show::Label{"DYNAMIC"}]],
-    COUNT
+    CONNECTED [[= utils::Label{"CONNECTED"}]],
+    STATIC [[= utils::Label{"STATIC"}]],
+    EIGRP [[= utils::Label{"EIGRP"}]],
+    OSPF [[= utils::Label{"OSPF"}]],
+    BGP [[= utils::Label{"BGP"}]],
+    RIP [[= utils::Label{"RIP"}]],
+    DYNAMIC [[= utils::Label{"DYNAMIC"}]]
 };
 
 /// @brief One route as a row of the routing table: a view of the RIB's own published best entry.
@@ -66,9 +65,9 @@ struct RouteStat : StatBase<RouteStat>
 {
     explicit RouteStat(const core::RibEntry<uint32_t>* entry) : entry(entry) {}
 
-    Code route_code() const;
-    Subtype route_subtype() const;
-    Source route_source() const;           ///< Every OSPF kind reads as OSPF and every EIGRP kind as EIGRP.
+    std::optional<Code> route_code() const;       ///< Unset (printed empty) for an unknown source.
+    std::optional<Subtype> route_subtype() const; ///< Unset for a route with no OSPF kind.
+    std::optional<Source> route_source() const;   ///< Every OSPF kind reads as OSPF and every EIGRP kind as EIGRP; unset when unknown.
     bool route_best() const;               ///< True for a candidate default route, which the format flags with `*`.
     types::IPPrefix route_prefix() const;
     bool route_connected() const;          ///< True when the first next hop is directly connected.
@@ -93,6 +92,8 @@ struct NetworkStat : StatBase<NetworkStat>
 {
 public:
     /**
+     * @brief Builds the group of one classful network.
+     *
      * @param network The group's heading prefix.
      * @param masks   Distinct prefix lengths among the routes.
      * @param routes  The group's routes, sorted by prefix.
@@ -107,25 +108,30 @@ public:
     const uint32_t net_masks;           ///< Distinct prefix lengths among the subnets.
     const std::vector<RouteStat> net_routes;
 };
+
+/// @brief The next hop of @p vrf's IPv4 default route; unset when there is none or it is directly connected.
+std::optional<types::IPAddress> gatewayOf(core::VirtualRouter& vrf);
+
+/// @brief @p vrf's best IPv4 routes grouped by classful network; with @p address, only the route a packet to it takes.
+std::vector<NetworkStat> networksOf(core::VirtualRouter& vrf, const types::IPv4Address* address);
 }
 
 namespace show::route6
 {
-/// @brief The code `show ipv6 route` prints for a route's source, by its label; COUNT (printed empty) for an unknown source.
+/// @brief The code `show ipv6 route` prints for a route's source, by its label.
 enum class Code : uint8_t
 {
-    C [[= show::Label{"C"}]],
-    S [[= show::Label{"S"}]],
-    D [[= show::Label{"D"}]],
-    EX [[= show::Label{"EX"}]],
-    O [[= show::Label{"O"}]],
-    OI [[= show::Label{"OI"}]],
-    OE2 [[= show::Label{"OE2"}]],
-    ON2 [[= show::Label{"ON2"}]],
-    B [[= show::Label{"B"}]],
-    R [[= show::Label{"R"}]],
-    ND [[= show::Label{"ND"}]],
-    COUNT
+    C [[= utils::Label{"C"}]],
+    S [[= utils::Label{"S"}]],
+    D [[= utils::Label{"D"}]],
+    EX [[= utils::Label{"EX"}]],
+    O [[= utils::Label{"O"}]],
+    OI [[= utils::Label{"OI"}]],
+    OE2 [[= utils::Label{"OE2"}]],
+    ON2 [[= utils::Label{"ON2"}]],
+    B [[= utils::Label{"B"}]],
+    R [[= utils::Label{"R"}]],
+    ND [[= utils::Label{"ND"}]]
 };
 
 /**
@@ -138,7 +144,7 @@ struct RouteStat : StatBase<RouteStat>
 {
     explicit RouteStat(const core::RibEntry<__uint128_t>* entry) : entry(entry) {}
 
-    Code route6_code() const;
+    std::optional<Code> route6_code() const;  ///< Unset (printed empty) for an unknown source.
     types::IPPrefix route6_prefix() const;
     uint32_t route6_distance() const;       ///< Administrative distance.
     uint64_t route6_metric() const;
@@ -148,6 +154,9 @@ struct RouteStat : StatBase<RouteStat>
 private:
     const core::RibEntry<__uint128_t>* const entry;
 };
+
+/// @brief @p vrf's best IPv6 routes in prefix order.
+std::vector<RouteStat> routesOf(core::VirtualRouter& vrf);
 }
 
 namespace show::routesummary
@@ -165,6 +174,18 @@ struct SourceStat : StatBase<SourceStat>
     const uint32_t src_overhead = 0;    ///< Bytes; the RIB does not account overhead apart from the routes.
     const uint64_t src_memory;          ///< Bytes the routes take.
 };
+
+/// @brief The default VRF's IPv4 table counted by the source that installed each route.
+struct Summary
+{
+    std::vector<SourceStat> sources;
+    uint32_t networks = 0;
+    uint32_t subnets = 0;
+    uint64_t memory = 0;
+};
+
+/// @brief Counts the default VRF's IPv4 routes now.
+Summary summaryOf(core::Global& global);
 }
 
 #endif // SHOW_ROUTE_SHOW_H

@@ -10,8 +10,8 @@
 #include <string>
 #include <utility>
 
-#include <IPAddress.h>
-#include "registry/show/ShowBuilder.hpp"
+#include "types/IPAddress.h"
+#include "registry/show/data/Stat.hpp"
 
 namespace show
 {
@@ -19,6 +19,8 @@ namespace show
 struct ProtocolStat : StatBase<ProtocolStat>
 {
     /**
+     * @brief Builds the row of one routing protocol process.
+     *
      * @param protocol    The process as a show names it, e.g. "ospf 1".
      * @param router_id   The process's router id; unspecified while it has none.
      * @param router_type The process's border roles; empty for a protocol that has none.

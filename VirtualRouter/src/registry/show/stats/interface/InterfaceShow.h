@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <string>
 
-#include "registry/show/ShowBuilder.hpp"
+#include "registry/show/data/Stat.hpp"
 #include "registry/config/interface/InterfaceRegistry.h"
 
 namespace interface
@@ -22,24 +22,23 @@ class Interface;
 namespace show::interfaces
 {
 /// @brief The interface's hardware family, printed by its label.
-enum class Hardware { ETHERNET [[= show::Label{"Ethernet"}]], COUNT };
+enum class Hardware { ETHERNET [[= utils::Label{"Ethernet"}]] };
 
 /// @brief The L2 encapsulation, printed by its label.
-enum class Encapsulation { ARPA [[= show::Label{"ARPA"}]], COUNT };
+enum class Encapsulation { ARPA [[= utils::Label{"ARPA"}]] };
 
 /// @brief The receive/transmit queue discipline, printed by its label.
-enum class QueueingStrategy { FIFO [[= show::Label{"fifo"}]], COUNT };
+enum class QueueingStrategy { FIFO [[= utils::Label{"fifo"}]] };
 
 /// @brief The ARP entry style, printed by its label.
-enum class ArpType { ARPA [[= show::Label{"ARPA"}]], COUNT };
+enum class ArpType { ARPA [[= utils::Label{"ARPA"}]] };
 
 /// @brief An administrative or line state, or the status of a shut-down interface, printed by its label.
 enum class LinkState : uint8_t
 {
-    DOWN [[= show::Label{"down"}]],
-    UP [[= show::Label{"up"}]],
-    ADMINISTRATIVELY_DOWN [[= show::Label{"administratively down"}]], ///< The status of a shut-down interface.
-    COUNT
+    DOWN [[= utils::Label{"down"}]],
+    UP [[= utils::Label{"up"}]],
+    ADMINISTRATIVELY_DOWN [[= utils::Label{"administratively down"}]] ///< The status of a shut-down interface.
 };
 
 /**
@@ -50,7 +49,7 @@ enum class LinkState : uint8_t
  */
 struct Interface : StatRoot<Interface, config::InterfaceRegistry>
 {
-    /// @param owner The interface that holds this stat.
+    /// @brief Describes @p owner, the interface that holds this stat.
     explicit Interface(interface::Interface& owner, config::InterfaceRegistry& reg)
         : show::StatRoot<Interface, config::InterfaceRegistry>(reg), owner(owner)
     {}

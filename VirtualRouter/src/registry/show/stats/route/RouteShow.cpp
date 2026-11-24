@@ -1,6 +1,6 @@
 // RouteShow.cpp
 
-#include "RouteShow.h"
+#include "registry/show/stats/route/RouteShow.h"
 
 #include <algorithm>
 #include <map>
@@ -12,37 +12,37 @@
 #include "core/VirtualRouter.h"
 #include "core/routing/RoutingTable.h"
 #include "core/routing/rib/Rib.hpp"
-#include "registry/show/global/GlobalShow.h"
 #include "types/IPAddress.h"
 
 namespace show::route
 {
 struct Kind
 {
-    Code code;
-    Subtype subtype;    ///< COUNT for a route with no OSPF kind.
-    Source source;      ///< The protocol that installed the route, with every OSPF and EIGRP kind as its protocol; COUNT for an unknown source.
-    const char* family; ///< The word a `show ip route <family>` names.
+    std::optional<Code> code;
+    std::optional<Subtype> subtype;    // Unset for a route with no OSPF kind.
+    std::optional<Source> source;      // The protocol that installed the route, with every OSPF and EIGRP kind as its protocol.
+    const char* family;                // The word a `show ip route <family>` names.
+    std::optional<route6::Code> code6; // The code `show ipv6 route` prints.
 };
 
 Kind kindOf(core::RouteSource source)
 {
     switch (source)
     {
-        case core::RouteSource::CONNECTED:      return {Code::C, Subtype::COUNT, Source::CONNECTED, "connected"};
-        case core::RouteSource::STATIC:         return {Code::S, Subtype::COUNT, Source::STATIC, "static"};
-        case core::RouteSource::EIGRP_INTERNAL: return {Code::D, Subtype::COUNT, Source::EIGRP, "eigrp"};
-        case core::RouteSource::EIGRP_EXTERNAL: return {Code::EX, Subtype::COUNT, Source::EIGRP, "eigrp"};
-        case core::RouteSource::OSPF_INTRA:     return {Code::O, Subtype::COUNT, Source::OSPF, "ospf"};
-        case core::RouteSource::OSPF_INTER:     return {Code::O, Subtype::IA, Source::OSPF, "ospf"};
-        case core::RouteSource::OSPF_EXTERNAL:  return {Code::O, Subtype::E2, Source::OSPF, "ospf"};
-        case core::RouteSource::OSPF_NSSA:      return {Code::O, Subtype::N2, Source::OSPF, "ospf"};
-        case core::RouteSource::BGP:            return {Code::B, Subtype::COUNT, Source::BGP, "bgp"};
-        case core::RouteSource::RIP:            return {Code::R, Subtype::COUNT, Source::RIP, "rip"};
-        case core::RouteSource::DYNAMIC:        return {Code::ND, Subtype::COUNT, Source::DYNAMIC, "dynamic"};
+        case core::RouteSource::CONNECTED:      return {Code::C, std::nullopt, Source::CONNECTED, "connected", route6::Code::C};
+        case core::RouteSource::STATIC:         return {Code::S, std::nullopt, Source::STATIC, "static", route6::Code::S};
+        case core::RouteSource::EIGRP_INTERNAL: return {Code::D, std::nullopt, Source::EIGRP, "eigrp", route6::Code::D};
+        case core::RouteSource::EIGRP_EXTERNAL: return {Code::EX, std::nullopt, Source::EIGRP, "eigrp", route6::Code::EX};
+        case core::RouteSource::OSPF_INTRA:     return {Code::O, std::nullopt, Source::OSPF, "ospf", route6::Code::O};
+        case core::RouteSource::OSPF_INTER:     return {Code::O, Subtype::IA, Source::OSPF, "ospf", route6::Code::OI};
+        case core::RouteSource::OSPF_EXTERNAL:  return {Code::O, Subtype::E2, Source::OSPF, "ospf", route6::Code::OE2};
+        case core::RouteSource::OSPF_NSSA:      return {Code::O, Subtype::N2, Source::OSPF, "ospf", route6::Code::ON2};
+        case core::RouteSource::BGP:            return {Code::B, std::nullopt, Source::BGP, "bgp", route6::Code::B};
+        case core::RouteSource::RIP:            return {Code::R, std::nullopt, Source::RIP, "rip", route6::Code::R};
+        case core::RouteSource::DYNAMIC:        return {Code::ND, std::nullopt, Source::DYNAMIC, "dynamic", route6::Code::ND};
         case core::RouteSource::UNKNOWN:        break;
     }
-    return {Code::COUNT, Subtype::COUNT, Source::COUNT, "unknown"};
+    return {std::nullopt, std::nullopt, std::nullopt, "unknown", std::nullopt};
 }
 
 // The classful network a prefix is grouped under: Cisco heads each group with it.
@@ -54,9 +54,9 @@ std::pair<uint32_t, uint8_t> major(uint32_t prefix)
     return {prefix & mask, length};
 }
 
-Code RouteStat::route_code() const { return kindOf(entry->source).code; }
-Subtype RouteStat::route_subtype() const { return kindOf(entry->source).subtype; }
-Source RouteStat::route_source() const { return kindOf(entry->source).source; }
+std::optional<Code> RouteStat::route_code() const { return kindOf(entry->source).code; }
+std::optional<Subtype> RouteStat::route_subtype() const { return kindOf(entry->source).subtype; }
+std::optional<Source> RouteStat::route_source() const { return kindOf(entry->source).source; }
 bool RouteStat::route_best() const { return entry->prefix == 0 && entry->length == 0; }
 types::IPPrefix RouteStat::route_prefix() const { return types::IPPrefix(entry->prefix, entry->length); }
 bool RouteStat::route_connected() const { return !entry->nextHops[0].nextHop; }
@@ -83,54 +83,10 @@ std::string RouteStat::route_extra_hops() const
     }
     return out;
 }
-}
 
-namespace show::route6
+std::optional<types::IPAddress> gatewayOf(core::VirtualRouter& vrf)
 {
-namespace
-{
-Code codeOf(core::RouteSource source)
-{
-    switch (source)
-    {
-        case core::RouteSource::CONNECTED:      return Code::C;
-        case core::RouteSource::STATIC:         return Code::S;
-        case core::RouteSource::EIGRP_INTERNAL: return Code::D;
-        case core::RouteSource::EIGRP_EXTERNAL: return Code::EX;
-        case core::RouteSource::OSPF_INTRA:     return Code::O;
-        case core::RouteSource::OSPF_INTER:     return Code::OI;
-        case core::RouteSource::OSPF_EXTERNAL:  return Code::OE2;
-        case core::RouteSource::OSPF_NSSA:      return Code::ON2;
-        case core::RouteSource::BGP:            return Code::B;
-        case core::RouteSource::RIP:            return Code::R;
-        case core::RouteSource::DYNAMIC:        return Code::ND;
-        case core::RouteSource::UNKNOWN:        break;
-    }
-    return Code::COUNT;
-}
-}
-
-Code RouteStat::route6_code() const { return codeOf(entry->source); }
-types::IPPrefix RouteStat::route6_prefix() const { return types::IPPrefix(entry->prefix, entry->length); }
-uint32_t RouteStat::route6_distance() const { return entry->adminDistance; }
-uint64_t RouteStat::route6_metric() const { return entry->metric; }
-
-std::optional<types::IPAddress> RouteStat::route6_next_hop() const
-{
-    if (!entry->nextHops[0].nextHop) return std::nullopt;
-    return types::IPAddress(*entry->nextHops[0].nextHop);
-}
-
-interface::InterfaceKey RouteStat::route6_interface() const { return entry->nextHops[0].iface; }
-}
-
-namespace show::global
-{
-std::optional<types::IPAddress> Global::gateway() const
-{
-    core::VirtualRouter* vrf = travOwner(registry())->getRoutingInstance();
-    if (!vrf) return std::nullopt;
-    for (const core::RibEntry<uint32_t>* e : vrf->getRib().bestRoutes4())
+    for (const core::RibEntry<uint32_t>* e : vrf.getRib().bestRoutes4())
     {
         if (e->empty() || e->prefix != 0 || e->length != 0) continue;
         if (!e->nextHops[0].nextHop) return std::nullopt;
@@ -139,14 +95,12 @@ std::optional<types::IPAddress> Global::gateway() const
     return std::nullopt;
 }
 
-std::vector<route::NetworkStat> Global::networks(const types::IPv4Address* address) const
+std::vector<NetworkStat> networksOf(core::VirtualRouter& vrf, const types::IPv4Address* address)
 {
-    std::vector<route::NetworkStat> out;
-    core::VirtualRouter* vrf = travOwner(registry())->getRoutingInstance();
-    if (!vrf) return out;
+    std::vector<NetworkStat> out;
 
     // Read under the table's guard; the rows borrow entries the show's guard keeps alive.
-    const auto table = vrf->getRib().bestRoutes4();
+    const auto table = vrf.getRib().bestRoutes4();
     // With an address, the one route a packet to it would take: the longest prefix that holds it.
     const core::RibEntry<uint32_t>* match = nullptr;
     if (address)
@@ -162,7 +116,7 @@ std::vector<route::NetworkStat> Global::networks(const types::IPv4Address* addre
 
     std::map<std::pair<uint32_t, uint8_t>, std::vector<const core::RibEntry<uint32_t>*>> groups;
     for (const core::RibEntry<uint32_t>* entry : table)
-        if (!entry->empty() && (!address || entry == match)) groups[route::major(entry->prefix)].push_back(entry);
+        if (!entry->empty() && (!address || entry == match)) groups[major(entry->prefix)].push_back(entry);
 
     out.reserve(groups.size());
     for (auto& [parent, entries] : groups)
@@ -177,22 +131,36 @@ std::vector<route::NetworkStat> Global::networks(const types::IPv4Address* addre
         if (!bare)
             network = lengths.size() > 1 ? types::IPPrefix(parent.first, parent.second)
                                          : types::IPPrefix(entries.front()->prefix, entries.front()->length);
-        std::vector<route::RouteStat> routes;
+        std::vector<RouteStat> routes;
         routes.reserve(entries.size());
         for (const auto* e : entries) routes.emplace_back(e);
         out.emplace_back(network, static_cast<uint32_t>(lengths.size()), std::move(routes));
     }
     return out;
 }
+}
 
-std::vector<route6::RouteStat> Global::routes() const
+namespace show::route6
 {
-    std::vector<route6::RouteStat> out;
-    core::VirtualRouter* vrf = travOwner(registry())->getRoutingInstance();
-    if (!vrf) return out;
+std::optional<Code> RouteStat::route6_code() const { return route::kindOf(entry->source).code6; }
+types::IPPrefix RouteStat::route6_prefix() const { return types::IPPrefix(entry->prefix, entry->length); }
+uint32_t RouteStat::route6_distance() const { return entry->adminDistance; }
+uint64_t RouteStat::route6_metric() const { return entry->metric; }
+
+std::optional<types::IPAddress> RouteStat::route6_next_hop() const
+{
+    if (!entry->nextHops[0].nextHop) return std::nullopt;
+    return types::IPAddress(*entry->nextHops[0].nextHop);
+}
+
+interface::InterfaceKey RouteStat::route6_interface() const { return entry->nextHops[0].iface; }
+
+std::vector<RouteStat> routesOf(core::VirtualRouter& vrf)
+{
+    std::vector<RouteStat> out;
 
     // Read under the table's guard; the rows borrow an entry the show's guard keeps alive.
-    const auto table = vrf->getRib().bestRoutes6();
+    const auto table = vrf.getRib().bestRoutes6();
     std::vector<const core::RibEntry<__uint128_t>*> entries;
     for (const core::RibEntry<__uint128_t>* entry : table)
         if (!entry->empty()) entries.push_back(entry);
@@ -202,21 +170,14 @@ std::vector<route6::RouteStat> Global::routes() const
     for (const auto* e : entries) out.emplace_back(e);
     return out;
 }
+}
 
-namespace
+namespace show::routesummary
 {
-// The default VRF's IPv4 table counted by the source that installed each route, connected and static first.
-struct Counted
+// Connected and static come first, then the protocols by name and process.
+Summary summaryOf(core::Global& global)
 {
-    std::vector<routesummary::SourceStat> sources;
-    uint32_t networks = 0;
-    uint32_t subnets = 0;
-    uint64_t memory = 0;
-};
-
-Counted countRoutes(core::Global& global)
-{
-    Counted out;
+    Summary out;
     core::VirtualRouter* vrf = global.getRoutingInstance();
     if (!vrf) return out;
 
@@ -253,10 +214,4 @@ Counted countRoutes(core::Global& global)
     }
     return out;
 }
-}
-
-std::vector<routesummary::SourceStat> Global::sources() const { return countRoutes(*travOwner(registry())).sources; }
-uint32_t Global::total_networks() const { return countRoutes(*travOwner(registry())).networks; }
-uint32_t Global::total_subnets() const { return countRoutes(*travOwner(registry())).subnets; }
-uint64_t Global::total_memory() const { return countRoutes(*travOwner(registry())).memory; }
 }

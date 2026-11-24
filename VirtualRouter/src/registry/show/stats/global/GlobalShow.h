@@ -1,6 +1,11 @@
 /**
  * @file GlobalShow.h
  * @brief Global's stat: what the router-wide shows read, from `show version` to `show ip route`.
+ * @ingroup SHOW_GLOBAL
+ *
+ * @defgroup SHOW_GLOBAL Show Stats
+ * @ingroup SHOW
+ * @brief The stats show formats read: Global's own and each protocol's.
  */
 
 #ifndef SHOW_GLOBAL_SHOW_H
@@ -12,48 +17,49 @@
 #include <utility>
 #include <vector>
 
-#include <IPAddress.h>
-#include "registry/show/ShowBuilder.hpp"
+#include "types/IPAddress.h"
+#include "registry/show/data/Stat.hpp"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/interface/InterfaceRegistry.h"
 #include "core/routing/rib/RibEntry.hpp"
 #include "interface/Interface.h"
-#include "registry/show/global/ArpShow.h"
-#include "registry/show/global/ProtocolsShow.h"
-#include "registry/show/global/RouteShow.h"
-#include "registry/show/global/SystemShow.h"
+#include "registry/show/stats/arp/ArpShow.h"
+#include "registry/show/stats/global/ProtocolsShow.h"
+#include "registry/show/stats/route/RouteShow.h"
+#include "registry/show/stats/dhcp/DhcpShow.h"
+#include "registry/show/stats/prefixlist/PrefixListShow.h"
+#include "registry/show/stats/runningconfig/RunningConfigShow.h"
+#include "registry/show/stats/vrf/VrfShow.h"
 
 namespace show::global
 {
 /// @brief The day of the week, printed by its label.
 enum class Weekday : uint8_t
 {
-    SUN [[= show::Label{"Sun"}]],
-    MON [[= show::Label{"Mon"}]],
-    TUE [[= show::Label{"Tue"}]],
-    WED [[= show::Label{"Wed"}]],
-    THU [[= show::Label{"Thu"}]],
-    FRI [[= show::Label{"Fri"}]],
-    SAT [[= show::Label{"Sat"}]],
-    COUNT
+    SUN [[= utils::Label{"Sun"}]],
+    MON [[= utils::Label{"Mon"}]],
+    TUE [[= utils::Label{"Tue"}]],
+    WED [[= utils::Label{"Wed"}]],
+    THU [[= utils::Label{"Thu"}]],
+    FRI [[= utils::Label{"Fri"}]],
+    SAT [[= utils::Label{"Sat"}]]
 };
 
 /// @brief The month, printed by its label.
 enum class Month : uint8_t
 {
-    JAN [[= show::Label{"Jan"}]],
-    FEB [[= show::Label{"Feb"}]],
-    MAR [[= show::Label{"Mar"}]],
-    APR [[= show::Label{"Apr"}]],
-    MAY [[= show::Label{"May"}]],
-    JUN [[= show::Label{"Jun"}]],
-    JUL [[= show::Label{"Jul"}]],
-    AUG [[= show::Label{"Aug"}]],
-    SEP [[= show::Label{"Sep"}]],
-    OCT [[= show::Label{"Oct"}]],
-    NOV [[= show::Label{"Nov"}]],
-    DEC [[= show::Label{"Dec"}]],
-    COUNT
+    JAN [[= utils::Label{"Jan"}]],
+    FEB [[= utils::Label{"Feb"}]],
+    MAR [[= utils::Label{"Mar"}]],
+    APR [[= utils::Label{"Apr"}]],
+    MAY [[= utils::Label{"May"}]],
+    JUN [[= utils::Label{"Jun"}]],
+    JUL [[= utils::Label{"Jul"}]],
+    AUG [[= utils::Label{"Aug"}]],
+    SEP [[= utils::Label{"Sep"}]],
+    OCT [[= utils::Label{"Oct"}]],
+    NOV [[= utils::Label{"Nov"}]],
+    DEC [[= utils::Label{"Dec"}]]
 };
 
 /// @brief One kernel interface type and the ports the hardware manager found for it.
@@ -61,7 +67,7 @@ struct PortStat : StatBase<PortStat>
 {
     PortStat(std::string name, uint32_t count) : port_name(std::move(name)), port_count(count) {}
 
-    const std::string port_name; ///< The interface type's CLI word, e.g. "GigabitEthernet"; InterfaceType has no enum printer.
+    const std::string port_name; ///< The interface type's CLI word, e.g. "GigabitEthernet"; the enumerator names are not the CLI words.
     const uint32_t port_count;   ///< Ports of that type that exist.
 };
 
@@ -97,7 +103,7 @@ struct PackageStat : StatBase<PackageStat>
 class Global : public StatRoot<Global, config::GlobalRegistry>
 {
 public:
-    /// @param reg The global registry, whose context is the Global this stat reads.
+    /// @brief A stat over the global registry @p reg, whose context is the Global it reads.
     explicit Global(config::GlobalRegistry& reg) : StatRoot(reg) {}
 
     // VERSION

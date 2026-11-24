@@ -1,15 +1,17 @@
 // GlobalShow.cpp
 
-#include "GlobalShow.h"
+#include "registry/show/stats/global/GlobalShow.h"
 
 #include <algorithm>
+#include <ctime>
 #include <filesystem>
 #include <string>
 #include <system_error>
 #include <utility>
 
-#include <RCU.hpp>
+#include "utils/RCU.hpp"
 #include "core/Global.h"
+#include "core/VirtualRouter.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/global/VrfRegistry.h"
@@ -22,6 +24,15 @@
 
 namespace
 {
+// The wall clock now, in UTC.
+std::tm nowParts()
+{
+    const std::time_t now = std::time(nullptr);
+    std::tm parts{};
+    gmtime_r(&now, &parts);
+    return parts;
+}
+
 // Lists the process of reg, then those of its address-family instances, which an OSPFv3 process keeps in two lists of its own.
 void addOspf(std::vector<show::ProtocolStat>& rows, config::OspfRegistry& reg)
 {
@@ -143,4 +154,65 @@ std::vector<::show::arp::Entry> Global::arp(const std::string* interfaceName) co
     for (const auto* entry : found) rows.emplace_back(entry);
     return rows;
 }
+
+uint32_t Global::time() const
+{
+    const std::tm parts = nowParts();
+    return static_cast<uint32_t>(parts.tm_hour * 3600 + parts.tm_min * 60 + parts.tm_sec);
+}
+
+// tm_wday and tm_mon count from 0 in the same order the enums declare.
+Weekday Global::weekday() const { return static_cast<Weekday>(nowParts().tm_wday); }
+Month Global::month() const { return static_cast<Month>(nowParts().tm_mon); }
+uint32_t Global::day() const { return static_cast<uint32_t>(nowParts().tm_mday); }
+uint32_t Global::year() const { return static_cast<uint32_t>(nowParts().tm_year + 1900); }
+
+StatRefs<vrf::Vrf> Global::vrfs() const
+{
+    StatRefs<vrf::Vrf> view;
+    for (const auto& [name, reg] : registry().get<&config::GlobalRegistry::VRF_CONFIGS>())
+        if (auto* const instance = reg ? utils::Any::cast<core::VirtualRouter*>(reg->context()) : nullptr)
+            view.push_back(instance->stat);
+    // The default VRF leads, the rest by name.
+    view.sort([](const vrf::Vrf* a, const vrf::Vrf* b) {
+        const std::string x = a->vrf_name(), y = b->vrf_name();
+        return std::pair(x != "default", x) < std::pair(y != "default", y);
+    });
+    return view;
+}
+
+std::vector<prefixlist::ListStat> Global::prefix_lists(const std::string* only) const { return prefixlist::listsOf(registry(), only); }
+
+std::vector<runningconfig::RunningLine> Global::running_config(const std::string* interfaceName) const
+{
+    return runningconfig::runningLines(*travOwner(registry()), registry(), interfaceName);
+}
+
+std::vector<runningconfig::StartupLine> Global::startup_config() const { return runningconfig::startupLines(*travOwner(registry())); }
+bool Global::startup_absent() const { return runningconfig::startupAbsent(*travOwner(registry())); }
+
+std::optional<types::IPAddress> Global::gateway() const
+{
+    core::VirtualRouter* vrf = travOwner(registry())->getRoutingInstance();
+    return vrf ? route::gatewayOf(*vrf) : std::nullopt;
+}
+
+std::vector<route::NetworkStat> Global::networks(const types::IPv4Address* address) const
+{
+    core::VirtualRouter* vrf = travOwner(registry())->getRoutingInstance();
+    if (!vrf) return {};
+    return route::networksOf(*vrf, address);
+}
+
+std::vector<route6::RouteStat> Global::routes() const
+{
+    core::VirtualRouter* vrf = travOwner(registry())->getRoutingInstance();
+    if (!vrf) return {};
+    return route6::routesOf(*vrf);
+}
+
+std::vector<routesummary::SourceStat> Global::sources() const { return routesummary::summaryOf(*travOwner(registry())).sources; }
+uint32_t Global::total_networks() const { return routesummary::summaryOf(*travOwner(registry())).networks; }
+uint32_t Global::total_subnets() const { return routesummary::summaryOf(*travOwner(registry())).subnets; }
+uint64_t Global::total_memory() const { return routesummary::summaryOf(*travOwner(registry())).memory; }
 }
