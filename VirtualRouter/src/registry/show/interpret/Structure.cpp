@@ -1,6 +1,8 @@
-// ShowStructure.cpp
+// Structure.cpp
 
-#include "ShowStructure.h"
+#include "registry/show/interpret/Structure.h"
+
+#include "registry/show/format/Text.hpp"
 
 namespace show
 {
@@ -9,13 +11,6 @@ namespace
 std::string keyOf(std::string_view label, std::string_view source)
 {
     return label.empty() ? jsonKeyOf(source) : std::string(label);
-}
-
-std::string_view trimmed(std::string_view text)
-{
-    while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
-    while (!text.empty() && text.back() == ' ') text.remove_suffix(1);
-    return text;
 }
 }
 
@@ -38,7 +33,7 @@ void StructureRecorder::entry(std::string_view label, std::string_view key, std:
 void StructureRecorder::line(std::string_view text)
 {
     if (!active()) return;
-    if (const std::string_view line = trimmed(text); !line.empty()) document->line(line);
+    if (const std::string_view line = formatter::trimSpaces(text); !line.empty()) document->line(line);
 }
 
 StructureRecorder::Scope StructureRecorder::table(std::string_view label)

@@ -1,5 +1,5 @@
 /**
- * @file ShowStructure.h
+ * @file Structure.h
  * @brief Records the structure a show format declares into a JSON document while the text is rendered.
  * @ingroup SHOW
  */
@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include "ShowJson.h"
+#include "registry/show/output/Json.h"
 
 namespace show
 {
@@ -55,7 +55,7 @@ public:
         bool was;
     };
 
-    /// @param document Where the structure is written; null (the default) makes every call a no-op.
+    /// @brief Records into @p document; null (the default) makes every call a no-op.
     explicit StructureRecorder(JsonBuilder* document = nullptr) : document(document) {}
 
     /**

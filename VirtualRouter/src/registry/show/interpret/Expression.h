@@ -1,5 +1,5 @@
 /**
- * @file ShowExpression.h
+ * @file Expression.h
  * @brief The ${...} expression language of show formats.
  * @ingroup SHOW
  */
@@ -11,7 +11,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include "ShowContext.hpp"
+#include "registry/show/data/Context.hpp"
 
 namespace show
 {
@@ -72,6 +72,23 @@ public:
      */
     std::optional<uint32_t> listName() const;
 
+    /**
+     * @brief Reads the one name the expression is made of, in place and without a copy.
+     *
+     * Only for an expression whose variable() is set. The answer is remembered inside the expression, so reading
+     * the same name for every row costs a pointer check rather than a lookup.
+     *
+     * @param ctx Supplies the prop.
+     * @return The value, or null when the context declares no such name. Valid until the next enter() or leave().
+     */
+    const Value* peekVariable(const ShowContext& ctx) const;
+
+    /// @brief ShowContext::bindColumn() for the one name the expression is made of; only for an expression whose variable() is set.
+    bool bindColumn(const ShowContext& ctx, uint32_t scope, size_t items, ShowContext::ColumnRef& out) const;
+
+    /// @brief ShowContext::listRef() for the one name the expression is made of; only for an expression whose variable() is set.
+    bool listRef(const ShowContext& ctx, ShowContext::ListRef& out) const;
+
 private:
     class Parser;
 
@@ -90,9 +107,23 @@ private:
         uint32_t tok = 0;
         int arg = 0; ///< For a VAR called as `name(@N)`: the N, from 1; 0 for a plain name.
         Value value;
+        std::optional<double> litNumber; ///< The number a LIT's text spells, parsed once.
+        mutable ShowContext::Handle handle; ///< For a plain VAR: where the context kept the name last time.
     };
 
     Value eval(int at, const ShowContext& ctx) const;
+
+    /// @brief Evaluates an arithmetic node over its two operands.
+    Value binaryAt(int at, const ShowContext& ctx) const;
+
+    /// @brief The truth of node @p at, read without copying any value a name holds.
+    bool truthAt(int at, const ShowContext& ctx) const;
+
+    /// @brief Node @p at as a value in place when it is a literal or a plain name, else evaluated into @p tmp.
+    const Value* refAt(int at, const ShowContext& ctx, Value& tmp) const;
+
+    /// @brief Orders two operands, numerically when both read as numbers.
+    int compareAt(int a, int b, const ShowContext& ctx) const;
 
     std::vector<Node> nodes;
     int root = -1;
@@ -121,36 +152,23 @@ public:
      */
     void appendTo(std::string& out, const ShowContext& ctx) const;
 
+    /// @brief How many `${...}` pieces the text has; piece i is literal(i) followed by expression(i), and tail() follows the last.
+    size_t pieceCount() const { return pieces.size(); }
+
+    /// @brief The literal text before piece @p i.
+    std::string_view literal(size_t i) const { return pieces[i]; }
+
+    /// @brief The expression of piece @p i.
+    const Expression& expression(size_t i) const { return expressions[i]; }
+
+    /// @brief The literal text after the last piece.
+    std::string_view tail() const { return closing; }
+
 private:
-    /// @brief A literal run and the ${...} body that follows it, kept in the same-index slot of @c expressions.
-    struct Piece
-    {
-        std::string literal;
-        bool expression; ///< @warning Always true in the current constructor and never read by appendTo(); dead data.
-    };
-
-    std::vector<Piece> pieces;
+    std::vector<std::string> pieces; ///< The literal text before each `${...}`; the expression of the same index follows it.
     std::vector<Expression> expressions;
-    std::string tail;
+    std::string closing;
 };
-
-/**
- * @brief Parses and evaluates @p body in one step, for a caller that evaluates it once.
- *
- * @param body The text between `${` and `}`.
- * @param ctx  Supplies the props the expression names.
- * @return The resulting value.
- */
-Value evaluate(std::string_view body, const ShowContext& ctx);
-
-/**
- * @brief Parses @p body and evaluates it as a condition (see Expression::holds()).
- *
- * @param body The text between `${` and `}`.
- * @param ctx  Supplies the props the expression names.
- * @return True when the value is true.
- */
-bool isConditional(std::string_view body, const ShowContext& ctx);
 }
 
 #endif // SHOW_EXPRESSION_H
