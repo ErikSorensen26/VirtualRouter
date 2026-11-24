@@ -1,9 +1,8 @@
 // EigrpShow.cpp
 
-#include "EigrpShow.h"
+#include "registry/show/stats/eigrp/EigrpShow.h"
 
 #include <algorithm>
-#include <chrono>
 #include <limits>
 
 #include "core/VirtualRouter.h"
@@ -55,29 +54,6 @@ std::vector<PathStat> PrefixStat::paths() const
     out.reserve(listed.size());
     for (const auto& [source, info] : listed) out.emplace_back(*source, *info);
     return out;
-}
-
-// NEIGHBOR
-
-types::IPAddress Neighbor::neighbor_address() const { return owner.ipAddress; }
-interface::InterfaceKey Neighbor::neighbor_interface() const { return owner.getIface().interfaceKey; }
-uint32_t Neighbor::neighbor_hold() const { return owner.holdTime.load(std::memory_order_relaxed); }
-uint32_t Neighbor::neighbor_srtt() const { return static_cast<uint32_t>(owner.srtt.load(std::memory_order_relaxed) * 1000.0); }
-uint32_t Neighbor::neighbor_rto() const { return static_cast<uint32_t>(owner.rto.load(std::memory_order_relaxed) * 1000.0); }
-uint32_t Neighbor::neighbor_queue_count() const { return static_cast<uint32_t>(owner.reliableQueue.size()); }
-uint32_t Neighbor::neighbor_sequence() const { return owner.lastSeqRecv.load(std::memory_order_relaxed); }
-
-// INTERFACE
-
-interface::InterfaceKey Interface::if_name() const { return owner.interfaceKey; }
-uint32_t Interface::if_peers() const { return static_cast<uint32_t>(owner.upNeighbors.size()); }
-
-uint32_t Interface::if_srtt() const
-{
-    if (owner.upNeighbors.empty()) return 0;
-    double totalMs = 0;
-    for (const routing::eigrp::Neighbor* n : owner.upNeighbors) totalMs += n->srtt.load(std::memory_order_relaxed) * 1000.0;
-    return static_cast<uint32_t>(totalMs / owner.upNeighbors.size());
 }
 
 // PROCESS

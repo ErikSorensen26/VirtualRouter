@@ -11,9 +11,9 @@
 #include <chrono>
 #include <cstdint>
 
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/show/ShowBuilder.hpp"
+#include "registry/show/data/Stat.hpp"
 
 namespace routing::eigrp
 {
@@ -22,10 +22,10 @@ class Neighbor;
 
 namespace show::eigrp
 {
-/// @brief One up adjacency as a format reads it; member names are the ones eigrp-neighbors.xml spell. Everything but the handle reads the live routing::eigrp::Neighbor.
+/// @brief One up adjacency as a format reads it; member names are the ones eigrp-neighbors.xml spells. Everything but the handle reads the live routing::eigrp::Neighbor.
 struct Neighbor : StatBase<Neighbor>
 {
-    /// @param owner The adjacency this stat describes; must outlive the stat.
+    /// @brief Describes the adjacency @p owner, which must outlive the stat.
     explicit Neighbor(routing::eigrp::Neighbor& owner) : owner(owner) {}
 
     types::IPAddress neighbor_address() const;          ///< The neighbor's source address.
@@ -37,14 +37,7 @@ struct Neighbor : StatBase<Neighbor>
     uint32_t neighbor_queue_count() const;              ///< Reliable packets waiting on this neighbor's ACK.
     uint32_t neighbor_sequence() const;                 ///< Highest sequence number received from it.
     /// @brief Seconds the adjacency has been up, read against the clock at the moment of the fetch; 0 while it is not.
-    uint64_t neighbor_uptime() const
-    {
-        const int64_t since = upSince.load(std::memory_order_relaxed);
-        if (since == 0) return 0;
-        const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-        return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::steady_clock::duration(now - since)).count());
-    }
+    uint64_t neighbor_uptime() const { return show::secondsSince(upSince.load(std::memory_order_relaxed)); }
 
     /**
      * @brief Stamps the handle and the clock as the adjacency comes up.

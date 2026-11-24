@@ -13,13 +13,13 @@
 #include <utility>
 #include <vector>
 
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/router/EigrpRegistry.h"
-#include "registry/show/ShowBuilder.hpp"
-#include "registry/show/global/EigrpInterfaceShow.h"
-#include "registry/show/global/EigrpNeighborShow.h"
-#include "registry/show/global/ProtocolsShow.h"
+#include "registry/show/data/Stat.hpp"
+#include "registry/show/stats/eigrp/EigrpInterfaceShow.h"
+#include "registry/show/stats/eigrp/EigrpNeighborShow.h"
+#include "registry/show/stats/global/ProtocolsShow.h"
 #include "routing/eigrp/interface/EigrpInterface.h"
 
 namespace routing::eigrp
@@ -35,23 +35,23 @@ namespace show::eigrp
 /// @brief Where a path to a prefix comes from, printed by its label.
 enum class PathOrigin : uint8_t
 {
-    CONNECTED [[= show::Label{"connected"}]], ///< The prefix is local, so no neighbor stands behind the path.
-    LEARNED [[= show::Label{"learned"}]],     ///< A neighbor advertised the prefix.
-    COUNT,
+    CONNECTED [[= utils::Label{"connected"}]], ///< The prefix is local, so no neighbor stands behind the path.
+    LEARNED [[= utils::Label{"learned"}]]     ///< A neighbor advertised the prefix.
 };
 
 /// @brief DUAL's state for a prefix, printed by its label. No command writes it, so it has no CLI word.
 enum class TopoState : uint8_t
 {
-    PASSIVE [[= show::Label{"passive"}]], ///< DUAL has a successor and is not computing.
-    ACTIVE [[= show::Label{"active"}]],   ///< DUAL is querying neighbors for the prefix.
-    COUNT,
+    PASSIVE [[= utils::Label{"passive"}]], ///< DUAL has a successor and is not computing.
+    ACTIVE [[= utils::Label{"active"}]]   ///< DUAL is querying neighbors for the prefix.
 };
 
 /// @brief One path to a prefix, read from the topology entry's route through @p via; member names are the ones eigrp-topology.xml spells.
 struct PathStat : StatBase<PathStat>
 {
     /**
+     * @brief Builds the row of one path to a prefix.
+     *
      * @param via   The key the route is held under in the topology entry's routesBySource; the route itself does not record it.
      * @param route The route held under @p via; both live in the same map node, which must outlive the row.
      */
@@ -71,7 +71,7 @@ private:
 /// @brief One prefix of the topology table, read from its live TopologyEntry.
 struct PrefixStat : StatBase<PrefixStat>
 {
-    /// @param entry The topology entry this row describes; must outlive the row.
+    /// @brief A row for the topology entry @p entry, which must outlive the row.
     explicit PrefixStat(const routing::eigrp::TopologyEntry& entry) : entry(entry) {}
 
     types::IPPrefix topology_prefix() const;

@@ -10,7 +10,7 @@
 #include <cstdint>
 
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/show/ShowBuilder.hpp"
+#include "registry/show/data/Stat.hpp"
 
 namespace routing::eigrp
 {
@@ -22,7 +22,7 @@ namespace show::eigrp
 /// @brief One EIGRP interface as a format reads it; member names are the ones eigrp-interfaces.xml spells.
 struct Interface : StatBase<Interface>
 {
-    /// @param owner The interface this stat describes; must outlive the stat.
+    /// @brief Describes the interface @p owner, which must outlive the stat.
     explicit Interface(routing::eigrp::EigrpInterface& owner) : owner(owner) {}
 
     interface::InterfaceKey if_name() const; ///< The interface EIGRP runs on.
