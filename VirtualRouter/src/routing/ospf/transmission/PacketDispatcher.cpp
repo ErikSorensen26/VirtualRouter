@@ -192,6 +192,20 @@ void PacketDispatcher::onLsrRetransmissionTimer(Neighbor& nbr)
     onLsrPacingTimer(nbr);
 }
 
+void PacketDispatcher::onRequestedLsaReceived(Neighbor& nbr, const LsaKey& key)
+{
+    nbr.getRtr().lsrs().erase(key);
+}
+
+void PacketDispatcher::completeLoadingIfDone(Neighbor& nbr)
+{
+    if (nbr.getState() != Neighbor::State::LOADING || nbr.getRtr().lsrs().getActive())
+        return;
+
+    iface.tmgr.cancelLsrTimers(nbr);
+    nbr.setState(Neighbor::State::FULL);
+}
+
 void PacketDispatcher::onLsuPacingTimer(Neighbor* nbr)
 {
     auto list = nbr ? nbr->getRtr().lsus() : multicastLsus;

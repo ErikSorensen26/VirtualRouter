@@ -47,6 +47,7 @@
 
 #include "mocks/MockTcpEngine.hpp"
 #include "mocks/MockFileSystem.hpp"
+#include "registry/show/global/BgpShow.h"
 
 using routing::ExampleNlri;
 using std::chrono_literals::operator""ms;
@@ -186,6 +187,9 @@ protected:
         nbr.addAfNeighbor(afi);
     }
     void delAfNeighbor(routing::bgp::Neighbor& nbr, routing::bgp::AfiSafi& afi) { nbr.delAfNeighbor(afi); }
+    void publishState(routing::bgp::Neighbor& nbr, routing::bgp::FsmState state) { nbr.publishState(state); }
+    void countSent(routing::bgp::Neighbor& nbr) { nbr.countSent(); }
+    void countReceived(routing::bgp::Neighbor& nbr) { nbr.countReceived(); }
     void buildAttributeRanges(routing::bgp::Neighbor& nbr) { nbr.buildAttributeRanges(); }
     static uint32_t getRid(const routing::bgp::Neighbor& nbr) { return nbr.rid; }
     static bool isDynamic(const routing::bgp::Neighbor& nbr) { return nbr.getDynamic() != nullptr; }
@@ -3892,3 +3896,85 @@ TEST_F(Internal_BgpPolicyTest, FINDING_NetworkCommand_PostConstructionConfigTake
 {
     GTEST_SKIP();
 }
+
+#pragma region Stat
+
+TEST_F(Internal_BgpTest, Stat_ProcessCarriesItsIdentity)
+{
+    EXPECT_EQ(proc->stat.as_number, kLocalAs);
+    EXPECT_EQ(proc->stat.router_id(), show::dotted(proc->getRouterId()));
+}
+
+TEST_F(Internal_BgpTest, Stat_NeighborRowAppearsIdleWithItsAddress)
+{
+    routing::bgp::Neighbor* nbr = createNeighbor(mkV4(0x0A000001));
+    ASSERT_NE(nbr, nullptr);
+
+    auto rows = proc->stat.neighbors.items();
+    ASSERT_EQ(rows.size(), 1u);
+    auto& row = **rows.begin();
+    EXPECT_EQ(row.neighbor_address, "10.0.0.1");
+        EXPECT_EQ(row.neighbor_state(), "Idle");
+    EXPECT_EQ(row.neighbor_established(), "false");
+    EXPECT_EQ(row.neighbor_uptime(), 0u);
+    EXPECT_EQ(row.neighbor_msg_sent(), 0u);
+    EXPECT_EQ(row.neighbor_msg_rcvd(), 0u);
+    std::string_view stateName = "neighbor_state";
+    EXPECT_EQ(row.fetch(stateName), "Idle");
+}
+
+TEST_F(Internal_BgpTest, Stat_RemoteAsFollowsTheConfig)
+{
+    routing::bgp::Neighbor* nbr = createNeighbor(mkV4(0x0A000001));
+    ASSERT_NE(nbr, nullptr);
+
+    nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65099);
+    routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
+
+    EXPECT_EQ((*proc->stat.neighbors.items().begin())->neighbor_remote_as(), 65099u);
+}
+
+TEST_F(Internal_BgpTest, Stat_StateFollowsTheFsmAndEstablishedStartsTheClock)
+{
+    routing::bgp::Neighbor* nbr = createNeighbor(mkV4(0x0A000001));
+    ASSERT_NE(nbr, nullptr);
+    auto& row = **proc->stat.neighbors.items().begin();
+
+    publishState(*nbr, routing::bgp::FsmState::OPEN_SENT);
+    EXPECT_EQ(row.neighbor_state(), "OpenSent");
+    EXPECT_EQ(row.neighbor_established(), "false");
+
+    publishState(*nbr, routing::bgp::FsmState::ESTABLISHED);
+    EXPECT_EQ(row.neighbor_state(), "Established");
+    EXPECT_EQ(row.neighbor_established(), "true");
+
+    publishState(*nbr, routing::bgp::FsmState::IDLE);
+    EXPECT_EQ(row.neighbor_state(), "Idle");
+    EXPECT_EQ(row.neighbor_uptime(), 0u);
+}
+
+TEST_F(Internal_BgpTest, Stat_MessagesAreCountedBothWays)
+{
+    routing::bgp::Neighbor* nbr = createNeighbor(mkV4(0x0A000001));
+    ASSERT_NE(nbr, nullptr);
+    auto& row = **proc->stat.neighbors.items().begin();
+
+    countSent(*nbr);
+    countSent(*nbr);
+    countReceived(*nbr);
+
+    EXPECT_EQ(row.neighbor_msg_sent(), 2u);
+    EXPECT_EQ(row.neighbor_msg_rcvd(), 1u);
+}
+
+TEST_F(Internal_BgpTest, Stat_FsmNamesMatchTheStateEnum)
+{
+    using S = routing::bgp::FsmState;
+    EXPECT_EQ(show::bgp::fsmNames[static_cast<size_t>(S::IDLE)], "Idle");
+    EXPECT_EQ(show::bgp::fsmNames[static_cast<size_t>(S::OPEN_CONFIRMED)], "OpenConfirm");
+    EXPECT_EQ(show::bgp::fsmNames[static_cast<size_t>(S::ESTABLISHED)], "Established");
+    EXPECT_EQ(static_cast<uint8_t>(S::ESTABLISHED), show::bgp::ESTABLISHED);
+    EXPECT_EQ(show::bgp::fsmNames.size(), static_cast<size_t>(S::ESTABLISHED) + 1);
+}
+
+#pragma endregion

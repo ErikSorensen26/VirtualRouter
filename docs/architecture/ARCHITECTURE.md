@@ -115,7 +115,6 @@ VirtualRouter/src/
 │
 ├── registry/
 │   ├── EnumSchema.hpp          Value enums the grammar can name, and their resolution tables
-│   ├── FieldAccessor.hpp       Typed accessors with live notification
 │   ├── TupleSchema.hpp         Tuple-member schema, shared by config tuples and action Args
 │   ├── config/
 │   │   ├── ConfigRegistry.hpp          Hierarchical registry with masking

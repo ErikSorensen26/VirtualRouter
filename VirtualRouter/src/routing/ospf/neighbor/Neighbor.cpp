@@ -10,6 +10,8 @@
 #include "ospf/area/Area.h"
 #include "interface/Interface.h"
 #include "registry/config/router/OspfRegistry.h"
+#include "ospf/OspfProcess.h"
+#include "registry/show/global/OspfShow.h"
 
 namespace routing
 {
@@ -43,12 +45,26 @@ Neighbor::Neighbor(OspfInterfaceBase& iface, InterfaceTimers& tmgr, uint32_t rid
       rtr(iface, iface.getProcessConfigs()),
       iface(iface),
       tmgr(tmgr)
-{}
+{
+    auto* tx = iface.getTransmitInterface();
+    row = std::make_shared<::show::ospf::Neighbor>(neighborIp.toString(), rid, iface.getAreaId(),
+                                                  tx ? tx->configs.key.toString() : std::string("virtual-link"), mtu);
+    iface.process.stat.neighbors.push_front(row);
+    publish();
+}
 
 Neighbor::~Neighbor()
 {
+    iface.process.stat.neighbors.remove(row);
     tmgr.cancleInactiveTimer(*this);
     tmgr.cancelRetransmissionTimers(*this);
+}
+
+void Neighbor::publish()
+{
+    if (!row) return;
+    row->publish(static_cast<uint8_t>(state), static_cast<uint8_t>(role), priority.load(std::memory_order_relaxed),
+                 dr.load(std::memory_order_relaxed), bdr.load(std::memory_order_relaxed));
 }
 
 void Neighbor::resetDbExchange()
@@ -148,6 +164,7 @@ bool Neighbor::setState(Neighbor::State s)
         }
     }
 
+    publish();
     return getState() != oldState;
 }
 }

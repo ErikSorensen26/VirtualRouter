@@ -54,6 +54,7 @@ bool ReliableTransport::setupUnicastReliable(Neighbor& neighbor, packet::EigrpHe
     if (current != 0)
     {
         neighbor.reliableQueue.push_back({seqNum, false});
+        neighbor.publish();
         return false;
     }
 
@@ -77,6 +78,7 @@ bool ReliableTransport::setupMulticastReliable(packet::EigrpHeader& builder)
             conditions.push_back(nbr.ipAddress);
             nbr.activeConditions.insert(seqNum);
             nbr.reliableQueue.push_back({seqNum, true});
+            nbr.publish();
         }
         else
         {
@@ -186,6 +188,7 @@ void ReliableTransport::handleRetransmission(Neighbor* neighbor, MulticastReliab
     // Increment retransmission timer safely
     double newRto = neighbor->srtt.load(std::memory_order_relaxed) + std::max(0.1, 4.0 * neighbor->rttvar.load(std::memory_order_relaxed));
     neighbor->rto.store(std::clamp(newRto, 1.0, 60.0), std::memory_order_release);
+    neighbor->publish();
     pktInfo.retransmissionCount++;
     pktInfo.sendTime = std::chrono::steady_clock::now();
     iface.tmgr.startRetransmissionTimer(neighbor, pkt, info, seq);
@@ -212,6 +215,7 @@ void ReliableTransport::handleRetransmission(Neighbor* neighbor, UnicastReliable
 
     // Increment retransmission timer safely
     neighbor->rto.store(std::min(neighbor->rto.load(std::memory_order_relaxed) * 2.0, 60.0), std::memory_order_release);
+    neighbor->publish();
     pkt.info.retransmissionCount++;
     pkt.info.sendTime = std::chrono::steady_clock::now();
     iface.tmgr.startRetransmissionTimer(neighbor, pkt, seq);

@@ -1,5 +1,6 @@
 // OspfInterface.cpp
 
+#include <algorithm>
 #include <VirtualRouter.h>
 
 #include "OspfInterface.h"
@@ -103,6 +104,20 @@ void OspfInterface::enqueueSyncPassive(bool passive)
     });
 }
 
+void OspfInterface::enqueueSyncCost()
+{
+    getScheduler().post([this] {
+        calculateCost();
+    });
+}
+
+void OspfInterface::enqueueSyncPriority()
+{
+    getScheduler().post([this] {
+        publishStat();
+    });
+}
+
 void OspfInterface::enqueueSyncPrefixSuppression()
 {
     getScheduler().post([this] {
@@ -124,10 +139,12 @@ void OspfInterface::calculateCost()
     {
         uint32_t referenceBw = getProcessConfigs().get<&config::OspfRegistry::REFERENCE_BANDWIDTH>().load();
         uint32_t interfaceBw = iface.configs.getBandwidth();
-        newCost = static_cast<uint16_t>(referenceBw / interfaceBw);
+        // newCost = static_cast<uint16_t>(referenceBw / interfaceBw); // truncates to 0 on links faster than the reference bandwidth
+        newCost = static_cast<uint16_t>(std::max<uint32_t>(1, referenceBw / interfaceBw));
     }
 
     priv.cost.store(newCost, std::memory_order_relaxed);
+    publishStat();
 
     if (oldCost != newCost)
     {
@@ -316,6 +333,7 @@ void OspfInterface::election()
     const bool amBdr = (finalBdr == selfRid);
     priv.isDr.store(amDr, std::memory_order_release);
     priv.isBdr.store(amBdr, std::memory_order_release);
+    publishStat();
 
     // If DR/BDR changed, trigger neighbor transitions and router LSA rebuild
     if (drChanged || bdrChanged)
@@ -347,6 +365,7 @@ void OspfInterface::syncNetworkType(config::OspfNetworkType ntype)
         std::memory_order_release
     );
     ntable.syncUnicast();
+    publishStat();
 }
 
 void OspfInterface::syncPassive(bool passive)
@@ -360,6 +379,7 @@ void OspfInterface::syncPassive(bool passive)
     {
         tmgr.startHello();
     }
+    publishStat();
 }
 
 void OspfInterface::setFloodReduction()

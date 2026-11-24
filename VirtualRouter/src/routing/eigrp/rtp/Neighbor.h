@@ -10,11 +10,14 @@
 #include <atomic>
 #include <chrono>
 #include <deque>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 
 #include "ReliablePacket.hpp"
 #include "packet/headers/EigrpHeader.hpp"
+
+namespace show::eigrp { struct Neighbor; }
 
 namespace routing::eigrp
 {
@@ -115,12 +118,15 @@ public:
     // STATE
 
     State getState() const noexcept { return state.load(std::memory_order_relaxed); }
-    void setState(State newState)
-    {
-        if (newState == State::UP && state.load(std::memory_order_relaxed) != State::UP)
-            upSince.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_release);
-        state.store(newState, std::memory_order_release);
-    }
+    void setState(State newState);
+
+    /**
+     * @brief Copies this neighbor's timers, sequence and queue depth into its published show row.
+     *
+     * A no-op while the neighbor is not UP, since only an established adjacency has a row. Called from the process
+     * thread, wherever one of those values changes.
+     */
+    void publish();
 
     // RELIABLE PACKET MANAGEMENT
 
@@ -240,6 +246,7 @@ private:
     static TLVType getTLVType(EigrpInterface& iface, Version v);
 
     std::atomic<State> state{State::DOWN};
+    std::shared_ptr<::show::eigrp::Neighbor> row; ///< This adjacency's row in the process stat; set while UP.
 
     std::deque<uint32_t> ackQueue;         ///< Pending ACKs to be piggybacked; bounded to avoid unbounded growth.
     std::unordered_set<uint32_t> outstandingAcks;    ///< Tracks ACKs already in `ackQueue` to prevent duplicates.

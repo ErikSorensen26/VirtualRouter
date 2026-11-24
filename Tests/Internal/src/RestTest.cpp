@@ -17,6 +17,7 @@
 #include <registry/action/ActionTypes.hpp>
 #include <registry/show/ShowRenderer.h>
 #include <registry/show/ShowJson.h>
+#include <registry/show/global/SystemShow.h>
 #include <http/rest/RestApi.h>
 #include <http/rest/RestConsole.hpp>
 #include <http/rest/RestRouter.h>
@@ -354,8 +355,8 @@ TEST_F(Internal_RestEngineTest, DestroySessionForgetsTheSessionAndIgnoresStrange
     rest::RestConsole console;
     cli::CliEngine& engine = *global->engine;
 
-    cli::CliSession* keep = engine.createBatchSession(console);
-    cli::CliSession* drop = engine.createBatchSession(console);
+    cli::CliSession* keep = engine.createHeadlessSession(console);
+    cli::CliSession* drop = engine.createHeadlessSession(console);
     engine.destroySession(drop);
     engine.destroySession(nullptr);
     engine.destroySession(drop); // Already gone: ignored.
@@ -364,11 +365,80 @@ TEST_F(Internal_RestEngineTest, DestroySessionForgetsTheSessionAndIgnoresStrange
     engine.clearSessions();      // Deletes only what is left.
 }
 
+TEST_F(Internal_RestEngineTest, ShowClockOverTheApiIsStructuredFields)
+{
+    rest::Api api(*global, "tok");
+    const http::Response r = api.handle(authed(request(http::Method::GET, "/v1/show/clock")));
+    ASSERT_EQ(r.status, 200);
+
+    const utils::json::JsonNode body = bodyOf(r);
+    // The format's <duration style="hms"> writes the seconds into the day as a clock.
+    const std::string time(body["time"].asString());
+    ASSERT_EQ(time.size(), 8u) << r.body;
+    EXPECT_TRUE(time[2] == ':' && time[5] == ':') << r.body;
+    EXPECT_EQ(std::string(body["timezone"].asString()), "UTC") << r.body;
+    EXPECT_EQ(r.body.find("\"lines\""), std::string::npos) << r.body;
+}
+
+TEST_F(Internal_RestEngineTest, AnEmptyStateIsTheEmptyArrayNotFreeText)
+{
+    // `servers` sits under `servers brief`, which carries a show of its own: only the deeper one renders, and its empty text is not recorded.
+    rest::Api api(*global, "tok");
+    const http::Response r = api.handle(authed(request(http::Method::GET, "/v1/show/aaa/servers/brief")));
+    ASSERT_EQ(r.status, 200);
+    EXPECT_EQ(r.body.find("\"lines\""), std::string::npos) << r.body;
+    EXPECT_NE(r.body.find("\"servers\":[]"), std::string::npos) << r.body;
+}
+
+TEST_F(Internal_RestEngineTest, AShowForAFeatureTheRouterLacksIsNotImplemented)
+{
+    rest::Api api(*global, "tok");
+    const http::Response r = api.handle(authed(request(http::Method::GET, "/v1/show/aaa/clients/detailed")));
+    EXPECT_EQ(r.status, 501) << r.body;
+    EXPECT_NE(r.body.find("not available"), std::string::npos) << r.body;
+}
+
+TEST_F(Internal_RestEngineTest, AFormatThatRefusesWithAPercentLineIsNotImplemented)
+{
+    // The OSPF database formats refuse the views they do not serve with a "% ..." line of their own, once a process exists.
+    rest::Api api(*global, "tok");
+    ASSERT_EQ(api.handle(authed(request(http::Method::POST, "/v1/config", "enable\nconfigure terminal\nrouter ospf 1\n"))).status, 200);
+    const http::Response r = api.handle(authed(request(http::Method::GET, "/v1/show/ip/ospf/database/asbr-summary/internal")));
+    EXPECT_EQ(r.status, 501) << r.body;
+    EXPECT_NE(r.body.find("\"error\":\"That view of the OSPF database is not supported"), std::string::npos) << r.body;
+    EXPECT_EQ(r.body.find("\"lines\""), std::string::npos) << r.body;
+}
+
+TEST_F(Internal_RestEngineTest, ALabelledElementInsideALineIsAFieldNotFreeText)
+{
+    rest::RestConsole console;
+    cli::CliEngine& engine = *global->engine;
+    cli::CliSession* session = engine.createHeadlessSession(console);
+
+    cli::Context ctx(*session);
+    std::span<const uint32_t> none;
+
+    // show clock is one <line> whose spans carry the labels time, timezone, weekday, month, day and year.
+    show::clock::Stat stat(*global);
+    show::ShowContext values = show::ShowContext::ofStat(stat);
+    show::JsonBuilder document;
+    session->showJson = &document;
+    action::runShow(ctx, "clock", values, none);
+    session->showJson = nullptr;
+
+    const std::string json = document.str(false);
+    for (const char* key : {"\"time\":", "\"timezone\":\"UTC\"", "\"weekday\":", "\"month\":", "\"day\":", "\"year\":"})
+        EXPECT_NE(json.find(key), std::string::npos) << key << " missing from " << json;
+    EXPECT_EQ(json.find("\"lines\""), std::string::npos) << json;
+
+    engine.destroySession(session);
+}
+
 TEST_F(Internal_RestEngineTest, AShowRendersItsStructureIntoTheSessionsJsonDocumentInsteadOfText)
 {
     rest::RestConsole console;
     cli::CliEngine& engine = *global->engine;
-    cli::CliSession* session = engine.createBatchSession(console);
+    cli::CliSession* session = engine.createHeadlessSession(console);
 
     cli::Context ctx(*session);
     std::span<const uint32_t> none;

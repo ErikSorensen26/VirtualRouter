@@ -3,58 +3,56 @@
 #include "VersionShow.h"
 
 #include <algorithm>
-#include <string>
+#include <filesystem>
+#include <system_error>
 
 #include "core/Global.h"
 #include "interface/configs/InterfaceType.hpp"
 
-DEFINE_PROP_FETCHER(show::version, hostname, global)
+namespace show::version
 {
-    return global.getHostname();
+std::vector<PackageStat> Stat::packages() const
+{
+    std::error_code ec;
+    PackageStat self;
+    self.name = "VirtualRouter";
+    self.version = "development";
+    self.status = "Active";
+    self.active = "true";
+    self.role = "Combined";
+    self.file = std::filesystem::read_symlink("/proc/self/exe", ec).string();
+    self.location = registry().getHostname();
+    self.built = __DATE__ " " __TIME__;
+
+    std::vector<PackageStat> out;
+    out.push_back(std::move(self));
+    return out;
 }
 
-DEFINE_PARENT_FETCHER(show::version, hardware, global)
+std::string Stat::hostname() const
 {
-    return global.hwManager;
+    return registry().getHostname();
 }
 
-DEFINE_PROP_FETCHER(show::version, hardware, global)
+std::string Stat::hardware() const
 {
-    return global.hwManager.getPhysicalInterfaces().empty() ? "no physical interfaces" : "physical interfaces";
+    return registry().hwManager.getPhysicalInterfaces().empty() ? "no physical interfaces" : "physical interfaces";
 }
 
-DEFINE_PROP_FETCHER(show::version, port_total, hw)
+uint32_t Stat::port_total() const
 {
-    size_t total = 0;
-    for (const auto& [type, ports] : hw.getPhysicalInterfaces()) total += ports.size();
-    return std::to_string(total);
+    uint32_t total = 0;
+    for (const auto& [type, ports] : registry().hwManager.getPhysicalInterfaces()) total += ports.size();
+    return total;
 }
 
-// Sorted by type so get_port_type and parent_port_type line up item for item.
-DEFINE_PARENT_FETCHER(show::version, port_type, hw)
+// Sorted by type, since the hardware manager keeps its ports in an unordered map.
+std::vector<PortStat> Stat::port_type() const
 {
-    std::vector<show::version::PortGroup*> groups;
-    for (const auto& group : hw.getPhysicalInterfaces()) groups.push_back(&group);
-    std::ranges::sort(groups, {}, [](show::version::PortGroup* g) { return g->first; });
-    return groups;
+    std::vector<PortStat> out;
+    for (const auto& [type, ports] : registry().hwManager.getPhysicalInterfaces())
+        out.emplace_back(interface::getInterfaceType(type), static_cast<uint32_t>(ports.size()));
+    std::ranges::sort(out, {}, &PortStat::port_name);
+    return out;
 }
-
-DEFINE_PROP_FETCHER(show::version, port_type, hw)
-{
-    std::vector<std::string> names;
-    for (show::version::PortGroup* group : show::version::parent_port_type(hw))
-        names.push_back(interface::getInterfaceType(group->first));
-    return names;
-}
-
-DEFINE_PROP_FETCHER(show::version, port_count, group)
-{
-    return std::to_string(group.second.size());
-}
-
-DEFINE_PROP_FETCHER(show::version, ifindex, group)
-{
-    std::vector<std::string> indices;
-    for (uint32_t index : group.second) indices.push_back(std::to_string(index));
-    return indices;
 }

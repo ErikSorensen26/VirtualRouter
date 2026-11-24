@@ -29,6 +29,8 @@ namespace config { struct BgpTransportBaseRegistry; struct BgpRegistry; struct B
 
 class Internal_BgpTest;
 
+namespace show::bgp { struct Bgp; }
+
 /**
  * @namespace routing::bgp
  * @brief BGP routing protocol implementation.
@@ -104,6 +106,9 @@ public:
      */
     BgpScope(BgpProcess& proc, core::VirtualRouter& vrf);
 
+    /// @brief The process stat this scope's peers publish their rows into.
+    ::show::bgp::Bgp& processStat() const;
+
     /**
      * @brief Destroys the BGP scope.
      *
@@ -116,6 +121,9 @@ public:
      *   the neighbor table).
      */
     ~BgpScope();
+
+    BgpScope(const BgpScope&) = delete;
+    BgpScope& operator=(const BgpScope&) = delete;
 
     core::VirtualRouter& routingInstance; ///< Owning VRF; set at construction.
 
@@ -258,7 +266,7 @@ private:
     core::ProcessQueue scheduler; ///< Single-threaded event queue; all BGP FSM work runs here.
     NeighborTable ntable;         ///< Configured and dynamic neighbor registry.
 
-    std::unordered_map<AfiSafi, std::unique_ptr<AfInstanceBase>> addressFamilies; ///< Enabled AFI/SAFI instances.
+    std::unordered_map<AfiSafi, AfInstanceBase*> addressFamilies; ///< Enabled AFI/SAFI instances, owned by the scope.
 
     std::unordered_map<types::IPAddress, Session> sessions;              ///< Live sessions, keyed by peer IP.
 

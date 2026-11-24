@@ -173,6 +173,20 @@ public:
     void enqueueSyncPassive(bool passive);
 
     /**
+     * @brief Schedules recalculation of the interface cost after its `COST` changes.
+     *
+     * The cost is the configured value when there is one, else derived from the bandwidth; a change is re-originated.
+     */
+    void enqueueSyncCost();
+
+    /**
+     * @brief Schedules republishing of the interface after its `PRIORITY` changes.
+     *
+     * The priority is read live wherever the interface sends or elects, so the only state to refresh is what a show reads.
+     */
+    void enqueueSyncPriority();
+
+    /**
      * @brief Schedules an LSA re-origination for this interface on the process queue.
      *
      * Config-change entry point for `prefix-suppression`.  Recomputes this

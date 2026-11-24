@@ -214,7 +214,10 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
 
     // Update neighbor variables
     if (info.neighbor->priority.load(std::memory_order_relaxed) != hdr.getPriority())
+    {
         info.neighbor->priority.store(hdr.getPriority(), std::memory_order_release);
+        info.neighbor->publish();
+    }
 
     if (multiAccess)
     {
@@ -227,6 +230,7 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
         info.neighbor->priority.store(newPriority, std::memory_order_relaxed);
         info.neighbor->dr.store(newDr, std::memory_order_relaxed);
         info.neighbor->bdr.store(newBdr, std::memory_order_relaxed);
+        info.neighbor->publish();
 
         uint32_t currentDr = static_cast<OspfInterface*>(&iface)->getDrRid();
         uint32_t currentBdr = static_cast<OspfInterface*>(&iface)->getBdrRid();
@@ -315,6 +319,22 @@ void PacketDispatcherV2::processDBD(PacketDispatcher::HeaderInfo& info)
     }
     else if (state == Neighbor::State::EXCHANGE)
     {
+        // RFC 2328 10.6: the master takes only the reply that acknowledges the DBD in flight, and a slave that sees the
+        // master's last sequence number again answers with its last DBD instead of treating it as new.
+        if (info.neighbor->getRole() == Neighbor::Role::MASTER)
+        {
+            if (!ack) return;
+        }
+        else if (ack)
+        {
+            onDbdRetransmissionTimer(*info.neighbor);
+            return;
+        }
+        else
+        {
+            info.neighbor->currentSeq.store(hdr.getSequence());
+        }
+
         // Process DB description.
         auto& rtr = info.neighbor->getRtr();
         while (info.offset < info.payloadSize)
@@ -349,6 +369,11 @@ void PacketDispatcherV2::processDBD(PacketDispatcher::HeaderInfo& info)
             // Both sides have fully described their databases.
             info.neighbor->setState(Neighbor::State::LOADING);
         }
+    }
+    else if (state > Neighbor::State::EXCHANGE && info.neighbor->getRole() == Neighbor::Role::SLAVE && ack)
+    {
+        // The master repeated its last DBD, so our answer to it was lost.
+        onDbdRetransmissionTimer(*info.neighbor);
     }
 
     if (AreaFlagManager::getLBitV2(options))
@@ -484,6 +509,8 @@ void PacketDispatcherV2::processLSUpdate(PacketDispatcher::HeaderInfo& info)
         };
 
         auto result = processLsa<PolicyV2>(context, body.value());
+        if (result.has_value() && checksumValid)
+            onRequestedLsaReceived(*info.neighbor, key);
         if (result.has_value() && result->decision.shouldAck)
             acks.push_back({context.key, *result->record});
 
@@ -504,6 +531,8 @@ void PacketDispatcherV2::processLSUpdate(PacketDispatcher::HeaderInfo& info)
 
     if (!acks.empty())
         sendLsAck(*info.neighbor, acks);
+
+    completeLoadingIfDone(*info.neighbor);
 }
 
 void PacketDispatcherV2::processLLSDataBlock(PacketDispatcher::HeaderInfo& info)

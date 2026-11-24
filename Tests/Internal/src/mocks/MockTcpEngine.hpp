@@ -56,6 +56,11 @@ public:
             [this](const ListenerEntry& e) { return e.engine == this; }), reg.end());
     }
 
+    // Plain overrides rather than MOCK_METHOD: no test sets an expectation on them, and the three gmock
+    // expansions cost ~20s of compile time in every file that includes this header.
+    // MOCK_METHOD(Listener, createListener, (const TcpEndpoint& local, const ListenOptions& opts), (override));
+    // MOCK_METHOD(Connection, createConnection, (const TcpEndpoint& local, const TcpEndpoint& remote, const ConnectOptions& opts), (override));
+    // MOCK_METHOD(size_t, pump, (Tcp& tcp, uint32_t timeoutMs, size_t maxEvents), (noexcept, override));
     Listener createListener(const TcpEndpoint& local, const ListenOptions& opts) override
     {
         return fakeCreateListener(local, opts);

@@ -269,6 +269,10 @@ public:
      */
     void sendOpen();
 
+    /// @brief Counts one message sent to / received from the peer in its show row.
+    void countSent();
+    void countReceived();
+
     /**
      * @brief Builds and sends a BGP KEEPALIVE message to the peer.
      */

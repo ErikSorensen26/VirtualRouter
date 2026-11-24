@@ -315,8 +315,8 @@ TEST(Internal_ValueFormatTest, FormatInterfaceKeySubInterface)
 
 TEST(Internal_ValueFormatTest, FormatEnumMember)
 {
-    EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::STUB), "stub");
-    EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::NORMAL), "normal");
+    EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::STUB), "STUB");
+    EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::NORMAL), "NORMAL");
 }
 
 TEST(Internal_CommandPathIndexTest, LookupUnknownFieldReturnsEmpty)

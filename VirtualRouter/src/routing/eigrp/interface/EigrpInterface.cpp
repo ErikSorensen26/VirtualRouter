@@ -8,12 +8,14 @@
 #include "EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
 #include "registry/config/router/EigrpRegistry.h"
+#include "registry/show/global/EigrpShow.h"
 
 namespace routing::eigrp
 {
 EigrpInterface::EigrpInterface(Eigrp& eigrpSystem, config::EigrpInterfaceRegistry& ifaceReg, interface::Interface& interface)
   : interfaceKey(interface.configs.key),
     configs(ifaceReg),
+    stat(interface.configs.key),
     process(eigrpSystem),
     currentInterface(&interface),
     currentInterfaceInfo(&interface.configs),
@@ -77,6 +79,15 @@ EigrpInterface::EigrpInterface(Eigrp& eigrpSystem, config::EigrpInterfaceRegistr
 EigrpInterface::~EigrpInterface()
 {
     process.getTopology().clearConnected(*this);
+}
+
+void EigrpInterface::publishStat()
+{
+    uint64_t totalMs = 0;
+    for (Neighbor* nbr : upNeighbors)
+        totalMs += static_cast<uint64_t>(nbr->srtt.load(std::memory_order_relaxed) * 1000.0);
+    stat.if_peers.store(static_cast<uint32_t>(upNeighbors.size()), std::memory_order_relaxed);
+    stat.if_srtt.store(upNeighbors.empty() ? 0 : static_cast<uint32_t>(totalMs / upNeighbors.size()), std::memory_order_relaxed);
 }
 
 void EigrpInterface::addGlobalNeighbor(const types::IPAddress& neighborIp, Neighbor* neighbor)

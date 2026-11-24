@@ -392,7 +392,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "glbp-active"
         },
         {
             "description": "Brief output",
@@ -402,7 +403,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "glbp-brief"
         },
         {
             "description": "Groups in disabled state",
@@ -442,7 +444,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "glbp-standby"
         }
     ],
     "ShowGlbpCapability": [
@@ -10931,7 +10934,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "service-routing-xmcp-clients-detail"
         }
     ],
     "Detail44": [
@@ -12773,11 +12777,23 @@
                         },
                         {
                             "description": "Show cfm global ais or lck configuration(s)",
-                            "name": "global ais lck",
+                            "name": "global",
                             "subcommands": [
                                 {
-                                    "description": "",
-                                    "name": "<Show>"
+                                    "description": "Show cfm global ais or lck configuration(s)",
+                                    "name": "ais",
+                                    "subcommands": [
+                                        {
+                                            "description": "Show cfm global ais or lck configuration(s)",
+                                            "name": "lck",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<Show>"
+                                                }
+                                            ]
+                                        }
+                                    ]
                                 }
                             ]
                         },
@@ -14269,7 +14285,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "lacp-internal"
         }
     ],
     "Internal3": [
@@ -16457,7 +16474,8 @@
                     "description": "",
                     "name": "<Detail49>"
                 }
-            ]
+            ],
+            "show": "lacp-neighbor"
         }
     ],
     "Nexthop1": [
@@ -19907,7 +19925,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "srv6-capabilities-parameters"
                 },
                 {
                     "description": "SRv6 locators",
@@ -19917,7 +19936,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "srv6-locator"
                 },
                 {
                     "description": "SRv6 Path MTU",
@@ -19931,7 +19951,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "srv6-pmtu-counters"
                         }
                     ]
                 },
@@ -20009,7 +20030,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "srv6-sid"
                 }
             ]
         }
@@ -20885,7 +20907,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "l2rib-registrations-topology-global"
                 }
             ]
         }

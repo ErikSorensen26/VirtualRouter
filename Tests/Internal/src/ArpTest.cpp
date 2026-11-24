@@ -13,7 +13,7 @@
 #include <packet/headers/EthernetHeader.hpp>
 #include <packet/PacketStructure.h>
 #include <packet/HeaderHelpers.hpp>
-#include <registry/FieldAccessor.hpp>
+#include <registry/config/FieldAccessor.hpp>
 #include <registry/config/interface/InterfaceRegistry.h>
 
 #include "mocks/MockInterface.hpp"

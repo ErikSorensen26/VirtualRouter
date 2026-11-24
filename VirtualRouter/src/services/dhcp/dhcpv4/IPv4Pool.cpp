@@ -27,7 +27,7 @@ IPv4Pool::~IPv4Pool()
 
 uint32_t IPv4Pool::allocateIP(const ClientID& clientId)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
 
     auto alIt = reverseAllocated.find(clientId);
     if (alIt != reverseAllocated.end())
@@ -77,7 +77,7 @@ uint32_t IPv4Pool::allocateIP(const ClientID& clientId)
 
 uint32_t IPv4Pool::allocateTemporaryIP(const ClientID& clientId, uint32_t timeout)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
 
     if (auto rit = reverseTemporary.find(clientId); rit != reverseTemporary.end())
     {
@@ -87,7 +87,7 @@ uint32_t IPv4Pool::allocateTemporaryIP(const ClientID& clientId, uint32_t timeou
             it->second.second = timeManager.addTimer(
                 std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
                 [this, ip = it->first, clientId](uint32_t) {
-                    std::lock_guard<std::mutex> lock(poolMutex);
+                    std::lock_guard<std::recursive_mutex> lock(poolMutex);
                     temporary.erase(ip);
                     reverseTemporary.erase(clientId);
                 });
@@ -108,7 +108,7 @@ uint32_t IPv4Pool::allocateTemporaryIP(const ClientID& clientId, uint32_t timeou
                 clientId,
                 timeManager.addTimer(std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
                 [this, ip, clientId](uint32_t) {
-                    std::lock_guard<std::mutex> lock(poolMutex);
+                    std::lock_guard<std::recursive_mutex> lock(poolMutex);
                     temporary.erase(ip);
                     reverseTemporary.erase(clientId);
                 })
@@ -128,7 +128,7 @@ uint32_t IPv4Pool::allocateTemporaryIP(const ClientID& clientId, uint32_t timeou
             timeManager.addTimer(
             std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
             [this, ip, clientId](uint32_t) {
-                std::lock_guard<std::mutex> lock(poolMutex);
+                std::lock_guard<std::recursive_mutex> lock(poolMutex);
                 temporary.erase(ip);
                 reverseTemporary.erase(clientId);
             })
@@ -148,7 +148,7 @@ uint32_t IPv4Pool::allocateTemporaryIP(const ClientID& clientId, uint32_t timeou
             clientId,
             timeManager.addTimer(std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
             [this, ip, clientId](uint32_t) {
-                std::lock_guard<std::mutex> lock(poolMutex);
+                std::lock_guard<std::recursive_mutex> lock(poolMutex);
                 temporary.erase(ip);
                 reverseTemporary.erase(clientId);
             })
@@ -163,7 +163,7 @@ uint32_t IPv4Pool::allocateTemporaryIP(const ClientID& clientId, uint32_t timeou
 
 bool IPv4Pool::allocateRequestedTemporaryIP(uint32_t ip, const ClientID& clientId, uint32_t timeout)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
 
     if (auto it = quarantined.find(ip); it != quarantined.end())
     {
@@ -182,7 +182,7 @@ bool IPv4Pool::allocateRequestedTemporaryIP(uint32_t ip, const ClientID& clientI
         clientId,
         timeManager.addTimer(std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
         [this, ip, clientId](uint32_t) {
-            std::lock_guard<std::mutex> lock(poolMutex);
+            std::lock_guard<std::recursive_mutex> lock(poolMutex);
             temporary.erase(ip);
             reverseTemporary.erase(clientId);
         })
@@ -193,7 +193,7 @@ bool IPv4Pool::allocateRequestedTemporaryIP(uint32_t ip, const ClientID& clientI
 
 bool IPv4Pool::allocateRequestedIP(uint32_t ip, const ClientID& clientId)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
 
     auto it = quarantined.find(ip);
     if (it != quarantined.end())
@@ -216,7 +216,7 @@ bool IPv4Pool::allocateRequestedIP(uint32_t ip, const ClientID& clientId)
 
 uint32_t IPv4Pool::getTemporaryIPForClient(const ClientID& clientId)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     if (auto it = reverseTemporary.find(clientId); it != reverseTemporary.end())
         return it->second;
     return 0;
@@ -224,7 +224,7 @@ uint32_t IPv4Pool::getTemporaryIPForClient(const ClientID& clientId)
 
 bool IPv4Pool::activateTemporaryIP(uint32_t ip, const ClientID& clientId)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     auto it = temporary.find(ip);
     if (it == temporary.end() || clientId != it->second.first) return false;
 
@@ -238,7 +238,7 @@ bool IPv4Pool::activateTemporaryIP(uint32_t ip, const ClientID& clientId)
 
 void IPv4Pool::clearTemporaryOffer(uint32_t ip)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     auto it = temporary.find(ip);
     if (it != temporary.end())
     {
@@ -250,7 +250,7 @@ void IPv4Pool::clearTemporaryOffer(uint32_t ip)
 
 bool IPv4Pool::excludeIP(uint32_t ip)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     if (!withinRange(ip) || isAllocated(ip)) return false;
     excluded.insert(ip);
     return true;
@@ -258,13 +258,13 @@ bool IPv4Pool::excludeIP(uint32_t ip)
 
 bool IPv4Pool::removeExclusion(uint32_t ip)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     return excluded.erase(ip);
 }
 
 void IPv4Pool::expireIP(uint32_t ip, const ClientID& client, size_t timeout)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     if (!isAllocated(ip)) return;
     allocated.erase(ip);
     reverseAllocated.erase(client);
@@ -273,7 +273,7 @@ void IPv4Pool::expireIP(uint32_t ip, const ClientID& client, size_t timeout)
         timeManager.addTimer(
         std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
         [this, ip, client](uint32_t) {
-            std::lock_guard<std::mutex> lock(poolMutex);
+            std::lock_guard<std::recursive_mutex> lock(poolMutex);
             if (!isExcluded(ip) && !isConflicted(ip))
                 release.push_back(ip); // For tracking if needed
             quarantined.erase(ip);
@@ -285,7 +285,7 @@ void IPv4Pool::expireIP(uint32_t ip, const ClientID& client, size_t timeout)
 
 void IPv4Pool::releaseIP(uint32_t ip, const ClientID& client)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     if (!isAllocated(ip)) return;
     allocated.erase(ip);
     reverseAllocated.erase(client);
@@ -293,7 +293,7 @@ void IPv4Pool::releaseIP(uint32_t ip, const ClientID& client)
 
 bool IPv4Pool::setConflicted(uint32_t ip, uint32_t duration)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     if (!isAllocated(ip)) return false;
     auto client = allocated[ip];
     allocated.erase(ip);
@@ -301,7 +301,7 @@ bool IPv4Pool::setConflicted(uint32_t ip, uint32_t duration)
     bad[ip] = timeManager.addTimer(
         std::chrono::steady_clock::now() + std::chrono::minutes(duration),
         [this, ip](uint32_t) {
-            std::lock_guard<std::mutex> lock(poolMutex);
+            std::lock_guard<std::recursive_mutex> lock(poolMutex);
             bad.erase(ip);
         });
     return true;
@@ -309,45 +309,45 @@ bool IPv4Pool::setConflicted(uint32_t ip, uint32_t duration)
 
 bool IPv4Pool::isAllocated(uint32_t ip) const
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     return allocated.find(ip) != allocated.end();
 }
 
 bool IPv4Pool::isExcluded(uint32_t ip) const
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     return excluded.find(ip) != excluded.end();
 }
 
 bool IPv4Pool::isConflicted(uint32_t ip) const
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     return bad.find(ip) != bad.end();
 }
 
 bool IPv4Pool::isTemporarilyOffered(uint32_t ip) const
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     return temporary.find(ip) != temporary.end();
 }
 
 bool IPv4Pool::isTemporarilyOffered(uint32_t ip, ClientID id) const
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     const auto it = temporary.find(ip);
     return it != temporary.end() && it->second.first == id;
 }
 
 bool IPv4Pool::matchIPToClient(uint32_t ip, ClientID& clientId) const
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
     auto it = allocated.find(ip);
     return it != allocated.end() && it->second == clientId;
 }
 
 bool IPv4Pool::adjustPool(uint32_t* net, uint8_t* len, uint32_t* gw)
 {
-    std::lock_guard<std::mutex> lock(poolMutex);
+    std::lock_guard<std::recursive_mutex> lock(poolMutex);
 
     if (len && *len <= 32)
     {

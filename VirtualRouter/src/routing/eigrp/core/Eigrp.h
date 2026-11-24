@@ -33,6 +33,7 @@
 #include "interface/InterfaceManager.h"
 #include "Topology.h"
 #include "RouteManager.h"
+#include "registry/show/global/EigrpShow.h"
 
 namespace core { class VirtualRouter; }
 namespace interface { enum class InterfaceType : uint8_t; }
@@ -149,6 +150,7 @@ public:
     const uint32_t asNumber;                  ///< Autonomous System number. Immutable after construction.
     const types::AddressFamily addressFamily; ///< Address family (IPv4 or IPv6). Immutable after construction.
     const bool namedMode = false;             ///< True when running in named mode. Immutable after construction.
+    [[= ::show::Statistic{}]] ::show::eigrp::Eigrp stat; ///< What `show eigrp` reads; must stay public for show::statOf.
 
     /**
      * @brief Constructs an EIGRP process for the given AS number and address family.
@@ -402,6 +404,9 @@ private:
      * @param advertiseRedistributed Advertise all redistributed routes (default true).
      */
     void enableStub(bool isStub, bool advertiseConnected = true, bool advertiseStatic = true, bool advertiseSummary = true, bool advertiseRedistributed = true);
+
+    /// @brief Copies the topology table and router id on this process's scheduler; blocks until it has (EigrpSnapshot.cpp).
+    ::show::eigrp::Topology snapshotTopology(); // snapshot
 
     GlobalAggregator& getAggregator() { return priv.aggregator; }
     EigrpTopology& getTopology() { return priv.topology; }

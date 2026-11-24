@@ -1300,7 +1300,7 @@
     "ShowOspfAdjacencySidDynamic": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -1366,7 +1366,7 @@
     "ShowOspfAdjacencySidInterface": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "Display detailed information",
@@ -1400,7 +1400,7 @@
     "ShowOspfAdjacencySidProtected": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -1428,7 +1428,7 @@
                     "subcommands": [
                         {
                             "description": "Neighbor ID",
-                            "name": "Hostname or A.B.C.D"
+                            "name": "A.B.C.D"
                         },
                         {
                             "description": "Display detailed information",
@@ -1619,7 +1619,8 @@
                     "description": "",
                     "name": "<ShowOspfDatabaseAdvRouter>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-border-routers-detail"
         },
         {
             "description": "Multicast Topology",
@@ -1639,7 +1640,8 @@
                     "description": "",
                     "name": "<ShowOspfTopology>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-border-routers-topology"
         },
         {
             "description": "",
@@ -1895,7 +1897,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospf-database"
         },
         {
             "description": "Link state flood list",
@@ -1905,7 +1908,8 @@
                     "description": "",
                     "name": "<ShowOspfInterface>"
                 }
-            ]
+            ],
+            "show": "ip-ospf"
         },
         {
             "description": "Interface information",
@@ -1915,7 +1919,8 @@
                     "description": "",
                     "name": "<ShowOspfInterface>"
                 }
-            ]
+            ],
+            "show": "ospf-interfaces"
         },
         {
             "description": "MPLS related information",
@@ -1925,7 +1930,8 @@
                     "description": "",
                     "name": "<ShowOspfMpls>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-mpls-ldp-interface"
         },
         {
             "description": "Neighbor list",
@@ -1935,7 +1941,8 @@
                     "description": "",
                     "name": "<ShowOspfNeighbor>"
                 }
-            ]
+            ],
+            "show": "ospf-neighbors"
         },
         {
             "description": "Link state request list",
@@ -1945,7 +1952,8 @@
                     "description": "",
                     "name": "<ShowOspfRequestList>"
                 }
-            ]
+            ],
+            "show": "ip-ospf"
         },
         {
             "description": "Link state retransmission list",
@@ -1955,7 +1963,8 @@
                     "description": "",
                     "name": "<ShowOspfRequestList>"
                 }
-            ]
+            ],
+            "show": "ip-ospf"
         },
         {
             "description": "Segment-Routing information",
@@ -1967,7 +1976,7 @@
                     "subcommands": [
                         {
                             "description": "Neighbor ID",
-                            "name": "Hostname or A.B.C.D",
+                            "name": "A.B.C.D",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -2221,7 +2230,8 @@
                         }
                     ]
                 }
-            ]
+            ],
+            "show": "ip-ospf-segment-routing"
         },
         {
             "description": "Topology database information",
@@ -2619,7 +2629,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-topology"
         },
         {
             "description": "Traffic related statistics",
@@ -2629,7 +2640,8 @@
                     "description": "",
                     "name": "<ShowOspfInterface>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-traffic"
         }
     ],
     "ShowOspfDatabaseInternal": [
@@ -2747,7 +2759,7 @@
     "ShowOspfDynamic": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -2775,7 +2787,7 @@
                     "subcommands": [
                         {
                             "description": "Neighbor ID",
-                            "name": "Hostname or A.B.C.D"
+                            "name": "A.B.C.D"
                         },
                         {
                             "description": "Display detailed information",
@@ -2827,7 +2839,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-generic"
         },
         {
             "description": "GR FSU Events",
@@ -2837,7 +2850,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-gr-fsu"
         },
         {
             "description": "Interface State Change Events",
@@ -2847,7 +2861,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-interface"
         },
         {
             "description": "LSA Arrival and LSA Generation Events",
@@ -2857,7 +2872,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-lsa"
         },
         {
             "description": "Neighbor State Change Events",
@@ -2867,7 +2883,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-neighbor"
         },
         {
             "description": "Show Events in Reverse Order",
@@ -2877,7 +2894,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-reverse"
         },
         {
             "description": "RIB Update, Delete and Redistribution Events",
@@ -2887,7 +2905,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-rib"
         },
         {
             "description": "SPF Scheduling and SPF Run Events",
@@ -2897,7 +2916,8 @@
                     "description": "",
                     "name": "<cr>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-events-spf"
         },
         {
             "description": "Output modifiers",
@@ -3239,7 +3259,7 @@
     "ShowOspfLabel": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -3351,7 +3371,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "ip-ospf-mpls-traffic-eng-fragment"
                 },
                 {
                     "description": "MPLS link information",
@@ -3361,7 +3382,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "ip-ospf-mpls-traffic-eng-link"
                 }
             ]
         }
@@ -3405,7 +3427,7 @@
             "subcommands": [
                 {
                     "description": "Neighbor ID",
-                    "name": "Hostname or A.B.C.D",
+                    "name": "A.B.C.D",
                     "subcommands": [
                         {
                             "description": "Detailed neighbor information",
@@ -3997,7 +4019,7 @@
     "ShowOspfProtected": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "Display detailed information",
@@ -4037,7 +4059,7 @@
     "ShowOspfProtectedDetail": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -4269,7 +4291,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-topology-route-detail"
         },
         {
             "description": "",
@@ -4279,7 +4302,7 @@
     "ShowOspfSegmentRoutingAdjacencySidDynamic": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -4351,7 +4374,7 @@
     "ShowOspfSegmentRoutingAdjacencySidProtected": [
         {
             "description": "Neighbor ID",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -4475,7 +4498,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-segment-routing-sid-database-internal"
         },
         {
             "description": "Output modifiers",
@@ -4495,7 +4519,8 @@
                     "description": "",
                     "name": "<ShowOspfDatabaseAdvRouter>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-statistics-detail"
         },
         {
             "description": "Multicast Topology",
@@ -4515,7 +4540,8 @@
                     "description": "",
                     "name": "<ShowOspfTopology>"
                 }
-            ]
+            ],
+            "show": "ip-ospf-statistics-topology"
         },
         {
             "description": "",
@@ -5023,7 +5049,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Badchecksum2": [
@@ -5539,7 +5566,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3-database"
         },
         {
             "description": "",
@@ -5717,7 +5745,8 @@
                         }
                     ]
                 }
-            ]
+            ],
+            "show": "ospfv3"
         },
         {
             "description": "Address family",
@@ -5883,7 +5912,8 @@
                         }
                     ]
                 }
-            ]
+            ],
+            "show": "ospfv3"
         },
         {
             "description": "",
@@ -5949,7 +5979,8 @@
                             "description": "",
                             "name": "<Borderrouters8>"
                         }
-                    ]
+                    ],
+                    "show": "ospfv3"
                 },
                 {
                     "description": "VPN Routing/Forwarding instance name",
@@ -5959,7 +5990,8 @@
                             "description": "",
                             "name": "<Borderrouters8>"
                         }
-                    ]
+                    ],
+                    "show": "ospfv3"
                 }
             ]
         }
@@ -5973,7 +6005,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Borderrouters3": [
@@ -7177,7 +7210,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "lacp-neighbor-detail"
         }
     ],
     "Detail79": [
@@ -7290,7 +7324,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3-events"
         }
     ],
     "External1": [
@@ -7302,7 +7337,8 @@
                     "description": "",
                     "name": "<X14>"
                 }
-            ]
+            ],
+            "show": "ospfv3-database-external"
         }
     ],
     "External2": [
@@ -7356,7 +7392,8 @@
                     "description": "",
                     "name": "<Interface1>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Grace1": [
@@ -7428,7 +7465,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3-graceful-restart"
         }
     ],
     "Interarea1": [
@@ -7518,7 +7556,8 @@
                     "description": "",
                     "name": "<Interface1>"
                 }
-            ]
+            ],
+            "show": "ospfv3-interface"
         }
     ],
     "Interface12": [
@@ -7682,7 +7721,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Mpls1": [
@@ -7706,7 +7746,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ospfv3"
                                 },
                                 {
                                     "description": "Local TE tunnel tails",
@@ -7716,7 +7757,8 @@
                                             "description": "",
                                             "name": "<Show>"
                                         }
-                                    ]
+                                    ],
+                                    "show": "ospfv3"
                                 }
                             ]
                         }
@@ -7762,7 +7804,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Neighbor2": [
@@ -7794,7 +7837,8 @@
                         }
                     ]
                 }
-            ]
+            ],
+            "show": "ospfv3-neighbor"
         }
     ],
     "Neighbor3": [
@@ -7890,7 +7934,8 @@
                     "description": "",
                     "name": "<X14>"
                 }
-            ]
+            ],
+            "show": "ospfv3-database-nssa-external"
         }
     ],
     "Nssaexternal2": [
@@ -8196,7 +8241,8 @@
                     "description": "",
                     "name": "<Interface6>"
                 }
-            ]
+            ],
+            "show": "ospfv3-request-list"
         }
     ],
     "Requestlist2": [
@@ -8220,7 +8266,8 @@
                     "description": "",
                     "name": "<Interface6>"
                 }
-            ]
+            ],
+            "show": "ospfv3-retransmission-list"
         }
     ],
     "Retransmissionlist2": [
@@ -8270,7 +8317,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Rib5": [
@@ -8664,7 +8712,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Statistic1": [
@@ -8692,7 +8741,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Summaryprefix1": [
@@ -8704,7 +8754,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3-summary-prefix"
         }
     ],
     "Te1": [
@@ -8774,7 +8825,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "ospfv3"
                 },
                 {
                     "description": "LSA rate limiting timers",
@@ -8784,7 +8836,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "ospfv3"
                 }
             ]
         }
@@ -8804,7 +8857,8 @@
                     "description": "",
                     "name": "<Interface1>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "Unknown1": [
@@ -9179,7 +9233,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "ospfv3"
         }
     ],
     "X11": [

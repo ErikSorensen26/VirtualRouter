@@ -9,7 +9,10 @@
 #include "ospf/area/Area.h"
 #include "ospf/area/IntraOriginator.h"
 #include "ospf/OspfTypes.hpp"
+#include "ospf/interface/OspfInterface.h"
+#include "interface/Interface.h"
 #include "registry/config/router/OspfRegistry.h"
+#include "registry/show/global/OspfShow.h"
 
 namespace routing::ospf
 {
@@ -53,7 +56,35 @@ OspfInterfaceBase::~OspfInterfaceBase()
 
     updateOriginations();
 
+    if (statRow) process.stat.interfaces.remove(statRow);
+
     delete &dispatcher;
+}
+
+void OspfInterfaceBase::createStatRow()
+{
+    auto* tx = getTransmitInterface();
+    statRow = std::make_shared<::show::ospf::Interface>(tx ? tx->configs.key.toString() : std::string("virtual-link"),
+                                                       getTransmitAddress().toString(), id.area);
+    process.stat.interfaces.push_front(statRow);
+    publishStat();
+}
+
+void OspfInterfaceBase::publishStat()
+{
+    if (!statRow) return;
+
+    const config::OspfNetworkType net = getNetworkType();
+    uint8_t state = ::show::ospf::names::IF_DROTHER;
+    if (net == config::OspfNetworkType::POINT_TO_POINT || net == config::OspfNetworkType::POINT_TO_MULTIPOINT ||
+        net == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST)
+        state = ::show::ospf::names::IF_P2P;
+    else if (auto* real = dynamic_cast<const OspfInterface*>(this))
+        state = real->getIsDr() ? ::show::ospf::names::IF_DR
+              : real->getIsBdr() ? ::show::ospf::names::IF_BDR
+              : ::show::ospf::names::IF_DROTHER;
+
+    statRow->publish(static_cast<uint8_t>(net), state, getCost(), getPriority(), static_cast<uint32_t>(ntable.size()));
 }
 
 void OspfInterfaceBase::enqueueSyncTimers()
@@ -92,6 +123,7 @@ void OspfInterfaceBase::syncConfigs()
 {
     opaqueEnabled.store(true, std::memory_order_release);
     syncTimers();
+    publishStat();
 }
 
 void OspfInterfaceBase::syncTimers()

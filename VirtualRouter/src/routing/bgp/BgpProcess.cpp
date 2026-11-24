@@ -1,5 +1,6 @@
 // BgpProcess.cpp
 
+#include "registry/show/global/BgpShow.h"
 #include <Global.h>
 #include <VirtualRouter.h>
 #include "BgpProcess.h"
@@ -11,6 +12,7 @@ namespace routing::bgp
 BgpProcess::BgpProcess(const config::BgpRegistry& reg, uint32_t as, core::Global& g)
     : global(g),
       asNumber(as),
+      stat(as),
       peerTemplates(*this),
       configs(reg)
 {
@@ -21,6 +23,8 @@ BgpProcess::BgpProcess(const config::BgpRegistry& reg, uint32_t as, core::Global
         rid = ridField.load();
     else
         defVrf.calculateRID(rid);
+
+    stat.publish(rid);
 
     configs.get<&config::BgpRegistry::AUTONOMOUS_SYSTEM>().set(as);
     configs.context().set(this);

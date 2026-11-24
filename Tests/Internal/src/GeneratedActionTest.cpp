@@ -32,6 +32,8 @@ std::string synthesizeArg(std::string_view placeholder, cli::Pattern pattern)
         case cli::P_LINE:    return "some free text";
         case cli::P_IPV4:    return "10.0.0.1";
         case cli::P_IPV6:    return "2001:db8::1";
+        case cli::P_IPV6PFX: return "2001:db8::/32";
+        case cli::P_IPV4PFX: return "10.0.0.0/24";
         case cli::P_NUMRNG:
         {
             const size_t dash = placeholder.find('-', 1);

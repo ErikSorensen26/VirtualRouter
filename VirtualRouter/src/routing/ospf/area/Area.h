@@ -12,6 +12,7 @@
 #ifndef OSPF_AREA_H
 #define OSPF_AREA_H
 
+#include "ospf/database/LsdbRow.hpp"
 #include <optional>
 
 #include "ospf/database/LsdbTable.h"
@@ -102,13 +103,20 @@ CalcResults runLsaCalculations(const LsaHeader& hdr, const LsaKey& key, const Ls
 
             ChecksumFletcher check;
 
+            // The wire header decides the width: OSPFv2 carries options and a one-byte type, OSPFv3 a two-byte type.
             if constexpr (std::is_same_v<Policy, PolicyV2>)
+            {
                 check.add(hdr.options);
-
-            check.addU16(key.lsaType);
+                check.add(static_cast<uint8_t>(key.lsaType));
+            }
+            else
+            {
+                check.addU16(key.lsaType);
+            }
             check.addU32(key.linkStateId);
             check.addU32(key.advertisingRouter);
             check.addU32(hdr.sequence);
+            check.addU16(0);        // The checksum field itself, summed as zero.
             check.addU16(res.size); // Length
 
             lsa.appendChecksum(check);
@@ -175,6 +183,9 @@ public:
      * already-freed state.
      */
     ~Area();
+
+    /// @brief Copies the header of every LSA in this area's database; call on the process's scheduler.
+    std::vector<LsdbRow> snapshotLsdb() const;
 
     // PUBLIC GETTERS
 

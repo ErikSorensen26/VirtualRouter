@@ -20,7 +20,7 @@
 #include <registry/config/router/EigrpRegistry.h>
 #include <registry/config/interface/ArpRegistry.h>
 #include <registry/config/interface/NdpRegistry.h>
-#include <registry/FieldAccessor.hpp>
+#include <registry/config/FieldAccessor.hpp>
 #include <registry/config/global/GlobalRegistry.h>
 #include <cli/session/CliEngine.h>
 #include <command/Compiler.h>
@@ -4560,3 +4560,147 @@ TEST_F(Internal_EigrpTest, Show_KindsWithoutCollectedDataSayWhatTheyLack)
 #endif // 0
 #pragma endregion
 
+
+#pragma region StatPublishing
+
+namespace
+{
+// Reads one prop of a stat row the way a format's ${name} does.
+template <typename Row>
+std::string fetchProp(Row& row, std::string_view name)
+{
+    return row.fetch(name);
+}
+}
+
+TEST_F(Internal_EigrpTest, Stat_CarriesTheProcessIdentity)
+{
+    EXPECT_EQ(eigrpInstance->stat.family, types::AddressFamily::IPv4);
+    EXPECT_EQ(eigrpInstance->stat.as_number, asNumber);
+    EXPECT_EQ(fetchProp(eigrpInstance->stat, "family"), "IPv4");
+}
+
+TEST_F(Internal_EigrpTest, Stat_InterfaceRowExistsWithNoPeersBeforeAnyNeighbor)
+{
+    auto interfaces = eigrpInstance->stat.interfaces.entries(eigrpInstance->stat.registry());
+    ASSERT_EQ(interfaces.size(), 1u);
+    EXPECT_EQ(interfaces.front()->if_name.toString(), mKey.toString());
+    EXPECT_EQ(interfaces.front()->if_peers.load(), 0u);
+    EXPECT_TRUE(eigrpInstance->stat.neighbors.items().size() == 0);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborComingUpPublishesARow)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    auto rows = eigrpInstance->stat.neighbors.items();
+    ASSERT_EQ(rows.size(), 1u);
+    const auto& row = **rows.begin();
+    EXPECT_EQ(row.neighbor_address.toString(), "192.168.1.2");
+    EXPECT_EQ(row.neighbor_interface.toString(), mKey.toString());
+    EXPECT_EQ(row.neighbor_handle.load(), 0u);
+    // Defaults: SRTT 1.0s and RTO 1.5s, published in milliseconds.
+    EXPECT_EQ(row.neighbor_srtt.load(), 1000u);
+    EXPECT_EQ(row.neighbor_rto.load(), 1500u);
+    EXPECT_EQ(row.neighbor_queue_count.load(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborRowsReadThroughAFormatsLookup)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    auto rows = eigrpInstance->stat.neighbors.items();
+    ASSERT_EQ(rows.size(), 1u);
+    auto& row = **rows.begin();
+    EXPECT_EQ(fetchProp(row, "neighbor_address"), "192.168.1.2");
+    EXPECT_EQ(fetchProp(row, "neighbor_srtt"), "1000");
+    EXPECT_EQ(fetchProp(row, "neighbor_uptime"), "0");
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborsComeUpNewestFirstWithRisingHandles)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80103}});
+
+    auto rows = eigrpInstance->stat.neighbors.items();
+    ASSERT_EQ(rows.size(), 2u);
+    EXPECT_EQ((*rows.begin())->neighbor_address.toString(), "192.168.1.3");
+    EXPECT_EQ((*rows.begin())->neighbor_handle.load(), 1u);
+    EXPECT_EQ((*(rows.begin() + 1))->neighbor_address.toString(), "192.168.1.2");
+    EXPECT_EQ((*(rows.begin() + 1))->neighbor_handle.load(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborGoingDownWithdrawsItsRow)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    ASSERT_EQ(eigrpInstance->stat.neighbors.items().size(), 1u);
+
+    getNeighbor(ip)->setState(routing::eigrp::Neighbor::State::DOWN);
+
+    EXPECT_EQ(eigrpInstance->stat.neighbors.items().size(), 0u);
+    EXPECT_EQ(eigrpInstance->stat.interfaces.entries(eigrpInstance->stat.registry()).front()->if_peers.load(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborFallingBackToPendingWithdrawsItsRow)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    ASSERT_EQ(eigrpInstance->stat.neighbors.items().size(), 1u);
+
+    getNeighbor(ip)->setState(routing::eigrp::Neighbor::State::PENDING);
+
+    EXPECT_EQ(eigrpInstance->stat.neighbors.items().size(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_PublishFollowsHoldTimeSequenceAndQueue)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    routing::eigrp::Neighbor* nbr = getNeighbor(ip);
+    ASSERT_NE(nbr, nullptr);
+
+    nbr->holdTime.store(15);
+    nbr->lastSeqRecv.store(42);
+    nbr->srtt.store(0.25);
+    nbr->rto.store(2.0);
+    nbr->reliableQueue.push_back({7, false});
+    nbr->publish();
+
+    const auto& row = **eigrpInstance->stat.neighbors.items().begin();
+    EXPECT_EQ(row.neighbor_hold.load(), 15u);
+    EXPECT_EQ(row.neighbor_sequence.load(), 42u);
+    EXPECT_EQ(row.neighbor_srtt.load(), 250u);
+    EXPECT_EQ(row.neighbor_rto.load(), 2000u);
+    EXPECT_EQ(row.neighbor_queue_count.load(), 1u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_InterfaceRowCountsPeersAndAveragesTheirSrtt)
+{
+    const types::IPAddress a{uint32_t{0xC0A80102}};
+    const types::IPAddress b{uint32_t{0xC0A80103}};
+    addNeighbor(a);
+    addNeighbor(b);
+
+    getNeighbor(a)->srtt.store(0.1);
+    getNeighbor(a)->publish();
+    getNeighbor(b)->srtt.store(0.3);
+    getNeighbor(b)->publish();
+
+    const auto& row = *eigrpInstance->stat.interfaces.entries(eigrpInstance->stat.registry()).front();
+    EXPECT_EQ(row.if_peers.load(), 2u);
+    EXPECT_EQ(row.if_srtt.load(), 200u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_ClearingAnUpNeighborWithdrawsItsRow)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    ASSERT_EQ(eigrpInstance->stat.neighbors.items().size(), 1u);
+
+    getNeighbor(ip)->clear();
+
+    EXPECT_EQ(eigrpInstance->stat.neighbors.items().size(), 0u);
+}
+
+#pragma endregion

@@ -149,6 +149,7 @@ void Session::buildLocalCapabilities()
 Neighbor& Session::activatePeer(uint32_t rid)
 {
     neighbor.rid = rid;
+    neighbor.publishRouterId();
     neighbor.session = this;
     return neighbor;
 }
@@ -156,6 +157,7 @@ Neighbor& Session::activatePeer(uint32_t rid)
 Neighbor& Session::deactivatePeer()
 {
     neighbor.rid = 0;
+    neighbor.publishRouterId();
     neighbor.session = nullptr;
     return neighbor;
 }
@@ -278,6 +280,9 @@ void Session::onFsmTransition(FsmState from, FsmState to, FsmEvent /*trigger*/)
     auto& sc = scope;
     const bool isChild = std::holds_alternative<AfiSafi>(multiSession);
 
+    if (!isChild)
+        neighbor.publishState(to);
+
     if (to == FsmState::ESTABLISHED)
     {
         if (!isChild)
@@ -311,6 +316,7 @@ void Session::sendOpen()
     {
         BgpTx::buildOpen(*primaryConn, *this);
         primaryConn->flush();
+        countSent();
     }
 }
 
@@ -320,6 +326,7 @@ void Session::sendKeepalive()
     {
         BgpTx::buildKeepalive(*primaryConn);
         primaryConn->flush();
+        countSent();
     }
 }
 
@@ -331,6 +338,7 @@ void Session::sendNotification(const Notification& notif)
     {
         BgpTx::buildNotification(*primaryConn, notif);
         primaryConn->flush();
+        countSent();
     }
 }
 
@@ -346,30 +354,40 @@ void Session::sendRouteRefresh(const AfiSafi& family, RouteRefreshReason reason)
     if (!primaryConn) return;
     BgpTx::buildRouteRefresh(*primaryConn, *this, family, reason);
     primaryConn->flush();
+    countSent();
 }
 
 void Session::onOpenReceived()
 {
+    countReceived();
     postEvent(FsmEvent::BGP_OPEN);
 }
 
 void Session::onKeepaliveReceived()
 {
+    countReceived();
     postEvent(FsmEvent::KEEPALIVE_MSG);
 }
 
 void Session::onUpdateReceived()
 {
+    countReceived();
     postEvent(FsmEvent::UPDATE_MSG);
 }
 
 void Session::onRouteRefreshReceived()
 {
+    countReceived();
     postEvent(FsmEvent::ROUTE_REFRESH);
 }
 
+void Session::countSent() { neighbor.countSent(); }
+
+void Session::countReceived() { neighbor.countReceived(); }
+
 void Session::onNotificationReceived(std::span<const uint8_t> data)
 {
+    countReceived();
     if (data.size() >= 2)
     {
         uint8_t code = data[0];

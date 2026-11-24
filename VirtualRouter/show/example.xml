@@ -1,4 +1,4 @@
-<show>
+<show name="example">
     <sep width="$TERM">=-</sep>
     <line center="64">end of report for "${HOST}" (${GENERATED})</line>
     <sep width="$TERM">=-</sep>

@@ -266,7 +266,8 @@
         },
         {
             "description": "interface range command",
-            "name": "range"
+            "name": "range",
+            "show": "ipv6-interface"
         }
     ]
 }

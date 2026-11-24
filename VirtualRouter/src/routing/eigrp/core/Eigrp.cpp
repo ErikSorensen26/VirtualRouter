@@ -1,5 +1,8 @@
 // Eigrp.cpp
 
+#include <algorithm>
+#include <limits>
+#include "registry/show/Dotted.hpp"
 #include <AddressFamily.hpp>
 #include <VirtualRouter.h>
 #include <EnumBitMap.hpp>
@@ -10,7 +13,7 @@
 #include "eigrp/rtp/Neighbor.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "interface/Interface.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 #include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
@@ -18,6 +21,7 @@ namespace routing::eigrp
 Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, core::VirtualRouter* vrf)
     : asNumber(as),
       addressFamily(af),
+      stat(reg, af, vrf->getName(), as),
       scheduler(vrf->getControlScheduler().create()),
       configs(reg),
       routingInstance(vrf),
@@ -25,6 +29,7 @@ Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, c
       routeManager(*this)
 {
     configs.context().set(this);
+    stat.setTopologyReader([this] { return snapshotTopology(); }); // snapshot
     if (!configs.get<&config::EigrpRegistry::WEIGHTS>().hasValue())
         configs.get<&config::EigrpRegistry::WEIGHTS>().set(config::EigrpWeight{1, 0, 1, 0, 0, 0});
     auto& ifMgr = vrf->getInterfaceManager();
@@ -212,6 +217,8 @@ void Eigrp::handleIncomingPacket(interface::InterfaceKey ifaceKey, packet::Stati
         eigrpIface->rtp.handleIncoming(header.get<packet::EigrpHeader>(), neighborIp, multicast);
     });
 }
+
+// Eigrp::snapshotTopology() lives in EigrpSnapshot.cpp with the rest of the topology snapshot.
 
 void Eigrp::start()
 {

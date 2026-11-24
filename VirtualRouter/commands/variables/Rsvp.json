@@ -70,7 +70,7 @@
     "ShowRsvpBlockadeVrf": [
         {
             "description": "RSVP session destination",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -84,7 +84,7 @@
             "subcommands": [
                 {
                     "description": "RSVP session destination",
-                    "name": "Hostname or A.B.C.D",
+                    "name": "A.B.C.D",
                     "subcommands": [
                         {
                             "description": "",
@@ -118,7 +118,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of destination",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on destination port",
@@ -174,7 +174,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of sender",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on destination",
@@ -240,7 +240,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel tail",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on LSP ID",
@@ -336,7 +336,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel head",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on tunnel tail",
@@ -410,7 +410,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel tail",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on LSP ID",
@@ -466,7 +466,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel head",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on tunnel tail",
@@ -598,7 +598,7 @@
             "subcommands": [
                 {
                     "description": "IP addr or name of the far (de)aggregtor",
-                    "name": "Hostname or A.B.C.D"
+                    "name": "A.B.C.D"
                 }
             ]
         },
@@ -872,7 +872,7 @@
             "subcommands": [
                 {
                     "description": "IP addr or name of the far (de)aggregtor",
-                    "name": "Hostname or A.B.C.D"
+                    "name": "A.B.C.D"
                 }
             ]
         },
@@ -1154,7 +1154,7 @@
             "subcommands": [
                 {
                     "description": "IP addr or name of the far (de)aggregtor",
-                    "name": "Hostname or A.B.C.D"
+                    "name": "A.B.C.D"
                 }
             ]
         },
@@ -1182,7 +1182,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of destination",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on destination port",
@@ -1230,7 +1230,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of destination",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1240,7 +1240,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of sender",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1262,7 +1262,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of sender",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on destination",
@@ -1310,7 +1310,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of destination",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1324,7 +1324,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of sender",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1352,7 +1352,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel tail",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on LSP ID",
@@ -1410,7 +1410,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel tail",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1424,7 +1424,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel head",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1454,7 +1454,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel tail",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1468,7 +1468,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel head",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1490,7 +1490,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel head",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on tunnel tail",
@@ -1548,7 +1548,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel tail",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1566,7 +1566,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel head",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1594,7 +1594,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel tail",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on LSP ID",
@@ -1642,7 +1642,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel tail",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1652,7 +1652,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel head",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1674,7 +1674,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel head",
-                                    "name": "Hostname or A.B.C.D",
+                                    "name": "A.B.C.D",
                                     "subcommands": [
                                         {
                                             "description": "filter on tunnel tail",
@@ -1722,7 +1722,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel tail",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -1736,7 +1736,7 @@
                                             "subcommands": [
                                                 {
                                                     "description": "IP address or name of tunnel head",
-                                                    "name": "Hostname or A.B.C.D"
+                                                    "name": "A.B.C.D"
                                                 }
                                             ]
                                         },
@@ -2074,7 +2074,7 @@
                     "subcommands": [
                         {
                             "description": "IP addr or name of destination (tunnel tail)",
-                            "name": "Hostname or A.B.C.D",
+                            "name": "A.B.C.D",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -2336,7 +2336,7 @@
     "ShowRsvpReceivers": [
         {
             "description": "IP name or group address",
-            "name": "Hostname or A.B.C.D",
+            "name": "A.B.C.D",
             "subcommands": [
                 {
                     "description": "",
@@ -2462,7 +2462,7 @@
             "subcommands": [
                 {
                     "description": "IP address (or name) of an aggregator",
-                    "name": "Hostname or A.B.C.D"
+                    "name": "A.B.C.D"
                 }
             ]
         },
@@ -2492,7 +2492,7 @@
             "subcommands": [
                 {
                     "description": "IP addr or name of the far (de)aggregtor",
-                    "name": "Hostname or A.B.C.D"
+                    "name": "A.B.C.D"
                 }
             ]
         },
@@ -2694,7 +2694,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of destination",
-                                    "name": "Hostname or A.B.C.D"
+                                    "name": "A.B.C.D"
                                 }
                             ]
                         },
@@ -2714,7 +2714,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of sender",
-                                    "name": "Hostname or A.B.C.D"
+                                    "name": "A.B.C.D"
                                 }
                             ]
                         },
@@ -2744,7 +2744,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel tail",
-                                    "name": "Hostname or A.B.C.D"
+                                    "name": "A.B.C.D"
                                 }
                             ]
                         },
@@ -2774,7 +2774,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel head",
-                                    "name": "Hostname or A.B.C.D"
+                                    "name": "A.B.C.D"
                                 }
                             ]
                         },
@@ -2804,7 +2804,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel tail",
-                                    "name": "Hostname or A.B.C.D"
+                                    "name": "A.B.C.D"
                                 }
                             ]
                         },
@@ -2824,7 +2824,7 @@
                             "subcommands": [
                                 {
                                     "description": "IP address or name of tunnel head",
-                                    "name": "Hostname or A.B.C.D"
+                                    "name": "A.B.C.D"
                                 }
                             ]
                         },

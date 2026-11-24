@@ -739,7 +739,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "l2vpn-evpn-evi-detail"
         }
     ],
     "Detail23": [
@@ -1033,7 +1034,8 @@
                     "description": "",
                     "name": "<Address4>"
                 }
-            ]
+            ],
+            "show": "l2vpn-evpn-multicast-local"
         }
     ],
     "MFR1": [
@@ -1189,7 +1191,8 @@
                     "description": "",
                     "name": "<Address4>"
                 }
-            ]
+            ],
+            "show": "l2vpn-evpn-multicast-remote"
         }
     ],
     "SERIALACR1": [

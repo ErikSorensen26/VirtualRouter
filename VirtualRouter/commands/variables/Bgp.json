@@ -2528,7 +2528,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "BGP BMP information",
@@ -2542,7 +2543,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-bmp-neighbors"
                 },
                 {
                     "description": "BGP BMP server information",
@@ -2578,7 +2580,8 @@
                                 }
                             ]
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 }
             ]
         },
@@ -2590,7 +2593,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Nexthop address table",
@@ -2600,7 +2604,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-nexthops"
         },
         {
             "description": "Overlay mapping table",
@@ -2620,7 +2625,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display information on peer-groups",
@@ -2660,7 +2666,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display SR Policy information",
@@ -2686,7 +2693,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "BGP SRV6 information",
@@ -2785,7 +2793,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-community"
         },
         {
             "description": "Display routes matching the community-list",
@@ -2811,7 +2820,8 @@
                         }
                     ]
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display detailed routes",
@@ -2821,7 +2831,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-detail"
         },
         {
             "description": "Display routes matching the extcommunity-list",
@@ -2841,7 +2852,8 @@
                     "description": "",
                     "name": "<ShowBgpFilterList>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Graceful Reload information",
@@ -2851,7 +2863,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display only routes with inconsistent origin ASs",
@@ -2861,7 +2874,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display routes matching the large communities",
@@ -2900,7 +2914,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display routes matching the largecommunity-list",
@@ -2926,7 +2941,8 @@
                         }
                     ]
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Detailed information on TCP and BGP neighbor connections",
@@ -2974,7 +2990,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-neighbors"
         },
         {
             "description": "Display path-attribute specific information",
@@ -2994,7 +3011,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display routes matching the AS path \"regular expression\"",
@@ -3012,7 +3030,8 @@
             "subcommands": [
                 {
                     "description": "A regular-expression to match BGP AS paths. Use \"ctrl-v ?\" to enter \"?\"",
-                    "name": "LINE"
+                    "name": "LINE",
+                    "show": "bgp"
                 }
             ]
         },
@@ -3074,7 +3093,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-replication"
         },
         {
             "description": "State of BGP address-family",
@@ -3084,7 +3104,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Summary of BGP neighbor status",
@@ -3104,7 +3125,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-summary"
         },
         {
             "description": "Display information on update-groups",
@@ -3179,7 +3201,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display prefixes with matching version numbers",
@@ -3189,7 +3212,8 @@
                     "description": "",
                     "name": "<ShowBgpVersion>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "",
@@ -3205,7 +3229,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display routes matching the prefix-list",
@@ -3307,7 +3332,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Specific route server context",
@@ -3331,7 +3357,8 @@
                                     "description": "",
                                     "name": "<Show>"
                                 }
-                            ]
+                            ],
+                            "show": "bgp"
                         }
                     ]
                 }
@@ -3367,7 +3394,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-labels"
         },
         {
             "description": "Display RPKI Neighbor Cache",
@@ -4007,7 +4035,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Display all peer-session templates",
@@ -4027,7 +4056,8 @@
                             "description": "",
                             "name": "<Show>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 }
             ]
         }
@@ -4065,7 +4095,8 @@
                             "description": "",
                             "name": "<ShowBgpFlowspec>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-ipv4-flowspec-sr-policy"
                 },
                 {
                     "description": "Address Family modifier",
@@ -4123,7 +4154,8 @@
                             "description": "",
                             "name": "<ShowBgpMulticast>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-ipv4-multicast-state"
                 },
                 {
                     "description": "Address Family modifier",
@@ -4133,7 +4165,8 @@
                             "description": "",
                             "name": "<ShowBgpIpv4Mvpn>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Address Family modifier",
@@ -4191,7 +4224,8 @@
                             "description": "",
                             "name": "<ShowBgpUnicast>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-ipv4-unicast"
                 }
             ]
         },
@@ -4227,7 +4261,8 @@
                             "description": "",
                             "name": "<ShowBgpFlowspec>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-ipv6-flowspec-sr-policy"
                 },
                 {
                     "description": "Address Family modifier",
@@ -4265,7 +4300,8 @@
                             "description": "",
                             "name": "<ShowBgpMulticast>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-ipv6-multicast-sr-policy"
                 },
                 {
                     "description": "Address Family modifier",
@@ -4275,7 +4311,8 @@
                             "description": "",
                             "name": "<ShowBgpIpv4Mvpn>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Address Family modifier",
@@ -4313,7 +4350,8 @@
                             "description": "",
                             "name": "<ShowBgpUnicast>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-ipv6-unicast"
                 }
             ]
         },
@@ -4419,7 +4457,8 @@
                             "description": "",
                             "name": "<ShowBgpEvpn>"
                         }
-                    ]
+                    ],
+                    "show": "bgp-l2vpn-evpn"
                 }
             ]
         },
@@ -4475,7 +4514,8 @@
                             "description": "",
                             "name": "<ShowBgp>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 }
             ]
         },
@@ -4491,7 +4531,8 @@
                             "description": "",
                             "name": "<ShowBgpBase>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 }
             ]
         },
@@ -4563,7 +4604,8 @@
                             "description": "",
                             "name": "<ShowBgp>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Address Family Modifier",
@@ -4659,7 +4701,8 @@
                             "description": "",
                             "name": "<ShowBgpRouting>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Address Family Modifier",
@@ -4755,7 +4798,8 @@
                             "description": "",
                             "name": "<ShowBgpRouting>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 }
             ]
         },
@@ -4827,7 +4871,8 @@
                             "description": "",
                             "name": "<ShowBgp>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Address Family Modifier",
@@ -4923,7 +4968,8 @@
                             "description": "",
                             "name": "<ShowBgpRouting>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 },
                 {
                     "description": "Address Family Modifier",
@@ -5019,7 +5065,8 @@
                             "description": "",
                             "name": "<ShowBgpRouting>"
                         }
-                    ]
+                    ],
+                    "show": "bgp"
                 }
             ]
         },
@@ -5031,7 +5078,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp-update-sources"
         },
         {
             "description": "",
@@ -5606,7 +5654,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         }
     ],
     "ShowBgpFilterList": [
@@ -6578,7 +6627,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display prefixes with unknown path-attribute",
@@ -6588,7 +6638,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         }
     ],
     "ShowBgpPaths": [
@@ -6666,7 +6717,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         }
     ],
     "ShowBgpQuoteRegexp": [
@@ -6678,7 +6730,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         }
     ],
     "ShowBgpReceived": [
@@ -6808,7 +6861,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         }
     ],
     "ShowBgpRouteServer": [
@@ -6880,7 +6934,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "Display RPKI table entries",
@@ -6890,7 +6945,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         }
     ],
     "ShowBgpSelectiveMcast": [
@@ -6952,7 +7008,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         },
         {
             "description": "BGP SRV6 SID information",
@@ -6962,7 +7019,8 @@
                     "description": "",
                     "name": "<Show>"
                 }
-            ]
+            ],
+            "show": "bgp"
         }
     ],
     "ShowBgpSummary": [
