@@ -1,9 +1,11 @@
-// ShowJson.cpp
+// Json.cpp
 
-#include "ShowJson.h"
+#include "registry/show/output/Json.h"
 
 #include <algorithm>
 #include <cctype>
+
+#include "utils/text/Json.hpp"
 
 namespace show
 {
@@ -145,36 +147,6 @@ void JsonBuilder::line(std::string_view text)
     parent.members.emplace_back("lines", std::move(lines));
 }
 
-namespace
-{
-void quote(std::string& out, std::string_view text)
-{
-    out += '"';
-    for (const char c : text)
-    {
-        switch (c)
-        {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            default:
-                if (static_cast<unsigned char>(c) < 0x20)
-                {
-                    static const char* hex = "0123456789abcdef";
-                    out += "\\u00";
-                    out += hex[(c >> 4) & 0xF];
-                    out += hex[c & 0xF];
-                }
-                else
-                    out += c;
-        }
-    }
-    out += '"';
-}
-}
-
 void JsonBuilder::write(const Node& node, std::string& out, bool pretty, size_t depth)
 {
     const auto newline = [&](size_t d) {
@@ -185,7 +157,7 @@ void JsonBuilder::write(const Node& node, std::string& out, bool pretty, size_t 
 
     switch (node.type)
     {
-        case Type::STRING: quote(out, node.text); return;
+        case Type::STRING: utils::json::appendQuoted(out, node.text); return;
         case Type::NUMBER:
         case Type::BOOL: out += node.text; return;
         case Type::NUL: out += "null"; return;
@@ -209,7 +181,7 @@ void JsonBuilder::write(const Node& node, std::string& out, bool pretty, size_t 
         newline(depth + 1);
         if (object)
         {
-            quote(out, key);
+            utils::json::appendQuoted(out, key);
             out += pretty ? ": " : ":";
         }
         write(child, out, pretty, depth + 1);

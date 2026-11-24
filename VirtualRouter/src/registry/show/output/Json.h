@@ -1,5 +1,5 @@
 /**
- * @file ShowJson.h
+ * @file Json.h
  * @brief The JSON document a show renders into, alongside its text.
  * @ingroup SHOW
  */
