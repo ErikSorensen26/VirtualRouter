@@ -13,10 +13,10 @@
 #include <string>
 #include <vector>
 
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 #include "registry/config/router/BgpRegistry.h"
-#include "registry/show/ShowBuilder.hpp"
-#include "registry/show/global/ProtocolsShow.h"
+#include "registry/show/data/Stat.hpp"
+#include "registry/show/stats/global/ProtocolsShow.h"
 
 namespace routing::bgp
 {
@@ -29,21 +29,19 @@ namespace show::bgp
 /// @brief routing::bgp::FsmState, in declaration order, printed by its label.
 enum class FsmState : uint8_t
 {
-    IDLE [[= show::Label{"Idle"}]],
-    CONNECT [[= show::Label{"Connect"}]],
-    ACTIVE [[= show::Label{"Active"}]],
-    OPEN_SENT [[= show::Label{"OpenSent"}]],
-    OPEN_CONFIRM [[= show::Label{"OpenConfirm"}]],
-    ESTABLISHED [[= show::Label{"Established"}]],
-    COUNT
+    IDLE [[= utils::Label{"Idle"}]],
+    CONNECT [[= utils::Label{"Connect"}]],
+    ACTIVE [[= utils::Label{"Active"}]],
+    OPEN_SENT [[= utils::Label{"OpenSent"}]],
+    OPEN_CONFIRM [[= utils::Label{"OpenConfirm"}]],
+    ESTABLISHED [[= utils::Label{"Established"}]]
 };
 
 /// @brief Whether a peer is in another AS, printed by its label.
 enum class LinkType : uint8_t
 {
-    INTERNAL [[= show::Label{"internal"}]],
-    EXTERNAL [[= show::Label{"external"}]],
-    COUNT
+    INTERNAL [[= utils::Label{"internal"}]],
+    EXTERNAL [[= utils::Label{"external"}]]
 };
 
 /**
@@ -55,6 +53,8 @@ enum class LinkType : uint8_t
 struct Neighbor : StatRoot<Neighbor, config::BgpNeighborSessionRegistry>
 {
     /**
+     * @brief Builds the row of one peer.
+     *
      * @param owner The peer this row describes; must outlive the stat.
      * @param reg   The peer's session registry; must outlive the stat.
      */
@@ -73,14 +73,7 @@ struct Neighbor : StatRoot<Neighbor, config::BgpNeighborSessionRegistry>
     bool neighbor_established() const { return neighbor_state() == FsmState::ESTABLISHED; }
 
     /// @brief Seconds the session has been established, read against the clock at the moment of the fetch; 0 while it is not.
-    uint64_t neighbor_uptime() const
-    {
-        const int64_t since = upSince.load(std::memory_order_relaxed);
-        if (since == 0) return 0;
-        const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-        return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::steady_clock::duration(now - since)).count());
-    }
+    uint64_t neighbor_uptime() const { return show::secondsSince(upSince.load(std::memory_order_relaxed)); }
 
     /**
      * @brief Stamps the clock when the session becomes established and clears it when it leaves.
@@ -104,6 +97,8 @@ static_assert(refl::threadSafeMembers<Neighbor>(), "a Neighbor stat member must 
 struct Bgp : StatRoot<Bgp, config::BgpRegistry>
 {
     /**
+     * @brief Builds the stat of the BGP process.
+     *
      * @param owner The process this stat describes; must outlive the stat.
      * @param reg   The process's registry; must outlive the stat.
      */

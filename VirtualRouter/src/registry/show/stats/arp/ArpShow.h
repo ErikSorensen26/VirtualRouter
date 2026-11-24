@@ -9,20 +9,20 @@
 
 #include <cstdint>
 
-#include <IPAddress.h>
-#include <Mac.h>
-#include <RCU.hpp>
+#include "types/IPAddress.h"
+#include "types/Mac.h"
+#include "utils/RCU.hpp"
 #include "infrastructure/Arp.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/show/ShowBuilder.hpp"
+#include "registry/show/data/Stat.hpp"
 
 namespace show::arp
 {
 /// @brief The network protocol ARP resolves addresses for, printed by its label.
-enum class Protocol : uint8_t { INTERNET [[= show::Label{"Internet"}]], COUNT };
+enum class Protocol : uint8_t { INTERNET [[= utils::Label{"Internet"}]] };
 
 /// @brief The hardware type of the addresses ARP carries, printed by its label.
-enum class HardwareType : uint8_t { ARPA [[= show::Label{"ARPA"}]], COUNT };
+enum class HardwareType : uint8_t { ARPA [[= utils::Label{"ARPA"}]] };
 
 /**
  * @brief One ARP cache entry as `show arp` reads it: a view of the entry the interface's cache holds.
@@ -33,7 +33,7 @@ enum class HardwareType : uint8_t { ARPA [[= show::Label{"ARPA"}]], COUNT };
 struct Entry : StatBase<Entry>
 {
 public:
-    /// @param entry The cache entry the row stands for; the caller's guard keeps it alive while the show reads it.
+    /// @brief A row for @p entry, which the caller's guard keeps alive while the show reads it.
     explicit Entry(const infrastructure::Arp::ArpCacheEntry* entry) : entry(entry) {}
 
     const Protocol arp_protocol = Protocol::INTERNET; ///< ARP resolves IPv4 addresses only.

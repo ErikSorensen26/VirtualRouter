@@ -1,6 +1,6 @@
 // BgpShow.cpp
 
-#include "BgpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
 
 #include <algorithm>
 

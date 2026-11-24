@@ -1,6 +1,6 @@
 // ArpShow.cpp
 
-#include "registry/show/global/ArpShow.h"
+#include "registry/show/stats/arp/ArpShow.h"
 
 #include <algorithm>
 #include <chrono>
