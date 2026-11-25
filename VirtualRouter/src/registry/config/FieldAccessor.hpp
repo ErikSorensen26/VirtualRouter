@@ -24,7 +24,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <RCU.hpp>
+#include "utils/RCU.hpp"
 
 #include "registry/config/ConfigRegistry.hpp"
 
@@ -62,6 +62,9 @@ public:
 
     /**
      * @brief Stores @p v as an explicit setting made by grammar node @p cmdIdx; the applier fires only if the effective value changed.
+     *
+     * @param v Value to store.
+     * @param cmdIdx Grammar node recorded as the writer.
      * @return False, storing nothing, when the field's validator refuses @p v.
      */
     inline bool set(T v, uint32_t cmdIdx = NO_COMMAND_INDEX) noexcept
@@ -159,6 +162,9 @@ public:
 
     /**
      * @brief Stores @p v as an explicit setting made by grammar node @p cmdIdx.
+     *
+     * @param v Value to store.
+     * @param cmdIdx Grammar node recorded as the writer.
      * @return False, storing nothing, when the field's validator refuses @p v.
      */
     inline bool set(T v, uint32_t cmdIdx = NO_COMMAND_INDEX) noexcept
@@ -260,6 +266,9 @@ public:
 
     /**
      * @brief Heap-allocates a copy of @p v, swaps it in, and retires the old allocation via RCU.
+     *
+     * @param v Value to copy and store.
+     * @param cmdIdx Grammar node recorded as the writer.
      * @return False, storing nothing, when the field's validator refuses @p v.
      */
     inline bool set(T v, uint32_t cmdIdx = NO_COMMAND_INDEX) noexcept
@@ -521,6 +530,7 @@ public:
      * @brief Inserts a new child entry keyed by `k`, or returns the existing one.
      *
      * @param k  Key identifying the child entry.
+     * @param cmdIdx Grammar node recorded as the writer.
      * @return Pointer to the (new or existing) child entry, or `nullptr` if
      *         `k` was rejected by the field's validator.
      */
@@ -698,6 +708,7 @@ decltype(auto) wrapField(Base& self) noexcept
  * @brief Builds the accessor or child reference for the field named by @p M.
  *
  * @tparam M Pointer to one of @p Base's config field members.
+ * @return The accessor, or the child reference.
  */
 template <typename Base>
 template <auto M>

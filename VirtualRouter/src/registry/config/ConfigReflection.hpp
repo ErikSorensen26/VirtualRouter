@@ -1,5 +1,5 @@
 /**
- * @file Reflection.hpp
+ * @file ConfigReflection.hpp
  * @brief Compile-time reflection core every other file in this directory is built on.
  * @ingroup CONFIG
  */
@@ -35,6 +35,7 @@ concept IsConfigField = requires { T::isConfigField; } && T::isConfigField;
  * reflection needs no splice, and answers the same question.
  *
  * @param member A reflected non-static data member.
+ * @return True for a config field.
  */
 consteval bool isFieldMember(std::meta::info member)
 {
@@ -91,6 +92,7 @@ consteval std::size_t fieldCount()
  *
  * @tparam Base Registry struct to inspect.
  * @tparam I    Zero-based field index, in declaration order.
+ * @return The reflected member.
  */
 template <typename Base, std::size_t I>
 consteval std::meta::info fieldAt()
@@ -127,6 +129,7 @@ consteval auto memberPointerAt()
  *
  * @tparam Base Registry struct the member belongs to.
  * @tparam M    Pointer to one of @p Base's config field members.
+ * @return The field's index, or the field count.
  */
 template <typename Base, auto M, std::size_t... Is>
 consteval std::size_t fieldIndexOfFold(std::index_sequence<Is...>)
@@ -154,6 +157,7 @@ consteval std::size_t fieldIndexOfFold(std::index_sequence<Is...>)
  *
  * @tparam Base Registry struct the member belongs to.
  * @tparam M    Pointer to one of @p Base's config field members.
+ * @return The index.
  */
 template <typename Base, auto M>
 consteval std::size_t fieldIndexOf()
@@ -169,8 +173,8 @@ consteval std::size_t fieldIndexOf()
 /**
  * @brief @ref fieldIndexOf, computed once per (registry, field) rather than per use.
  *
- * A registry's accessors ask the same question up to four times -- get,
- * getValue, getInherited, getDefault -- and the answer is a fold over every
+ * A registry's accessors ask the same question several times -- get,
+ * getValue, getDefault -- and the answer is a fold over every
  * field. Materializing it in a variable template makes the fold run once.
  */
 template <typename Base, auto M>
@@ -190,15 +194,8 @@ consteval std::string_view fieldName(std::size_t i)
     return std::meta::identifier_of(fieldAt<Base>(i));
 }
 
-/// @brief FNV-1a hash of field @p I's name; the grammar's handle on the field.
-template <typename Base, std::size_t I>
-consteval uint32_t fieldHash()
-{
-    return utils::tokenHash(fieldName<Base, I>());
-}
-
 /**
- * @brief Every field name hash of @p Base, followed by the hash of "COUNT".
+ * @brief Every field name hash of @p Base, in declaration order.
  *
  * Indexed by field position, which is what lets a field name looked up by hash
  * land on the right index.
@@ -207,29 +204,17 @@ consteval uint32_t fieldHash()
  * every one of those walks all members of the registry again, and a registry
  * with a couple of hundred fields runs past the constant-evaluation operation
  * limit doing that quadratically.
+ *
+ * @return The hashes.
  */
 template <typename Base>
 consteval auto makeHashes()
 {
     constexpr auto fields = fieldTable<Base>;
-    std::array<uint32_t, fields.size() + 1> out{};
+    std::array<uint32_t, fields.size()> out{};
     for (std::size_t i = 0; i < fields.size(); ++i)
         out[i] = utils::tokenHash(std::meta::identifier_of(fields[i]));
-    out[fields.size()] = utils::tokenHash("COUNT");
     return out;
-}
-
-/**
- * @brief The name of field @p I in storage that survives constant evaluation.
- *
- * `identifier_of` returns a view into reflection state, which is only valid
- * while constant-evaluating; anything the running binary reads has to be copied
- * into static storage first, which is what define_static_string does.
- */
-template <typename Base, std::size_t I>
-consteval std::string_view fieldStaticName()
-{
-    return std::string_view(std::define_static_string(std::string(fieldName<Base, I>())));
 }
 
 /// @brief The declared type of field @p I of @p Base.
@@ -242,6 +227,9 @@ using FieldTypeAt = typename [:std::meta::type_of(fieldAt<Base, I>()):];
  * The splice is parenthesized because `decltype(auto)` deduces the *declared*
  * type of an unparenthesized class member access, which would return the field
  * object by value -- and a field owns atomics and a child map.
+ *
+ * @param base Registry instance.
+ * @return The field object.
  */
 template <typename Base, std::size_t I>
 constexpr decltype(auto) fieldOf(Base& base) noexcept
@@ -342,6 +330,7 @@ struct ValidatorSlot
  *
  * @param field A reflected data member of a registry.
  * @param tag   A reflection of one of the marker types above.
+ * @return True if annotated.
  */
 consteval bool hasAnnotation(std::meta::info field, std::meta::info tag)
 {
@@ -368,6 +357,8 @@ consteval bool isValidator()
  * The hooks object is generated in declaration order over the marked fields
  * only, so this is the entry @p I occupies in it -- the shape of the object is
  * this ordinal, not a lookup table.
+ *
+ * @return The ordinal.
  */
 template <typename Base, std::size_t I, std::meta::info Tag>
 consteval std::size_t annotationOrdinal()

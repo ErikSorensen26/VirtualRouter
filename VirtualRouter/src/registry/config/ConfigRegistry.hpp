@@ -14,11 +14,11 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
-#include <Any.hpp>
+#include "utils/Any.hpp"
 
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigTraits.hpp"
-#include "registry/config/Reflection.hpp"
+#include "registry/config/ConfigReflection.hpp"
 
 namespace config
 {
@@ -62,9 +62,7 @@ concept IsFieldOf = std::is_same_v<typename FieldOwner<decltype(M)>::type, Base>
  * masking through @ref setMask. `sub` names the base class so a registry can
  * still be addressed by its field-table identity (`X::sub`, `hasFieldsV`).
  *
- * @tparam Base The registry struct deriving from this one (CRTP); it is also
- *              the registry's identity, standing in for the enum the old
- *              macro layer used to name its fields.
+ * @tparam Base The registry struct deriving from this one (CRTP); it is also the registry's identity.
  */
 template <typename Base>
 class Registry : public ConfigRegistryFlag
@@ -80,6 +78,8 @@ public:
      * then `return &cb;`) -- the one line tying a registry to its hooks. Declared
      * here rather than in @p Base so no registry header mentions it, and left
      * undefined for a registry with no annotated callbacks, since nothing odr-uses it.
+     *
+     * @return The callbacks object, or nullptr.
      */
     static const void* callbacksBlob();
 
@@ -92,6 +92,8 @@ public:
      * A consteval function rather than a constant: the base class is
      * instantiated while @p Base is still incomplete, so the answer cannot be
      * computed until a member is actually used.
+     *
+     * @return The count.
      */
     static consteval size_t fieldCount()
     {
@@ -148,29 +150,6 @@ public:
     decltype(auto) get() const noexcept;
 
     /**
-     * @brief Gets the copy of the field named by @p M in the registry this one masks against.
-     *
-     * @tparam M Pointer to one of @p Base's config field members.
-     * @return Pointer to that field, or nullptr when this registry is not masked.
-     */
-    template <auto M>
-    FieldTypeAt<refl::fieldIndexV<Base, M>>* getInherited() noexcept
-    {
-        if (inherited)
-            return &inherited->template getValue<M>();
-        return nullptr;
-    }
-
-    /// @brief Const overload of @ref getInherited().
-    template <auto M>
-    const FieldTypeAt<refl::fieldIndexV<Base, M>>* getInherited() const noexcept
-    {
-        if (inherited)
-            return &inherited->template getValue<M>();
-        return nullptr;
-    }
-
-    /**
      * @brief Gets the field named by @p M (mutable).
      *
      * @tparam M Pointer to one of @p Base's config field members.
@@ -196,6 +175,7 @@ public:
      * walks a registry's fields by position rather than naming one.
      *
      * @tparam I Zero-based field index, in declaration order.
+     * @return The field.
      */
     template <std::size_t I>
     decltype(auto) getValueAt() noexcept
@@ -218,6 +198,7 @@ public:
      * @brief The default a field was declared with.
      *
      * @tparam M Pointer to one of @p Base's config field members.
+     * @return The declared default.
      */
     template <auto M>
     FieldTypeAt<refl::fieldIndexV<Base, M>>::type getDefault() const noexcept
@@ -245,16 +226,6 @@ public:
         if (mask && mask != inherited)
             mask->registerDerived(this);
         inherited = mask;
-    }
-
-    /// @brief Clears masking against the current parent, if any.
-    void removeMask()
-    {
-        if (!inherited)
-            return;
-        clearMaskFields();
-        inherited->unregisterDerived(this);
-        inherited = nullptr;
     }
 
     /**
@@ -288,6 +259,7 @@ public:
      * @tparam I   Index of the field being applied.
      * @param derivedCall True when this call is itself a cascade from a
      *                    parent's runApplier, rather than the original call.
+     * @param args Arguments forwarded to the hook.
      */
     template <std::size_t I, typename... Args>
     void runApplier(bool derivedCall, Args&&... args)
@@ -352,6 +324,8 @@ private:
      * The object is a struct of function pointers in field order, so the entry
      * is the field's ordinal among the callbacks (not its field index), read as
      * a pointer rather than cast to a type only one translation unit completes.
+     *
+     * @return The function pointer.
      */
     template <std::size_t I>
     static auto callbackAt() noexcept

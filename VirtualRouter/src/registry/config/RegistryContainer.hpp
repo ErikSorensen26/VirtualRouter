@@ -1,5 +1,5 @@
 /**
- * @file ConfigReference.hpp
+ * @file RegistryContainer.hpp
  * @brief Fields that own a nested config registry.
  * @ingroup CONFIG
  */
