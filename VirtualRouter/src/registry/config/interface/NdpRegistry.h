@@ -7,22 +7,23 @@
 #ifndef NDP_REGISTRY_H
 #define NDP_REGISTRY_H
 
-#include <IPAddress.h>
-#include "registry/EnumSchema.hpp"
-#include "registry/config/ConfigBuilder.hpp"
+#include "types/IPAddress.h"
+#include "registry/schema/EnumSchema.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
 
 namespace config
 {
-enum class NdpPreference { HIGH, MEDIUM, LOW, COUNT };
+enum class NdpPreference { HIGH, MEDIUM, LOW };
 }
 
 
+namespace config
+{
 /**
  * @brief Global NDP cache and resolution tuning parameters.
  * @ingroup CONFIG_INTERFACE
  */
-namespace config
-{
 struct NdpBaseRegistry : public Registry<NdpBaseRegistry>
 {
     AtomicField<uint16_t> CACHE_EXPIRE{14400};
@@ -43,12 +44,12 @@ struct NdpBaseRegistry : public Registry<NdpBaseRegistry>
 }
 
 
+namespace config
+{
 /**
  * @brief Per-prefix RA advertisement parameters (lifetime, autoconfig flags, on-link).
  * @ingroup CONFIG_INTERFACE
  */
-namespace config
-{
 struct NdpEntryRegistry : public Registry<NdpEntryRegistry>
 {
     OptionalAtomicField<uint32_t> VALID_LIFETIME;
@@ -62,12 +63,12 @@ struct NdpEntryRegistry : public Registry<NdpEntryRegistry>
 }
 
 
+namespace config
+{
 /**
  * @brief Per-interface NDP configuration fields (RA generation, DAD, NUD, prefix table).
  * @ingroup CONFIG_INTERFACE
  */
-namespace config
-{
 struct NdpRegistry : public Registry<NdpRegistry>
 {
     RegistryContainer<NdpBaseRegistry> BASE;
