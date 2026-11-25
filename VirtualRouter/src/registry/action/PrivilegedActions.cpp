@@ -1,6 +1,6 @@
 // PrivilegedActions.cpp
 
-#include "PrivilegedActions.h"
+#include "registry/action/PrivilegedActions.h"
 
 #include <string>
 #include <string_view>

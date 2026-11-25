@@ -17,8 +17,7 @@ enum class PrivExec
 {
     WRITE_TERMINAL,
     WRITE_MEMORY,
-    WRITE_ERASE,
-    COUNT
+    WRITE_ERASE
 };
 
 /// @brief One handler per @ref PrivExec entry.
