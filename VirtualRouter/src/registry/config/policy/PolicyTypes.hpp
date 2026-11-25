@@ -1,5 +1,5 @@
 /**
- * @file PolicyHelpers.hpp
+ * @file PolicyTypes.hpp
  * @brief Shared policy types used by more than one routing protocol registry.
  * @ingroup CONFIG_POLICY
  */
@@ -9,18 +9,18 @@
 
 #include <optional>
 
-#include "registry/EnumSchema.hpp"
-#include "registry/TupleSchema.hpp"
+#include "registry/schema/EnumSchema.hpp"
+#include "registry/schema/TupleSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
 
 namespace config
 {
-enum class PolicyDistributeListType { ACL, GATEWAY, PREFIX, PREFIX_GATEWAY, ROUTE_MAP, COUNT };
+enum class PolicyDistributeListType { ACL, GATEWAY, PREFIX, PREFIX_GATEWAY, ROUTE_MAP };
 }
 
 namespace config
 {
-struct [[= config::TupleSchema{}, = config::AmbiguousTuple{}]] PolicyDistributeList
+struct [[= schema::TupleSchema{}, = schema::AmbiguousTuple{}]] PolicyDistributeList
 {
     PolicyDistributeListType distribution{};
     std::optional<::interface::InterfaceKey> interface{};
@@ -32,7 +32,7 @@ struct [[= config::TupleSchema{}, = config::AmbiguousTuple{}]] PolicyDistributeL
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] PolicyTableMap
+struct [[= schema::TupleSchema{}]] PolicyTableMap
 {
     std::string list{};
     bool filter{};
