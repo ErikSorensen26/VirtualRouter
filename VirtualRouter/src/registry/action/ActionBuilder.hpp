@@ -9,7 +9,7 @@
 
 #include "registry/action/ActionRegistry.hpp" // IWYU pragma: keep
 #include "registry/action/ActionTraits.hpp" // IWYU pragma: keep
-#include "registry/action/Reflection.hpp" // IWYU pragma: keep
+#include "registry/action/ActionReflection.hpp" // IWYU pragma: keep
 #include "utils/TokenHash.hpp" // IWYU pragma: keep
 
 #include <cstddef>
@@ -45,8 +45,6 @@ struct ActionRegistryOf
 };
 } // namespace action
 
-#define ACTION_TAIL(first, ...) __VA_ARGS__
-#define ACTION_STRIP_LEADING_COMMA(...) ACTION_TAIL(__VA_ARGS__)
 
 // FUNCTION CREATION
 

@@ -1,5 +1,5 @@
 /**
- * @file Reflection.hpp
+ * @file ActionReflection.hpp
  * @brief Compile-time reflection core for action registries: name -> hash -> handler.
  * @ingroup ACTION
  */
@@ -66,19 +66,15 @@ consteval std::size_t handlerCount()
     return handlerTable<NS>.size();
 }
 
-/// @brief The declared identifier of handler @p I, e.g. `WRITE_MEMORY_FN`.
-template <std::meta::info NS, std::size_t I>
-consteval std::string_view handlerIdentifier()
-{
-    return std::meta::identifier_of(handlerTable<NS>[I]);
-}
-
 /**
  * @brief The action name of handler @p i: its identifier without the `_FN` suffix.
  *
  * This is the string the grammar's entry word hashes to, so it is what ties a
  * typed command word to the function that runs it. The index is a runtime value
  * here because @ref makeHashes walks the whole list in one pass.
+ *
+ * @param i Handler position in declaration order.
+ * @return The action name.
  */
 template <std::meta::info NS>
 consteval std::string_view handlerName(std::size_t i)
@@ -94,18 +90,13 @@ consteval std::string_view handlerName()
     return handlerName<NS>(I);
 }
 
-/// @brief FNV-1a of handler @p I's action name; the grammar's handle on the entry.
-template <std::meta::info NS, std::size_t I>
-consteval uint32_t handlerHash()
-{
-    return utils::tokenHash(handlerName<NS, I>());
-}
-
 /**
  * @brief The handler function @p I itself, as the entry pack element.
  *
  * Splicing needs a constant index, so this is index-templated; a runtime walk
  * of the handlers uses @ref handlerTable and @ref handlerName instead.
+ *
+ * @return The handler.
  */
 template <std::meta::info NS, std::size_t I>
 consteval auto handlerAt()
@@ -114,48 +105,47 @@ consteval auto handlerAt()
 }
 
 /**
- * @brief Every handler name hash of @p NS, followed by the hash of "COUNT".
+ * @brief Every handler name hash of @p NS, in declaration order.
  *
- * Parallel to the registry enum, which is what lets a typed entry word looked
- * up by hash land on the right index. The list is walked once here rather than
- * through @ref handlerHash per index, which would rescan the table each time.
+ * Parallel to the registry enum (@ref namesMatch checks it), which is what lets a typed entry word looked up by hash
+ * land on the right index. The whole list is hashed in one pass rather than rescanned per index.
+ *
+ * @return The hashes.
  */
 template <std::meta::info NS>
 consteval auto makeHashes()
 {
     constexpr auto handlers = handlerTable<NS>;
-    std::array<uint32_t, handlers.size() + 1> out{};
+    std::array<uint32_t, handlers.size()> out{};
     for (std::size_t i = 0; i < handlers.size(); ++i)
         out[i] = utils::tokenHash(handlerName<NS>(i));
-    out[handlers.size()] = utils::tokenHash("COUNT");
     return out;
 }
 
 /**
  * @brief True when @p ENUM's enumerators and @p NS's handlers are the same names in the same order.
  *
- * The enum and the handler namespace are generated from one entry list, so they
- * agree by construction; this is what makes that construction checked instead
- * of assumed. It is the only thing that would catch an entry list edited so that
- * a name no longer lines up with its handler.
+ * The enum and the handler namespace are declared separately, so this check is
+ * what keeps them in step: it is the only thing that would catch one edited so
+ * that a name no longer lines up with its handler.
  *
  * @tparam ENUM The registry's entry enum.
  * @tparam NS   Reflection of the registry's handlers namespace.
+ * @return True if they line up.
  */
 template <typename ENUM, std::meta::info NS>
 consteval bool namesMatch()
 {
     constexpr auto enumerators = std::define_static_array(std::meta::enumerators_of(^^ENUM));
-    constexpr std::size_t entries = static_cast<std::size_t>(ENUM::COUNT);
+    constexpr std::size_t entries = enumerators.size();
 
-    // The enum carries a trailing COUNT sentinel that names no entry.
-    if (enumerators.size() != entries + 1 || handlerCount<NS>() != entries)
+    if (handlerCount<NS>() != entries)
         return false;
 
     for (std::size_t i = 0; i < entries; ++i)
         if (std::meta::identifier_of(enumerators[i]) != handlerName<NS>(i))
             return false;
-    return std::meta::identifier_of(enumerators[entries]) == "COUNT";
+    return true;
 }
 
 /// @brief The entry-name hashes of @p NS, materialized once.
