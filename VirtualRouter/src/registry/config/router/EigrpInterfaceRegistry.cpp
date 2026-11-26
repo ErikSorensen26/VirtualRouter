@@ -1,8 +1,8 @@
 // EigrpInterfaceRegistry.cpp
 
-#include "EigrpInterfaceRegistry.h"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 
-#include "eigrp/interface/EigrpInterface.h"
+#include "routing/eigrp/interface/EigrpInterface.h"
 
 namespace config
 {
