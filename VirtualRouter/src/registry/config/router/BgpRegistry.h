@@ -8,26 +8,27 @@
 #define BGP_REGISTRY_H
 
 #include <string>
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/config/policy/PolicyHelpers.hpp"
+#include "registry/config/policy/PolicyTypes.hpp"
 #include "types/EnumBitMap.hpp"
-#include "registry/TupleSchema.hpp"
-#include "registry/EnumSchema.hpp"
+#include "registry/schema/TupleSchema.hpp"
+#include "registry/schema/EnumSchema.hpp"
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/config/ConfigBuilder.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
 
 namespace routing::bgp { class BgpProcess; }
 
 namespace config
 {
-enum class BgpSlowPeerMode { STATIC, DYNAMIC, DYNAMIC_PERMANENT, COUNT };
+enum class BgpSlowPeerMode { STATIC, DYNAMIC, DYNAMIC_PERMANENT };
 }
 
 namespace config
 {
-enum class BgpConnectionMode { ACTIVE, PASSIVE, COUNT };
+enum class BgpConnectionMode { ACTIVE, PASSIVE };
 }
 
 namespace config
@@ -36,18 +37,16 @@ enum class BgpLocalAsProps : uint8_t
 {
     NO_PREPEND = 0b001,
     REPLACE_AS = 0b010,
-    DUAL_AS = 0b100,
-    COUNT,
+    DUAL_AS = 0b100
 };
 }
 
+namespace config
+{
 /**
  * @brief Shared transport parameters inherited by BGP scope and neighbor sessions.
  * @ingroup BGP
  */
-
-namespace config
-{
 struct BgpTransportBaseRegistry : public Registry<BgpTransportBaseRegistry>
 {
     [[= config::CB{}]] AtomicField<uint16_t> KEEPALIVE_INTERVAL{60};
@@ -57,13 +56,12 @@ struct BgpTransportBaseRegistry : public Registry<BgpTransportBaseRegistry>
 };
 }
 
+namespace config
+{
 /**
  * @brief Shared address-family parameters inherited by BGP scope and neighbor AF configs.
  * @ingroup BGP
  */
-
-namespace config
-{
 struct BgpAfBaseRegistry : public Registry<BgpAfBaseRegistry>
 {
     AtomicField<bool> ADDITIONAL_PATHS_INSTALL{false};
@@ -86,7 +84,7 @@ struct BgpAfBaseRegistry : public Registry<BgpAfBaseRegistry>
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpRemovePrivateAs
+struct [[= schema::TupleSchema{}]] BgpRemovePrivateAs
 {
     bool all{};
     bool replaceAs{};
@@ -94,13 +92,12 @@ struct [[= config::TupleSchema{}]] BgpRemovePrivateAs
 };
 }
 
+namespace config
+{
 /**
  * @brief Per-neighbor, per-address-family BGP configuration fields.
  * @ingroup BGP
  */
-
-namespace config
-{
 struct BgpNeighborRegistry : public Registry<BgpNeighborRegistry>
 {
     RegistryContainer<config::BgpAfBaseRegistry> AF_BASE;
@@ -156,7 +153,7 @@ struct BgpNeighborRegistry : public Registry<BgpNeighborRegistry>
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpPathAttribute
+struct [[= schema::TupleSchema{}]] BgpPathAttribute
 {
     uint8_t start{};
     uint8_t end{};
@@ -167,7 +164,7 @@ struct [[= config::TupleSchema{}]] BgpPathAttribute
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpLocalAs
+struct [[= schema::TupleSchema{}]] BgpLocalAs
 {
     uint32_t as{};
     types::EnumBitMap<config::BgpLocalAsProps> props{};
@@ -175,13 +172,12 @@ struct [[= config::TupleSchema{}]] BgpLocalAs
 };
 }
 
+namespace config
+{
 /**
  * @brief Session-level BGP neighbor configuration fields (transport, timers, auth, path attributes).
  * @ingroup BGP
  */
-
-namespace config
-{
 struct BgpNeighborSessionRegistry : public Registry<BgpNeighborSessionRegistry>
 {
     RegistryContainer<config::BgpTransportBaseRegistry> BGP_BASE;
@@ -214,34 +210,34 @@ struct BgpNeighborSessionRegistry : public Registry<BgpNeighborSessionRegistry>
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpAggregateAddress
+struct [[= schema::TupleSchema{}]] BgpAggregateAddress
 {
     types::IPPrefix prefix{};
-    IGNOR(std::string) advertiseMap{};
-    IGNOR(bool) asConfedSet{};
-    IGNOR(bool) asSet{};
-    IGNOR(std::string) attributeMap{};
-    IGNOR(std::string) routeMap{};
-    IGNOR(bool) summaryOnly{};
-    IGNOR(std::string) suppressMap{};
+    IgnoreCompare<std::string> advertiseMap{};
+    IgnoreCompare<bool> asConfedSet{};
+    IgnoreCompare<bool> asSet{};
+    IgnoreCompare<std::string> attributeMap{};
+    IgnoreCompare<std::string> routeMap{};
+    IgnoreCompare<bool> summaryOnly{};
+    IgnoreCompare<std::string> suppressMap{};
     bool operator==(const BgpAggregateAddress&) const = default;
 };
 }
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpDistanceRange
+struct [[= schema::TupleSchema{}]] BgpDistanceRange
 {
     uint8_t distance{};
     types::IPPrefix prefix{};
-    IGNOR(std::string) list{};
+    IgnoreCompare<std::string> list{};
     bool operator==(const BgpDistanceRange&) const = default;
 };
 }
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpNetwork
+struct [[= schema::TupleSchema{}]] BgpNetwork
 {
     types::IPPrefix prefix{};
     bool backdoor{};
@@ -250,12 +246,12 @@ struct [[= config::TupleSchema{}]] BgpNetwork
 };
 }
 
+namespace config
+{
 /**
  * @brief Process-level BGP address-family configuration fields (network statements, redistribution, best-path).
  * @ingroup BGP
  */
-namespace config
-{
 struct BgpAddressFamilyRegistry : public Registry<BgpAddressFamilyRegistry>
 {
     RegistryContainer<config::BgpAfBaseRegistry> AF_BASE;
@@ -292,13 +288,12 @@ struct BgpAddressFamilyRegistry : public Registry<BgpAddressFamilyRegistry>
 };
 }
 
+namespace config
+{
 /**
  * @brief Per-VRF BGP address-family activation (`address-family ipv4/ipv6 vrf <name>`).
  * @ingroup BGP
  */
-
-namespace config
-{
 struct BgpAfVrfRegistry : public Registry<BgpAfVrfRegistry>
 {
     ValueField<std::string> VRF;
@@ -309,17 +304,17 @@ struct BgpAfVrfRegistry : public Registry<BgpAfVrfRegistry>
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpListenRange
+struct [[= schema::TupleSchema{}]] BgpListenRange
 {
     types::IPPrefix prefix{};
-    IGNOR(std::string) peerGroup{};
+    IgnoreCompare<std::string> peerGroup{};
     bool operator==(const BgpListenRange&) const = default;
 };
 }
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] BgpRpkiServer
+struct [[= schema::TupleSchema{}]] BgpRpkiServer
 {
     types::IPAddress address{};
     uint16_t port{};
@@ -331,13 +326,12 @@ struct [[= config::TupleSchema{}]] BgpRpkiServer
 };
 }
 
+namespace config
+{
 /**
  * @brief BGP scope configuration fields.
  * @ingroup BGP
  */
-
-namespace config
-{
 struct BgpRegistry : public Registry<BgpRegistry>
 {
     using ContextType = routing::bgp::BgpProcess;
