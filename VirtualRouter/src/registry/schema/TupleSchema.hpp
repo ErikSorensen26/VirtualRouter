@@ -19,12 +19,12 @@
 
 #include "utils/TokenHash.hpp"
 
-namespace config
+namespace schema
 {
 /// @brief Sentinel for a tuple member name that does not resolve.
 inline constexpr uint16_t TUPLE_NOT_FOUND = 0xFFFFu;
 
-/// @brief Annotation marking a struct as a tuple schema: `struct [[= config::TupleSchema{}]] Name { ... };`.
+/// @brief Annotation marking a struct as a tuple schema: `struct [[= schema::TupleSchema{}]] Name { ... };`.
 struct TupleSchema {};
 
 /// @brief Annotation marking a tuple schema as resolvable by the grammar's two-part "Schema::member" spelling.
@@ -113,14 +113,13 @@ inline constexpr bool isStdTupleV = ts::IsStdTuple<std::remove_cvref_t<T>>::valu
 /**
  * @brief The tables describing one tuple schema; ill-formed unless hasTupleSchemaV.
  *
- * What the old macro emitted as static members of the schema itself. The name
- * and hash arrays are parallel to the struct's members, and the open-addressed
- * probe table maps a name hash back to its position.
+ * The name and hash arrays are parallel to the struct's members, and the open-addressed probe table maps a name hash
+ * back to its position.
  */
 template <typename T>
 struct TupleInfo
 {
-    static_assert(hasTupleSchemaV<T>, "TupleInfo needs a struct marked [[= config::TupleSchema{}]]");
+    static_assert(hasTupleSchemaV<T>, "TupleInfo needs a struct marked [[= schema::TupleSchema{}]]");
 
     static constexpr std::size_t count = ts::memberInfos<T>.size();
     static constexpr std::string_view typeName = std::define_static_string(std::meta::identifier_of(^^T));
@@ -155,19 +154,6 @@ constexpr uint16_t findTupleMember(uint32_t nameHash)
     return TUPLE_NOT_FOUND;
 }
 
-/// @brief The name of member @p index of schema @p T; empty when @p T has no schema or the index is out of range.
-template <typename T>
-constexpr std::string_view tupleMemberName(uint16_t index)
-{
-    if constexpr (hasTupleSchemaV<T>)
-    {
-        using Info = TupleInfo<std::remove_cvref_t<T>>;
-        if (index < Info::count)
-            return Info::names[index];
-    }
-    return {};
-}
-
 /// @brief Number of named members of schema @p T; 0 when @p T has no schema.
 template <typename T>
 constexpr std::size_t tupleMemberCount()
@@ -176,30 +162,6 @@ constexpr std::size_t tupleMemberCount()
         return TupleInfo<std::remove_cvref_t<T>>::count;
     else
         return 0;
-}
-
-/// @brief The result of resolving a tuple member by name: the schema's type name, whether its hash matched, and the member index (set only on a match).
-struct TupleResolution
-{
-    uint16_t index = TUPLE_NOT_FOUND;
-    bool typeMatched = false;
-    std::string_view typeName;
-};
-
-/// @brief Resolves a "Type::member" name against one known schema type, checking the type name as well as the member.
-template <typename T>
-constexpr TupleResolution resolveTupleSchema(uint32_t typeHash, uint32_t memberHash)
-{
-    TupleResolution out;
-    if constexpr (hasTupleSchemaV<T>)
-    {
-        using Info = TupleInfo<std::remove_cvref_t<T>>;
-        out.typeName = Info::typeName;
-        out.typeMatched = (Info::typeHash == typeHash);
-        if (out.typeMatched)
-            out.index = findTupleMember<T>(memberHash);
-    }
-    return out;
 }
 
 /**

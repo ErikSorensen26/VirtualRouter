@@ -11,12 +11,10 @@
  * That needs the member names as data, and a way back from the enum's own name as
  * it appears in a grammar file. Reflection reads both off the declaration:
  *
- *     enum class Duplex { HALF, FULL, AUTO, COUNT };
+ *     enum class Duplex { HALF, FULL, AUTO };
  *
- * An enum is registered by ending in a `COUNT` enumerator, the same sentinel
- * EnumBitMap and the serializer already size themselves by; COUNT names no
- * member. An enum without it (a hand-written enum a field stores as a plain
- * value) reports hasEnumSchemaV == false rather than resolving names.
+ * Any enum resolves this way and needs no marker: the field's declared type says
+ * which enum a name is looked up in.
  *
  * Members with explicit values (protocol codes, DSCP points, ...) need nothing
  * extra: `values` holds each member's declared value, which equals its position
@@ -39,35 +37,16 @@
 
 #include "utils/TokenHash.hpp"
 
-namespace registry
+namespace schema
 {
 /// @brief Sentinel for an enum or member name that does not resolve.
 inline constexpr uint16_t ENUM_NOT_FOUND = 0xFFFFu;
 
 namespace es
 {
-/// @brief True when @p E is an enum whose last enumerator is named COUNT.
+/// @brief The members of @p E, in declaration order.
 template <typename E>
-consteval bool hasCount()
-{
-    if constexpr (std::is_enum_v<E>)
-    {
-        const auto all = std::meta::enumerators_of(^^E);
-        return !all.empty() && std::meta::identifier_of(all.back()) == "COUNT";
-    }
-    else
-    {
-        return false;
-    }
-}
-
-/// @brief The members of @p E, in declaration order, without the trailing COUNT.
-template <typename E>
-inline constexpr auto infos = std::define_static_array([] {
-    auto all = std::meta::enumerators_of(^^E);
-    all.pop_back();
-    return all;
-}());
+inline constexpr auto infos = std::define_static_array(std::meta::enumerators_of(^^E));
 
 template <typename E>
 consteval auto buildHashes()
@@ -96,15 +75,11 @@ consteval auto buildValues(std::index_sequence<Is...>)
 }
 }
 
-/// @brief True when a type is an enum with a trailing COUNT, which is what registers its member table.
-template <typename ENUM>
-inline constexpr bool hasEnumSchemaV = es::hasCount<std::remove_cvref_t<ENUM>>();
-
-/// @brief The member table of a registered enum; ill-formed unless hasEnumSchemaV.
+/// @brief The member table of an enum.
 template <typename ENUM>
 struct EnumTable
 {
-    static_assert(hasEnumSchemaV<ENUM>, "an enum registers its member names by ending in COUNT");
+    static_assert(std::is_enum_v<ENUM>, "EnumTable describes an enum");
 
     using type = ENUM;
     static constexpr std::size_t count = es::infos<ENUM>.size();
@@ -121,10 +96,10 @@ struct EnumTable
                 return false;
         return true;
     }
-    static_assert(valuesFit(), "enum member value does not fit below registry::ENUM_NOT_FOUND");
+    static_assert(valuesFit(), "enum member value does not fit below schema::ENUM_NOT_FOUND");
 };
 
-/// @brief The generated table for a registered enum; ill-formed unless hasEnumSchemaV.
+/// @brief The generated table for an enum, named by a possibly qualified type.
 template <typename ENUM>
 using EnumTableOf = EnumTable<std::remove_cvref_t<ENUM>>;
 
@@ -133,11 +108,14 @@ using EnumTableOf = EnumTable<std::remove_cvref_t<ENUM>>;
  *
  * The value is the member's declared value, which is its position when the enum
  * assigns none, so the flattener can store what it finds here directly.
+ *
+ * @param nameHash Hash of the member name.
+ * @return The value, or ENUM_NOT_FOUND.
  */
 template <typename ENUM>
 constexpr uint16_t findEnumMember(uint32_t nameHash)
 {
-    if constexpr (hasEnumSchemaV<ENUM>)
+    if constexpr (std::is_enum_v<std::remove_cvref_t<ENUM>>)
     {
         using Table = EnumTableOf<ENUM>;
         for (std::size_t i = 0; i < Table::count; ++i)
@@ -152,11 +130,14 @@ constexpr uint16_t findEnumMember(uint32_t nameHash)
  *
  * Names are kept beside the hashes only so a grammar naming a member that does
  * not exist can be told what does. Nothing on the resolution path reads them.
+ *
+ * @param value Member value.
+ * @return The name, or empty.
  */
 template <typename ENUM>
 constexpr std::string_view enumMemberName(uint16_t value)
 {
-    if constexpr (hasEnumSchemaV<ENUM>)
+    if constexpr (std::is_enum_v<std::remove_cvref_t<ENUM>>)
     {
         using Table = EnumTableOf<ENUM>;
         for (std::size_t i = 0; i < Table::count; ++i)
@@ -164,16 +145,6 @@ constexpr std::string_view enumMemberName(uint16_t value)
                 return Table::names[i];
     }
     return {};
-}
-
-/// @brief Number of members a registered enum declares; 0 when it has no table.
-template <typename ENUM>
-constexpr std::size_t enumMemberCount()
-{
-    if constexpr (hasEnumSchemaV<ENUM>)
-        return EnumTableOf<ENUM>::count;
-    else
-        return 0;
 }
 }
 
