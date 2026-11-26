@@ -5,6 +5,11 @@
  */
 
 /**
+ * @defgroup CLI Command Line Interface
+ * @brief Command parsing, execution and the interactive session.
+ */
+
+/**
  * @defgroup CLI_RUNTIME CLI Runtime
  * @ingroup CLI
  * @brief Session management, engine, console, and configuration I/O.
@@ -16,8 +21,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <Json.hpp>
-#include <Time.h>
+#include "utils/text/Json.hpp"
 #include <condition_variable>
 #include <Mock.hpp>
 #include "core/StartupFiles.hpp"
@@ -63,9 +67,8 @@ enum class RoutingMode
  * Owns the global command tree (compiled from grammar JSON into a binary
  * format and mmap'd at runtime), the lifecycle of every active `CliSession`,
  * and the integration points with the router's persistent configuration and
- * boot-up sequence (`StartupFiles`, `recoverState()`). Sessions reach
- * `CommandProcessor` and the `Mode` subsystem through the tree this engine
- * loads, so it is the authoritative root of all CLI structural information.
+ * boot-up sequence (`StartupFiles`, `recoverState()`). Sessions reach the `Mode` subsystem through the tree
+ * this engine loads, so it is the authoritative root of all CLI structural information.
  *
  * ## Ownership & Lifecycle
  * Owns the dynamically allocated `CliSession` objects, destroyed in
@@ -94,7 +97,7 @@ public:
 
     size_t paginationCount = 20; ///< Maximum number of entries displayed before pagination is triggered.
 
-    std::vector<CliSession*> sessions; ///< All active CLI session owned by the engine.
+    std::vector<CliSession*> sessions; ///< All active CLI sessions, owned by the engine.
 
     core::Global& global; ///< Reference to the system wide global instance.
 
@@ -174,6 +177,8 @@ public:
      * same "immutable after initialization" property that lets
      * @ref getCommandTree return a bare reference applies here too, so
      * nothing after the first call re-walks the tree.
+     *
+     * @return The index.
      */
     config::serializer::CommandPathIndex& getCommandPathIndex();
 

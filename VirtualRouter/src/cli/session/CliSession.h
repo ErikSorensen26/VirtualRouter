@@ -12,6 +12,7 @@
 #include <cstddef>
 
 #include "cli/terminal/Console.h"
+#include "cli/session/OutputFilter.h"
 #include "cli/session/Token.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/modes/Context.hpp"
@@ -148,13 +149,7 @@ public:
 
     // PUBLIC STATE (read by command handlers after execution)
 
-    /// @brief A `| include|exclude|begin <regex>` suffix the line being run carried; the suffix is cut off the line before it is parsed.
-    struct OutputFilter
-    {
-        enum class Mode { NONE, INCLUDE, EXCLUDE, BEGIN };
-        Mode mode = Mode::NONE;
-        std::string pattern;
-    };
+    using OutputFilter = cli::OutputFilter;
 
     OutputFilter outputFilter;              ///< The line being run's output filter; Mode::NONE when it has none.
 
@@ -194,7 +189,7 @@ private:
 
         /**
          * @brief Index of the first token matched against a pattern node rather than a
-         * command name -- where the command's argument begins. NO_VALUE when the
+         * command name -- where the command's argument begins. tree::CommandTree::NPOS when the
          * command is all names, like a bool toggle.
          *
          * Indexes @ref tokens, which still carries any leading "no"/"default".
@@ -209,6 +204,8 @@ private:
          * any negate/default prefix, so the slice is taken here where the two
          * agree. Callers working from a span that already dropped the prefix
          * would otherwise have to subtract it back out.
+         *
+         * @return The slice of the line's tokens holding its arguments.
          */
         std::span<Token> valueTokens()
         {
@@ -284,6 +281,8 @@ private:
      *
      * Takes ownership of @p list into @ref paginationList; @ref handlePagination
      * advances through the remainder on each subsequent keypress.
+     *
+     * @param list Commands to page through; moved from.
      */
     void displayCommands(std::vector<tree::Command>& list);
 
@@ -295,6 +294,7 @@ private:
      * keypress to advance; space pages forward, any other key ends it.
      *
      * @param ch Key that triggered the call, or '\0' for the initial call.
+     * @return False when a key other than space cancelled pagination; true otherwise.
      */
     bool handlePagination(char ch = '\0');
 

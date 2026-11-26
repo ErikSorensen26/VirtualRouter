@@ -4,7 +4,7 @@
  * @ingroup CLI_RUNTIME
  *
  * Split out of ConsoleController.hpp so that callers which only describe how
- * text should look -- the show builders in registry/action, above all -- need
+ * text should look -- the show layout engine, above all -- need
  * not pull in the controller itself, with its termios and ioctl baggage.
  */
 
@@ -54,12 +54,11 @@ enum class Color : uint8_t
     NONE = 0, ///< No colour named at all, same as leaving the field at its default.
 };
 
-/// @brief A text attribute, one bit in a Style's modifier set; COUNT is the number of attributes, not a value.
+/// @brief A text attribute, one bit in a Style's modifier set.
 enum class Modifier
 {
     BOLD, FAINT, ITALIC, UNDERLINE,
-    S_BLINK, F_BLINK, REVERSE, STRIKE,
-    COUNT
+    S_BLINK, F_BLINK, REVERSE, STRIKE
 };
 
 /// @brief How a run of text is drawn: text colour (@c color), background colour (@c fg, sent as the ANSI +10 code) and attributes.
