@@ -26,13 +26,18 @@ namespace cli::execution
  * regId/enumIndex), so this calls @ref action::ActionRegistry::dispatchIndexed
  * rather than dispatch(): there is no word left to hash, only Arg left to
  * resolve out of whatever follows.
+ *
+ * @param entry Entry index within the registry.
+ * @param ctx The action's context.
+ * @param rest The action's word and the rest of the line.
+ * @return False if the registry has no such action entry, else what the dispatch reported.
  */
 template <typename ENUM>
 bool dispatchOne(uint16_t entry, cli::Context& ctx, std::span<cli::Token*> rest)
 {
     if constexpr (action::hasActionRegistryV<ENUM>)
     {
-        if (entry >= action::registrySlotsV<ENUM>) return false;
+        if (entry >= action::actionSlotsV<ENUM>) return false;
 
         using Registry = action::ActionRegistryOfT<ENUM>;
         return Registry::dispatchIndexed(entry, rest, ctx);
@@ -53,9 +58,14 @@ bool dispatchOne(uint16_t entry, cli::Context& ctx, std::span<cli::Token*> rest)
  *
  * @p rest is the action's own word plus everything left in the line, already
  * paired (@ref utils::pairDeferredTokens) the same way Executor::execute
- * pairs the whole line before walking it -- @ref action::ActionRegistry::dispatch
- * pops that first word to find the entry, then resolves whatever Arg it
- * needs out of the remainder itself.
+ * pairs the whole line before walking it -- @ref action::ActionRegistry::dispatchIndexed
+ * skips that first word, the entry already being known, then resolves whatever
+ * Arg it needs out of the remainder itself.
+ *
+ * @param ctx Execution context.
+ * @param n Node that may bind an action.
+ * @param rest The action's word and the rest of the line, paired.
+ * @return False if @p n binds no action or the dispatch failed.
  */
 inline bool runAction(cli::Context& ctx, const tree::CommandNode& n, std::span<cli::Token*> rest)
 {

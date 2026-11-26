@@ -2,20 +2,6 @@
  * @file BitMapFlags.hpp
  * @brief Applies a command's flag list to one EnumBitMap field.
  * @ingroup CLI_PARSER
- *
- * An enum-valued field takes one member and keeps it, so each token can be
- * written as it is parsed. A bitmap field cannot work that way: `eigrp stub
- * connected summary` names two members of the *same* field, and writing each
- * as a value would leave only the last one set.
- *
- * So the flags are collected into a run and applied together. The run is the
- * whole of the field's setting -- re-running the command with fewer flags
- * clears the ones left off, the same way re-running any command drops the
- * clauses it omits -- so the bitmap is built from scratch and stored once
- * rather than OR-ed into whatever was there before.
- *
- * A run is delimited by the field, not by adjacency alone: two bitmap fields
- * mentioned on one line are two runs, each replacing its own field.
  */
 
 #ifndef CLI_BIT_MAP_FLAGS_HPP
@@ -40,6 +26,10 @@ namespace cli::execution
  * Unlike the general runEnd this cannot stop at the first bound token: every
  * flag in the run binds a field, since that is what makes it a flag. What ends
  * the run is a token binding a *different* field, or one that is not a flag.
+ *
+ * @param toks The line's tokens.
+ * @param i Index of the run's first flag.
+ * @return One past the last token of the run.
  */
 inline size_t bitMapRunEnd(std::span<Token*> toks, size_t i)
 {
@@ -61,6 +51,11 @@ inline size_t bitMapRunEnd(std::span<Token*> toks, size_t i)
  * The run records the node that opened it as the writing command, since the run
  * is one command however many flags it spells. Recording a later flag instead
  * would name a node that cannot reproduce the rest of them.
+ *
+ * @param accessor The bitmap field.
+ * @param ctx Execution context carrying the negate and default flags.
+ * @param toks The run's flag tokens.
+ * @return True once applied; false when the field is not a bitmap.
  */
 template <typename Accessor>
 bool applyBitMapFlags(Accessor accessor, cli::Context& ctx, std::span<Token*> toks)

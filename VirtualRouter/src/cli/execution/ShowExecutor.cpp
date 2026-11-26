@@ -13,12 +13,11 @@
 #include "routing/bgp/BgpProcess.h"
 #include "routing/eigrp/core/Eigrp.h"
 #include "routing/ospf/OspfProcess.h"
-#include "registry/show/ShowJson.h"
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/output/Json.h"
+#include "registry/show/stats/bgp/BgpShow.h"
 #include "registry/config/global/GlobalRegistry.h"
-#include "registry/show/global/OspfShow.h"
-#include "registry/show/global/SystemShow.h"
-#include "registry/show/global/GlobalShow.h"
+#include "registry/show/stats/ospf/OspfShow.h"
+#include "registry/show/stats/global/GlobalShow.h"
 
 // A protocol that loses its stat, or is incomplete here, would make tryShowOn silently print nothing.
 static_assert(show::HasStat<core::Global>, "Global must carry a [[= show::Statistic{}]] member");
