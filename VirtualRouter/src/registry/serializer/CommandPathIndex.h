@@ -1,11 +1,11 @@
 /**
- * @file CommandPath.hpp
+ * @file CommandPathIndex.h
  * @brief Maps a config field back to the canonical keyword path that writes it.
  * @ingroup CONFIG_SERIALIZER
  */
 
-#ifndef CONFIG_SERIALIZER_COMMAND_PATH_HPP
-#define CONFIG_SERIALIZER_COMMAND_PATH_HPP
+#ifndef CONFIG_SERIALIZER_COMMAND_PATH_INDEX_H
+#define CONFIG_SERIALIZER_COMMAND_PATH_INDEX_H
 
 #include <cstddef>
 #include <cstdint>
@@ -17,12 +17,8 @@
 #include <unordered_set>
 #include <vector>
 
-#include "cli/session/Token.hpp"
 #include "command/tree/CommandTree.h"
 #include "command/tree/nodes/Command.h"
-#include "command/tree/nodes/ModeEntry.h"
-#include "interface/configs/InterfaceType.hpp"
-#include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/config/ConfigTypes.hpp"
 
 namespace config::serializer
@@ -151,33 +147,12 @@ public:
     }
 
     /// @brief (Re)indexes from @p tree, discarding whatever this index held before.
-    void build(const cli::tree::CommandTree& tree)
-    {
-        table.clear();
-        modedRegistries.clear();
-        sourceTree = &tree;
-        for (size_t m = 0; m < tree.modeCount(); ++m)
-        {
-            cli::tree::ModeEntry mode = tree.modeEntry(m);
-            if (mode.hasRegistry())
-                modedRegistries.insert(mode.registryId());
-
-            cli::tree::Command root = mode.commands();
-            walk(root, 0);
-        }
-    }
+    void build(const cli::tree::CommandTree& tree);
 
     /// @brief The canonical path for a plain (non-tuple, non-enum) field, or empty words with an invalid node.
     CommandWords lookup(uint32_t regId, std::span<const GatheredKey> gathered = {}) const
     {
         return lookupKey(CommandKey{regId, NO_MEMBER, NO_MEMBER}, gathered);
-    }
-
-    /// @brief The canonical path for one member of a tuple-valued field.
-    CommandWords lookupTupleMember(uint32_t regId, uint16_t member,
-                                    std::span<const GatheredKey> gathered = {}) const
-    {
-        return lookupKey(CommandKey{regId, member, NO_MEMBER}, gathered);
     }
 
     /// @brief The canonical path for one member of an enum-valued field.
@@ -222,33 +197,14 @@ public:
      *
      * Under "router ospf 1 vrf WORD" this yields "vrf" (the placeholder "1" is skipped as in buildWords). A
      * config-bearing ancestor must stop the climb too: under BGP's "address-family ipv4 multicast vrf WORD", "ipv4" is
-     * its own OPTIONAL_REGISTRY_CONTAINER header (see recurseOptionalContainer), and climbing past it would duplicate
+     * its own OptionalRegistryContainer header (see recurseOptionalContainer), and climbing past it would duplicate
      * words that header already contributes. Used once, when a deferred owned list's key becomes known (see
      * ConfigSerializer::serializeOwnedList).
      *
      * @param resolverNodeIndex Index of the resolver node.
      * @return The literal words in command order; empty for an invalid index.
      */
-    std::vector<std::string_view> resolverWords(uint32_t resolverNodeIndex) const
-    {
-        std::vector<std::string_view> reversed;
-        if (resolverNodeIndex == config::NO_COMMAND_INDEX || !sourceTree) return reversed;
-
-        bool first = true;
-        for (const cli::tree::Command& c : cli::tree::Command::rebind(sourceTree, resolverNodeIndex).path())
-        {
-            if (!first && (c.node().hasDeferred() || c.node().hasConfig() || c.node().hasTraverse())) break;
-            first = false;
-
-            std::string_view name = c.name();
-            if (name.empty() || name == "<cr>") continue;
-            if (cli::matchVolatilePattern(name) != cli::P_NONE) continue;
-            if (interface::getInterfaceType(name) != interface::InterfaceType::UNDEFINED) continue;
-            reversed.push_back(name);
-        }
-
-        return {reversed.rbegin(), reversed.rend()};
-    }
+    std::vector<std::string_view> resolverWords(uint32_t resolverNodeIndex) const;
 
     /**
      * @brief True when some mode's commands write directly into this registry.
@@ -259,7 +215,10 @@ public:
      * `range`/`stub`/... command is one full line typed at the `router ospf`
      * prompt, restating the area number, never a separate `(config-router-area)#`).
      * The two need different serialized shapes -- see @ref
-     * config::serializer::ConfigSerializer::serializeOwnedList.
+     * ConfigSerializer::serializeOwnedList in ConfigSerializer.cpp.
+     *
+     * @param registryId Registry id.
+     * @return True if some mode writes into it.
      */
     bool hasOwnMode(uint16_t registryId) const
     {
@@ -267,13 +226,8 @@ public:
     }
 
 private:
-    /// @brief Shared implementation of lookup(), lookupTupleMember() and lookupEnumMember(); looks @p key up in the table and builds its words.
-    CommandWords lookupKey(const CommandKey& key, std::span<const GatheredKey> gathered = {}) const
-    {
-        auto it = table.find(key);
-        if (it == table.end()) return {};
-        return buildWords(it->second, gathered);
-    }
+    /// @brief Shared implementation of lookup() and lookupEnumMember(); looks @p key up in the table and builds its words.
+    CommandWords lookupKey(const CommandKey& key, std::span<const GatheredKey> gathered = {}) const;
 
     /**
      * @brief Depth-first walk indexing every node that binds a field, keyword, value, or rescope alike.
@@ -285,98 +239,21 @@ private:
      * @param cmd   The node to index, with its subtree.
      * @param depth 0 for a mode's root, 1 for its top-level commands.
      */
-    void walk(cli::tree::Command cmd, size_t depth)
-    {
-        if (depth == 1 && cmd.name() == "show") return;
-
-        const cli::tree::CommandNode& n = cmd.node();
-
-        if (n.hasTraverse())
-        {
-            table.try_emplace(CommandKey{n.regId, NO_MEMBER, NO_MEMBER}, cmd.nodeIndex());
-        }
-        else if (n.hasConfig())
-        {
-            if (n.hasAmbiguousTuple())
-            {
-                const uint16_t member = n.tupleMember();
-                const uint32_t nodeIndex = cmd.nodeIndex();
-                config::forEachTupleField(config::RegistryEntries{}, n.ambiguousSchemaHash(),
-                    [&](uint16_t registry, uint16_t field)
-                    {
-                        const uint32_t regId = cli::tree::CommandNode::packConfig(registry, field);
-                        table.try_emplace(CommandKey{regId, member, NO_MEMBER}, nodeIndex);
-                    });
-            }
-            else if (n.hasEnumChange())
-                table.try_emplace(CommandKey{n.regId, NO_MEMBER, n.regExt}, cmd.nodeIndex());
-            else if (n.hasTuple() && n.hasTupleEnum())
-                table.try_emplace(CommandKey{n.regId, n.tupleMember(), n.tupleEnumIndex()},
-                                   cmd.nodeIndex());
-            else if (n.hasTuple())
-                table.try_emplace(CommandKey{n.regId, n.tupleMember(), NO_MEMBER}, cmd.nodeIndex());
-            else
-                table.try_emplace(CommandKey{n.regId, NO_MEMBER, NO_MEMBER}, cmd.nodeIndex());
-        }
-
-        for (cli::tree::Command child : cmd)
-            walk(child, depth + 1);
-    }
+    void walk(cli::tree::Command cmd, size_t depth);
 
     /**
      * @brief Walks a resolved node back to its mode's root, then reverses the collected names.
      *
      * A placeholder ancestor (`A.B.C.D`, `<0-16777215>`) contributes no word: its name is the pattern, not command text,
      * and the caller's formatValue(accessor.load()) supplies the value. The same skip covers an interface-type keyword
-     * ("GigabitEthernet"), because formatValue(InterfaceKey) already reconstructs both tokens (ValueFormat.hpp) and
+     * ("GigabitEthernet"), because formatValue(InterfaceKey) already reconstructs both tokens (ValueText.hpp) and
      * keeping the keyword would print it twice.
      *
      * @param nodeIndex Index of the resolved node.
      * @param gathered  Deferred keys already resolved on the way down, spliced in as the climb passes their word.
      * @return The words in command order, with the node they were built from.
      */
-    CommandWords buildWords(uint32_t nodeIndex, std::span<const GatheredKey> gathered = {}) const
-    {
-        CommandWords out;
-        out.node = cli::tree::Command::rebind(sourceTree, nodeIndex);
-
-        std::vector<std::string_view> reversed;
-        uint16_t deferredKeyFound = cli::tree::CommandNode::REGISTRY_EXT_NONE;
-        size_t deferredValueAtFromLeaf = std::string_view::npos;
-        for (const cli::tree::Command& c : out.node.path())
-        {
-            std::string_view name = c.name();
-            const bool isPlaceholder = cli::matchVolatilePattern(name) != cli::P_NONE;
-
-            if (!name.empty() && name != "<cr>" && c.node().hasDeferred())
-            {
-                deferredKeyFound = c.node().deferKey();
-                if (isPlaceholder && deferredValueAtFromLeaf == std::string_view::npos)
-                    deferredValueAtFromLeaf = reversed.size();
-            }
-
-            if (name.empty() || name == "<cr>") continue;
-            if (isPlaceholder) continue;
-            if (interface::getInterfaceType(name) != interface::InterfaceType::UNDEFINED) continue;
-            reversed.push_back(name);
-        }
-
-        out.words.assign(reversed.rbegin(), reversed.rend());
-        out.deferredValueAt = deferredValueAtFromLeaf == std::string_view::npos
-            ? out.words.size() : out.words.size() - deferredValueAtFromLeaf;
-
-        if (deferredKeyFound != cli::tree::CommandNode::REGISTRY_EXT_NONE)
-        {
-            for (const GatheredKey& g : gathered)
-            {
-                if (g.deferKey != deferredKeyFound) continue;
-                out.deferredClause = g.words;
-                break;
-            }
-        }
-
-        return out;
-    }
+    CommandWords buildWords(uint32_t nodeIndex, std::span<const GatheredKey> gathered = {}) const;
 
     const cli::tree::CommandTree* sourceTree = nullptr;
     std::unordered_map<CommandKey, uint32_t, CommandKeyHash> table;
@@ -384,4 +261,4 @@ private:
 };
 }
 
-#endif // CONFIG_SERIALIZER_COMMAND_PATH_HPP
+#endif // CONFIG_SERIALIZER_COMMAND_PATH_INDEX_H

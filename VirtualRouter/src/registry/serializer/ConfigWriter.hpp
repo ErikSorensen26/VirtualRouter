@@ -21,7 +21,7 @@ namespace config::serializer
  *
  * This router's running-config nests by indentation rather than by repeating an `exit` for every mode entered —
  * `router ospf 1` / `\narea 1 range ...` reads top to bottom with no closing line. ConfigWriter is exactly that: a
- * depth counter and a string sink, kept apart from the walker in ConfigSerializer.hpp so the output format (indent
+ * depth counter and a string sink, kept apart from the walker in ConfigSerializer.cpp so the output format (indent
  * width, line terminator) is a property of the writer alone.
  *
  * Holds the output and the current depth; Scope pushes and pops the depth around a nested block. Not thread-safe.
@@ -49,12 +49,6 @@ public:
             joined += words[i];
         }
         line(joined);
-    }
-
-    /// @brief Blank separator line, used between sibling scopes.
-    void blank()
-    {
-        out.push_back('\n');
     }
 
     /// @brief Increases indent for the lines a nested scope writes.
