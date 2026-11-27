@@ -1,6 +1,6 @@
 // TreeCompiler.cpp
 
-#include <utils/Json.hpp>
+#include "utils/text/Json.hpp"
 #include "TreeCompiler.h"
 #include "CommandTree.h"
 #include "nodes/Command.h"
@@ -497,7 +497,7 @@ struct TreeEmitter
             action::RegistryEntries{}, reg, static_cast<uint16_t>(parent.enumIndex()),
             ::utils::tokenHash(key.member));
 
-        if (memberIdx == config::TUPLE_NOT_FOUND)
+        if (memberIdx == schema::TUPLE_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names tuple member '" + std::string(key.member)
                 + "' of '" + std::string(key.registry) + "::" + std::string(key.field)
@@ -517,7 +517,7 @@ struct TreeEmitter
     }
 
     // Binds the two-part "Schema::member" spelling; false when the first token is not an ambiguous-eligible schema
-    // (DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS). A schema stored by several fields (distribute-list IN/OUT) leaves the field open:
+    // (schema::AmbiguousTuple). A schema stored by several fields (distribute-list IN/OUT) leaves the field open:
     // regId holds the schema's type hash and resolveAmbiguousTuples settles it at execution against a concrete write on the line.
     bool bindTupleSchema(CommandNode& n, const RegKey& key,
                          const std::string& emitName)
@@ -532,7 +532,7 @@ struct TreeEmitter
             config::RegistryEntries{}, found.registry, found.field,
             ::utils::tokenHash(key.field));
 
-        if (memberIdx == config::TUPLE_NOT_FOUND)
+        if (memberIdx == schema::TUPLE_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names member '" + std::string(key.field) + "', which '"
                 + std::string(key.registry) + "' does not declare");
@@ -598,7 +598,7 @@ struct TreeEmitter
                 config::RegistryEntries{}, reg, fieldIdx,
                 ::utils::tokenHash(key.member));
 
-            if (memberIdx == config::TUPLE_NOT_FOUND)
+            if (memberIdx == schema::TUPLE_NOT_FOUND)
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' names tuple member '" + std::string(key.member)
                     + "' of '" + std::string(key.registry) + "::"
@@ -676,21 +676,21 @@ struct TreeEmitter
         config::EnumResolution res = config::resolveEnumAt(
             config::RegistryEntries{},
             n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()),
-            onTupleMember ? n.regExt : config::TUPLE_NOT_FOUND,
+            onTupleMember ? n.regExt : schema::TUPLE_NOT_FOUND,
             ::utils::tokenHash(ek.registry), ::utils::tokenHash(ek.field));
 
         if (!res.fieldIsEnum)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names enum '" + en + "' but its "
                 + (onTupleMember ? "tuple member" : "field") + " '"
-                + cfgKeyText + "' is not a registered enum type");
+                + cfgKeyText + "' is not an enum type");
 
         if (!res.typeMatched)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names enum type '" + std::string(ek.registry)
                 + "' but its field is '" + std::string(res.fieldTypeName) + "'");
 
-        if (res.index == registry::ENUM_NOT_FOUND)
+        if (res.index == schema::ENUM_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names member '" + std::string(ek.field)
                 + "', which '" + std::string(res.fieldTypeName) + "' does not declare");
