@@ -7,7 +7,10 @@
 
 namespace routing::ospf
 {
-void LsdbTable::reserve(size_t) {}
+void LsdbTable::reserve(size_t n)
+{
+    db.reserve(n);
+}
 
 size_t LsdbTable::size() const noexcept
 {
@@ -26,12 +29,14 @@ bool LsdbTable::contains(const LsaKey& key) const
 
 LsaRecord* LsdbTable::find(const LsaKey& key)
 {
-    return db.get(key).value_or(nullptr);
+    auto it = db.find(key);
+    return (it == db.end()) ? nullptr : it->second;
 }
 
 const LsaRecord* LsdbTable::find(const LsaKey& key) const
 {
-    return db.get(key).value_or(nullptr);
+    auto it = db.find(key);
+    return (it == db.end()) ? nullptr : it->second;
 }
 
 void LsdbTable::unindex(const LsaKey& key)
@@ -120,7 +125,7 @@ LsaRecord& LsdbTable::upsertMeta(const IncomingLsaContext& lsa, LsaRecordFlags f
     auto [it, inserted] = dbStorage.try_emplace(lsa.key);
     if (inserted)
     {
-        db.insert(lsa.key, &it->second);
+        db.emplace(lsa.key, &it->second);
         advDb[lsa.key][lsa.key.linkStateId] = &it->second;
         typeDb[lsa.key.lsaType][lsa.key] = &it->second;
     }

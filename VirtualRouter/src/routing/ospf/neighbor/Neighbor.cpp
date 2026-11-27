@@ -1,4 +1,4 @@
-// OspfNeighbor.cpp
+// Neighbor.cpp
 
 #include <random>
 
@@ -11,7 +11,7 @@
 #include "interface/Interface.h"
 #include "registry/config/router/OspfRegistry.h"
 #include "ospf/OspfProcess.h"
-#include "registry/show/global/OspfShow.h"
+#include "registry/show/stats/ospf/OspfShow.h"
 
 namespace routing
 {

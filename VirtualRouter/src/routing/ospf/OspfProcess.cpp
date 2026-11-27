@@ -1,6 +1,6 @@
 // OspfProcess.cpp
 
-#include "registry/show/global/OspfShow.h"
+#include "registry/show/stats/ospf/OspfShow.h"
 #include <Global.h>
 #include <VirtualRouter.h>
 #include "registry/config/global/GlobalRegistry.h"
