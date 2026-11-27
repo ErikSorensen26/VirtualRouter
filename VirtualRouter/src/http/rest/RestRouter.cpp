@@ -2,7 +2,7 @@
 
 #include "http/rest/RestRouter.h"
 
-#include "utils/Json.hpp"
+#include "utils/text/Json.hpp"
 
 namespace rest
 {
