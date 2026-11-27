@@ -1,6 +1,7 @@
 /**
  * @file ControlScheduler.h
  * @brief Serialized task scheduler with timer support for control-plane protocols.
+ * @ingroup CORE
  */
 
 #ifndef CONTROL_ENGINE_H
@@ -21,6 +22,36 @@
 #include <ThreadPool.hpp>
 #include <TimeManager.h>
 #include <Mock.hpp>
+
+// TEST SEAMS
+
+/**
+ * @def MOCK_PROCESS_QUEUE_MUTEX
+ * @brief Adds a public `std::recursive_mutex mu` member, injected via @ref INJECT_MOCK.
+ *
+ * Exposed only in mock builds so test code can lock the same mutex the queue
+ * uses internally, e.g. to deterministically block processing while asserting
+ * on intermediate state.
+ */
+#define MOCK_PROCESS_QUEUE_MUTEX \
+    public: std::recursive_mutex mu;
+
+/**
+ * @def MOCK_PROCESS_QUEUE_MUTEX_GETTER
+ * @brief Adds a public `getLock()` accessor returning the owning object's `sub.mu`, injected via @ref INJECT_MOCK.
+ *
+ * Lets test code reach a nested sub-object's @ref MOCK_PROCESS_QUEUE_MUTEX
+ * mutex through its owner, for the same deterministic-blocking use case.
+ */
+#define MOCK_PROCESS_QUEUE_MUTEX_GETTER \
+    public: std::recursive_mutex& getLock() { return id->sub.mu; }
+
+/**
+ * @def MOCK_PROCESS_QUEUE_LOCK
+ * @brief Locks the @ref MOCK_PROCESS_QUEUE_MUTEX `mu` member for the current scope.
+ */
+#define MOCK_PROCESS_QUEUE_LOCK \
+    std::lock_guard<std::recursive_mutex> lock(mu);
 
 namespace core
 {
@@ -89,11 +120,14 @@ public:
      * @brief Allocates a new serialized @ref ProcessQueue (owning handle).
      *
      * @param capacity  Task ring capacity (power of two).
+     * @return The new queue.
      */
     ProcessQueue create(uint32_t capacity = 4096);
 
     /**
      * @brief Cancels a pending delayed task by its handle; safe from any thread.
+     *
+     * @param timerId Handle of the delayed task.
      * @return true if cancelled before firing; false if fired or stale.
      */
     bool cancelDelayed(uint32_t timerId) noexcept;
@@ -668,6 +702,8 @@ public:
     /**
      * @brief Posts a task to the queue, guarded by this handle's
      * lifetime.
+     *
+     * @param fn Task to run.
      * @return true if enqueued; false if the queue is closed or full.
      */
     template <typename F>
@@ -683,6 +719,7 @@ public:
      * @brief Posts a task and blocks until that exact task has finished
      * executing (or been discarded).
      *
+     * @param fn Task to run.
      * @return true if the task was enqueued and ran or was dropped; false if
      *         it could not be posted at all, in which case `fn` did not run.
      * @warning Deadlocks if called from a task already running on this queue.
@@ -734,6 +771,9 @@ public:
     /**
      * @brief Schedules a task to run at `expiration`, guarded by this
      * handle's lifetime. The callback receives its own timer handle.
+     *
+     * @param expiration When to run it.
+     * @param fn Callback, given its timer handle.
      * @return Non-zero timer handle, or 0 on failure.
      */
     template <typename F>

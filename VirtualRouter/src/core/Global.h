@@ -1,6 +1,7 @@
 /**
  * @file Global.h
  * @brief Central system controller owning all global router subsystems.
+ * @ingroup CORE
  */
 
 /**
@@ -28,8 +29,8 @@
 #include "security/keys/KeyChainManager.h"
 #include "ControlScheduler.h"
 #include "AddressFamily.hpp"
-#include "registry/show/Annotations.hpp"
-#include "registry/show/global/GlobalShow.h"
+#include "registry/show/data/Statistic.hpp"
+#include "registry/show/stats/global/GlobalShow.h"
 
 #define DEFAULT_HOSTNAME "router"
 #define DEFAULT_VRF ""
@@ -76,16 +77,16 @@ struct GlobalProperties
         : fileSystem(fs)
     {}
 
-    // FileSystem
+    // FILESYSTEM
     utils::FileSystem& fileSystem;
     core::StartupFiles stfs;
 
-    // Configs
+    // CONFIGS
     cli::tree::CommandTree* tree = nullptr;
     const show::Formats* formats = nullptr; ///< Compiled show formats; show actions render nothing without them.
     config::GlobalRegistry* registry = nullptr;
 
-    // Threading
+    // THREADING
     size_t threadPoolCoreCount = 5;
     size_t threadPoolCapacity = (1 << 16);
     std::vector<int> txThreadPool = {0, 1, 2, 3};
@@ -135,7 +136,7 @@ struct GlobalProperties
  * ## Concurrency Model
  * Global is multi-threaded by design, with fine-grained locking rather than one global lock:
  *
- * - Hostname protected by a std::shared_mutex
+ * - Hostname held in the global config registry (GlobalRegistry::HOSTNAME)
  * - interface::Interface list protected by a dedicated std::mutex
  * - Routing instance map protected by a dedicated std::mutex
  * - Atomic values for fast-path configuration flags (IPv6, AAA, NSF)
@@ -174,7 +175,7 @@ public:
     /// @brief Creates the global config registry, owned by this Global, unless one was already supplied.
     void initConfigs();
 
-    // Hostname Management
+    // HOSTNAME MANAGEMENT
 
     /**
      * @brief Set the system hostname.
@@ -189,7 +190,7 @@ public:
     /**
      * @brief Retrieve the current system hostname.
      *
-     * Lock-free for readers via shared lock. Used by CLI engine, syslog-like output,
+     * Read from the global config registry. Used by CLI engine, syslog-like output,
      * DHCP servers, and various debugging messages.
      *
      * @return std::string Copy of current hostname.
@@ -217,6 +218,8 @@ public:
      *
      * AAA controls how the CLI engine authenticates users and may affect management
      * protocols or system access control.
+     *
+     * @param enable True to enable AAA.
      */
     void setAAA(bool enable) { aaaEnabled.store(enable, std::memory_order_relaxed); }
 
@@ -373,8 +376,10 @@ public:
     /**
      * @brief Reset the entire global state to factory defaults.
      *
+     * - Deletes the BGP process
      * - Clears all interfaces
-     * - Clears all routing instances except "default"
+     * - Removes every routing instance and recreates an empty default one
+     * - Rebuilds the global config registry, when this Global owns it
      * - Disables IPv6 routing
      * - Disables AAA
      * - Resets hostname to default
@@ -389,21 +394,21 @@ private:
 
     Global& operator=(const Global&) = delete;
 
-    std::string hostname = DEFAULT_HOSTNAME;    ///< System hostname.
-    std::shared_mutex hostnameMutex;            ///< Mutex protecting the hostname.
+    std::string hostname = DEFAULT_HOSTNAME;    ///< Unused; the hostname lives in GlobalRegistry::HOSTNAME.
+    std::shared_mutex hostnameMutex;            ///< Unused; the hostname lives in GlobalRegistry::HOSTNAME.
 
     std::atomic<bool> ipv6RoutingUnicast = false; ///< Global IPv6 routing flag.
     std::atomic<bool> aaaEnabled = false;         ///< Global AAA enable flag.
 
-    // interface::Interface table
+    // INTERFACE TABLE
     std::mutex interfaceMutex; ///< Guards interfaceList for all CRUD operations.
     std::unordered_map<interface::InterfaceKey, interface::Interface> interfaceList; ///< All physical/logical interfaces. Owned by Global.
 
-    // Routing Instances
+    // ROUTING INSTANCES
     std::mutex routingInstanceMutex; ///< Guards routingInstances for all CRUD operations.
     std::unordered_map<std::string, VirtualRouter> routingInstances; ///< All VRF instances. Owned by Global.
 
-    // BGP Processes
+    // BGP PROCESSES
     routing::bgp::BgpProcess* bgpProcess = nullptr; ///< The single registered BGP process, if any; owned by Global.
 
     // DHCP SERVERS
