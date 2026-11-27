@@ -1,6 +1,7 @@
 /**
  * @file Interface.h
  * @brief Network interface: L2/L3 configuration, neighbor discovery, packet I/O.
+ * @ingroup INTERFACE
  */
 
 /**
@@ -19,8 +20,8 @@
 #include "infrastructure/Arp.h"
 #include "infrastructure/Ndp.h"
 #include "interface/configs/InterfaceConfigs.h"
-#include "registry/show/Annotations.hpp"
-#include "registry/show/global/InterfaceShow.h"
+#include "registry/show/data/Statistic.hpp"
+#include "registry/show/stats/interface/InterfaceShow.h"
 
 namespace core { class VirtualRouter; }
 namespace config { struct InterfaceRegistry; }
@@ -45,7 +46,7 @@ enum class IPEvent : uint8_t;
  * @brief Construction parameters for Interface objects binding to an
  *        already-created INTERFACE registry slot.
  *
- * Used by Global::createInterface(), which is called by the INTERFACE
+ * Used by Global::addInterface(), which is called by the INTERFACE
  * applier once the Executor has created the registry slot; the Interface
  * (and InterfaceConfigs) bind to that pre-built registry rather than
  * creating their own.
@@ -90,8 +91,8 @@ struct InterfaceCreation
  * - Interface state transitions occur under atomic flags.
  *
  * Packet I/O runs through the hardware queues via processIngress() /
- * enqueuePacket(), and StateChange transitions (INITIATE, SHUTDOWN, IPCHANGE,
- * IPREMOVAL) propagate into the control plane, especially EIGRP. See
+ * enqueuePacket(), and StateChange (IF_READY, IF_DOWN) and IPEvent notifications
+ * propagate into the control plane, especially EIGRP. See
  * docs/architecture/ARCHITECTURE.md for the full ingress/egress pipeline.
  *
  * ## Ownership
@@ -125,8 +126,8 @@ public:
      *
      * Registers with the VRF's @ref interface::InterfaceManager, and unless @p cfgs.debug is
      * set, with the TX/RX queue managers and the hardware manager (link up/down control).
-     * Calls @ref physicalShutdown(false) at the end, which starts the TX/RX hardware threads
-     * immediately -- the interface is fully active on return, not left shut down.
+     * Calls @ref physicalShutdown(false) at the end, which starts the TX/RX hardware threads immediately. The interface is still administratively
+     * shut down on return, with ARP and NDP not started by @ref shutdown.
      *
      * @param cfgs Construction parameters defining VRF, type, hardware metadata.
      */
@@ -143,9 +144,9 @@ public:
     MOCK ~Interface();
 
     /**
-     * @brief Stops hardware threads and removes this interface from its VRF's interface list.
+     * @brief Stops the hardware threads and removes this interface from its VRF's interface list.
      *
-     * Invoked by the destructor and by VRF teardown. Safe to call multiple times.
+     * Called by the destructor.
      */
     void cleanupInterface();
 
@@ -173,18 +174,18 @@ public:
      *
      * @param prefix    IPv4 address and prefix length to assign.
      * @param secondary Set the IP as a secondary address.
+     * @return Always true.
      */
     MOCK bool setIPv4(const types::IPv4Prefix prefix, bool secondary = false);
     /**
      * @brief Classifies and assigns an IPv6 address, then starts Duplicate Address Detection on it.
      *
-     * The address scope decides where it is stored: link-local addresses replace the
-     * interface's single link-local slot, unique-local and global addresses are added to
-     * their respective lists. Any other scope (e.g. multicast) is rejected.
+     * The address scope decides where it is stored: a link-local address replaces the interface's single link-local slot,
+     * unique-local and global addresses are appended to their lists. Any other scope (e.g. multicast) is rejected.
      *
      * @param addr  IPv6 address and prefix length to assign.
-     * @param eui64 Whether EUI-64 formatting should apply (link-local only).
-     * @return False if @p addr's scope is unsupported, or if DAD could not be started.
+     * @param eui64 Not used.
+     * @return False if @p addr's scope is unsupported.
      */
     MOCK bool setIPv6(const types::IPv6Prefix& addr, bool eui64 = false);
 
@@ -196,7 +197,9 @@ public:
     void setIPv6Ready(const types::IPv6Prefix& addr);
 
     /**
-     * @brief Remove the interface's IPv4 configuration.
+     * @brief Removes one IPv4 address and raises IPV4_DEL for it.
+     *
+     * @param secondary Secondary address to remove, or null to remove the primary.
      */
     void removeIPv4(const types::IPv4Prefix* secondary = nullptr);
 
@@ -213,9 +216,10 @@ public:
     void removeIPv6(const types::IPv6Prefix* ip = nullptr);
 
     /**
-     * @brief Remove all IPv6 addresses from this interface.
+     * @brief Raises IPV6_DEL for every unique-local and global address, and optionally removes the link-local one.
      *
-     * @param local Will also remove the link local address.
+     * @param local Also remove the link-local address.
+     * @note The unique-local and global addresses themselves are not removed from the configuration here.
      */
     void removeAllIPv6(bool local = false);
 
@@ -229,9 +233,9 @@ public:
     std::vector<std::array<uint8_t, 16>> getTentativeAddress();
 
     /**
-     * @brief Mark an IPv6 address as duplicate and remove it.
+     * @brief Marks a duplicate IPv6 address invalid; it stays in the configuration.
      *
-     * Called after ND reports a conflict.
+     * Called after ND reports a conflict. A conflicting link-local address also raises IPV6_LL_CONFLICT.
      *
      * @param address The duplicate IPv6 address.
      */
@@ -253,10 +257,9 @@ public:
     MOCK void shutdown(bool shut);
 
     /**
-     * @brief Clears and re-initializes ARP, and NDP if running, from their VRF config.
+     * @brief Refreshes ARP, and NDP if it is running.
      *
-     * Does not touch IP address configuration. Used after a VRF change, where the
-     * new VRF's static ARP/NDP entries must replace the old one's.
+     * Does not touch the IP address configuration.
      */
     void reset();
 
@@ -276,7 +279,7 @@ public:
     /**
      * @brief Encapsulates @p packetInfo into an Ethernet frame, overwriting the destination MAC, and pushes it to the TX queue.
      *
-     * No-op if the thread subsystem is not running (interface shut down).
+     * No-op while the queue threads are stopped (see @ref physicalShutdown).
      *
      * @param packetInfo processing::PacketBuilder containing L3/L4/L2 details.
      * @param mac Destination MAC to overwrite into the Ethernet header.
@@ -288,7 +291,7 @@ public:
      *
      * Unlike the two-argument overload, the destination MAC is whatever @c encapsulate()
      * itself writes into the header; nothing here overwrites it.
-     * No-op if the thread subsystem is not running (interface shut down).
+     * No-op while the queue threads are stopped (see @ref physicalShutdown).
      *
      * @param packetInfo processing::PacketBuilder containing L3/L4/L2 details.
      */
@@ -303,23 +306,24 @@ public:
     core::VirtualRouter* getVRF();
 
     /**
-     * @brief Reassigns this interface to a new VRF, no-op if @p vrf is the current one.
+     * @brief Reassigns this interface to a new VRF; a no-op if @p vrf is the current one.
      *
-     * Shuts the interface down first if it was not already (stopping ARP/NDP and clearing
-     * all IPv4/IPv6 addresses), moves it between the two VRFs' @ref interface::InterfaceManager
-     * entries, then brings it back up if it was up beforehand.
+     * Shuts the interface down first if it was up, removes its IPv4 addresses and runs @ref removeAllIPv6, moves it between
+     * the two @ref interface::InterfaceManager entries, then brings it back up if it was up before.
      *
      * @param vrf Target VRF.
-     * @return True if reassigned, false if VRF was unchanged.
+     * @return True if reassigned, false if the VRF was unchanged.
      */
     bool setVRF(core::VirtualRouter* vrf);
 
     /**
      * @brief Returns the control-plane scheduler owned by this interface.
      *
-     * All per-interface protocol work (ARP, NDP, EIGRP interface timers) is
-     * serialized through this queue. Callers obtain a @ref core::ProcessQueue
+     * ARP and NDP work
+     * is serialized through this queue. Callers obtain a @ref core::ProcessQueue
      * from it via @c ref().
+     *
+     * @return The scheduler.
      */
     core::ProcessQueue& getScheduler() { return scheduler; }
 
@@ -386,7 +390,7 @@ private:
 
     bool debug; ///< Copied from @ref InterfaceCreation::debug; skips hardware/queue-manager registration when true.
 
-    std::atomic<bool> threadsRunning; ///< True when Rx/Tx threads and protocol modules are active.
+    std::atomic<bool> threadsRunning; ///< True while the Rx/Tx queue threads are running.
 };
 } // namespace interface
 
