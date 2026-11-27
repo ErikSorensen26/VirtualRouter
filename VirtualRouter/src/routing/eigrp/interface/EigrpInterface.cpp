@@ -8,7 +8,7 @@
 #include "EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
 #include "registry/config/router/EigrpRegistry.h"
-#include "registry/show/global/EigrpShow.h"
+#include "registry/show/stats/eigrp/EigrpShow.h"
 
 namespace routing::eigrp
 {

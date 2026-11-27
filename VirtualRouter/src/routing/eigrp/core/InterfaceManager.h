@@ -1,6 +1,7 @@
 /**
  * @file InterfaceManager.h
  * @brief Manages the set of EIGRP-enabled interfaces for a single process.
+ * @ingroup EIGRP_CORE
  */
 
 #ifndef EIGRP_INTERFACE_MANAGER_H
@@ -9,7 +10,7 @@
 #include <cstdint>
 #include <unordered_map>
 
-#include "registry/config/ConfigReference.hpp"
+#include "registry/config/RegistryContainer.hpp"
 
 #include "interface/configs/InterfaceType.hpp"
 namespace interface { class Interface; }
@@ -32,7 +33,6 @@ class EigrpInterface;
  * handled as a single, targeted create or destroy for the interface that
  * fired it -- there is no bulk sweep or reconciliation pass.
  *
- * ## Architectural Role
  * Owned by `Eigrp`. Does not perform packet I/O; that is the responsibility
  * of each `EigrpInterface`'s @ref ReliableTransport.
  *
@@ -64,41 +64,28 @@ public:
     ~InterfaceManager();
 
     /**
-     * @brief Creates the AF_INTERFACE registry slot for a physical interface.
+     * @brief Creates the @ref EigrpInterface for @p interface, if an AF_INTERFACE registry slot is configured for it.
      *
-     * Called when the owning @ref Eigrp process observes `IF_READY` for
-     * `interface`. Firing `emplaceBack()` synchronously invokes the
-     * AF_INTERFACE applier (EigrpRegistry.cpp), which calls back into
-     * `createInterface(key, registry&)` to construct the @ref EigrpInterface.
+     * Called from the process's interface and address-ready event handlers and while it starts. No-op if the interface
+     * already exists or has no slot; it never creates the slot.
      *
-     * No-op if an entry for this interface already exists.
-     *
-     * @param interface Physical interface to enable EIGRP on; must not be null.
+     * @param interface Physical interface to run EIGRP on.
      */
     void tryCreateInterface(interface::Interface& interface);
 
     /**
-     * @brief Constructs the @ref EigrpInterface for an already-created
-     *        AF_INTERFACE registry slot and inserts it into `eigrpInterfaceList`.
+     * @brief Constructs the @ref EigrpInterface bound to an AF_INTERFACE registry slot and synchronizes its connected
+     *        routes into the topology.
      *
-     * Called by the AF_INTERFACE applier once the registry slot exists; not
-     * for use as a general entry point -- `addInterface()` is that entry point.
-     *
-     * @param key    Interface lookup key.
-     * @param cfg    Registry slot to bind the new EigrpInterface to.
-     * @return Pointer to the newly-constructed EigrpInterface, or nullptr if
-     *         the physical interface can no longer be found or the entry
-     *         already exists.
+     * @param key Interface lookup key.
+     * @param cfg Registry slot to bind the new EigrpInterface to.
+     * @return The new interface, or nullptr if it already exists, the physical interface is not in the VRF, or the
+     *         process's address family is neither IPv4 nor IPv6.
      */
     EigrpInterface* createInterface(interface::InterfaceKey key, config::EigrpInterfaceRegistry& cfg);
 
     /**
-     * @brief Erases the EigrpInterface for an AF_INTERFACE key already
-     *        removed from the registry.
-     *
-     * Called by the AF_INTERFACE applier once the registry slot is gone;
-     * not for use as a general entry point -- `removeInterface()` is that
-     * entry point.
+     * @brief Detaches the registry slot from the EigrpInterface for @p key, then erases it. The slot may outlive it.
      *
      * @param key Lookup key for the interface.
      * @return True if an EigrpInterface was erased, false if not found.

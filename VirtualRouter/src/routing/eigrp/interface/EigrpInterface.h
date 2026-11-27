@@ -1,6 +1,7 @@
 /**
  * @file EigrpInterface.h
  * @brief Per-interface EIGRP state and packet handling.
+ * @ingroup EIGRP_INTERFACE
  */
 
 /**
@@ -30,8 +31,8 @@
 #include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/FieldAccessor.hpp"
-#include "registry/show/Annotations.hpp"
-#include "registry/show/global/EigrpInterfaceShow.h"
+#include "registry/show/data/Statistic.hpp"
+#include "registry/show/stats/eigrp/EigrpInterfaceShow.h"
 
 namespace interface { class Interface; class InterfaceConfigs; }
 namespace config { class EigrpRegistry; }
@@ -55,8 +56,8 @@ class Eigrp;
  * interface is brought up under the EIGRP process and destroyed when it is
  * removed.
  *
- * Dampening state (penalty, suppression flag, restart counter) is also kept
- * here to rate-limit flapping interfaces.
+ * Dampening state (suppression flag, restart counter,
+ * change history) is also kept here to rate-limit flapping interfaces.
  *
  * @ingroup EIGRP_INTERFACE
  */
@@ -85,10 +86,9 @@ public:
     const interface::InterfaceKey interfaceKey; ///< Unique key identifying this interface within the EIGRP process. Immutable after construction.
 
     /**
-     * @brief Schedules `syncPassive()` on the process queue.
+     * @brief Schedules @ref setPassive on the process queue.
      *
-     * Config-change entry point: called when this interface's
-     * `passive-interface` setting is written. Safe to call from any thread.
+     * Config-change entry point for this interface's `passive-interface` setting. Safe to call from any thread.
      *
      * @param passive True to make the interface passive, false to restore normal operation.
      */
@@ -104,11 +104,13 @@ public:
     void enqueueSetShutdown(bool shut);
 
     /**
-     * @brief Schedules a `summary-address` configuration sync on the process
-     *        queue.
+     * @brief Schedules installing or withdrawing one summary address on the process queue.
      *
-     * Config-change entry point: re-reads this interface's configured
-     * summary addresses and installs them on the scheduler thread.
+     * Config-change entry point. Safe to call from any thread.
+     *
+     * @param prefix  Summary prefix.
+     * @param leakMap Not used.
+     * @param add     True to install the summary, false to withdraw it.
      */
     void enqueueSetSummary(types::IPPrefix prefix, std::optional<std::string> leakMap, bool add);
 
@@ -150,36 +152,36 @@ private:
     /**
      * @brief Puts the interface into or out of passive mode.
      *
-     * In passive mode the interface stops sending Hellos and will not form
-     * new neighbors, but its connected prefix is still advertised.
+     * Entering it tears down every neighbor and stops sending Hellos; the connected prefix is still advertised.
      *
-     * @param passive bool representing the passive mode.
+     * @param passive True to make the interface passive.
      */
     void setPassive(bool passive);
 
     /**
      * @brief Puts the interface into or out of EIGRP shutdown.
      *
-     * On shutdown, tears down all multicast-discovered neighbors, stops
-     * sending Hellos, and withdraws this interface's connected route from
-     * the topology. On resume, re-announces the connected route and
-     * restarts Hellos. Mirrors @ref setPassive but additionally withdraws
-     * the connected route, since a shut-down interface advertises nothing.
+     * On shutdown, tears down every neighbor, stops sending Hellos and withdraws this interface's connected routes from
+     * the topology. On resume, re-announces them and restarts Hellos. Unlike @ref setPassive it also withdraws the
+     * connected routes.
      *
-     * @param shut @c true to shut the interface down.
+     * @param shut True to shut the interface down.
      */
     void setShutdown(bool shut);
 
     /**
-     * @brief Enables or disables EIGRP multicast transmission on this interface.
-     * @param state @c true to enable multicast.
+     * @brief Enables or disables EIGRP multicast on this interface; disabling also removes the multicast neighbors.
+     *
+     * @param state True to enable multicast.
+     * @warning Passing true while multicast is already enabled disables it.
      */
     void setMulticast(bool state);
 
     /**
-     * @brief Returns a pointer to the raw multicast-enabled flag byte, used
-     *        by the packet layer when building EIGRP multicast packets.
-     * @return Pointer to the internal multicast flag byte.
+     * @brief The EIGRP multicast group address bytes for this process's address family, used when building multicast
+     *        packets.
+     *
+     * @return The address bytes, or nullptr while multicast is disabled.
      */
     const uint8_t* multicastEnabled();
 
@@ -191,44 +193,42 @@ private:
     void notifyRoutingChange(const std::vector<const RouteInfo*>& changedRoutes);
 
     /**
-     * @brief Activates route dampening on this interface after the first
-     *        suppression threshold is crossed.
+     * @brief Starts the dampening interval timer if MAXIMUM_PREFIX_DAMPENING is set.
      */
     void startDampening();
 
     /**
-     * @brief Increments the dampening penalty when a routing change is
-     *        detected and evaluates suppression.
+     * @brief Counts a prefix, and suppresses the interface if the recorded route changes reach DAMPENING_CHANGE_PERCENT
+     *        of MAXIMUM_PREFIX.
      */
     void triggerDampeningOnRouteChange();
 
     /**
-     * @brief Checks whether the interface is currently suppressed and
-     *        updates @c isSupressed accordingly.
+     * @brief Lifts suppression if the interface is suppressed, clearing its change history and prefix count; arms the
+     *        restart timer while the restart limit is not reached.
      */
     void checkDampeningStatus();
 
     /**
-     * @brief Records a dampening event and returns whether the interface
-     *        should be suppressed as a result.
-     * @return @c true if the interface crosses the suppress threshold.
+     * @brief Records a route change and drops those older than the dampening interval.
+     *
+     * @return True if the interface is not suppressed, or if dampening is disabled (nothing is recorded then).
      */
     bool recordDampeningEvent();
 
     /**
-     * @brief Called when the dampening reset timer fires; decays the penalty.
+     * @brief Dampening reset timer: runs @ref checkDampeningStatus.
      */
     void onDampeningResetExpire();
 
     /**
-     * @brief Called when the dampening restart timer fires; re-enables the
-     *        interface after a suppression period.
+     * @brief Dampening restart timer: zeroes the restart counter, prefix count and change history.
      */
     void onDampeningRestartExpire();
 
     /**
-     * @brief Called at each dampening interval tick to update internal
-     *        rate counters.
+     * @brief Dampening interval tick: re-arms the timer and suppresses the interface if the change percentage has been
+     *        reached.
      */
     void onDampeningIntervalExpire();
 
@@ -248,6 +248,8 @@ private:
      * (InterfaceTimers, TopologyController, RouteAggregator, InterfaceMetrics,
      * the packet-builder helpers): they reach process-level config through
      * this rather than being friended to @c Eigrp directly.
+     *
+     * @return The process registry.
      */
     const config::EigrpRegistry& getConfigs() const;
 
@@ -309,7 +311,7 @@ private:
     private:
         friend class EigrpInterface;
 
-        double penalty = 0;                              ///< Current dampening penalty value.
+        double penalty = 0;                              ///< Unused; nothing reads or writes it.
         std::atomic<uint32_t> prefixCount = 0;           ///< Number of prefixes currently tracked on this interface.
         uint8_t restartCounter = 0;                      ///< Number of dampening restart cycles completed.
         std::atomic<bool> isSupressed = false;           ///< True while this interface is dampening-suppressed.

@@ -1,6 +1,7 @@
 /**
  * @file Neighbor.h
  * @brief EIGRP neighbor state: sequencing, retransmission, and adjacency control.
+ * @ingroup EIGRP_RTP
  */
 
 #ifndef EIGRP_NEIGHBOR_H
@@ -16,7 +17,8 @@
 
 #include "ReliablePacket.hpp"
 #include "packet/headers/EigrpHeader.hpp"
-#include "registry/show/global/EigrpNeighborShow.h"
+#include "registry/show/stats/eigrp/EigrpNeighborShow.h"
+#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
 
 namespace routing::eigrp
 {
@@ -49,7 +51,7 @@ enum class TLVType : uint16_t
  * timers, and @ref NeighborTable creates and destroys neighbors and routes down-events to the DUAL layer.
  *
  * Constructed by @ref NeighborTable::createNeighbor; not copyable or movable, since it is constructed in place in a
- * node of a thread-safe map and timer callbacks hold raw pointers. Fields that other threads read are `std::atomic`;
+ * map node and timer callbacks hold raw pointers. Fields that other threads read are `std::atomic`;
  * `reliablePackets`, `reliableQueue`, `activeConditions` and `receivedConditions` are unlocked and belong to the EIGRP
  * interface scheduler thread.
  *
@@ -73,10 +75,10 @@ public:
     };
 
     /**
-     * @brief Negotiated TLV capability version, derived from the HELLO exchange.
+     * @brief The peer's TLV capability version, derived from the version option in its HELLO.
      *
-     * The enum value matches the high-byte prefix of the corresponding TLV type
-     * codes so it can be used directly to select encoding paths.
+     * A peer whose advertised TLV version is at least @c WIDE is treated as WIDE, any other as LEGACY; it selects the
+     * encoding through @ref getTLVType.
      */
     enum class Version : uint16_t
     {
@@ -122,22 +124,21 @@ public:
     // RELIABLE PACKET MANAGEMENT
 
     /**
-     * @brief Cancels and removes all in-flight unicast reliable packets for this neighbor.
+     * @brief Withdraws this neighbor from reliable delivery during teardown.
      *
-     * Called during adjacency teardown to discard pending retransmissions before
-     * the neighbor object is deleted. Outstanding retransmission timers must be
-     * cancelled by the caller before invoking this.
+     * Cancels the retransmission timer of the current packet if it is this neighbor's own, otherwise removes the
+     * neighbor from the pending set of the shared packet and of every conditional-receive packet, then empties
+     * @c reliableQueue, @c activeConditions and @c receivedConditions. Entries of @c reliablePackets are not erased.
      */
     void clearReliable();
 
     // CONTROL
 
     /**
-     * @brief Resets all adjacency state in preparation for a new HELLO exchange.
+     * @brief Resets the adjacency for a new HELLO exchange: state DOWN, INIT, hold and graceful-restart fields and the
+     *        last received sequence number zeroed, then @ref clearReliable.
      *
-     * Clears sequence numbers, INIT flags, RTT estimates, and the ACK queues.
-     * Called when a neighbor is declared down but its entry is being recycled
-     * (e.g., a new HELLO arrives from the same IP before the entry is removed).
+     * RTT estimates and the ACK queue are left as they are.
      */
     void clear();
 
@@ -147,6 +148,8 @@ public:
      * Convenience predicate used by @ref ReliableTransport to gate route
      * advertisement: routes are not sent to a neighbor that has not yet
      * finished the INIT handshake.
+     *
+     * @return True if the neighbor is UP.
      */
     bool isActive() const noexcept;
 
@@ -173,12 +176,8 @@ public:
     /**
      * @brief Enqueues an ACK to be sent to this neighbor.
      *
-     * ACKs are coalesced: the next outgoing reliable packet to this neighbor
-     * will piggyback the ACK field rather than requiring a standalone ACK
-     * packet. Returns false if the queue is at capacity.
-     *
      * @param ack Sequence number to acknowledge.
-     * @return True if the ACK was enqueued; false if dropped.
+     * @return True if the ACK was enqueued; false if it was already pending.
      */
     bool pushAck(uint32_t ack);
 
@@ -203,6 +202,7 @@ public:
      * @brief Returns true if the given ACK is still in the pending queue.
      *
      * @param ack Sequence number to test.
+     * @return True if pending.
      */
     bool hasAck(uint32_t ack);
 
@@ -240,7 +240,7 @@ private:
     static TLVType getTLVType(EigrpInterface& iface, Version v);
 
     std::atomic<State> state{State::DOWN};
-    std::deque<uint32_t> ackQueue;         ///< Pending ACKs to be piggybacked; bounded to avoid unbounded growth.
+    std::deque<uint32_t> ackQueue;         ///< Pending ACKs to be piggybacked.
     std::unordered_set<uint32_t> outstandingAcks;    ///< Tracks ACKs already in `ackQueue` to prevent duplicates.
 
     EigrpInterface& iface;
