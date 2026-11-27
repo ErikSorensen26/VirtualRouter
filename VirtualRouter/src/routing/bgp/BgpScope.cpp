@@ -1,6 +1,6 @@
 // BgpScope.cpp
 
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
 #include <chrono>
 #include <variant>
 #include <unordered_set>

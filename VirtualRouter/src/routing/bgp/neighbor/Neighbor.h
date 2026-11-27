@@ -1,6 +1,7 @@
 /**
  * @file Neighbor.h
  * @brief Represents one configured BGP neighbor (peer).
+ * @ingroup BGP_NEIGHBOR
  */
 
 /**
@@ -21,7 +22,8 @@
 #include "bgp/BgpTypes.hpp"
 #include "NeighborConfigs.hpp"
 #include "NeighborAf.h"
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
+#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
 
 class Internal_BgpTest;
 
@@ -169,7 +171,7 @@ private:
      * A peer is eBGP when its remote AS differs from ours and it is not a configured
      * confederation peer. Must run whenever REMOTE_AS, the local AS, or the
      * confederation peer list changes — driven by `enqueueSyncRemoteAs` and
-     * `BgpScope::enqueueSyncConfederation`.
+     * `BgpProcess::enqueueSyncConfederation` (through @ref syncClassification).
      */
     void syncEbgp();
 
@@ -209,7 +211,7 @@ private:
     /**
      * @brief Rebuild the @ref AttributeRanges from the current neighbor config.
      *
-     * Must be called whenever the ATTRIBUTE_DISCARD or ATTRIBUTE_WITHDRAW config changes.
+     * Must be called whenever the PATH_ATTRIBUTE_DISCARD or PATH_ATTRIBUTE_TREAT_AS_WITHDRAW config changes.
      */
     void buildAttributeRanges();
 
@@ -222,8 +224,8 @@ private:
      * @brief Finishes constructing this neighbor: binds config context, activates
      *        configured address families, and resolves inherited templates.
      *
-     * Must be called once, immediately after construction, before the neighbor is
-     * usable. Performs, in order:
+     * Called by both constructors; the neighbor
+     * is not usable before it runs. Performs, in order:
      *  - Binds this neighbor as the context for its session config and BGP_BASE,
      *    so registry appliers can reach it through the Neighbor pointer.
      *  - Activates the address families enabled for this neighbor's VRF via AF_VRF.

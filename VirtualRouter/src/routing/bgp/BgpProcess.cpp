@@ -1,6 +1,6 @@
 // BgpProcess.cpp
 
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
 #include <Global.h>
 #include <VirtualRouter.h>
 #include "BgpProcess.h"
