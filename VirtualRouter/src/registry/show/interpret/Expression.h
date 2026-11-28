@@ -21,7 +21,7 @@ namespace show
  *
  * The language is C-like: names read props, `'text'`/`"text"` and numbers are literals, and `true`/`false` are booleans.
  * Operators, loosest first: `?:`, `||`, `&&`, `== !=`, `< <= > >=`, `+ -`, `* / %`, unary `! -`, and the postfix `.size`
- * (a list's length or a text's byte count). Arithmetic needs numeric operands, and `+` joins the text of two non-numbers.
+ * (a list's length or a text's byte count). Arithmetic needs numeric operands, except that `+` joins the two texts unless both are numbers.
  *
  * Parsing happens once, at construction. A syntax error does not throw: it leaves the expression empty, and an empty
  * expression evaluates to an empty value, so one bad expression blanks its own field instead of failing the whole show.

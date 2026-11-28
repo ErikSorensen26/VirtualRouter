@@ -105,7 +105,7 @@ public:
         return Context::NO_REGISTRY;
     }
 
-    /// @brief Unwinds to the bottom of the stack, destroying every frame; the Context ends in the mode it started in.
+    /// @brief Destroys every frame still on the stack; the Context is left as it is.
     ~TreeNavigator()
     {
         unwindNavTo(0);
@@ -116,8 +116,8 @@ public:
      *
      * Updates the working directory pointer and prompt string, captures the current
      * mode onto the nav stack, then points the context at the new mode's registry.
-     * Use this for all normal sub-mode entries (interface, router, address-family, etc.)
-     * so that `popMode()` can return here automatically.
+     * Use this for all normal sub-mode entries (interface, router, address-family, etc.) so that `popMode()` can return here automatically.
+     * Entering the mode that is already active pushes nothing and ignores @p configs: only the command-tree entry is refreshed.
      *
      * @param mode     Mode to enter.
      * @param configs  Registry the new mode's commands write to.

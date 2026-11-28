@@ -55,7 +55,7 @@ public:
     /**
      * @brief A context that reads the props of a protocol's stat, which is the only thing a show may see of it.
      *
-     * @tparam S A @ref show::StatRoot subclass.
+     * @tparam S A stat: a @ref show::StatBase or @ref show::StatRoot subclass.
      * @param stat The stat to read; it must outlive the context.
      * @return A context bound to @p stat.
      */

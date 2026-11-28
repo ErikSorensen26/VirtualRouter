@@ -139,7 +139,7 @@ bool translateDoubleValue(T& value, const Token& token1, const Token& token2)
  * Dispatch is fully compile-time: each `if constexpr` branch handles a
  * specific type family (bool, float, MAC, IP address types, unsigned integers,
  * enums, and strings). Returns false if the token cannot be interpreted as
- * the requested type.
+ * the requested type. A bool is accepted without @p value being written.
  *
  * @tparam T     Destination value type; deduced from the `value` argument.
  * @param value  Output parameter populated on success.
@@ -346,7 +346,7 @@ inline uint32_t valueNode(std::span<Token*> toks, size_t used)
  * @param field  Target registry field.
  * @param ctx    Execution context.
  * @param toks   The run starting at the value's first word; empty or null-led returns false.
- * @return True if the field was updated.
+ * @return False if the value could not be read; true otherwise, even when the field's validator refused the value.
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
