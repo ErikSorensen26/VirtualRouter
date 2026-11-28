@@ -47,7 +47,7 @@
 
 #include "mocks/MockTcpEngine.hpp"
 #include "mocks/MockFileSystem.hpp"
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
 
 using routing::ExampleNlri;
 using std::chrono_literals::operator""ms;
@@ -102,7 +102,7 @@ protected:
         return p.scopes.at(DEFAULT_VRF);
     }
 
-    // Default-VRF scope for `proc`; use in place of the old routing::bgp::ScopeAccessor::X(scope()) calls.
+    // Default-VRF scope for `proc`.
     routing::bgp::BgpScope& scope() { return scopeOf(*proc); }
 
     static config::BgpAddressFamilyRegistry& afConfigsOn(routing::bgp::BgpProcess& p)
@@ -3886,12 +3886,8 @@ TEST_F(Internal_BgpPolicyTest, RecomputeAdjRibOut_NeighborAfNotActivated_Withdra
     GTEST_SKIP();
 }
 
-// Proper repro for the syncNetworkRoutes() constructor-only gap
-// (routing::bgp::AddressFamilyInstance.h ~line 2735): once syncNetworkRoutes is wired up
-// to fire on NETWORK config changes (not just construction), configuring
-// NETWORK after AF construction must inject a locally-originated route.
-// This is the "fixed" counterpart to
-// FINDING_NetworkCommand_PostConstructionConfigHasNoEffect above.
+// Skipped. The counterpart to FINDING_NetworkCommand_PostConstructionConfigHasNoEffect above: configuring NETWORK
+// after the AF instance exists should inject a locally-originated route (see syncNetworkRoutes).
 TEST_F(Internal_BgpPolicyTest, FINDING_NetworkCommand_PostConstructionConfigTakesEffectOnceWired)
 {
     GTEST_SKIP();

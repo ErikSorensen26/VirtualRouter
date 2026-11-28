@@ -1,4 +1,4 @@
-// Internal_EigrpTest.cpp
+// EigrpTest.cpp
 
 #include <cstdint>
 #include <gtest/gtest.h>
@@ -25,9 +25,12 @@
 #include <cli/session/CliEngine.h>
 #include <command/Compiler.h>
 #include <command/show/Formats.h>
-#include <registry/show/ShowInterpreter.h>
-#include <registry/show/ShowEngine.h>
-#include <registry/show/global/EigrpShow.h>
+#include <registry/show/interpret/Interpreter.h>
+#include <registry/show/format/Legend.h>
+#include <registry/show/format/LineBuilder.h>
+#include <registry/show/format/Output.h>
+#include <registry/show/format/Table.h>
+#include <registry/show/stats/eigrp/EigrpShow.h>
 #include <utils/TokenHash.hpp>
 #include <filesystem>
 #include <fstream>
@@ -88,7 +91,7 @@ protected:
 
         setIPv4(ipIntv4, 24);
         setIPv6(ipIntv6, 64);
-        // Assume interfaceList is a global map keyed by InterfaceType and interface id.
+        // Register the mock interface with the VRF's interface manager.
         vrf->getInterfaceManager().add(mockInterface, mKey);
         // Create the real routing::eigrp::EigrpInterface using the mock interface.
         EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(::testing::AtLeast(1));
@@ -150,7 +153,7 @@ protected:
         }
     }
 
-    // Helper: returns the IpInfo from the interface.
+    // Helper: returns the interface's InterfaceConfigs.
     interface::InterfaceConfigs& getIpInfo(interface::Interface* iface = nullptr) 
     {
         return (iface ? iface->configs : mockInterface->configs);
@@ -1076,7 +1079,7 @@ TEST_F(Internal_EigrpTest, ActiveRoute_SIA_When_Stub_Enabled)
 
     std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual().processReceivedRoutes(rs, *nbr);
-    processAck(*nbr, 1); // Reverse poisen acked
+    processAck(*nbr, 1); // Reverse poison acked
 
     r.feasibleDistance = std::numeric_limits<uint64_t>::max();
     r.reportedDistance = std::numeric_limits<uint64_t>::max();
@@ -1109,7 +1112,7 @@ TEST_F(Internal_EigrpTest, ActiveRoute_Will_Send_Reply_If_No_Available_Neighbors
 
     std::vector<routing::eigrp::ReceivedRoute> rs = { r };
     getDual().processReceivedRoutes(rs, *nbr);
-    processAck(*nbr, 1); // Reverse poisen acked
+    processAck(*nbr, 1); // Reverse poison acked
 
     r.feasibleDistance = std::numeric_limits<uint64_t>::max();
     r.reportedDistance = std::numeric_limits<uint64_t>::max();
@@ -1473,7 +1476,7 @@ TEST_F(Internal_EigrpTest, Interface_Addition_Creates_Entry)
 // Test: No_Duplicate_Interface_Entry
 TEST_F(Internal_EigrpTest, No_Duplicate_Interface_Entry) 
 {
-    // Calling updateInterfaceList should not create duplicates.
+    // Calling refreshInterfaceList again should not create duplicates.
     refreshInterfaceList();
 
     size_t before = getInterfaceList().size();
@@ -1682,7 +1685,7 @@ TEST_F(Internal_EigrpTest, RoutingTable_Metric_Update_On_Best_Route_Change)
     utils::RCU::Guard guard;
     core::RibEntry<uint32_t>* r = vrf->getRib().lookup<uint32_t>(network, guard);
     ASSERT_TRUE(r);
-    ASSERT_EQ(r->metric, 6400); // 50 * rib scal = 128
+    ASSERT_EQ(r->metric, 6400); // 50 * the RIB scale of 128
 }
 
 // Test: WideMetrics_InternalRoute_ParsedCorrectly
@@ -2356,7 +2359,7 @@ TEST_F(Internal_EigrpTest, IPv6_HelloPacket_Construction)
 }
 
 
-/**
+/*
  * TODO error when i step through "processUpdate"
  */
 // Test: IPv6_Full_Adjacency_Establishment
@@ -4435,7 +4438,7 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
 
 #pragma region Show
 #if 0 // disabled alongside EigrpShow.h (abandoned action::ShowHashes/ShowValue design, 2026-11-02);
-      // Erik is rewriting this block himself against the new withShowStat-based show path.
+      // to be rewritten by hand against the current show path.
 
 namespace
 {
