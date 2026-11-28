@@ -307,7 +307,7 @@ private:
      * @tparam Policy PolicyV2 or PolicyV3.
      * @param ctx     Incoming LSA context.
      * @param body    Decoded external LSA body.
-     * @note The unusable forwarding address is cleared only in a local copy, which is not what gets installed.
+     * @note The installed LSA is the one received, as flooding requires; the forwarding-address check only edits a local copy that nothing reads.
      */
     template <typename Policy>
     void processExternalLsa(IncomingLsaContext& ctx, const LsaBody& body);
@@ -419,7 +419,7 @@ private:
      * @brief Shared body of both `reset` overloads: resets neighbors, floods every LSDB entry at MaxAge, clears the LSDB
      *        and re-originates. Runs after @ref reloadType.
      *
-     * @note The neighbors reset are those of every interface and virtual link in the process, not only this area.
+     * Only the neighbors on this area's interfaces and virtual links are reset.
      */
     void resetCommon();
 
@@ -606,9 +606,8 @@ private:
         /**
          * @brief Area-type admission filter run before any LSDB work (RFC 2328 / RFC 3101).
          *
-         * Rejects summaries in totally-stubby areas, external LSAs in
-         * stub/NSSA areas that must not carry them, and NSSA LSAs in normal
-         * areas.
+         * Rejects summaries in totally-stubby areas, ASBR summaries in any area that is not normal, external LSAs in
+         * stub/NSSA areas that must not carry them, and NSSA LSAs in normal areas.
          *
          * @tparam Policy PolicyV2 or PolicyV3.
          * @param ctx Incoming LSA context.
@@ -683,14 +682,13 @@ private:
         LsaCompareResult compareLsaHeaders(const LsaHeader& a, const LsaHeader& b) const;
 
         /**
-         * @brief Returns true if the two decoded bodies count as unchanged.
+         * @brief Returns true if the two decoded bodies are equal.
          *
-         * That is when they compare equal, and also when the
-         * active alternatives differ or the body type provides no equality operator.
+         * Different active alternatives, and body types with no equality operator, count as changed.
          *
          * @param a First body.
          * @param b Second body.
-         * @return True if they count as unchanged.
+         * @return True if the contents did not change.
          */
         bool compareLsaBody(const LsaBody& a, const LsaBody& b);
 

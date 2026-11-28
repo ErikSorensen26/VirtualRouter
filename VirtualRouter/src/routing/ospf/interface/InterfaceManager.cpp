@@ -350,15 +350,17 @@ void InterfaceManager::syncNeighbors()
     }
 }
 
-void InterfaceManager::resetNeighbors()
+void InterfaceManager::resetNeighbors(uint32_t areaId)
 {
-    for (auto& [_, iface] : ospfInterfaceList)
+    for (auto& [id, iface] : ospfInterfaceList)
     {
-        iface.ntable.resetNeighbors();
+        if (id.area == areaId)
+            iface.ntable.resetNeighbors();
     }
-    for (auto& [_, link] : virtualLinkList)
+    for (auto& [id, link] : virtualLinkList)
     {
-        link.ntable.resetNeighbors();
+        if (id.area == areaId)
+            link.ntable.resetNeighbors();
     }
 }
 } // namespace routing::ospf

@@ -129,9 +129,8 @@ struct EigrpNeighborContext
  *
  * ## Lifecycle & Ownership
  * The constructor subscribes to interface events and calls `start()` itself, so a process
- * begins sending hellos as soon as it exists. Call `shutdown()` before destruction; it
- * cancels all timers, tears down neighbors, and deactivates every interface. The destructor
- * assumes `shutdown()` has already been called.
+ * begins sending hellos as soon as it exists. The destructor unsubscribes, releases the scheduler and then deactivates
+ * every interface itself, so calling `shutdown()` first is not required.
  *
  * ## Concurrency Model
  * All topology and routing decisions are serialized through the internal
@@ -176,8 +175,7 @@ public:
     /**
      * @brief Destructs the EIGRP process.
      *
-     * Assumes @ref shutdown() has been called first. Destroying a running
-     * process without calling shutdown first is undefined behavior.
+     * Unsubscribes from interface events, releases the process queue, then deactivates every interface.
      */
     ~Eigrp();
 
@@ -335,18 +333,17 @@ private:
      * @brief Selects a Router ID for this process from active interface addresses.
      *
      * Prefers the highest loopback IPv4 address, falling back to the highest
-     * non-loopback IPv4 address. Overwrites the stored id, even one set by @ref setRouterID, with 0 if none is found.
+     * non-loopback IPv4 address. Does nothing while an id set by @ref setRouterID is in force; otherwise stores the selection, or 0 if none is found.
      *
-     * @return True if a Router ID was found; false if no suitable address exists.
+     * @return True if an operator id is in force or an address was found.
      */
     bool calculateRID();
 
     /**
      * @brief Registers a neighbor in the process-wide neighbor map.
      *
-     * Called by @ref EigrpInterface when a neighbor transitions to UP so that
-     * the process can reach any neighbor regardless of which interface it
-     * arrived on.
+     * Called by @ref EigrpInterface when a neighbor is created so that the
+     * process can reach any neighbor regardless of which interface it arrived on.
      *
      * @param neighborIp IP address of the new neighbor.
      * @param neighbor   Pointer to the @ref Neighbor object; must outlive the registration.
@@ -373,18 +370,12 @@ private:
     void broadcastRouteChanges(const std::vector<const RouteInfo*>& changedRoutes);
 
     /**
-     * @brief Performs a full shutdown followed by a fresh start.
-     *
-     * Used to apply configuration changes that require process restart,
-     * such as K-value changes or AS number changes.
+     * @brief Deactivates every interface, then runs @ref start again.
      */
     void restart();
 
     /**
-     * @brief Performs periodic housekeeping: prunes stale topology entries
-     *        and recomputes any routes whose validity window has expired.
-     *
-     * Called on a slow-path maintenance timer; not on the forwarding path.
+     * @brief Prunes stale routes from the topology table.
      */
     void runMaintenance();
 
@@ -420,8 +411,8 @@ private:
 protected:
 
     /**
-     * @brief Activates the process: subscribes to interface events and
-     *        populates the initial interface list.
+     * @brief Activates the process: selects a Router ID and creates
+     *        the EIGRP interfaces for the VRF's interfaces that are up.
      */
     void start();
 
@@ -474,7 +465,7 @@ private:
     RouteManager routeManager; ///< Translates topology successors into RIB entries.
     
     std::unordered_map<types::IPAddress, EigrpNeighborContext> nbrContext; ///< Unicast neighbor contexts, keyed by neighbor address.
-    std::unordered_map<types::IPAddress, Neighbor*> allNeighbors; ///< All UP neighbors across all interfaces.
+    std::unordered_map<types::IPAddress, Neighbor*> allNeighbors; ///< Every registered neighbor across all interfaces.
 };
 } // namespace routing::eigrp
 

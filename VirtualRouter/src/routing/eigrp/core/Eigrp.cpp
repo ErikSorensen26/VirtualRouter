@@ -251,6 +251,8 @@ void Eigrp::runMaintenance()
 
 bool Eigrp::calculateRID()
 {
+    if (priv.ridStatic) return true;
+
     uint32_t id = routerID();
     const bool found = routingInstance->calculateRID(id);
     priv.rid.store(id, std::memory_order_relaxed);

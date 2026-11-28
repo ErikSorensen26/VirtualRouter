@@ -173,7 +173,6 @@ private:
      * @brief Enables or disables EIGRP multicast on this interface; disabling also removes the multicast neighbors.
      *
      * @param state True to enable multicast.
-     * @warning Passing true while multicast is already enabled disables it.
      */
     void setMulticast(bool state);
 
