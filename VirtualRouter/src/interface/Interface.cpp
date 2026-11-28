@@ -214,16 +214,12 @@ void Interface::removeIPv6(const types::IPv6Prefix* prefix)
 void Interface::removeAllIPv6(bool local)
 {
     if (local) // Local Link
-    {
-        types::IPv6Prefix llAddr = configs.ipv6.getLocalPrefix();
-        configs.ipv6.removeLocalAddress();
-        stateChange(IPEvent::IPV6_LL_DEL, llAddr);
-    }
+        removeIPv6();
 
     // Routable
     std::vector<types::IPv6Prefix> routable = configs.ipv6.getRoutablePrefixList(true);
     for (const auto& addr : routable)
-        stateChange(IPEvent::IPV6_DEL, addr);
+        removeIPv6(&addr);
 }
 
 std::vector<std::array<uint8_t, 16>> Interface::getTentativeAddress()

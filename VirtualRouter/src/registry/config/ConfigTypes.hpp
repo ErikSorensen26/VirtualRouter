@@ -182,8 +182,8 @@ enum class FieldState : uint8_t
  * When a parent scope is set (via `setMask()`), `load()` transparently falls
  * through to the parent if the local value is in `INHERIT` state.
  *
- * The declared default is carried in the object rather than in a per-field
- * `Entry` specialization: `AtomicField<uint16_t> HELLO{5};` is the whole
+ * The declared default is
+ * carried in the object: `AtomicField<uint16_t> HELLO{5};` is the whole
  * declaration, and `unset()` restores @ref def.
  *
  * @tparam T Value type. Must be trivially copyable and fit in `std::atomic<T>`.

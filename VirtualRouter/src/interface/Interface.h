@@ -186,6 +186,8 @@ public:
      * @param addr  IPv6 address and prefix length to assign.
      * @param eui64 Not used.
      * @return False if @p addr's scope is unsupported.
+     * @note isLocalUnicast() matches 2000::/3 and isGlobalUnicast() matches fd00::/8, so global addresses land in the
+     *       unique-local list and unique-local ones in the global list.
      */
     MOCK bool setIPv6(const types::IPv6Prefix& addr, bool eui64 = false);
 
@@ -216,10 +218,11 @@ public:
     void removeIPv6(const types::IPv6Prefix* ip = nullptr);
 
     /**
-     * @brief Raises IPV6_DEL for every unique-local and global address, and optionally removes the link-local one.
+     * @brief Removes every unique-local and global address, and optionally the link-local one.
+     *
+     * Each is removed as by @ref removeIPv6, which raises the matching event and withdraws the connected route.
      *
      * @param local Also remove the link-local address.
-     * @note The unique-local and global addresses themselves are not removed from the configuration here.
      */
     void removeAllIPv6(bool local = false);
 
@@ -308,7 +311,7 @@ public:
     /**
      * @brief Reassigns this interface to a new VRF; a no-op if @p vrf is the current one.
      *
-     * Shuts the interface down first if it was up, removes its IPv4 addresses and runs @ref removeAllIPv6, moves it between
+     * Shuts the interface down first if it was up, removes its IPv4 addresses and its unique-local and global IPv6 addresses (see @ref removeAllIPv6), moves it between
      * the two @ref interface::InterfaceManager entries, then brings it back up if it was up before.
      *
      * @param vrf Target VRF.

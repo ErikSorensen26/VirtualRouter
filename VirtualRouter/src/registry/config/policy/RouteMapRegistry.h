@@ -27,8 +27,8 @@ namespace policy
  */
 enum class Level
 {
-    LEVEL_1,   ///< Redistribute into IS-IS Level-1 or OSPF Level-1 only.
-    LEVEL_2,   ///< Redistribute into IS-IS Level-2 or OSPF Level-2 only.
+    LEVEL_1,   ///< `set level level-1`.
+    LEVEL_2,   ///< `set level level-2`.
     LEVEL_1_2, ///< Redistribute into both levels.
     NSSA_ONLY  ///< Redistribute into OSPF NSSA areas only.
 };
@@ -61,7 +61,7 @@ enum class Origin
  */
 enum class ExtCommunityAttr
 {
-    IGP,           ///< Apply cost to the IGP metric field.
+    IGP,           ///< `set extcommunity cost igp`.
     PRE_BESTPATH   ///< Apply cost before the best-path selection process.
 };
 
