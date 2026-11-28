@@ -14,7 +14,7 @@
 #include <command/tree/nodes/GrammarKeys.h>
 #include <registry/config/ConfigFieldResolver.hpp>
 #include <registry/action/ActionFieldResolver.hpp>
-#include <utils/Json.hpp>
+#include <utils/text/Json.hpp>
 
 #include <atomic>
 #include <filesystem>
@@ -178,8 +178,7 @@ std::string rawValueOf(const std::string& json, size_t colon)
 
 void explode(const std::string& json, const TempGrammarDir& out)
 {
-    ::utils::json::JsonParser probe(json);
-    ::utils::json::JsonNode dom = probe.parseDocument();
+    ::utils::json::JsonNode dom = ::utils::json::parse(json);
 
     if (dom.type != ::utils::json::JsonNode::OBJECT)
     {
@@ -834,8 +833,8 @@ TEST_F(Internal_CliTreeTest, TheKeywordWritesItsEnumIntoTheEntry)
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
 
-    EXPECT_EQ(config::tup::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
-    EXPECT_EQ(config::tup::get<2>(entries[0]), "FILTER");
+    EXPECT_EQ(schema::tup::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
+    EXPECT_EQ(schema::tup::get<2>(entries[0]), "FILTER");
 }
 
 TEST_F(Internal_CliTreeTest, TheSiblingKeywordWritesTheOtherValue)
@@ -857,7 +856,7 @@ TEST_F(Internal_CliTreeTest, TheSiblingKeywordWritesTheOtherValue)
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
 
-    EXPECT_EQ(config::tup::get<0>(entries[0]), config::PolicyDistributeListType::ROUTE_MAP);
+    EXPECT_EQ(schema::tup::get<0>(entries[0]), config::PolicyDistributeListType::ROUTE_MAP);
 }
 
 TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
@@ -882,7 +881,7 @@ TEST_F(Internal_CliTreeTest, TheKeywordConsumesNoTokenOfItsOwn)
 
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 1u);
-    EXPECT_EQ(config::tup::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
+    EXPECT_EQ(schema::tup::get<0>(entries[0]), config::PolicyDistributeListType::ACL);
 
     // The word behind the keyword reached the command it belonged to.
     EXPECT_EQ(f.reg.get<&config::EigrpRegistry::MAX_EVENT_LOG_SIZE>().load(), 900u);
@@ -913,7 +912,7 @@ TEST_F(Internal_CliTreeTest, DifferentEnumValuesAreDifferentEntries)
 
     const auto entries = entriesOf(f.reg);
     ASSERT_EQ(entries.size(), 2u);
-    EXPECT_NE(config::tup::get<0>(entries[0]), config::tup::get<0>(entries[1]));
+    EXPECT_NE(schema::tup::get<0>(entries[0]), schema::tup::get<0>(entries[1]));
 }
 
 TEST_F(Internal_CliTreeTest, TheSameLineTwiceLeavesOneEntry)
@@ -1300,7 +1299,7 @@ TEST_F(Internal_CliTreeTest, RuntimeTupleLookupMatchesTheTypedOne)
     static_assert(config::findTupleMemberAt(config::RegistryEntries{}, reg, fld,
                       utils::tokenHash("cost")) == 2);
     static_assert(config::findTupleMemberAt(config::RegistryEntries{}, reg, fld,
-                      utils::tokenHash("nope")) == config::TUPLE_NOT_FOUND);
+                      utils::tokenHash("nope")) == schema::TUPLE_NOT_FOUND);
     SUCCEED();
 }
 
@@ -1310,7 +1309,7 @@ TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
     constexpr uint16_t fld = static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::AREA_TYPE>);
 
     constexpr config::EnumResolution good = config::resolveEnumAt(
-        config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
+        config::RegistryEntries{}, reg, fld, schema::TUPLE_NOT_FOUND,
         utils::tokenHash("OspfAreaType"), utils::tokenHash("STUB"));
 
     static_assert(good.fieldIsEnum);
@@ -1318,12 +1317,12 @@ TEST_F(Internal_CliTreeTest, RuntimeEnumLookupChecksTheFieldsType)
     static_assert(good.index == static_cast<uint16_t>(config::OspfAreaType::STUB));
 
     constexpr config::EnumResolution wrongType = config::resolveEnumAt(
-        config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
+        config::RegistryEntries{}, reg, fld, schema::TUPLE_NOT_FOUND,
         utils::tokenHash("Duplex"), utils::tokenHash("STUB"));
 
     static_assert(wrongType.fieldIsEnum);
     static_assert(!wrongType.typeMatched);
-    static_assert(wrongType.index == registry::ENUM_NOT_FOUND);
+    static_assert(wrongType.index == schema::ENUM_NOT_FOUND);
 
     SUCCEED();
 }
@@ -1334,7 +1333,7 @@ TEST_F(Internal_CliTreeTest, NonEnumFieldReportsItselfAsSuch)
     constexpr uint16_t fld = static_cast<uint16_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>);
 
     constexpr config::EnumResolution res = config::resolveEnumAt(
-        config::RegistryEntries{}, reg, fld, config::TUPLE_NOT_FOUND,
+        config::RegistryEntries{}, reg, fld, schema::TUPLE_NOT_FOUND,
         utils::tokenHash("AreaType"), utils::tokenHash("STUB"));
 
     static_assert(!res.fieldIsEnum);
@@ -2135,7 +2134,7 @@ std::string twinBranches(bool identical)
 })";
 }
 
-// Visits every node below @p c, root first, handing each its expected ancestor names nearest first.
+// Visits every node below c, root first, handing each its expected ancestor names nearest first.
 void forEachWithLineage(const cli::tree::Command& c, std::vector<std::string>& lineage,
                         const std::function<void(const cli::tree::Command&, const std::vector<std::string>&)>& visit)
 {

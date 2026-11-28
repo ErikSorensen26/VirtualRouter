@@ -3,8 +3,11 @@
 #include <gtest/gtest.h>
 #include <command/Compiler.h>
 #include <command/show/Formats.h>
-#include <registry/show/ShowInterpreter.h>
-#include <registry/show/ShowEngine.h>
+#include <registry/show/interpret/Interpreter.h>
+#include <registry/show/format/Legend.h>
+#include <registry/show/format/LineBuilder.h>
+#include <registry/show/format/Output.h>
+#include <registry/show/format/Table.h>
 #include <utils/TokenHash.hpp>
 
 #include <atomic>

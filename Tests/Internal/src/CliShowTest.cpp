@@ -19,18 +19,22 @@
 #include <cli/session/CliSession.h>
 #include <command/Manager.h>
 #include <http/rest/RestConsole.hpp>
-#include <registry/show/ShowJson.h>
+#include <registry/show/output/Json.h>
 
 #include "mocks/MockFileSystem.hpp"
 #include "routing/bgp/BgpProcess.h"
 #include "routing/eigrp/core/Eigrp.h"
 #include "routing/ospf/OspfProcess.h"
-#include "registry/show/global/BgpShow.h"
-#include "registry/show/global/EigrpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
+#include "registry/show/stats/eigrp/EigrpShow.h"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/policy/PrefixListRegistry.h"
-#include "registry/show/global/OspfShow.h"
-#include "registry/show/global/SystemShow.h"
+#include "registry/show/stats/ospf/OspfShow.h"
+#include "registry/show/stats/global/GlobalShow.h"
+#include "registry/show/stats/vrf/VrfShow.h"
+#include "registry/show/stats/dhcp/DhcpShow.h"
+#include "registry/show/stats/prefixlist/PrefixListShow.h"
+#include "registry/show/stats/runningconfig/RunningConfigShow.h"
 #include "services/dhcp/dhcpv4/DhcpServer.h"
 #include "services/dhcp/dhcpv4/IPv4LeaseManager.h"
 #include "services/dhcp/dhcpv4/IPv4Pool.h"
@@ -87,7 +91,7 @@ protected:
         delete commands;
     }
 
-    // Runs one line and returns what it printed; the line's acceptance is returned through @p accepted when asked for.
+    // Runs one line and returns what it printed; the line's acceptance is returned through accepted when asked for.
     std::string run(const std::string& line, bool* accepted = nullptr)
     {
         const bool ok = session->run(line);
