@@ -28,7 +28,7 @@ namespace types
  * Used wherever a lightweight set-of-flags is needed but a raw integer
  * would be error-prone.  The enum type name documents which flags are
  * valid; the template enforces that only those values are tested or set.
- * A value type: trivially constructible and copyable.
+ * A value type, trivially copyable.
  *
  * @tparam E  Scoped enum type. Each enumerator's value is its bit position, so
  *            none may be negative.

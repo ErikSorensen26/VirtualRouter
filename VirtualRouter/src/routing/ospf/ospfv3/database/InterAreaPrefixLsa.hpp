@@ -140,6 +140,13 @@ struct InterAreaPrefixLsa
             check.add(prefix.raw()[i]);
         }
     }
+
+    bool operator==(const InterAreaPrefixLsa& rhs) const noexcept
+    {
+        return metric == rhs.metric &&
+               options == rhs.options &&
+               prefix == rhs.prefix;
+    }
 };
 
 } // namespace routing::ospf

@@ -46,8 +46,8 @@ class BgpScope;
  *
  * ## Lifecycle & Ownership
  * `scopes` is keyed by VRF name and populated lazily: @ref enqueueAddressFamily
- * creates a `BgpScope` the first time an AF is enabled for a given VRF. On a disable it posts
- * the work, then erases the scope only if its AF map is already empty, without waiting for that task. Peer groups, session templates, and
+ * creates a `BgpScope` the first time an AF is enabled for a given VRF. A disable waits for the scope to run it,
+ * then erases the scope if no AF is left. Peer groups, session templates, and
  * policy templates (`peerTemplates`) are process-wide — shared across every VRF
  * this AS runs in, not duplicated per scope.
  *
