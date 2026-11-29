@@ -113,22 +113,21 @@ public:
     bool empty();
 
     /**
-     * @brief Calculates a default Router ID from this VRF's interfaces: the highest loopback IPv4 address, else the highest Ethernet IPv4 address.
+     * @brief Calculates a default Router ID: the highest primary IPv4 address of an up loopback, else of any up interface.
      *
      * @note Not reserved once calculated: if the address a Router ID was taken from still exists when another
      * process calculates its own, the two can collide. Set the Router ID explicitly on a process to avoid this.
-     * A Router ID calculated this way does not change afterward even if the interfaces that fed it do.
      *
-     * @param[out] rid Set to the calculated Router ID.
-     * @return False when no IPv4 address exists to calculate one from, leaving @p rid unset.
+     * @param[out] rid Set to the calculated Router ID, or to 0 when there is none.
+     * @return False when no up interface has an IPv4 address.
      */
     bool calculateRID(uint32_t& rid);
 
     /**
      * @brief Set of enabled address families (IPv4, IPv6).
      *
-     * Determines which protocol stacks are available in this VRF.
-     * Protocols will not initialize for disabled AFs.
+     * Global::getRoutingInstance filters on it
+     * when asked for a family.
      */
     std::set<types::AddressFamily> enabledAddressFamilies;
 
@@ -137,11 +136,12 @@ public:
     // EIGRP AUTONOMOUS SYSTEM
 
     /**
-     * @brief Creates and registers an EIGRP classic autonomous system for address family @p af.
-     * @param reg Registry to bind the new process to.
+     * @brief The EIGRP classic autonomous system for address family @p af, created if it does not exist.
+     * @param reg Registry a new process is bound to.
      * @param id  Autonomous system number.
      * @param af  Address family (IPv4 or IPv6) this instance serves.
-     * @return Reference to the newly created process.
+     * @return Reference to the process.
+     * @throws std::runtime_error if @p af is neither IPv4 nor IPv6.
      */
     routing::eigrp::Eigrp& addEigrpAutonomousSystem(config::EigrpRegistry& reg, uint16_t id, types::AddressFamily af);
 
@@ -157,17 +157,17 @@ public:
      * @brief Tears down and unregisters an EIGRP classic autonomous system.
      * @param id Autonomous system number.
      * @param af Address family (IPv4 or IPv6) of the instance to remove.
-     * @return `true` if a matching process was found and removed.
+     * @return `true` if the AS has an entry and @p af is IPv4 or IPv6, even when that family had no process.
      */
     bool removeEigrpAutonomousSystem(uint16_t id, types::AddressFamily af);
 
     // OSPF PROCESS
 
     /**
-     * @brief Creates and registers an OSPFv2 process.
-     * @param reg Registry to bind the new process to.
+     * @brief The OSPFv2 process @p id, created if it does not exist.
+     * @param reg Registry a new process is bound to.
      * @param id  OSPF process ID.
-     * @return Reference to the newly created process.
+     * @return Reference to the process.
      */
     routing::ospf::OspfProcess& addOspf(config::OspfRegistry& reg, uint16_t id);
 
@@ -188,11 +188,12 @@ public:
     // OSPFv3 PROCESS
 
     /**
-     * @brief Creates and registers an OSPFv3 process for address family @p af.
-     * @param reg Registry to bind the new process to.
+     * @brief The OSPFv3 process for address family @p af, created if it does not exist.
+     * @param reg Registry a new process is bound to.
      * @param id  OSPF process ID.
      * @param af  Address family (IPv4 or IPv6) this instance serves.
-     * @return Reference to the newly created process.
+     * @return Reference to the process.
+     * @throws std::runtime_error if @p af is neither IPv4 nor IPv6.
      */
     routing::ospf::OspfProcess& addOspfv3(config::OspfRegistry& reg, uint16_t id, types::AddressFamily af);
 
@@ -208,7 +209,7 @@ public:
      * @brief Tears down and unregisters an OSPFv3 process.
      * @param id OSPF process ID.
      * @param af Address family (IPv4 or IPv6) of the instance to remove.
-     * @return `true` if a matching process was found and removed.
+     * @return `true` if the ID has an entry and @p af is IPv4 or IPv6, even when that family had no process.
      */
     bool removeOspfv3(uint16_t id, types::AddressFamily af);
 
