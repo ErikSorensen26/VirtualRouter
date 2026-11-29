@@ -911,7 +911,6 @@ TEST_F(Internal_EigrpTest, Retransmission_Timer_Expires_Resend)
     getRtp().setupUnicastReliable(*neighbor, hdr);
     std::this_thread::sleep_for(std::chrono::seconds(2));
     auto current = neighbor->currentReliable.load(std::memory_order_relaxed);
-    //EXPECT_TRUE(current == seqNum);
     EXPECT_GE(neighbor->reliablePackets[current].info.retransmissionCount, 0);
 }
 
@@ -3193,7 +3192,6 @@ TEST_F(Internal_EigrpTest, Summarization_Advertises_Summary_Only)
     routing::eigrp::ReceivedRoute route2 = route1;
     route2.prefix = { uint32_t{0x0A130200}, 24 };
 
-    //EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1)
         .WillOnce(::testing::Invoke([&](const processing::PacketBuilder& pkt){
