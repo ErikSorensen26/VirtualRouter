@@ -2,22 +2,6 @@
  * @file TupleStaging.hpp
  * @brief Collects the members of a tuple-valued field and writes them as one entry.
  * @ingroup CLI_PARSER
- *
- * Most commands write a single field, and @ref ExecutorUtils.hpp translates those
- * a token at a time. Tuple fields cannot work that way: `range A.B.C.D cost 100`
- * names two members of one list entry, and writing each as it is parsed would
- * insert two half-filled entries instead of one whole one.
- *
- * So the executor stages instead of writing. Each bound token carries its own
- * field and its index within that field's tuple (@ref cli::tree::CommandNode::tupleMember),
- * and nothing reaches the config until the line is done. At that point the members
- * are grouped by field, each group fills one default-constructed tuple, and the
- * result is inserted once. Members the line never named keep their defaults,
- * which is what makes `range A.B.C.D` and `range A.B.C.D cost 100` differ only
- * in the cost rather than in how many entries they leave behind.
- *
- * Staging is sequencing, not translation, which is why it lives apart from the
- * token-to-field helpers it calls into.
  */
 
 #ifndef CLI_TUPLE_STAGING_HPP
@@ -42,9 +26,15 @@ namespace cli::execution
 /**
  * @brief Writes one member into a staging tuple, by runtime index.
  *
- * config::tup::get needs the index at compile time, so the runtime one is matched
+ * schema::tup::get needs the index at compile time, so the runtime one is matched
  * against an expansion over the tuple's size and the branch that matches
  * does the write.
+ *
+ * @param ctx Execution context carrying the negate flag.
+ * @param staging Tuple being filled.
+ * @param value Token naming the member, or carrying its value.
+ * @param extra Second token of a two-token value, or null.
+ * @return True if a member was written.
  */
 template <typename Node>
 bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* extra)
@@ -59,7 +49,7 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
         ([&]{
             if (member != Is) return;
 
-            auto& elem = config::tup::get<Is>(staging);
+            auto& elem = schema::tup::get<Is>(staging);
             using Elem = std::remove_cvref_t<decltype(elem)>;
 
             if (isTupleEnum)
@@ -99,7 +89,7 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
             }
         }(), ...);
         return done;
-    }(std::make_index_sequence<config::tup::sizeV<Node>>{});
+    }(std::make_index_sequence<schema::tup::sizeV<Node>>{});
 }
 
 /**
@@ -112,6 +102,11 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
  * it the same way, unless they are the adjacent two-word pair below --
  * ambiguous and concrete writes can land on one tuple from several places in
  * the grammar, and nothing upstream of here has checked they do not collide.
+ *
+ * @param ctx Execution context.
+ * @param staging Tuple being filled.
+ * @param members The field's staged member tokens.
+ * @return False if the tuple must be rejected.
  */
 template <typename Node>
 bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
@@ -148,7 +143,7 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
  *
  * A live field remembers one node as its commandIndex -- the provenance
  * CommandPathIndex::lookupByNode prefers over its first-seen tie-break (see
- * CommandPath.hpp) -- and serialization backtracks from it purely upward,
+ * CommandPathIndex.h) -- and serialization backtracks from it purely upward,
  * never descending into a branch the line never took. So it has to be
  * whichever staged member sits deepest: `distribute-list 1 in` records
  * `in`'s own node rather than `<1-199>`'s, so serializing backtracks
@@ -157,6 +152,9 @@ bool fillTuple(cli::Context& ctx, Node& staging, std::span<Token*> members)
  * `distribute-list 1 in ethernet 0` instead makes the two-word interface
  * value itself the deepest member, and backtracking from there naturally
  * passes through `in` and everything above it on the way up.
+ *
+ * @param members The field's staged member tokens.
+ * @return The deepest of them.
  */
 inline Token* deepestMember(std::span<Token*> members)
 {
@@ -180,6 +178,10 @@ inline Token* deepestMember(std::span<Token*> members)
  * tuple type comes from and how a finished tuple is stored -- a list field
  * inserts one entry among many, a value field holds exactly one -- so the
  * staging and filling above is shared and only the write is chosen per kind.
+ *
+ * @param ctx Execution context.
+ * @param members The tokens staged for one field.
+ * @return False if the tuple could not be filled or written.
  */
 bool commitOneTuple(cli::Context& ctx, std::span<Token*> members);
 
@@ -197,6 +199,9 @@ bool commitOneTuple(cli::Context& ctx, std::span<Token*> members);
  * alongside one ambiguous write with nothing to tell them apart -- that is
  * left to fillTuple's own duplicate-member check once grouped, along with
  * a line naming only ambiguous writes and no anchor at all.
+ *
+ * @param staged Every staged tuple token; ambiguous ones get a resolved field id.
+ * @return False if an ambiguous write has no concrete sibling of its schema.
  */
 inline bool resolveAmbiguousTuples(std::vector<Token*>& staged)
 {
@@ -235,6 +240,10 @@ inline bool resolveAmbiguousTuples(std::vector<Token*>& staged)
  * inserted once. Anything not named on the line keeps the tuple's default,
  * which is what makes `range A.B.C.D` and `range A.B.C.D cost 100` differ
  * only in the cost rather than in how many entries they leave behind.
+ *
+ * @param ctx Execution context.
+ * @param staged Every staged tuple token; reordered by field.
+ * @return False if any field's tuple failed.
  */
 inline bool commitTuples(cli::Context& ctx, std::vector<Token*>& staged)
 {

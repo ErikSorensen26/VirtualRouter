@@ -1,9 +1,9 @@
 // VrfRegistry.cpp
 
-#include "VrfRegistry.h"
+#include "registry/config/global/VrfRegistry.h"
 
-#include <VirtualRouter.h>
-#include <Global.h>
+#include "core/VirtualRouter.h"
+#include "core/Global.h"
 
 namespace config
 {

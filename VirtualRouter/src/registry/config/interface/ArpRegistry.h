@@ -7,15 +7,16 @@
 #ifndef ARP_REGISTRY_H
 #define ARP_REGISTRY_H
 
-#include "registry/config/ConfigBuilder.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
 
 
+namespace config
+{
 /**
  * @brief Per-interface ARP configuration fields.
  * @ingroup CONFIG_INTERFACE
  */
-namespace config
-{
 struct ArpRegistry : public Registry<ArpRegistry>
 {
     AtomicField<bool> AUTHORIZED{false};

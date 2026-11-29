@@ -21,149 +21,38 @@
 #include <utility>
 #include <vector>
 
-#include "registry/action/ActionTypes.hpp"
 #include "registry/action/ActionTraits.hpp"
 #include "utils/TokenHash.hpp"
-#include "registry/TupleSchema.hpp"
+#include "utils/TypeTraits.hpp"
+#include "utils/EnumMembers.hpp"
+#include "registry/schema/TupleSchema.hpp"
 #include "types/EnumBitMap.hpp"
-#include "cli/execution/TokenTranslation.hpp"
+#include "cli/execution/ActionArgs.hpp"
+#include "cli/session/Token.hpp"
 
 namespace action
 {
-/**
- * @brief Empty base tag that identifies a type as a `ActionRegistry` specialization.
- *
- * All `ActionRegistry<ENUM, T, Entries...>` instances inherit from this struct
- * so that the `IsActionRegistry` concept can detect them without depending on
- * the full template parameter list.
- */
+/** @brief Empty base tag shared by every ActionRegistry specialization. */
 struct ActionRegistryFlag {};
-
-/// @brief True for any ActionRegistry specialization, detected through ActionRegistryFlag.
-template <typename T>
-concept IsActionRegistry =
-    std::derived_from<T, ActionRegistryFlag>;
 
 /**
  * @brief Recovers an entry's Arg type from its function-pointer shape.
  *
- * EntryAt has the entry's function pointer but not its Arg -- that type
- * only exists as the second parameter of a ComplexActionFn; a SimpleActionFn
- * has no Arg and never reaches this. The partial specialization below
- * matches that shape and pulls Arg back out.
+ * EntryAt has the entry's function pointer but not its Arg, which exists only as the second parameter of a handler
+ * that takes one. A @ref SimpleActionFn has no Arg and never reaches this; the specialization below matches the
+ * two-parameter shape and pulls Arg back out.
  *
  * @tparam Fn The entry's function-pointer type, as returned by EntryAt<i>.
  */
 template <typename Fn>
 struct ActionEntryArg;
 
-/// @brief Matches a ComplexActionFn<T, Arg>.
+/// @brief Matches a handler taking an argument, `void (*)(T&, Arg&)`.
 template <typename T, typename Arg>
 struct ActionEntryArg<void (*)(T&, Arg&)>
 {
     using type = Arg;
 };
-
-namespace detail
-{
-template <typename C, typename = void>
-inline constexpr bool ctxHasNegateV = false;
-template <typename C>
-inline constexpr bool ctxHasNegateV<C, std::void_t<decltype(std::declval<C&>().negate)>> = true;
-
-template <typename C>
-bool ctxNegate(const C& ctx)
-{
-    if constexpr (ctxHasNegateV<C>) return ctx.negate;
-    else return false;
-}
-
-/**
- * @brief Writes one tuple member into an action's Arg, by runtime index.
- *
- * The action counterpart of @ref cli::execution::writeTupleMember, driven by
- * the action's own context type T rather than cli::Context. An enum member is
- * set by being named (the value rides the node); a bool member by being named
- * too, flipped by a `no` prefix; everything else is translated off the value
- * token, or the two tokens of a double-valued spelling.
- */
-template <typename C, typename Node>
-bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli::Token* extra)
-{
-    const cli::tree::CommandNode& bound = value->node.node();
-
-    return [&]<std::size_t... Is>(std::index_sequence<Is...>)
-    {
-        bool done = false;
-        ([&]{
-            if (bound.tupleMember() != Is) return;
-
-            auto& elem = config::tup::get<Is>(staging);
-            using Elem = std::remove_cvref_t<decltype(elem)>;
-
-            if (bound.hasTupleEnum())
-            {
-                if constexpr (std::is_enum_v<Elem>)
-                {
-                    elem = static_cast<Elem>(bound.tupleEnumIndex());
-                    done = true;
-                }
-                return;
-            }
-
-            if constexpr (std::is_same_v<Elem, bool>)
-            {
-                elem = !ctxNegate(ctx);
-                done = true;
-            }
-            else if constexpr (cli::execution::utils::isOptional<Elem>::value)
-            {
-                typename Elem::value_type v{};
-                if (cli::execution::utils::setTupleElement(v, value, extra))
-                {
-                    elem = v;
-                    done = true;
-                }
-            }
-            else
-            {
-                done = cli::execution::utils::setTupleElement(elem, value, extra);
-            }
-        }(), ...);
-        return done;
-    }(std::make_index_sequence<config::tup::sizeV<Node>>{});
-}
-
-/**
- * @brief Builds one tuple Arg from the tuple-member tokens on its line.
- *
- * Members the line did not name keep the tuple's default. A member that was
- * named but could not be translated fails the whole tuple, mirroring
- * @ref cli::execution::fillTuple's all-or-nothing rule.
- */
-template <typename C, typename Node>
-bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members)
-{
-    bool filled = true;
-
-    for (size_t i = 0; i < members.size(); )
-    {
-        cli::Token* extra = nullptr;
-        if (i + 1 < members.size() &&
-            members[i + 1]->node.node().tupleMember() == members[i]->node.node().tupleMember())
-        {
-            extra = members[i + 1];
-        }
-
-        if (!writeActionTupleMember(ctx, staging, members[i], extra))
-            filled = false;
-
-        i += extra ? 2 : 1;
-    }
-
-    return filled;
-}
-}
 
 /**
  * @brief A group of action entries sharing one enum.
@@ -174,16 +63,16 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
  * rather than a single run, since an action command can spell several tuple members across one line; dispatch collects
  * them and fills the Arg before the handler runs.
  *
- * @tparam ENUM    Enum naming this group's entries, COUNT-terminated.
+ * @tparam ENUM    Enum naming this group's entries.
  * @tparam T       The type every entry's handler runs against.
- * @tparam Entries One handler function pointer per enum value: a SimpleActionFn<T> or ComplexActionFn<T,Arg>.
+ * @tparam Entries One handler function pointer per enum value: a SimpleActionFn<T> or a `void (*)(T&, Arg&)`.
  */
 template <typename ENUM, typename T, auto... Entries>
 class ActionRegistry : public ActionRegistryFlag
 {
 public:
-    static_assert(sizeof...(Entries) == static_cast<size_t>(ENUM::COUNT),
-        "One entry per enum value, COUNT excluded.");
+    static_assert(sizeof...(Entries) == ::utils::enumCount<ENUM>(),
+        "One entry per enum value.");
 
     using sub = ActionRegistry;
     using type = ENUM;
@@ -210,6 +99,8 @@ public:
      * @p toks must already be paired (@ref cli::execution::utils::pairDeferredTokens) and advanced past what the
      * traversal resolved.
      *
+     * @param toks The paired tokens, starting at the entry's word.
+     * @param ctx The action's context.
      * @return False if @p toks is empty or names no entry in this registry.
      */
     static bool dispatch(std::span<cli::Token*>& toks, T& ctx)
@@ -236,6 +127,9 @@ public:
      * The entry point @ref cli::execution::runAction uses: it already knows the entry from the CommandNode's packed
      * regId/enumIndex, so there is no word to hash. @p toks still starts at the action's own word, which is skipped.
      *
+     * @param entry Entry index within this registry.
+     * @param toks The paired tokens, starting at the action's word.
+     * @param ctx The action's context.
      * @return False if @p entry names no slot in this registry.
      */
     static bool dispatchIndexed(uint16_t entry, std::span<cli::Token*>& toks, T& ctx)
@@ -257,9 +151,12 @@ private:
     /**
      * @brief Runs the entry at @p i against whichever call shape it turns out to be, resolving its Arg out of @p toks.
      *
-     * A SimpleAction takes no Arg and runs directly. A ComplexAction resolves its Arg from the whole remaining line
-     * (a tuple collects its members wherever they sit, see @ref resolveTupleArg; a bitmap takes its flag run; every other
+     * A handler with no Arg runs directly. One that takes an Arg has it resolved from the whole remaining line
+     * (a tuple collects its members wherever they sit, see @ref cli::execution::resolveActionTupleArg; a bitmap takes its flag run; every other
      * shape takes the value token or tokens) before the handler is called.
+     *
+     * @param toks The rest of the line the Arg is read from.
+     * @param ctx The action's context.
      */
     template <ENUM i>
     static void dispatchWalk(std::span<cli::Token*>& toks, T& ctx)
@@ -276,109 +173,9 @@ private:
             using Arg = typename ActionEntryArg<Fn>::type;
 
             Arg args{};
-            resolveArg<Arg>(toks, args, ctx);
+            cli::execution::resolveActionArg<Arg>(toks, args, ctx);
             fn(ctx, args);
         }
-    }
-
-    /// @brief Dispatches Arg resolution on the Arg's own shape.
-    template <typename Arg>
-    static void resolveArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
-    {
-        if constexpr (cli::execution::utils::IsTuple<Arg>::value)
-            resolveTupleArg(toks, args, ctx);
-        else if constexpr (types::isEnumBitMapV<Arg>)
-            resolveBitMapArg(toks, args, ctx);
-        else
-            resolveValueArg(toks, args, ctx);
-    }
-
-    /**
-     * @brief Fills a tuple-typed Arg from the tuple-member tokens on the line.
-     *
-     * The whole token span after the action word is consumed, because an action may spell several members of its one
-     * tuple Arg (`range A.B.C.D cost 100` names two). Unlike a config field, they are collected here and filled in one go
-     * rather than staged across a block and committed at its end.
-     */
-    template <typename Arg>
-    static void resolveTupleArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
-    {
-        std::vector<cli::Token*> members;
-        members.reserve(toks.size());
-        for (cli::Token* t : toks)
-            if (t && t->tupChange()) members.push_back(t);
-
-        if (!members.empty())
-            action::detail::fillActionTuple(ctx, args, members);
-
-        toks = toks.subspan(toks.size());
-    }
-
-    /**
-     * @brief Builds an EnumBitMap Arg from the flag tokens that name its bits.
-     *
-     * Mirrors @ref cli::execution::applyBitMapFlags: the flags are built from scratch rather than OR-ed into what the Arg
-     * held, and a negated line sets none of them.
-     */
-    template <typename Arg>
-    static void resolveBitMapArg(std::span<cli::Token*>& toks, Arg& bits, T& ctx)
-    {
-        if (!detail::ctxNegate(ctx))
-        {
-            for (cli::Token* t : toks)
-                if (t && t->bitMapFlag())
-                    bits.set(static_cast<typename Arg::Enum>(t->node.node().regExt));
-        }
-
-        toks = toks.subspan(toks.size());
-    }
-
-    /**
-     * @brief Resolves a non-tuple Arg out of the line's value tokens.
-     *
-     * A bool Arg is set by being named, so `no` is the whole of its spelling. Everything else scans for the token
-     * carrying the value (the enum keyword naming the member, or the placeholder supplying its text). The scan runs from
-     * the end because a double-valued Arg's type keyword (`GigabitEthernet`) is a bare P_NONE word, so the placeholder
-     * behind it is the last pattern token and valueStart steps back to it, as
-     * @ref cli::execution::utils::resolveKey does. @p toks is left advanced past what was read, so a Traversal sees only
-     * the rest of the line.
-     */
-    template <typename Arg>
-    static void resolveValueArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
-    {
-        if constexpr (std::is_same_v<bool, Arg>)
-        {
-            args = !detail::ctxNegate(ctx);
-            toks = toks.subspan(toks.size());
-            return;
-        }
-
-        size_t found = toks.size();
-        for (size_t i = toks.size(); i-- > 0; )
-            if (toks[i] && (toks[i]->enumChange() || toks[i]->pattern != cli::P_NONE))
-            { found = i; break; }
-
-        if (found == toks.size())
-        {
-            toks = toks.subspan(toks.size());
-            return;
-        }
-
-        cli::Token* value = toks[found];
-
-        if constexpr (std::is_enum_v<Arg>)
-        {
-            if (value->node.node().hasEnumChange())
-                args = static_cast<Arg>(value->node.node().regExt);
-            else
-                cli::execution::utils::takeValue(args, toks.subspan(found));
-        }
-        else
-        {
-            cli::execution::utils::takeValue(args, toks.subspan(cli::execution::utils::valueStart<Arg>(found)));
-        }
-
-        toks = toks.subspan(found + 1);
     }
 };
 }

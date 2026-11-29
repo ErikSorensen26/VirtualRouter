@@ -13,17 +13,18 @@
 #include <tuple>
 #include <type_traits>
 
-#include "registry/action/ActionTable.hpp"
+#include "registry/action/ActionIds.hpp"
 #include "registry/action/ActionTraits.hpp"
 #include "registry/action/ActionRegistry.hpp"
-#include "registry/TupleSchema.hpp"
+#include "registry/schema/TupleSchema.hpp"
+#include "utils/EnumMembers.hpp"
 
-#include "ActionIncludes.hpp" // IWYU pragma: keep
+#include "registry/action/ActionIncludes.hpp" // IWYU pragma: keep
 
 namespace action
 {
 template <typename ENUM>
-inline constexpr std::size_t registrySlotsV = static_cast<std::size_t>(ENUM::COUNT);
+inline constexpr std::size_t actionSlotsV = ::utils::enumCount<ENUM>();
 
 /// @brief Entry index for a hashed name within one registry, or ACTION_NOT_FOUND.
 template <typename ENUM>
@@ -32,7 +33,7 @@ constexpr uint16_t findAction(uint32_t nameHash)
     if constexpr (hasActionHashesV<ENUM>)
     {
         auto& hashes = HashActionRegistry<ENUM>::hashes;
-        for (std::size_t i = 0; i < registrySlotsV<ENUM>; ++i)
+        for (std::size_t i = 0; i < actionSlotsV<ENUM>; ++i)
             if (hashes[i] == nameHash)
                 return static_cast<uint16_t>(i);
     }
@@ -45,6 +46,10 @@ constexpr uint16_t findAction(uint32_t nameHash)
  * The generator has an id parsed from the grammar, not a type, so this walks
  * the list to recover the type and then searches that registry's hashes; see
  * @ref config::findFieldIn, which this mirrors.
+ *
+ * @param registry Registry id.
+ * @param nameHash Hash of the action name.
+ * @return The entry index within the registry, or the not-found value.
  */
 template <typename... Ts>
 constexpr uint16_t findActionIn(RegistryIdList<Ts...>, uint16_t registry, uint32_t nameHash)
@@ -65,14 +70,14 @@ struct ActionEntryArgOrVoid<Fn, std::void_t<typename ActionEntryArg<Fn>::type>>
 template <typename ENUM, std::size_t... Is>
 constexpr uint16_t findActionTupleMemberIn(uint16_t entry, uint32_t nameHash, std::index_sequence<Is...>)
 {
-    uint16_t found = config::TUPLE_NOT_FOUND;
+    uint16_t found = schema::TUPLE_NOT_FOUND;
     ([&]{
         if (entry != Is) return;
         using Fn = std::remove_const_t<decltype(ActionRegistryOfT<ENUM>::template EntryAt<static_cast<ENUM>(Is)>)>;
         using Arg = typename ActionEntryArgOrVoid<Fn>::type;
         if constexpr (!std::is_void_v<Arg>)
-            if constexpr (config::hasTupleSchemaV<Arg>)
-                found = config::findTupleMember<Arg>(nameHash);
+            if constexpr (schema::hasTupleSchemaV<Arg>)
+                found = schema::findTupleMember<Arg>(nameHash);
     }(), ...);
     return found;
 }
@@ -83,11 +88,11 @@ constexpr uint16_t findActionTupleMemberAt(RegistryIdList<Ts...>, uint16_t regis
                                            uint32_t nameHash)
 {
     uint16_t i = 0;
-    uint16_t found = config::TUPLE_NOT_FOUND;
+    uint16_t found = schema::TUPLE_NOT_FOUND;
     ([&]{
         if (i++ != registry) return;
         found = findActionTupleMemberIn<typename Ts::type>(entry, nameHash,
-            std::make_index_sequence<registrySlotsV<typename Ts::type>>{});
+            std::make_index_sequence<actionSlotsV<typename Ts::type>>{});
     }(), ...);
     return found;
 }

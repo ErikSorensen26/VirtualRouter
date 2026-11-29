@@ -1,11 +1,11 @@
 // GlobalRegistry.cpp
 
-#include "GlobalRegistry.h"
+#include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/router/EigrpRegistry.h"
 #include "registry/config/router/OspfRegistry.h"
 
-#include <Global.h>
-#include <VirtualRouter.h>
+#include "core/Global.h"
+#include "core/VirtualRouter.h"
 
 namespace config
 {

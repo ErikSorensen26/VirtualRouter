@@ -417,7 +417,7 @@ struct LsaRecordRef final
 
 // LSDB INDEX TYPES
 
-using U_LSDB = UMap<LsaKey, LsaRecord*>; ///< Primary key index: full key → record pointer; lock-free for readers on other threads (a show), written only by the area's scheduler.
+using U_LSDB = UMap<LsaKey, LsaRecord*>;   ///< Primary unordered index: full key → record pointer.
 using A_LSDB = UMap<LsaAdvKey, UMap<uint32_t, LsaRecord*>>; ///< Advertiser index: (type, advRtr) → { lsid → record* }.
 using T_LSDB = UMap<uint32_t, UMap<LsaKey, LsaRecord*>>;    ///< Type index: lsaType → { full key → record* }.
 using O_LSDB = OMap<LsaKey, LsaRecord>;    ///< Ordered primary store; owns the LsaRecord objects.

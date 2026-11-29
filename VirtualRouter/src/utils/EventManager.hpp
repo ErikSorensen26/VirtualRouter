@@ -1,6 +1,7 @@
 /**
  * @file EventManager.hpp
  * @brief Type-safe multicast event dispatcher keyed on a uint8_t-backed enum.
+ * @ingroup UTILS
  */
 
 #ifndef EVENT_MANAGER_HPP
@@ -12,17 +13,11 @@
 #include <vector>
 #include <type_traits>
 #include <algorithm>
-#include <lockfree/Stack.hpp>
+#include "types/lockfree/Stack.hpp"
+#include "utils/EnumMembers.hpp"
 
 namespace utils
 {
-
-/// @cond INTERNAL
-template <typename T, typename = void>
-struct hasCountType : std::false_type {};
-template <typename T>
-struct hasCountType<T, std::void_t<decltype(T::COUNT)>> : std::true_type {};
-/// @endcond
 
 /**
  * @brief Multicast event dispatcher that routes typed events to registered C-style callbacks.
@@ -55,8 +50,7 @@ struct hasCountType<T, std::void_t<decltype(T::COUNT)>> : std::true_type {};
  *                 Must satisfy:
  *                 - `std::is_enum_v<CbType>` is true.
  *                 - Its underlying type is `uint8_t`.
- *                 - It declares a terminal enumerator named `COUNT` whose
- *                   integer value equals the number of valid event types.
+ *                 - Its enumerators run from 0 with no gaps, one per event type.
  * @tparam Args    Additional argument types forwarded by reference to every
  *                 callback when run() is called for a given event type.
  */
@@ -65,7 +59,6 @@ class EventManager
 {
     static_assert(std::is_enum_v<CbType>, "CbType must be an enum type.");
     static_assert(std::is_same<typename std::underlying_type<CbType>::type, uint8_t>::value, "CbType must have 'uint8_t' as its underlying type.");
-    static_assert(hasCountType<CbType>::value, "CbType must define a 'COUNT' member at the end.");
 
 public:
     /// Raw function pointer type for event callbacks.
@@ -135,21 +128,6 @@ public:
     }
 
     /**
-     * @brief Removes multiple callbacks in a single lock acquisition.
-     *
-     * More efficient than calling unregister() in a loop when tearing down a
-     * subsystem that holds many registrations.
-     *
-     * @param ids  Handles returned by prior registerCallback() calls.
-     */
-    void unregister(std::vector<Id>& ids)
-    {
-        std::lock_guard<std::mutex> lock(mtx);
-        for (const auto& id : ids)
-            unregisterImpl(id);
-    }
-
-    /**
      * @brief Fires all callbacks registered for @p type, forwarding @p args to each.
      *
      * Takes a snapshot of the callback list under the lock, then releases the
@@ -191,7 +169,7 @@ private:
     }
 
     std::mutex mtx;                                                              ///< Guards all callback list mutations.
-    std::vector<Ctx> callbacksByType[static_cast<uint8_t>(CbType::COUNT)];      ///< Per-event-type callback lists; indexed by the uint8_t value of CbType.
+    std::vector<Ctx> callbacksByType[enumCount<CbType>()];                       ///< Per-event-type callback lists; indexed by the uint8_t value of CbType.
     std::unordered_map<uint32_t, CbType> idToType;                              ///< Reverse map from registration ID to event type; used by unregister().
     uint32_t nextId = 1;                                                         ///< Next ID to allocate when unusedIds is empty.
     types::lockfree::Stack<uint32_t> unusedIds;                                  ///< Recycled IDs from previous unregister() calls.

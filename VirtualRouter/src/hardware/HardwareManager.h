@@ -1,6 +1,7 @@
 /**
  * @file HardwareManager.h
  * @brief System-wide registry for physical network interfaces and carrier monitoring.
+ * @ingroup HARDWARE
  */
 
 #ifndef HARDWARE_MANAGER
@@ -9,7 +10,7 @@
 #include <vector>
 #include <string>
 #include <optional>
-#include <Json.hpp>
+#include "utils/text/Json.hpp"
 #include <thread>
 #include <atomic>
 #include <Mac.h>
@@ -25,15 +26,15 @@ namespace hardware
  * @brief Low-level hardware metadata for a single physical or virtual NIC.
  *
  * Populated by @ref HardwareManager during interface discovery and stored
- * alongside each registered @ref interface::Interface. The fields reflect
- * what the kernel exposes via @c ioctl / @c SIOCGIFHWADDR.
+ * alongside each registered @ref interface::Interface. The fields reflect what the kernel exposes
+ * through the @c SIOCGIFHWADDR and @c SIOCETHTOOL ioctls.
  */
 struct HwIfaceInfo
 {
     uint32_t    index;     ///< Kernel interface index (from @c if_nametoindex).
     std::string ifname;    ///< Interface name (e.g. "eth0", "dummy0").
     types::Mac  mac;       ///< 48-bit MAC address packed into the low 6 bytes.
-    uint64_t    bandwidth; ///< Link speed in bits per second (0 if unknown).
+    uint64_t    bandwidth; ///< Link speed as ethtool reports it, in Mb/s times 1000 (kb/s); 0 if unknown.
 };
 
 /**
@@ -59,11 +60,10 @@ struct HwIfaceInfo
  * - The netlink monitor thread is started inside @ref addHardware() and joined
  *   in the destructor.
  *
- * ## Concurrency Model
  * - @ref registeredInterfaces is accessed from both the netlink monitor thread
  *   (read during carrier events) and the control thread (writes during
- *   @ref registerInterface / @ref unregisterInterface); callers must synchronise
- *   externally or accept the implicit serialization provided by the control plane.
+ *   @ref registerInterface / @ref unregisterInterface); nothing in this
+ *   class synchronises the two.
  * - @ref hwInfo and @ref physicalInterfaces are populated once during
  *   @ref addHardware() and treated as read-only thereafter.
  *
@@ -98,8 +98,9 @@ public:
      *
      * @param hwConfigFile   Path to the JSON hardware configuration file.
      * @param fileSystem     File system abstraction used to read the config file.
-     * @param enableDummies  If `true`, dummy interfaces listed in the config are created
-     *                       via @c ip link add type dummy if they do not already exist.
+     * @param enableDummies  If `true`, dummy interfaces listed in the config are created over netlink if
+     *                       they do not already exist.
+     * @throws std::runtime_error If dummies are enabled and a listed interface cannot be created.
      */
     void addHardware(const std::string& hwConfigFile, utils::FileSystem& fileSystem, bool enableDummies = false);
 
@@ -118,8 +119,8 @@ public:
     /**
      * @brief Removes the association between a logical interface and its hardware record.
      *
-     * Called when an interface is destroyed. After this call no carrier events for
-     * @p info will reach @p iface.
+     * Called when an interface is destroyed. After this call no carrier events for @p info will reach @p
+     * iface. Removing the last interface on a NIC brings the NIC down.
      *
      * @param info   Hardware metadata record used as the lookup key.
      * @param iface  Logical interface to deregister.
@@ -140,6 +141,7 @@ public:
     /**
      * @brief Returns all kernel interface indices for a given interface type.
      * @param type  Interface type to query.
+     * @return The type's index list; an empty one is created for a type with none.
      */
     const std::vector<uint32_t>& getPhysicalInterfaces(interface::InterfaceType type) { return physicalInterfaces[type]; }
 
@@ -188,10 +190,10 @@ private:
     void onLinkEvent(uint32_t index, bool carrierUp);
 
     /**
-     * @brief Verifies that @p ifname exists in the kernel; creates it as a dummy if allowed.
+     * @brief Looks up @p ifname in the kernel and records its hardware info; creates nothing.
      *
-     * @param ifname  Interface name to check or create.
-     * @return `true` if the interface exists or was successfully created.
+     * @param ifname  Interface name to look up.
+     * @return `true` if the interface exists.
      */
     bool ensureInterface(const char* ifname);
 

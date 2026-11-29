@@ -2,6 +2,10 @@
  * @file Executor.hpp
  * @brief Turns a resolved command into the config write it stands for.
  * @ingroup CLI_PARSER
+ *
+ * @defgroup CLI_PARSER CLI Execution
+ * @ingroup CLI
+ * @brief Resolves typed commands and applies them: config writes, actions and shows.
  */
 
 #ifndef CLI_EXECUTOR_HPP

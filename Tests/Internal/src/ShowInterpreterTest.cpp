@@ -3,13 +3,19 @@
 #include <gtest/gtest.h>
 #include <command/Compiler.h>
 #include <command/show/Formats.h>
-#include <registry/show/ShowInterpreter.h>
-#include <registry/show/ShowEngine.h>
+#include <registry/show/interpret/Interpreter.h>
+#include <registry/show/format/Legend.h>
+#include <registry/show/format/LineBuilder.h>
+#include <registry/show/format/Output.h>
+#include <registry/show/format/Table.h>
+#include <registry/show/output/Pager.h>
+#include <types/IPAddress.h>
 #include <utils/TokenHash.hpp>
 #include <utils/debug/FormatPlaceholders.hpp>
-#include <registry/show/ShowJson.h>
+#include <registry/show/output/Json.h>
 
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <regex>
@@ -86,7 +92,7 @@ struct NoProps
     static void scopeOf(uint32_t, std::vector<uint32_t>&) {}
 };
 
-// Compiles @p xml as the "version" format and renders it with @p typed as the words after `show version`.
+// Compiles xml as the "version" format and renders it with typed as the words after `show version`.
 std::string render(const std::string& xml, const std::vector<const char*>& typed = {})
 {
     TempSources src;
@@ -472,24 +478,9 @@ TEST_F(Internal_ShowInterpreterTest, DeepPathsAreCheckedAtEveryLevel)
 
 namespace
 {
-// One real prop, so a test can see real values win over placeholders.
-struct HostnameOnly
-{
-    struct Root {};
 
-    template <typename F>
-    static bool visitProp(uint32_t tok, Root&, F&& visitor)
-    {
-        if (tok != "hostname"_tok) return false;
-        visitor(std::string("R1"));
-        return true;
-    }
-
-    static void scopeOf(uint32_t, std::vector<uint32_t>&) {}
-};
-
-// Renders @p xml as the "version" format from placeholders alone, or behind HostnameOnly when @p withReal.
-std::string renderPlaceheld(const std::string& xml, bool withReal = false)
+// Renders xml as the "version" format from placeholders.
+std::string renderPlaceheld(const std::string& xml)
 {
     TempSources src;
     src.format("version", xml);
@@ -498,13 +489,7 @@ std::string renderPlaceheld(const std::string& xml, bool withReal = false)
     const show::Node root(formats, *formats.find("version"));
 
     FormatPlaceholders placeholders(root);
-    show::ShowContext invented = placeholders.context();
-
-    HostnameOnly::Root real;
-    show::ShowContext realValues = show::ShowContext::of<HostnameOnly>(real);
-    if (withReal) realValues.fallBackTo(invented);
-
-    show::ShowContext& values = withReal ? realValues : invented;
+    show::ShowContext values = placeholders.context();
 
     show::formatter::Builder out;
     show::Interpreter(out, values).render(root);
@@ -554,13 +539,6 @@ TEST_F(Internal_ShowInterpreterTest, PlaceholdersSkipWhatIsNotAName)
 
     // hostname, uptime, port_type, speed, ifindex, mode: no ITEM, no 'quoted', no size.
     EXPECT_EQ(placeholders.count(), 6u);
-}
-
-TEST_F(Internal_ShowInterpreterTest, RealValuesWinOverPlaceholders)
-{
-    const std::string out = renderPlaceheld(PORTS, true);
-    EXPECT_TRUE(has(out, "R1 up <uptime>"));
-    EXPECT_FALSE(has(out, "<hostname>"));
 }
 
 TEST_F(Internal_ShowInterpreterTest, IfCmdTakesOrAndNotAndParentheses)
@@ -860,4 +838,189 @@ TEST_F(Internal_ShowInterpreterTest, ALegendHeadingWithoutATrailingSpaceGetsOne)
     </show>)x");
     EXPECT_NE(out.find("Codes: L - local, C - connected"), std::string::npos) << out;
     EXPECT_NE(out.find("Keys:\n  a - first"), std::string::npos) << out;
+}
+
+namespace
+{
+// One row of a table: a name and an address, the address spelled from its bytes by the row reader.
+struct RowStat : show::StatBase<RowStat>
+{
+    RowStat(std::string name, types::IPv4Address address) : row_name(std::move(name)), row_address(address) {}
+
+    const std::string row_name;
+    const types::IPv4Address row_address;
+};
+
+// A stat publishing a list of rows, which a table's `<rows in="${rows}">` iterates.
+struct RowListStat : show::StatBase<RowListStat>
+{
+    explicit RowListStat(std::vector<RowStat> list) : rows(std::move(list)) {}
+
+    const std::vector<RowStat> rows;
+};
+
+// A table whose rows are two cells and nothing else, so its rows are read by position.
+constexpr const char* ROW_TABLE = R"x(<show>
+    <table label="rows" no-header="true">
+        <col label="name"/>
+        <col label="address"/>
+        <rows in="${rows}">
+            <cell>${row_name}</cell>
+            <cell>${row_address}</cell>
+        </rows>
+    </table>
+</show>)x";
+
+// The same rows, each led by `P` and its name in a gutter width wide.
+std::string prefixedTable(const char* width)
+{
+    std::string xml = R"x(<show>
+        <table label="rows" no-header="true" prefix="PREFIX">
+            <col label="name"/>
+            <col label="address"/>
+            <rows in="${rows}">
+                <prefix>P${row_name}</prefix>
+                <cell>${row_name}</cell>
+                <cell>${row_address}</cell>
+            </rows>
+        </table>
+    </show>)x";
+    xml.replace(xml.find("PREFIX"), 6, width);
+    return xml;
+}
+
+// Compiles xml and calls render with its root while the compiled image is alive.
+template <typename Render>
+std::string withFormat(const std::string& xml, Render&& render)
+{
+    TempSources src;
+    src.format("version", xml);
+    command::Image image = src.compile();
+    show::Formats formats(image);
+    return render(show::Node(formats, *formats.find("version")));
+}
+
+// Takes every page of pager, pageLines lines at most; pageSizes, when given, receives what each held.
+std::string drain(show::Pager& pager, size_t pageLines, std::vector<size_t>* pageSizes = nullptr)
+{
+    std::string text;
+    show::formatter::Output page;
+    for (bool more = true; more;)
+    {
+        more = pager.next(page, pageLines);
+        if (pageSizes) pageSizes->push_back(page.records.size());
+        text += page.str();
+    }
+    return text;
+}
+
+// Renders xml against stat; a table streams when it has at least streamFrom rows.
+template <typename S>
+std::string renderStat(const std::string& xml, S& stat, size_t streamFrom)
+{
+    return withFormat(xml, [&](show::Node root) {
+        show::ShowContext values = show::ShowContext::ofStat(stat);
+        show::formatter::Builder out;
+        show::Interpreter interpreter(out, values);
+        interpreter.setStreaming(streamFrom);
+        interpreter.render(root, {});
+        return out.finish().str();
+    });
+}
+
+// Renders xml the way a show does: through a pager, pageLines lines a page, every table streaming.
+template <typename S>
+std::string renderPagedStat(const std::string& xml, S& stat, size_t pageLines)
+{
+    return withFormat(xml, [&](show::Node root) {
+        show::ShowContext values = show::ShowContext::ofStat(stat);
+        show::Pager pager([&](show::formatter::Builder& builder) {
+            show::Interpreter interpreter(builder, values);
+            interpreter.setStreaming(0);
+            interpreter.render(root, {});
+        });
+        return drain(pager, pageLines);
+    });
+}
+
+// Renders xml through a pager with pageLines lines a page, reporting what each page held.
+std::string renderPaged(const std::string& xml, size_t pageLines, std::vector<size_t>& pageSizes)
+{
+    return withFormat(xml, [&](show::Node root) {
+        NoProps::Root props;
+        show::ShowContext values = show::ShowContext::of<NoProps>(props);
+        show::Pager pager([&](show::formatter::Builder& builder) {
+            show::Interpreter(builder, values).render(root, {});
+        });
+        return drain(pager, pageLines, &pageSizes);
+    });
+}
+}
+
+TEST_F(Internal_ShowInterpreterTest, APagerHandsTheShowOutOnePageAtATime)
+{
+    const std::string whole = render(NESTED);
+    for (const size_t pageLines : {size_t{1}, size_t{2}, size_t{3}})
+    {
+        std::vector<size_t> pages;
+        EXPECT_EQ(renderPaged(NESTED, pageLines, pages), whole) << pageLines;
+        EXPECT_GT(pages.size(), 1u) << pageLines;
+        for (const size_t size : pages) EXPECT_LE(size, pageLines) << pageLines;
+    }
+}
+
+TEST_F(Internal_ShowInterpreterTest, AStreamedTableWritesTheSameRowsAsAHeldOne)
+{
+    std::vector<RowStat> rows;
+    for (uint32_t at = 0; at < 200; ++at)
+        rows.emplace_back("n" + std::to_string(1000 + at), types::IPv4Address(0x0A000100u + at));
+    RowListStat stat(std::move(rows));
+
+    const std::string held = renderStat(ROW_TABLE, stat, SIZE_MAX); // nothing streams
+    EXPECT_EQ(renderStat(ROW_TABLE, stat, 1), held);                // every table streams
+    EXPECT_EQ(renderPagedStat(ROW_TABLE, stat, 7), held);           // and a page at a time
+
+    // The address is spelled from its bytes by the row reader, not copied as a string.
+    EXPECT_NE(held.find("10.0.1.0\n"), std::string::npos) << held;
+    EXPECT_NE(held.find("10.0.1.199\n"), std::string::npos) << held;
+}
+
+TEST_F(Internal_ShowInterpreterTest, ATablePrefixWiderThanTheGutterShiftsTheSameWay)
+{
+    std::vector<RowStat> rows;
+    for (uint32_t at = 0; at < 3; ++at)
+        rows.emplace_back("n" + std::to_string(1000 + at), types::IPv4Address(0x0A000100u + at));
+    RowListStat stat(std::move(rows));
+
+    // Every row's prefix is six characters wide, so the gutter it is given must place the fields alike.
+    const std::string exact = renderStat(prefixedTable("6"), stat, SIZE_MAX);
+    EXPECT_EQ(renderStat(prefixedTable("4"), stat, SIZE_MAX), exact);
+    EXPECT_EQ(renderStat(prefixedTable("2"), stat, SIZE_MAX), exact);
+    EXPECT_EQ(renderStat(prefixedTable("2"), stat, 1), exact);      // streamed
+    EXPECT_EQ(renderPagedStat(prefixedTable("2"), stat, 2), exact); // paged and streamed
+}
+
+TEST_F(Internal_ShowInterpreterTest, ACellKeepsAdjacentLiteralsAndHonoursBothItsConditions)
+{
+    // The first cell is always left out; the second has the literal `)(` between its two names.
+    constexpr const char* XML = R"x(<show>
+        <table label="rows" no-header="true">
+            <col label="name"/>
+            <col label="pair"/>
+            <rows in="${rows}">
+                <cell if="${row_name}" unless="${row_name}">${row_name}</cell>
+                <cell><paren>${row_name}</paren><paren>${row_address}</paren></cell>
+            </rows>
+        </table>
+    </show>)x";
+
+    std::vector<RowStat> rows;
+    for (uint32_t at = 0; at < 3; ++at)
+        rows.emplace_back("n" + std::to_string(1000 + at), types::IPv4Address(0x0A000100u + at));
+    RowListStat stat(std::move(rows));
+
+    const std::string held = renderStat(XML, stat, SIZE_MAX);
+    EXPECT_NE(held.find("(n1000)(10.0.1.0)\n"), std::string::npos) << held;
+    EXPECT_EQ(renderStat(XML, stat, 1), held);          // streaming measures the rows first
+    EXPECT_EQ(renderPagedStat(XML, stat, 2), held);
 }

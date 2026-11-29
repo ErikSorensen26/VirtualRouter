@@ -7,11 +7,12 @@
 #ifndef ROUTE_MAP_REGISTRY_H
 #define ROUTE_MAP_REGISTRY_H
 
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 
 #include "core/routing/rib/RouteSource.hpp"
-#include "registry/config/ConfigBuilder.hpp"
-#include "registry/TupleSchema.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/schema/TupleSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
 
 #undef IPV6_NEXTHOP
@@ -77,14 +78,13 @@ enum class MetricOperation
 }
 }
 
+namespace config
+{
 /**
  * @brief Fields for the `set ip next-hop` / `set ipv6 next-hop` base block shared between
  *        `set base` and `set default` route-map actions.
  * @ingroup CONFIG_POLICY
  */
-
-namespace config
-{
 struct RouteMapSequenceBaseRegistry : public Registry<RouteMapSequenceBaseRegistry>
 {
     ListField<::interface::InterfaceKey> INTERFACE;
@@ -99,7 +99,7 @@ struct RouteMapSequenceBaseRegistry : public Registry<RouteMapSequenceBaseRegist
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] PolicyRouteMapApathsAdvertise
+struct [[= schema::TupleSchema{}]] PolicyRouteMapApathsAdvertise
 {
     bool all{};
     bool best{};
@@ -110,7 +110,7 @@ struct [[= config::TupleSchema{}]] PolicyRouteMapApathsAdvertise
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] PolicyRouteMapMetricRange
+struct [[= schema::TupleSchema{}]] PolicyRouteMapMetricRange
 {
     uint32_t metric{};
     uint32_t deviation{};
@@ -120,7 +120,7 @@ struct [[= config::TupleSchema{}]] PolicyRouteMapMetricRange
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] PolicyRouteMapSourceProtocol
+struct [[= schema::TupleSchema{}]] PolicyRouteMapSourceProtocol
 {
     core::RouteSource source{};
     uint32_t protocol{};
@@ -215,13 +215,12 @@ struct RouteMapSequenceRegistry : public Registry<RouteMapSequenceRegistry>
 };
 }
 
+namespace config
+{
 /**
  * @brief Top-level fields for a named route-map (ordered sequence of RouteMapSequenceRegistry entries).
  * @ingroup CONFIG_POLICY
  */
-
-namespace config
-{
 struct RouteMapRegistry : public Registry<RouteMapRegistry>
 {
     OwnedListField<config::RouteMapSequenceRegistry, uint16_t> SEQUENCES;

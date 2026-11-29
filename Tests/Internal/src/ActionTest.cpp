@@ -28,8 +28,7 @@ namespace action
 enum class DummyGroup
 {
     FIRST,
-    SECOND,
-    COUNT
+    SECOND
 };
 
 namespace DummyGroupHandlers
@@ -79,7 +78,7 @@ struct DispatchCtx
 
 namespace action
 {
-struct [[= config::TupleSchema{}]] DispatchRange
+struct [[= schema::TupleSchema{}]] DispatchRange
 {
     std::string prefix{};
     bool hide{};
@@ -94,8 +93,7 @@ enum class DispatchGroup
     ENUM,
     BITMAP,
     VALUE,
-    BOOL,
-    COUNT
+    BOOL
 };
 
 namespace DispatchGroupHandlers
@@ -387,7 +385,7 @@ TEST_F(Internal_ActionRegistryTest, IndexedDispatchRefusesOutOfRangeEntry)
     std::span<cli::Token*> toks(head);
 
     EXPECT_FALSE(action::DispatchGroupRegistry::dispatchIndexed(
-        static_cast<uint16_t>(action::DispatchGroup::COUNT), toks, ctx));
+        static_cast<uint16_t>(utils::enumCount<action::DispatchGroup>()), toks, ctx));
 }
 
 TEST_F(Internal_ActionRegistryTest, DispatchResolvesEntryByNameThenResolvesItsArg)
@@ -436,21 +434,21 @@ TEST(Internal_ActionDispatchTest, ActionTupleMemberResolvesByItsOwnName)
 
     uint16_t prefixIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("prefix"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
     uint16_t hideIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("hide"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
     uint16_t costIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("cost"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
     uint16_t missIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("nosuchmember"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
 
     EXPECT_EQ(prefixIdx, 0u);
     EXPECT_EQ(hideIdx, 1u);
     EXPECT_EQ(costIdx, 2u);
-    EXPECT_EQ(missIdx, config::TUPLE_NOT_FOUND);
+    EXPECT_EQ(missIdx, schema::TUPLE_NOT_FOUND);
 }
 
 TEST(Internal_ActionDispatchTest, ActionTupleMemberLookupMissesANonTupleEntry)
@@ -459,9 +457,9 @@ TEST(Internal_ActionDispatchTest, ActionTupleMemberLookupMissesANonTupleEntry)
 
     uint16_t idx = action::findActionTupleMemberIn<action::DispatchGroup>(
         simpleEntry, utils::tokenHash("prefix"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
 
-    EXPECT_EQ(idx, config::TUPLE_NOT_FOUND);
+    EXPECT_EQ(idx, schema::TUPLE_NOT_FOUND);
 }
 
 class Internal_ActionTest : public ::testing::Test

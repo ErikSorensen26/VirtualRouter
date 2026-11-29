@@ -6,9 +6,10 @@
 #include "CliEngine.h"
 
 #include <algorithm>
+#include <cctype>
 #include "CliSession.h"
 #include "ConfigLoader.h"
-#include "registry/serializer/CommandPath.hpp"
+#include "registry/serializer/CommandPathIndex.h"
 
 namespace cli
 {
@@ -92,7 +93,6 @@ std::string& CliEngine::maskInput(std::string_view prefix, std::string& original
 {
     if (prefix.length() > original.length())
         return original;
-    // Replace the beginning of the original string with the prefix
     std::copy(prefix.begin(), prefix.end(), original.begin());
     return original;
 }

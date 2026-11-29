@@ -8,6 +8,7 @@
 #define TRAVERSAL_CONTEXT_HPP
 
 #include <algorithm>
+#include <cctype>
 #include <regex>
 
 #include <Global.h>
@@ -50,7 +51,6 @@ inline static bool isVolatile(std::string_view p)
  * Repeat sets normally resume at the branch's last `<cr>`. Earlier re-entry requires `recurse`, since the tree alone
  * cannot distinguish a command-ending node from one that continues deeper. See rejoinsRepeatSet().
  *
- * ## Input mode
  * Execution, help and tab share the traversal but handle ambiguity differently. `inputMode` determines whether an
  * ambiguous prefix is an error or an expected result.
  */
@@ -426,42 +426,36 @@ struct TraversalContext
             if (lineMode) inputMode = InputMode::LINE;
         };
 
-        // WORD
         if (pattern == "WORD" && matchWord(input, previousMatch))
         {
             accept();
             return true;
         }
 
-        // HEX
         if (pattern == "Hex-string" && cli::utils::isHexString(input))
         {
             accept();
             return true;
         }
 
-        // LINE
         if (pattern == "LINE")
         {
             accept(true);
             return true;
         }
 
-        // IPv4
         if (pattern == "A.B.C.D" && cli::utils::isIPv4Address(input))
         {
             accept();
             return true;
         }
 
-        // IPv4 with a prefix length
         if (pattern == "A.B.C.D/nn" && cli::utils::isIPv4AddressWithMask(input))
         {
             accept();
             return true;
         }
 
-        // IPv6
         if ((pattern == "X:X:X:X::X" && cli::utils::isIPv6Address(input)) ||
             (pattern == "X:X:X:X::X/<0-128>" && cli::utils::isIPv6AddressWithMask(input)))
         {
@@ -469,14 +463,12 @@ struct TraversalContext
             return true;
         }
 
-        // MAC
         if (pattern == "H.H.H" && cli::utils::isMACAddress(input))
         {
             accept();
             return true;
         }
 
-        // Numeric range.
         if (cli::utils::matchNumericRange(input, pattern))
         {
             accept();
@@ -520,6 +512,9 @@ private:
      * Repeating describes the set rather than any one member, so it is read off
      * the parent. What a member does inside a repeating set -- spent on use, or
      * `multi_use` and offered again -- is the child's own business.
+     *
+     * @param set Parent of the sibling set.
+     * @return True if the set may be returned to.
      */
     static bool isRepeatable(const tree::Command& set)
     {
@@ -533,6 +528,9 @@ private:
      * that ends a command but continues deeper only rejoins when marked
      * `recurse`, and must still carry a `<cr>`: the re-offer includes one, which
      * on an incomplete command would offer an ending that does not exist.
+     *
+     * @param at Node the walk has reached.
+     * @return True if the repeat set is offered again here.
      */
     static bool rejoinsRepeatSet(const tree::Command& at)
     {
@@ -547,6 +545,9 @@ private:
      * name with a leading space that will never match a sibling, silently --
      * the CSV is written by hand right beside the sibling names it must match,
      * so a strict split makes a typo visible instead of forgiving it.
+     *
+     * @param out Receives the names.
+     * @param csv The comma-separated payload.
      */
     static void appendExcludedNames(std::vector<std::string_view>& out, std::string_view csv)
     {
@@ -569,6 +570,9 @@ private:
      * to nothing is a legitimate outcome and not the same as never having
      * included -- @ref RepeatFrame::included is what separates the two -- so the
      * empty result stands and ends the set.
+     *
+     * @param f Repeat frame whose keep-list is narrowed.
+     * @param csv One member's `recurse_include` payload.
      */
     static void intersectIncludedNames(RepeatFrame& f, std::string_view csv)
     {
@@ -601,6 +605,9 @@ private:
      * keep-list that later members can only shrink. Exclude still wins where
      * the two name the same sibling -- a drop is never undone -- so the two are
      * applied independently and both consulted in @ref repeatOptions.
+     *
+     * @param f Repeat frame to update.
+     * @param child The member just used.
      */
     static void applyRecurseFlags(RepeatFrame& f, const tree::Command& child)
     {
@@ -646,6 +653,8 @@ public:
      *
      * Empty when no set is active. A member is spent once used, so a clause
      * cannot be given twice on one line; `multi_use` exempts the few that may.
+     *
+     * @return The members, empty when no set is active.
      */
     std::vector<tree::Command> repeatOptions() const
     {
@@ -743,7 +752,7 @@ private:
             { "community", &communityRx }, { "as number", &communityRx }
         };
 
-        const std::regex* rx = &wordRx; // Default
+        const std::regex* rx = &wordRx;
         auto it = volatileWordMap.find(previousMatch);
         if (it != volatileWordMap.end()) rx = it->second;
 

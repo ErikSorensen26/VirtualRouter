@@ -1,6 +1,7 @@
 /**
  * @file OspfProcess.h
  * @brief Core OSPF process object owning areas, interfaces, RIB, and scheduler.
+ * @ingroup OSPF
  */
 
 /**
@@ -16,8 +17,8 @@
 #include <memory>
 #include <vector>
 
-#include "registry/show/Annotations.hpp"
-#include "registry/show/global/OspfShow.h"
+#include "registry/show/data/Statistic.hpp"
+#include "registry/show/stats/ospf/OspfShow.h"
 
 #include <ControlScheduler.h>
 
@@ -55,12 +56,11 @@ struct RouteManagerUtility;
  * @ingroup OSPF
  *
  * OSPFv3 is address-family-aware: the same protocol machinery runs separately
- * for IPv4 (AF=IPv4, using OSPFv3 encoding) and IPv6.  This struct holds
- * both halves under a shared address-family configuration reference.
+ * for IPv4 (AF=IPv4, using OSPFv3 encoding) and IPv6.  This struct
+ * holds both halves.
  *
- * ## Lifecycle & Ownership
- * Owned by the VirtualRouter.  Each OspfProcess pointer is non-owning; the
- * actual OspfProcess objects are created and destroyed by the router framework.
+ * Held by value in the VirtualRouter, which creates the processes;
+ * the instance owns them and its destructor deletes whichever remain.
  */
 struct Ospfv3Instance
 {
@@ -105,9 +105,8 @@ struct Ospfv3Instance
  *
  * ## Concurrency Model
  * All mutable state (areas, rib, the external LSDB) is accessed exclusively
- * on the scheduler thread.  The only exceptions are the `isV3` flag
- * (immutable) and configuration reads via `configs`, which are lock-free by
- * design.
+ * on the scheduler thread.  The exceptions are the immutable `isV3` flag, the atomic router
+ * id, and configuration reads via `configs`, which are lock-free by design.
  *
  * @warning Do not access the areas, the external LSDB, or `rib` from outside
  * the scheduler thread.  Doing so races with ongoing SPF computation or LSA
@@ -140,26 +139,24 @@ public:
     /**
      * @brief Destroys the OSPF process.
      *
-     * Cancels all timer subscriptions, drains the scheduler, tears down all
-     * areas and interfaces, and unregisters interface-event listeners from the
-     * owning VRF.
+     * Unsubscribes from the VRF interface events, cancels every area's timers, releases the schedulers, then deactivates
+     * every interface.
      */
     ~OspfProcess();
 
     /**
-     * @brief Schedules a graceful process reset.
+     * @brief Schedules a reset of every area on the process queue.
      *
-     * Clears all neighbor adjacencies, flushes self-originated LSAs, and
-     * re-initializes all areas.  Useful after a configuration change that
-     * requires a full re-convergence (e.g., Router ID change).
+     * Each area reloads its type, resets neighbors, floods its LSDB entries at MaxAge, clears the LSDB and re-originates.
+     * Useful after a change that needs full re-convergence (e.g. a Router ID change).
      */
     void enqueueReset();
 
     /**
      * @brief Begins graceful restart (RFC 3623) on every owned interface.
      *
-     * Originates a Grace-LSA on each interface and marks the process as
-     * restarting so outgoing Hellos carry the LLS restart bit. Deliberately
+     * Originates a Grace-LSA on each interface
+     * and marks that interface as restarting. Deliberately
      * does *not* call @ref enqueueReset — graceful restart's entire purpose
      * is to preserve existing neighbor adjacencies and LSDB state across the
      * restart, not to tear them down.
@@ -202,7 +199,7 @@ public:
 
     bool isASBR() const; ///< Returns true if this process is currently acting as an ASBR.
     bool isABR() const;  ///< Returns true if this process is currently acting as an ABR.
-    uint32_t getRouterId() const;
+    uint32_t getRouterId() const; ///< The configured `router-id` if set, otherwise the one @ref calculateRID stored.
 
     InterfaceManager& getIfaceMgr() { return ifaceMgr; } ///< Accessor for config appliers (e.g. InterfaceRegistry) that live outside routing::ospf.
 
@@ -257,18 +254,13 @@ private:
     friend struct RouteManagerUtility;
 
     /**
-     * @brief Selects and stores the Router ID for this process.
+     * @brief Derives the automatic Router ID from the VRF's interface addresses and stores it.
      *
-     * Follows the standard OSPF election order:
-     * 1. Configured `router-id` value (takes priority).
-     * 2. Highest IPv4 address on a loopback interface in the VRF.
-     * 3. Highest IPv4 address on any non-loopback interface.
+     * Takes the highest primary IPv4 address of an up loopback, else of any up interface; stores 0 when there is none. A
+     * configured `router-id` is not read here: @ref getRouterId prefers it over this value. Called by the constructor, and
+     * again by InterfaceManager::refreshInterfaceList while the process has no Router ID.
      *
-     * @return True if a Router ID was found, false if no IPv4 address is available.
-     *
-     * @note This is called once at process startup.  The RID does not change
-     * dynamically as interface addresses are added or removed after the process
-     * has started advertising Hello packets.
+     * @return True if an address was found.
      */
     bool calculateRID();
 
@@ -319,6 +311,8 @@ private:
      *
      * Lets the process-scoped originators reach each area's
      * @ref OriginatorContext without exposing the area map itself.
+     *
+     * @param fn Called once per area.
      */
     template <typename Fn>
     void forEachOriginCtx(Fn&& fn);
@@ -334,6 +328,8 @@ private:
      *
      * Lets `InterfaceManager` enumerate each area's `virtual-link`
      * configuration list without exposing the area map itself.
+     *
+     * @param fn Called once per area.
      */
     template <typename Fn>
     void forEachArea(Fn&& fn);
@@ -343,8 +339,7 @@ private:
     /**
      * @brief Sets or clears the ASBR (Autonomous System Boundary Router) flag.
      *
-     * When set to true the process re-originates its Router LSA with the ASBR
-     * bit set and starts accepting redistributed external routes.
+     * A change fully refreshes every area's originated LSAs.
      *
      * @param val True to mark this router as an ASBR.
      */
@@ -353,7 +348,7 @@ private:
     /**
      * @brief Sets or clears the ABR (Area Border Router) flag.
      *
-     * When set to true the process activates inter-area summary origination.
+     * A change re-syncs every area's range suppression.
      *
      * @param val True to mark this router as an ABR.
      */

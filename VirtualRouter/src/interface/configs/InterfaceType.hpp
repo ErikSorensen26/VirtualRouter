@@ -1,6 +1,7 @@
 /**
  * @file InterfaceType.hpp
  * @brief Enumeration and conversion functions for interface types (Ethernet, Loopback, Tunnel, etc.).
+ * @ingroup INTERFACE_CONFIGS
  */
 
 #ifndef INTERFACE_TYPE_HPP
@@ -12,6 +13,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <array>
+#include <iterator>
+
+#include "utils/text/TextAnnotations.hpp" // IWYU pragma: keep
 
 namespace interface
 {
@@ -43,7 +48,6 @@ enum class InterfaceType : uint8_t
     INTERFACE_TYPE_FIRST(X)
     INTERFACE_TYPE_REST(X)
 #undef X
-    COUNT,
     UNDEFINED
 };
 
@@ -52,7 +56,7 @@ enum class InterfaceType : uint8_t
  *
  * Indexed by the underlying `uint8_t` value of @ref InterfaceType. Each entry holds
  * the canonical CLI name (e.g. `"GigabitEthernet"`, `"Loopback"`). Do not index at
- * or beyond `InterfaceType::COUNT`.
+ * or beyond `InterfaceType::UNDEFINED`.
  */
 constexpr const char* InterfaceTypeLabels[] = {
 #define X(name, str) str,
@@ -69,13 +73,12 @@ enum class StateChange : uint8_t
 {
     /* --- System --- */
     IF_READY,
-    IF_DOWN,
-    COUNT
+    IF_DOWN
 };
 
 /**
- * @enum IPv4Event
- * @brief Represents interface ipv4 events
+ * @enum IPEvent
+ * @brief Represents interface IP address events, IPv4 and IPv6.
  */
 enum class IPEvent : uint8_t
 {
@@ -91,8 +94,7 @@ enum class IPEvent : uint8_t
     IPV6_LL_CONFLICT,
     IPV6_READY,
     IPV6_DEL,
-    IPV6_CONFLICT,
-    COUNT
+    IPV6_CONFLICT
 };
 
 /**
@@ -108,7 +110,7 @@ enum class IPEvent : uint8_t
  */
 inline static InterfaceType getInterfaceType(std::string_view str)
 {
-    for (size_t i = 0; i < static_cast<size_t>(InterfaceType::COUNT); ++i)
+    for (size_t i = 0; i < std::size(InterfaceTypeLabels); ++i)
     {
         if (str == InterfaceTypeLabels[i])
             return static_cast<InterfaceType>(i);
@@ -129,7 +131,7 @@ inline static InterfaceType getInterfaceType(std::string_view str)
 inline static std::string getInterfaceType(const InterfaceType type)
 {
     size_t idx = static_cast<size_t>(type);
-    return (idx < static_cast<size_t>(InterfaceType::COUNT))
+    return (idx < std::size(InterfaceTypeLabels))
         ? InterfaceTypeLabels[idx] : std::string{};
 }
 
@@ -216,6 +218,9 @@ struct InterfaceKey
     /**
      * @brief Constructs from the grammar's two tokens: type keyword and number.
      *
+     * @param typeStr Interface type keyword.
+     * @param idStr Interface number.
+     *
      * @warning Leaves the key zero when either token does not parse; use
      * cli::utils::extractInterfaceId() where a malformed value must be detected.
      */
@@ -223,6 +228,8 @@ struct InterfaceKey
 
     /**
      * @brief Constructs from the single space-joined spelling @ref toString emits.
+     *
+     * @param str Type and number joined by one space.
      *
      * @warning Leaves the key zero when @p str does not parse.
      */
@@ -255,12 +262,21 @@ struct InterfaceKey
      * printed with trailing zeros trimmed so a whole-number interface reads
      * "1", not "1.000000", and a sub-interface reads "1.1" rather than
      * "1.100000".
+     *
+     * @return The two tokens as one string.
      */
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
+
+    /// @brief The length of toString()'s text, counted from the key's integer form where the number is whole.
+    [[= utils::Size{}]] size_t size() const noexcept;
 
 private:
+    /// @brief size() of a key whose number is not a whole number, spelled; out of line.
+    [[gnu::noinline]] size_t spelledSize() const { return toString().size(); }
+
     uint32_t id;
 };
+static_assert(utils::SelfFormatted<InterfaceKey>);
 
 inline InterfaceKey::InterfaceKey(std::string_view typeStr, std::string_view idStr)
     : id(0)
@@ -281,6 +297,26 @@ inline InterfaceKey::InterfaceKey(std::string_view str)
                        ? std::string_view{}
                        : str.substr(str.find(' ') + 1))
 {}
+
+[[gnu::always_inline]] inline size_t InterfaceKey::size() const noexcept
+{
+    // toString() prints the label, one space and the number fixed-point at 1/256 with trailing zeros trimmed. The
+    // decoded number is integral exactly when those bits are a multiple of 256, and its whole part fits 16 bits.
+    static constexpr auto labelLengths = []
+    {
+        std::array<uint32_t, std::size(InterfaceTypeLabels)> out{};
+        for (size_t i = 0; i < out.size(); ++i) out[i] = static_cast<uint32_t>(std::string_view(InterfaceTypeLabels[i]).size());
+        return out;
+    }();
+
+    const uint32_t fixed = id & 0x00FFFFFFu;
+    if ((fixed & 0xFFu) != 0) return spelledSize();
+
+    const size_t idx = static_cast<uint8_t>(((id >> 24) & 0xFFu) - 1u);
+    const size_t label = idx < labelLengths.size() ? labelLengths[idx] : 0;
+    const uint32_t number = fixed >> 8;
+    return label + 1 + 1 + (number >= 10) + (number >= 100) + (number >= 1000) + (number >= 10000);
+}
 
 inline std::string InterfaceKey::toString() const
 {

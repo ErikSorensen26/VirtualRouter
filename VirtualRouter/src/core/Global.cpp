@@ -1,6 +1,6 @@
 // Global.cpp
 
-#include "registry/show/global/GlobalShow.h"
+#include "registry/show/stats/global/GlobalShow.h"
 #include <string>
 #include <unordered_map>
 #include <mutex>
@@ -133,7 +133,7 @@ void Global::reset()
     setAAA(false);
 }
       
-// Interfaces
+// INTERFACES
 
 interface::Interface* Global::addInterface(interface::InterfaceKey key, config::InterfaceRegistry& cfg)
 {

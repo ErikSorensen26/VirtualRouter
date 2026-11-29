@@ -10,11 +10,11 @@
 #include <string>
 #include <tuple>
 
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigRegistry.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/RegistryIds.hpp"
 
 namespace config
 {
@@ -35,8 +35,8 @@ template <types::IsIPPrefix P>
 struct PrefixListRegistry : Registry<PrefixListRegistry<P>>
 {
     ValueField<std::string> DESCRIPTION; ///< Human-readable description of this prefix-list.
-    ListField<std::tuple<uint32_t, IGNOR(P), IGNOR(uint8_t), IGNOR(uint8_t)>> PERMIT; ///< Ordered permit entries: (seq, prefix, ge, le).
-    ListField<std::tuple<uint32_t, IGNOR(P), IGNOR(uint8_t), IGNOR(uint8_t)>> DENY; ///< Ordered deny entries: (seq, prefix, ge, le).
+    ListField<std::tuple<uint32_t, IgnoreCompare<P>, IgnoreCompare<uint8_t>, IgnoreCompare<uint8_t>>> PERMIT; ///< Ordered permit entries: (seq, prefix, ge, le).
+    ListField<std::tuple<uint32_t, IgnoreCompare<P>, IgnoreCompare<uint8_t>, IgnoreCompare<uint8_t>>> DENY; ///< Ordered deny entries: (seq, prefix, ge, le).
 };
 
 /**

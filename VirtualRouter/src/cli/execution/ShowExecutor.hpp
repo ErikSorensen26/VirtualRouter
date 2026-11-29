@@ -15,20 +15,21 @@
 #include "command/tree/nodes/Command.h"
 #include "cli/execution/ExecutorUtils.hpp"
 #include "cli/modes/Context.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/RegistryIds.hpp"
 #include "registry/config/ConfigTraits.hpp"
-#include "registry/show/ShowContext.hpp"
-#include "registry/show/ShowRenderer.h"
+#include "registry/show/data/Context.hpp"
+#include "registry/show/output/Renderer.h"
 #include "utils/Any.hpp"
+#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
 
 namespace cli::execution
 {
 /**
  * @brief Renders @p formatHash against registry @p Registry's live scope, if that is the scope the line runs in.
  *
- * The show renders the stat of the scope's own object and nothing else: ENUM matches only when ctx.ctxRegistry names
- * it and ctx.ctx is its object. It backs a show when its registry has a `ContextType` (a class with a
- * `[[= show::Statistic{}]]` member, from DEFINE_CONFIG_REGISTRY_WITH_CONTEXT) whose stat is a show::IsStat; the live
+ * The show renders the stat of the scope's own object and nothing else: @p Registry matches only when ctx.ctxRegistry
+ * names it and ctx.ctx is its object. It backs a show when its registry has a `ContextType` (a class with
+ * a `[[= show::Statistic{}]]` member) whose stat is a show::IsStat; the live
  * context's type is checked before the cast.
  *
  * @tparam Registry The config registry being tried against ctx's live scope.

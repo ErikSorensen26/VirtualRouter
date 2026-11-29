@@ -1,6 +1,7 @@
 /**
  * @file Area.h
  * @brief OSPF area object: owns the LSDB, SPF manager, flood manager, and intra-area originator for one area.
+ * @ingroup OSPF_AREA
  */
 
 /**
@@ -12,7 +13,7 @@
 #ifndef OSPF_AREA_H
 #define OSPF_AREA_H
 
-#include "registry/show/global/OspfDatabaseShow.h"
+#include "registry/show/stats/ospf/OspfDatabaseShow.h"
 #include <optional>
 
 #include "ospf/database/LsdbTable.h"
@@ -22,6 +23,7 @@
 #include "ospf/flooding/FloodManager.h"
 #include "OriginatorContext.h"
 #include "ospf/ospfv2/area/OpaqueOriginatorV2.h"
+#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
 
 namespace config { enum class OspfAreaType; }
 namespace config { struct OspfInterfaceBaseRegistry; }
@@ -44,6 +46,7 @@ class GracefulRestartManager;
  *
  * @param h      LSA header whose age field is tested.
  * @param maxAge Protocol-defined maximum age (see @ref OSPF_MAX_AGE).
+ * @return True if the age is at least @p maxAge.
  */
 constexpr inline bool isMaxAge(const LsaHeader& h, uint16_t maxAge) noexcept
 {
@@ -54,7 +57,7 @@ constexpr inline bool isMaxAge(const LsaHeader& h, uint16_t maxAge) noexcept
  * @brief Computes the absolute difference between two unsigned 16-bit ages without wrapping.
  *
  * Used to compare LSA ages when deciding whether one instance is newer than
- * another (RFC 2328 §13.1 step 3).
+ * another (the MaxAgeDiff rule of RFC 2328 §13.1).
  *
  * @param a First age value.
  * @param b Second age value.
@@ -132,7 +135,7 @@ CalcResults runLsaCalculations(const LsaHeader& hdr, const LsaKey& key, const Ls
  * @brief Single OSPF area: owns the LSDB, SPF manager, flood engine, and LSA originator.
  * @ingroup OSPF_AREA
  *
- * An Area corresponds to the RFC 2328 §10 concept of an OSPF area.  Each area
+ * An Area corresponds to the RFC 2328 §6 concept of an OSPF area.  Each area
  * holds its own link-state database (@ref LsdbTable), runs its own Dijkstra
  * computation through @ref SpfManager, and manages flooding through
  * @ref FloodManager.
@@ -192,10 +195,7 @@ public:
     // ENQUEUE
 
     /**
-     * @brief Prepares the area for a graceful reset without destroying it.
-     *
-     * Schedules a reset timer; the actual reset runs asynchronously so
-     * in-flight LSA processing can complete first.
+     * @brief Schedules @ref reset on the process queue.
      */
     void enqueueReset();
 
@@ -288,10 +288,12 @@ private:
     std::optional<Result> processLsa(IncomingLsaContext& ctx, const LsaBody& body);
 
     /**
-     * @brief Installs a batch of summary LSAs originating from an ABR into this area's LSDB.
+     * @brief Brings the summary LSAs this ABR originates into this area in line with @p summaries.
+     *
+     * Flushes every stored inter-network LSA whose key is not in the map, then originates each entry.
      *
      * @tparam Policy PolicyV2 or PolicyV3.
-     * @param summaries Map of LsaKey → decoded body for each summary to install.
+     * @param summaries Map of LsaKey to decoded body for each summary to originate.
      */
     template <typename Policy>
     void processSummaries(std::unordered_map<LsaKey, LsaBody>& summaries);
@@ -299,12 +301,13 @@ private:
     /**
      * @brief Processes a received AS-External or NSSA-External LSA.
      *
-     * Routes the LSA to the process-wide external LSDB rather than the per-area
-     * LSDB, then triggers SPF if the topology is affected.
+     * Applies the area-type filter, tells the inter-area originator about the advertising ASBR in a normal area, then
+     * installs the LSA in this area's LSDB and floods or requests SPF as the decision calls for.
      *
      * @tparam Policy PolicyV2 or PolicyV3.
      * @param ctx     Incoming LSA context.
      * @param body    Decoded external LSA body.
+     * @note The unusable forwarding address is cleared only in a local copy, which is not what gets installed.
      */
     template <typename Policy>
     void processExternalLsa(IncomingLsaContext& ctx, const LsaBody& body);
@@ -331,21 +334,24 @@ private:
     void syncRangeConfig();
 
     /**
-     * @brief Updates range contributor counts from the current SPF result set.
+     * @brief Recomputes each range's contributors and metric, then originates or flushes its summary and installs or
+     *        withdraws its discard route.
      *
-     * Called after each SPF run to recount how many intra-area routes fall
-     * under each configured range prefix, then re-computes aggregate metrics.
+     * Discard routes are only applied when DISCARD_INTERNAL is set. A router that is not an ABR withdraws what it had,
+     * and only when @p abrChange is set.
      *
-     * @param pathList  Updated intra-area path list from the SPF run.
-     * @param abrChange True if the ABR flag changed; forces re-evaluation of all ranges.
+     * @param pathList  Intra-area routes of this area.
+     * @param abrChange True if the ABR flag changed.
      */
     void syncRangeRuntime(const std::vector<std::pair<types::IPPrefix, OspfPath>>& pathList, bool abrChange = false);
 
     /**
-     * @brief Suppresses or un-suppresses inter-area summary LSAs for ranges with no contributors.
+     * @brief Re-evaluates which routes the ranges suppress and re-originates the summaries that change.
      *
-     * @param ranges     Set of range prefixes to evaluate.
-     * @param abrChange  True if the ABR flag changed; forces full re-evaluation.
+     * Also runs @ref syncRangeRuntime when this router is an ABR or @p abrChange is set.
+     *
+     * @param ranges    Range prefixes to evaluate; ignored when this router is not an ABR.
+     * @param abrChange True if the ABR flag changed.
      */
     void syncRangeSuppression(const std::unordered_set<types::IPPrefix>& ranges, bool abrChange = false);
 
@@ -364,23 +370,20 @@ private:
     const std::unordered_set<types::IPPrefix>& getRanges() const;
 
     /**
-     * @brief Checks whether an address qualifies as a valid OSPF forwarding address.
+     * @brief Checks whether an address may be used as an external LSA forwarding address (RFC 2328 §16.4).
      *
-     * A forwarding address is valid if it belongs to one of the interfaces in
-     * this area and the interface is not configured as passive (RFC 2328 §16.4).
+     * Always false in an NSSA with NSSA_SUPPRESS_FA. Otherwise the address must resolve in the VRF's RIB when the
+     * process sets LRC_FORWARDING_ADDRESS, else in the OSPF RIB for this area.
      *
      * @param h  Address to test.
-     * @return True if `h` is a reachable, non-passive interface address in this area.
+     * @return True if @p h may be used.
      */
     bool isValidForwardAddress(const types::IPAddress& h) const;
 
     // RESET & LIFECYCLE
 
     /**
-     * @brief Performs a full area reset: flushes all self-originated LSAs and clears neighbor state.
-     *
-     * After a reset the area re-originates its Router LSA and rejoins adjacencies
-     * as if freshly started.
+     * @brief Reloads the area type, then runs @ref resetCommon.
      */
     void reset();
 
@@ -398,7 +401,7 @@ private:
     /**
      * @brief Reloads the area type from configuration and synchronizes options flags.
      *
-     * Called before reset() when the area type config changes so that the
+     * Called by reset() so that the
      * E-bit/N-bit in Hello and DD packets, LSA filtering, and default route
      * origination all reflect the new type without destroying the Area object.
      */
@@ -413,14 +416,15 @@ private:
     void reloadType(config::OspfAreaType newType);
 
     /**
-     * @brief Shared body of `reset()`/`reset(AreaType)`: flushes self-originated
-     *        LSAs and resets neighbor state. Run after `reloadType()` has
-     *        already applied the (possibly unchanged) area type.
+     * @brief Shared body of both `reset` overloads: resets neighbors, floods every LSDB entry at MaxAge, clears the LSDB
+     *        and re-originates. Runs after @ref reloadType.
+     *
+     * @note The neighbors reset are those of every interface and virtual link in the process, not only this area.
      */
     void resetCommon();
 
     /**
-     * @brief Clears the LSDB and all runtime state without destroying the area object.
+     * @brief Empties the LSDB.
      */
     void clear();
 
@@ -433,10 +437,8 @@ private:
     void releaseMemory();
 
     /**
-     * @brief Validates Demand-Circuit LSA headers for consistency.
-     *
-     * Scans the LSDB for LSAs that claim DC compatibility but whose headers
-     * indicate otherwise, logging any inconsistencies for operator awareness.
+     * @brief Re-evaluates whether every LSA in the area supports Demand Circuits, and tells the interfaces when the
+     *        answer changes.
      */
     void runDCIntegrityScan();
 
@@ -477,10 +479,10 @@ private:
 
         // RUNTIME
         uint32_t contributorCount = 0;  ///< Number of intra-area routes currently covered by this range.
-        uint32_t computedMetric = 0;    ///< Best metric among contributing routes; used when no costOverride is set.
+        uint32_t computedMetric = 0;    ///< costOverride if set, else the lowest contributing metric; 0 while nothing contributes.
 
         std::optional<uint32_t> summary = std::nullopt; ///< Link-State ID of the active summary LSA, if any.
-        bool discardPresent = false;                    ///< True if a discard (null-route) has been installed in the RIB for this range.
+        bool discardPresent = false;                    ///< True while the range wants a discard route; one is installed only when DISCARD_INTERNAL is set.
     };
 
     LsdbTable lsdb;          ///< Link-state database for this area.
@@ -528,14 +530,16 @@ private:
          * Returns true if the LSA may be installed.  When the configured
          * ceiling is reached the LSA is ignored and the ignore/reset
          * escalation (RFC-style database overload protection) is started.
+         *
+         * @return True if the LSA may be installed.
          */
         bool onNewLsa();
 
         /**
          * @brief Records one ignored LSA and escalates if the ignore count exceeds its limit.
          *
-         * Bumps `ignoreSize`, requests a process reset once
-         * `max-lsa ignore-count` is exceeded, and arms the ignore timer.
+         * Bumps `ignoreSize`, requests a process reset once it
+         * reaches `max-lsa ignore-count`, and arms the ignore timer.
          */
         void ignoreLsa();
 
@@ -555,7 +559,7 @@ private:
          */
         void startResetTimer();
 
-        size_t ignoreSize{0};       ///< LSDB size threshold below which the ignore timer is suppressed.
+        size_t ignoreSize{0};       ///< Number of LSAs ignored by the `max-lsa` limit.
         uint32_t ignoreTid{0};      ///< Timer handle for the LSA-ignore rate-limiting timer.
         uint32_t resetTid{0};       ///< Timer handle for the deferred area-reset timer.
         uint32_t agingTimerId{0};   ///< Timer handle for the one-second LSA aging tick.
@@ -579,6 +583,10 @@ private:
          *
          * Same as the move overload but copies `body` for callers that retain
          * ownership.
+         *
+         * @param result Install decision; its record is filled in.
+         * @param ctx Incoming LSA context.
+         * @param body Decoded body, copied into the LSDB.
          */
         void installLsa(Result& result, const IncomingLsaContext& ctx, const LsaBody& body);
 
@@ -603,6 +611,8 @@ private:
          * areas.
          *
          * @tparam Policy PolicyV2 or PolicyV3.
+         * @param ctx Incoming LSA context.
+         * @param body Decoded body.
          * @return True if the LSA is admissible in this area.
          */
         template <typename Policy>
@@ -617,19 +627,19 @@ private:
          * (Type-3/Type-4 LSAs).
          *
          * @tparam Policy PolicyV2 or PolicyV3.
+         * @param result Result of processing the LSA.
+         * @param ctx Incoming LSA context.
+         * @param body Decoded body.
          */
         template <typename Policy>
         void postProcess(Result& result, IncomingLsaContext& ctx, const LsaBody& body);
 
         /**
-         * @brief Determines the flood disposition for an already-installed LSA.
+         * @brief Acts on an install decision: floods the stored record if it calls for flooding, and requests SPF if the LSA
+         *        changed the topology graph.
          *
-         * Called after @ref processLsa to fill in the `reason` and flood signals
-         * in `decision` based on context flags (self-originated, MaxAge, etc.).
-         *
-         * @tparam Policy   PolicyV2 or PolicyV3.
-         * @param[out] decision  Result struct to update with flood reasoning.
-         * @param ctx       Context for the incoming LSA.
+         * @param decision Result of processing the LSA.
+         * @param ctx      Context for the incoming LSA.
          */
         void evaluateDecision(Result& decision, const IncomingLsaContext& ctx);
 
@@ -665,16 +675,22 @@ private:
         /**
          * @brief RFC 2328 §13.1 header comparison: sequence, checksum, then age.
          *
+         * @param a Header being judged.
+         * @param b Header compared against.
          * @return NEWER if `a` is more recent than `b`, OLDER if less recent,
          *         SAME if they are indistinguishable.
          */
         LsaCompareResult compareLsaHeaders(const LsaHeader& a, const LsaHeader& b) const;
 
         /**
-         * @brief Returns true if the two decoded bodies differ (topology changed).
+         * @brief Returns true if the two decoded bodies count as unchanged.
          *
-         * Falls back to "changed" when the active alternatives differ or the
-         * body type provides no equality operator.
+         * That is when they compare equal, and also when the
+         * active alternatives differ or the body type provides no equality operator.
+         *
+         * @param a First body.
+         * @param b Second body.
+         * @return True if they count as unchanged.
          */
         bool compareLsaBody(const LsaBody& a, const LsaBody& b);
 

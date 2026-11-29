@@ -1,11 +1,11 @@
 // BgpRegistry.cpp
 
-#include "BgpRegistry.h"
+#include "registry/config/router/BgpRegistry.h"
 
-#include "bgp/neighbor/Neighbor.h"
-#include "bgp/neighbor/NeighborAf.h"
-#include "bgp/af/AddressFamilyInstance.h"
-#include "bgp/BgpProcess.h"
+#include "routing/bgp/neighbor/Neighbor.h"
+#include "routing/bgp/neighbor/NeighborAf.h"
+#include "routing/bgp/af/AddressFamilyInstance.h"
+#include "routing/bgp/BgpProcess.h"
 
 
 
@@ -77,6 +77,25 @@
 
 using routing::bgp::BgpProcess;
 
+namespace
+{
+// Reactions shared by every add-path setting, for the bool settings and for the optional path count.
+constexpr auto neighborAddPathsChanged = [](routing::bgp::NeighborAf& nbr, bool&) { nbr.enqueueSyncAdditionalPaths(); };
+constexpr auto afAddPathsChanged = [](routing::bgp::AfInstanceBase& af, bool&) { af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT); };
+constexpr auto neighborAddPathCountChanged = [](routing::bgp::NeighborAf& nbr, uint8_t*) { nbr.enqueueSyncAdditionalPaths(); };
+constexpr auto afAddPathCountChanged = [](routing::bgp::AfInstanceBase& af, uint8_t*) { af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT); };
+
+// Any send-community form changes all three community attributes sent to the neighbor.
+constexpr auto communitiesChanged = [](routing::bgp::NeighborAf& nbr, bool&)
+{
+    routing::bgp::OutAttrMask m;
+    m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
+    m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
+    m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
+    nbr.enqueueMarkAttrs(m);
+};
+}
+
 namespace config
 {
 consteval { config::defineHooks<config::BgpTransportBaseRegistry>(); }
@@ -123,76 +142,13 @@ template <>
 const void* Registry<config::BgpAfBaseRegistry>::callbacksBlob()
 {
     static const typename [: config::hooksOf<^^config::BgpAfBaseRegistry>() :] cb = {
-        .ADDITIONAL_PATHS_RECEIVE = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                nbr.enqueueSyncAdditionalPaths();
-            },
-            [](routing::bgp::AfInstanceBase& af, bool&)
-            {
-                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-            }
-        >(),
-        .ADDITIONAL_PATHS_SEND = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                nbr.enqueueSyncAdditionalPaths();
-            },
-            [](routing::bgp::AfInstanceBase& af, bool&)
-            {
-                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-            }
-        >(),
-        .ADDITIONAL_PATHS_SELECT_ALL = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                nbr.enqueueSyncAdditionalPaths();
-            },
-            [](routing::bgp::AfInstanceBase& af, bool&)
-            {
-                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-            }
-        >(),
-        .ADDITIONAL_PATHS_SELECT_BACKUP = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                nbr.enqueueSyncAdditionalPaths();
-            },
-            [](routing::bgp::AfInstanceBase& af, bool&)
-            {
-                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-            }
-        >(),
-        .ADDITIONAL_PATHS_SELECT_BEST = withCb<
-            [](routing::bgp::NeighborAf& nbr, uint8_t*)
-            {
-                nbr.enqueueSyncAdditionalPaths();
-            },
-            [](routing::bgp::AfInstanceBase& af, uint8_t*)
-            {
-                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-            }
-        >(),
-        .ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                nbr.enqueueSyncAdditionalPaths();
-            },
-            [](routing::bgp::AfInstanceBase& af, bool&)
-            {
-                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-            }
-        >(),
-        .ADDITIONAL_PATHS_SELECT_GROUP_BEST = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                nbr.enqueueSyncAdditionalPaths();
-            },
-            [](routing::bgp::AfInstanceBase& af, bool&)
-            {
-                af.enqueueMarkAfDirty(routing::bgp::AfDirty::ADD_PATH_SELECT);
-            }
-        >(),
+        .ADDITIONAL_PATHS_RECEIVE = withCb<neighborAddPathsChanged, afAddPathsChanged>(),
+        .ADDITIONAL_PATHS_SEND = withCb<neighborAddPathsChanged, afAddPathsChanged>(),
+        .ADDITIONAL_PATHS_SELECT_ALL = withCb<neighborAddPathsChanged, afAddPathsChanged>(),
+        .ADDITIONAL_PATHS_SELECT_BACKUP = withCb<neighborAddPathsChanged, afAddPathsChanged>(),
+        .ADDITIONAL_PATHS_SELECT_BEST = withCb<neighborAddPathCountChanged, afAddPathCountChanged>(),
+        .ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL = withCb<neighborAddPathsChanged, afAddPathsChanged>(),
+        .ADDITIONAL_PATHS_SELECT_GROUP_BEST = withCb<neighborAddPathsChanged, afAddPathsChanged>(),
         .DEFAULT_ORIGINATE = withCb<
             [](routing::bgp::NeighborAf& nbr, bool& originate)
             {
@@ -339,46 +295,10 @@ const void* Registry<config::BgpNeighborRegistry>::callbacksBlob()
                 nbr.enqueueMarkAttr(routing::bgp::OutAttr::REFLECTION);
             }
         >(),
-        .SEND_COMMUNITY = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                routing::bgp::OutAttrMask m;
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-                nbr.enqueueMarkAttrs(m);
-            }
-        >(),
-        .SEND_COMMUNITY_BOTH = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                routing::bgp::OutAttrMask m;
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-                nbr.enqueueMarkAttrs(m);
-            }
-        >(),
-        .SEND_COMMUNITY_EXTENDED = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                routing::bgp::OutAttrMask m;
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-                nbr.enqueueMarkAttrs(m);
-            }
-        >(),
-        .SEND_COMMUNITY_STANDARD = withCb<
-            [](routing::bgp::NeighborAf& nbr, bool&)
-            {
-                routing::bgp::OutAttrMask m;
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::EXT_COMMUNITIES));
-                m.set(static_cast<size_t>(routing::bgp::OutAttr::LARGE_COMMUNITIES));
-                nbr.enqueueMarkAttrs(m);
-            }
-        >(),
+        .SEND_COMMUNITY = withCb<communitiesChanged>(),
+        .SEND_COMMUNITY_BOTH = withCb<communitiesChanged>(),
+        .SEND_COMMUNITY_EXTENDED = withCb<communitiesChanged>(),
+        .SEND_COMMUNITY_STANDARD = withCb<communitiesChanged>(),
         .SEND_LABEL = withCb<
             [](routing::bgp::NeighborAf& nbr, bool&)
             {

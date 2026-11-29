@@ -7,12 +7,14 @@
 #ifndef VRF_REGISTRY_H
 #define VRF_REGISTRY_H
 
-#include <IPAddress.h>
-#include <Mac.h>
+#include "types/IPAddress.h"
+#include "types/Mac.h"
 
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/config/ConfigBuilder.hpp"
-#include "registry/TupleSchema.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/config/Placeholders.hpp"
+#include "registry/schema/TupleSchema.hpp"
 
 #include "core/routing/rib/RouteSource.hpp"
 #include "interface/configs/InterfaceType.hpp"
@@ -22,24 +24,12 @@ struct OspfRegistry;
 struct BgpRegistry;
 }
 
-#undef IP_PIM
-
-struct Incomplete {};
-
-/**
- * @brief A registry with no fields, used wherever an owned-list child is a
- *        named scope whose contents the grammar does not model yet.
- */
-struct EmptyRegistry : public config::Registry<EmptyRegistry>
-{
-};
-
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfStaticArpEntry
+struct [[= schema::TupleSchema{}]] VrfStaticArpEntry
 {
     types::IPv4Address address{};
-    IGNOR(types::Mac) mac{};
+    IgnoreCompare<types::Mac> mac{};
     std::optional<::interface::InterfaceKey> key{};
     bool operator==(const VrfStaticArpEntry&) const = default;
 };
@@ -47,7 +37,7 @@ struct [[= config::TupleSchema{}]] VrfStaticArpEntry
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfIPIgmpSsmMapStatic
+struct [[= schema::TupleSchema{}]] VrfIPIgmpSsmMapStatic
 {
     std::string map{};
     types::IPv4Address address{};
@@ -57,16 +47,16 @@ struct [[= config::TupleSchema{}]] VrfIPIgmpSsmMapStatic
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfIPRoute
+struct [[= schema::TupleSchema{}]] VrfIPRoute
 {
     types::IPv4Prefix destination{};
     ::interface::InterfaceKey outIface{};
     std::optional<types::IPv4Address> forwardAddress{};
     std::optional<std::string> name{};
     std::optional<uint8_t> distance{};
-    IGNOR(bool) dhcp{};
-    IGNOR(bool) multicast{};
-    IGNOR(bool) permanent{};
+    IgnoreCompare<bool> dhcp{};
+    IgnoreCompare<bool> multicast{};
+    IgnoreCompare<bool> permanent{};
     std::optional<uint32_t> tag{};
     std::optional<uint16_t> track{};
     bool operator==(const VrfIPRoute&) const = default;
@@ -75,7 +65,7 @@ struct [[= config::TupleSchema{}]] VrfIPRoute
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfIPRouteStaticBfd
+struct [[= schema::TupleSchema{}]] VrfIPRouteStaticBfd
 {
     ::interface::InterfaceKey outIface{};
     types::IPv4Address destination{};
@@ -87,15 +77,15 @@ struct [[= config::TupleSchema{}]] VrfIPRouteStaticBfd
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfIPv6Route
+struct [[= schema::TupleSchema{}]] VrfIPv6Route
 {
     types::IPv6Prefix destination{};
     ::interface::InterfaceKey outIface{};
     std::optional<types::IPv6Address> forwardAddress{};
     std::optional<std::string> name{};
     std::optional<uint8_t> distance{};
-    IGNOR(bool) multicast{};
-    IGNOR(bool) unicast{};
+    IgnoreCompare<bool> multicast{};
+    IgnoreCompare<bool> unicast{};
     std::optional<std::string> nexthopVrf{};
     std::optional<uint32_t> tag{};
     bool operator==(const VrfIPv6Route&) const = default;
@@ -104,7 +94,7 @@ struct [[= config::TupleSchema{}]] VrfIPv6Route
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfIPMRoute
+struct [[= schema::TupleSchema{}]] VrfIPMRoute
 {
     types::IPv4Prefix destination{};
     types::IPv4Address nextHop{};
@@ -118,7 +108,7 @@ struct [[= config::TupleSchema{}]] VrfIPMRoute
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfIPv6MldSsmMapStatic
+struct [[= schema::TupleSchema{}]] VrfIPv6MldSsmMapStatic
 {
     std::string map{};
     types::IPv6Address address{};
@@ -128,7 +118,7 @@ struct [[= config::TupleSchema{}]] VrfIPv6MldSsmMapStatic
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] VrfIPv6RouteStaticBfd
+struct [[= schema::TupleSchema{}]] VrfIPv6RouteStaticBfd
 {
     ::interface::InterfaceKey iface{};
     types::IPv6Address address{};

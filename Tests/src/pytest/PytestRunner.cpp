@@ -3,7 +3,7 @@
 #include "PytestRunner.h"
 #include "PytestProcess.h"
 
-#include <utils/Json.hpp>
+#include <utils/text/Json.hpp>
 #include <stdexcept>
 #include <utility>
 #include <ranges>
@@ -105,8 +105,7 @@ TestCollection PytestRunner::collect(const std::vector<std::string>& pytestArgum
 
     const std::string output = process->execute(arguments);
 
-    utils::json::JsonParser parser(output);
-    utils::json::JsonNode response = parser.parseDocument();
+    utils::json::JsonNode response = utils::json::parse(output);
 
     if (response["event"].asString() != "collection")
         throw std::runtime_error("pytest backend returned unexpected collect event");
@@ -201,8 +200,7 @@ TestRunResult PytestRunner::run(
 
     const std::string output = process->execute(arguments);
 
-    utils::json::JsonParser parser(output);
-    const utils::json::JsonNode response = parser.parseDocument();
+    const utils::json::JsonNode response = utils::json::parse(output);
 
     return parseRunResponse(response, std::move(testStarted), std::move(testFinished));
 }
@@ -254,8 +252,7 @@ TestRunResult PytestRunner::runInteractive(
     resultFile.close();
     std::remove(resultPath.c_str());
 
-    utils::json::JsonParser parser(contents.str());
-    const utils::json::JsonNode response = parser.parseDocument();
+    const utils::json::JsonNode response = utils::json::parse(contents.str());
 
     return parseRunResponse(response, {}, {});
 }

@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "utils/FutexUtils.hpp"
+#include "memory/FutexUtils.hpp"
 #include "ShmCommon.hpp"
 
 namespace memory::shm

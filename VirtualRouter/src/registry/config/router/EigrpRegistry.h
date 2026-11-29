@@ -8,55 +8,40 @@
 #define EIGRP_REGISTRY_H
 
 #include <string>
-#include <IPAddress.h>
-#include <EnumBitMap.hpp>
+#include "types/IPAddress.h"
+#include "types/EnumBitMap.hpp"
 
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/config/ConfigBuilder.hpp"
-#include "registry/TupleSchema.hpp"
-#include "registry/config/policy/PolicyHelpers.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/schema/TupleSchema.hpp"
+#include "registry/config/policy/PolicyTypes.hpp"
 #include "interface/configs/InterfaceType.hpp"
-#include "EigrpInterfaceRegistry.h"
+#include "registry/config/router/EigrpInterfaceRegistry.h"
 
 namespace routing::eigrp { class Eigrp; } ///< EIGRP process object bound via this registry's Context.
 
+namespace config
+{
 /**
  * @brief Traffic sharing strategy across equal-cost EIGRP paths.
  * @ingroup EIGRP
  */
-namespace config
-{
-enum class EigrpTrafficShareMode { BALENCED, MINIMUM, COUNT };
+enum class EigrpTrafficShareMode { BALENCED, MINIMUM };
 }
 
-/**
- * @brief Tie-breaking criteria for EIGRP LFA reroute path selection.
- * @ingroup EIGRP
- */
 namespace config
 {
-enum class EigrpRerouteTieBreak
-{
-    INTERFACE_DISJOINT,
-    LINECARD_DISJOINT,
-    LOWEST_BACKUP_PATH_METRIC,
-    SRLG_DISJOINT,
-    COUNT,
-};
-}
-
 /**
  * @brief EIGRP stub router advertisement flags.
  * @ingroup EIGRP
  */
-namespace config
-{
-enum class EigrpStub { CONNECTED, RECEIVE_ONLY, REDISTRIBUTED, STATIC, SUMMARY, COUNT };
+enum class EigrpStub { CONNECTED, RECEIVE_ONLY, REDISTRIBUTED, STATIC, SUMMARY };
 }
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] EigrpOffsetList
+struct [[= schema::TupleSchema{}]] EigrpOffsetList
 {
     std::string list{};
     uint32_t offset{};
@@ -67,7 +52,7 @@ struct [[= config::TupleSchema{}]] EigrpOffsetList
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] EigrpDefaultMetrics
+struct [[= schema::TupleSchema{}]] EigrpDefaultMetrics
 {
     uint32_t bandwidth{};
     uint32_t delay{};
@@ -80,7 +65,7 @@ struct [[= config::TupleSchema{}]] EigrpDefaultMetrics
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] EigrpAdminDistanceRange
+struct [[= schema::TupleSchema{}]] EigrpAdminDistanceRange
 {
     uint8_t distance{};
     types::IPAddress address{};
@@ -92,23 +77,22 @@ struct [[= config::TupleSchema{}]] EigrpAdminDistanceRange
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] EigrpSummaryMetric
+struct [[= schema::TupleSchema{}]] EigrpSummaryMetric
 {
     types::IPPrefix prefix{};
-    IGNOR(uint32_t) bandwidth{};
-    IGNOR(uint32_t) delay{};
-    IGNOR(uint8_t) reliability{};
-    IGNOR(uint8_t) load{};
-    IGNOR(uint16_t) mtu{};
-    IGNOR(uint8_t) distance{};
+    IgnoreCompare<uint32_t> bandwidth{};
+    IgnoreCompare<uint32_t> delay{};
+    IgnoreCompare<uint8_t> reliability{};
+    IgnoreCompare<uint8_t> load{};
+    IgnoreCompare<uint16_t> mtu{};
+    IgnoreCompare<uint8_t> distance{};
     bool operator==(const EigrpSummaryMetric&) const = default;
 };
 }
-#undef EIGRP_ADMIN_DISTANCE_RANGE_FIELDS
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] EigrpWeight
+struct [[= schema::TupleSchema{}]] EigrpWeight
 {
     uint8_t w1{};
     uint8_t w2{};
@@ -120,13 +104,12 @@ struct [[= config::TupleSchema{}]] EigrpWeight
 };
 }
 
+namespace config
+{
 /**
  * @brief Static-neighbor EIGRP configuration fields (used for non-multicast-capable links).
  * @ingroup EIGRP
  */
-
-namespace config
-{
 struct EigrpNeighborRegistry : public Registry<EigrpNeighborRegistry>
 {
     [[= config::CB{}]] OptionalAtomicField<::interface::InterfaceKey> INTERFACE;
@@ -137,13 +120,12 @@ struct EigrpNeighborRegistry : public Registry<EigrpNeighborRegistry>
 };
 }
 
+namespace config
+{
 /**
  * @brief EIGRP process-level configuration fields.
  * @ingroup EIGRP
  */
-
-namespace config
-{
 struct EigrpRegistry : public Registry<EigrpRegistry>
 {
     using ContextType = routing::eigrp::Eigrp;
@@ -212,12 +194,12 @@ struct EigrpRegistry : public Registry<EigrpRegistry>
 }
 
 
+namespace config
+{
 /**
  * @brief Named-mode EIGRP container fields (IPv4 and IPv6 AF instances, shutdown).
  * @ingroup EIGRP
  */
-namespace config
-{
 struct EigrpNamedRegistry : public Registry<EigrpNamedRegistry>
 {
     OptionalAtomicField<uint16_t> AS;

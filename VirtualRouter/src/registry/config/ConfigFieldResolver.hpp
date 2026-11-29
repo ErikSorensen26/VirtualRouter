@@ -14,14 +14,14 @@
 #include <type_traits>
 #include <utility>
 
-#include <EnumBitMap.hpp>
+#include "types/EnumBitMap.hpp"
 
-#include "registry/EnumSchema.hpp"
+#include "registry/schema/EnumSchema.hpp"
 #include "registry/config/ConfigTraits.hpp"
-#include "registry/TupleSchema.hpp"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/schema/TupleSchema.hpp"
+#include "registry/config/RegistryIds.hpp"
 
-#include "ConfigIncludes.hpp" // IWYU pragma: keep
+#include "registry/config/ConfigIncludes.hpp" // IWYU pragma: keep
 
 namespace config
 {
@@ -36,53 +36,6 @@ inline constexpr std::size_t registrySlotsV = refl::fieldCount<RegistryT>();
 
 template <>
 inline constexpr std::size_t registrySlotsV<PrefixListSlot> = PrefixListSlot::slots;
-
-/// @brief Total slots across every registry, for sizing the flat slot table.
-template <typename... Ts>
-constexpr std::size_t totalSlots(RegistryIdList<Ts...>)
-{
-    return (static_cast<std::size_t>(0) + ... + registrySlotsV<typename Ts::type>);
-}
-
-inline constexpr std::size_t registrySlotTotal = totalSlots(RegistryEntries{});
-
-/**
- * @brief Where each registry's fields begin in a table laid out over every slot.
- *
- * Entry r is the sum of the slot counts of the registries before it, so registry
- * r's fields occupy [slotBases[r], slotBases[r] + slots(r)). One extra entry at
- * the end holds registrySlotTotal, which makes the end of the last registry
- * readable without a special case.
- */
-template <typename... Ts>
-constexpr std::array<uint16_t, sizeof...(Ts) + 1> slotBaseTable(RegistryIdList<Ts...>)
-{
-    std::array<uint16_t, sizeof...(Ts) + 1> bases{};
-    std::size_t i = 0;
-    uint16_t run = 0;
-    ((bases[i++] = run, run += static_cast<uint16_t>(registrySlotsV<typename Ts::type>)), ...);
-    bases[i] = run;
-    return bases;
-}
-
-inline constexpr auto registrySlotBases = slotBaseTable(RegistryEntries{});
-
-static_assert(registrySlotTotal <= 0xFFFFu,
-    "slot bases are uint16; a flat table over every field must fit");
-
-/// @brief First slot of a registry known only at runtime; registryCount is out of range.
-constexpr uint16_t slotBase(uint16_t registry)
-{
-    return registry < registryCount ? registrySlotBases[registry] : 0;
-}
-
-/// @brief Slot count of a registry known only at runtime, from the base table.
-constexpr uint16_t slotSpan(uint16_t registry)
-{
-    return registry < registryCount
-        ? static_cast<uint16_t>(registrySlotBases[registry + 1] - registrySlotBases[registry])
-        : 0;
-}
 
 /**
  * @brief True when a registry has a field-name hash table.
@@ -99,25 +52,12 @@ template <typename ENUM>
 inline constexpr bool hasHashesV<ENUM, std::void_t<decltype(HashConfigRegistry<ENUM>::hashes)>> = true;
 
 /**
- * @brief Registry id for a hashed registry name, or NOT_FOUND.
- *
- * Used by the tree generator to turn the name in the grammar into an id. Linear
- * over a couple dozen entries at build time only.
- */
-template <typename... Ts>
-constexpr uint16_t findRegistry(RegistryIdList<Ts...>, uint32_t nameHash)
-{
-    uint16_t i = 0;
-    uint16_t found = NOT_FOUND;
-    ((Ts::hash == nameHash ? found = i : i++), ...);
-    return found;
-}
-
-/**
  * @brief Field index for a hashed field name within one registry, or NOT_FOUND.
  *
- * HashConfigRegistry's table is parallel to the field list and terminated by
- * utils::tokenHash("COUNT"), so the search stops before the terminator.
+ * HashConfigRegistry's table is parallel to the field list.
+ *
+ * @param nameHash Hash of the field name.
+ * @return The field index, or NOT_FOUND.
  */
 template <typename ENUM>
 constexpr uint16_t findField(uint32_t nameHash)
@@ -137,6 +77,10 @@ constexpr uint16_t findField(uint32_t nameHash)
  *
  * The generator has an id parsed from the grammar, not a type, so this walks the
  * list to recover the type and then searches that registry's hashes.
+ *
+ * @param registry Registry id.
+ * @param nameHash Hash of the field name.
+ * @return The field index, or NOT_FOUND.
  */
 template <typename... Ts>
 constexpr uint16_t findFieldIn(RegistryIdList<Ts...>, uint16_t registry, uint32_t nameHash)
@@ -155,6 +99,9 @@ constexpr uint16_t findFieldIn(RegistryIdList<Ts...>, uint16_t registry, uint32_
  * expansions -- one over the registry list, one over that registry's fields --
  * which is the bulk of what each lookup would otherwise repeat. It is written
  * once here so each of them is only the question it actually asks.
+ *
+ * @param field Field index within the registry.
+ * @param f Callable invoked with the field type.
  */
 template <typename RegistryT, typename F, std::size_t... Is>
 constexpr void visitFieldIn(uint16_t field, F&& f, std::index_sequence<Is...>)
@@ -183,7 +130,7 @@ constexpr void visitField(RegistryIdList<Ts...>, uint16_t registry, uint16_t fie
  *
  * ListField names its per-entry type `element`, since it also builds
  * `std::vector<element>` from it; every other field kind names the same thing
- * `type`. hasElement is checked first so a ListField (which has both) resolves
+ * `type`. @ref rt::hasElementV is checked first so a ListField (which has both) resolves
  * to the schema rather than the vector.
  */
 namespace rt
@@ -210,7 +157,7 @@ template <typename FieldT>
 using SchemaOf = typename rt::Schema<FieldT>::type;
 
 template <typename FieldT>
-inline constexpr bool fieldHasSchemaV = hasTupleSchemaV<SchemaOf<FieldT>>;
+inline constexpr bool fieldHasSchemaV = schema::hasTupleSchemaV<SchemaOf<FieldT>>;
 
 /// @brief True when a field stores a tuple schema that opted into the "Schema::member" short form.
 template <typename FieldT, typename = void>
@@ -218,7 +165,7 @@ inline constexpr bool fieldHasAmbiguousSchemaV = false;
 
 template <typename FieldT>
 inline constexpr bool fieldHasAmbiguousSchemaV<FieldT, std::enable_if_t<fieldHasSchemaV<FieldT>>> =
-    TupleInfo<SchemaOf<FieldT>>::ambiguousEligible;
+    schema::TupleInfo<SchemaOf<FieldT>>::ambiguousEligible;
 
 /**
  * @brief Where a "Schema::member" spelling's schema is stored, and how uniquely.
@@ -243,7 +190,7 @@ constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t 
         ([&]{
             using FieldT = typename RegistryT::template FieldTypeAt<Is>;
             if constexpr (fieldHasAmbiguousSchemaV<FieldT>)
-                if (TupleInfo<SchemaOf<FieldT>>::typeHash == typeHash)
+                if (schema::TupleInfo<SchemaOf<FieldT>>::typeHash == typeHash)
                 {
                     if (out.count == 0) { out.registry = registry; out.field = static_cast<uint16_t>(Is); }
                     ++out.count;
@@ -258,13 +205,16 @@ constexpr void countSchemaIn(TupleFieldLookup& out, uint16_t registry, uint32_t 
  * has to be recovered. A field declares the schema itself rather than its Tuple
  * precisely so this is answerable: Tuple is structural and two schemas sharing a
  * shape would be indistinguishable through it. Only schemas declared with
- * config::AmbiguousTuple match here -- a plain schema's name is
+ * schema::AmbiguousTuple match here -- a plain schema's name is
  * never mistaken for a grammar reference, so a typo'd "Registry::field" always
  * reports as an unknown registry instead of silently resolving as one.
  *
  * Every match is counted rather than the first returned, because a schema stored
  * by more than one field makes the short form ambiguous and the caller reports
  * that instead of picking one.
+ *
+ * @param typeHash Hash of the schema name.
+ * @return The matching field and how many fields matched.
  */
 template <typename... Ts>
 constexpr TupleFieldLookup findTupleField(RegistryIdList<Ts...>, uint32_t typeHash)
@@ -287,7 +237,7 @@ constexpr void forEachSchemaFieldIn(uint16_t registry, uint32_t typeHash, F&& f,
         ([&]{
             using FieldT = typename RegistryT::template FieldTypeAt<Is>;
             if constexpr (fieldHasAmbiguousSchemaV<FieldT>)
-                if (TupleInfo<SchemaOf<FieldT>>::typeHash == typeHash)
+                if (schema::TupleInfo<SchemaOf<FieldT>>::typeHash == typeHash)
                     f(registry, static_cast<uint16_t>(Is));
         }(), ...);
 }
@@ -301,6 +251,9 @@ constexpr void forEachSchemaFieldIn(uint16_t registry, uint32_t typeHash, F&& f,
  * could have meant -- needed to index such a node under all of them, since
  * which one applies is not decided until execution (see
  * CommandNode::hasAmbiguousTuple()).
+ *
+ * @param typeHash Hash of the schema name.
+ * @param f Callable given each matching registry and field.
  */
 template <typename... Ts, typename F>
 constexpr void forEachTupleField(RegistryIdList<Ts...>, uint32_t typeHash, F&& f)
@@ -315,10 +268,10 @@ template <typename... Ts>
 constexpr uint16_t findTupleMemberAt(RegistryIdList<Ts...> list, uint16_t registry,
                                      uint16_t field, uint32_t nameHash)
 {
-    uint16_t found = TUPLE_NOT_FOUND;
+    uint16_t found = schema::TUPLE_NOT_FOUND;
     visitField(list, registry, field, [&]<typename FieldT>{
         if constexpr (fieldHasSchemaV<FieldT>)
-            found = findTupleMember<SchemaOf<FieldT>>(nameHash);
+            found = schema::findTupleMember<SchemaOf<FieldT>>(nameHash);
     });
     return found;
 }
@@ -330,6 +283,11 @@ constexpr uint16_t findTupleMemberAt(RegistryIdList<Ts...> list, uint16_t regist
  * be matched, at execution time, against whichever concrete field a sibling
  * command on the same line actually resolved to: same hash means same schema,
  * so the ambiguous write's member index applies to that field's tuple.
+ *
+ * @param list The registry id list.
+ * @param registry Registry id.
+ * @param field Field index.
+ * @return The schema hash, or 0.
  */
 template <typename... Ts>
 constexpr uint32_t tupleSchemaHashAt(RegistryIdList<Ts...> list, uint16_t registry, uint16_t field)
@@ -337,7 +295,7 @@ constexpr uint32_t tupleSchemaHashAt(RegistryIdList<Ts...> list, uint16_t regist
     uint32_t hash = 0;
     visitField(list, registry, field, [&]<typename FieldT>{
         if constexpr (fieldHasSchemaV<FieldT>)
-            hash = TupleInfo<SchemaOf<FieldT>>::typeHash;
+            hash = schema::TupleInfo<SchemaOf<FieldT>>::typeHash;
     });
     return hash;
 }
@@ -351,7 +309,7 @@ constexpr uint32_t tupleSchemaHashAt(RegistryIdList<Ts...> list, uint16_t regist
  */
 struct EnumResolution
 {
-    uint16_t index = registry::ENUM_NOT_FOUND;   ///< The member's value, when it resolved.
+    uint16_t index = schema::ENUM_NOT_FOUND;   ///< The member's value, when it resolved.
     bool     fieldIsEnum = false;      ///< The type has a member table.
     bool     typeMatched = false;      ///< The named type is that type.
     bool     isBitMap = false;         ///< The field stores a set of members, not one.
@@ -364,6 +322,10 @@ struct EnumResolution
  * A bitmap field is named by the enum it is indexed by rather than by its
  * storage integer, so the enum is what the member is resolved against and the
  * caller is told to set a bit instead of writing the value.
+ *
+ * @param typeHash Hash of the enum's name.
+ * @param memberHash Hash of the member's name.
+ * @return The resolution result.
  */
 template <typename T>
 constexpr EnumResolution resolveEnumOn(uint32_t typeHash, uint32_t memberHash)
@@ -371,15 +333,15 @@ constexpr EnumResolution resolveEnumOn(uint32_t typeHash, uint32_t memberHash)
     using Value = typename types::EnumBitMapEnumOr<T>::type;
 
     EnumResolution out;
-    if constexpr (registry::hasEnumSchemaV<Value>)
+    if constexpr (std::is_enum_v<Value>)
     {
         out.fieldIsEnum   = true;
         out.isBitMap      = types::isEnumBitMapV<T>;
-        out.fieldTypeName = registry::EnumTableOf<Value>::typeName;
-        out.typeMatched   = (registry::EnumTableOf<Value>::typeHash == typeHash);
+        out.fieldTypeName = schema::EnumTableOf<Value>::typeName;
+        out.typeMatched   = (schema::EnumTableOf<Value>::typeHash == typeHash);
 
         if (out.typeMatched)
-            out.index = registry::findEnumMember<Value>(memberHash);
+            out.index = schema::findEnumMember<Value>(memberHash);
     }
     return out;
 }
@@ -394,6 +356,12 @@ constexpr EnumResolution resolveEnumOn(uint32_t typeHash, uint32_t memberHash)
  * @param member Tuple member index, or TUPLE_NOT_FOUND for the field itself.
  *               A field storing a tuple is never an enum, so on a tuple member
  *               the member's own type is the authority.
+ * @param list The registry id list.
+ * @param registry Registry id.
+ * @param field Field index.
+ * @param typeHash Hash of the enum's name.
+ * @param memberHash Hash of the member's name.
+ * @return The resolution result.
  */
 template <typename... Ts>
 constexpr EnumResolution resolveEnumAt(RegistryIdList<Ts...> list, uint16_t registry,
@@ -402,7 +370,7 @@ constexpr EnumResolution resolveEnumAt(RegistryIdList<Ts...> list, uint16_t regi
 {
     EnumResolution out;
     visitField(list, registry, field, [&]<typename FieldT>{
-        if (member == TUPLE_NOT_FOUND)
+        if (member == schema::TUPLE_NOT_FOUND)
         {
             if constexpr (requires { typename FieldT::type; })
                 out = resolveEnumOn<std::remove_cvref_t<typename FieldT::type>>(typeHash, memberHash);
@@ -414,10 +382,10 @@ constexpr EnumResolution resolveEnumAt(RegistryIdList<Ts...> list, uint16_t regi
             {
                 ([&]{
                     if (member == Is)
-                        out = resolveEnumOn<std::remove_cvref_t<tup::ElementAt<Schema, Is>>>(
+                        out = resolveEnumOn<std::remove_cvref_t<schema::tup::ElementAt<Schema, Is>>>(
                                 typeHash, memberHash);
                 }(), ...);
-            }(std::make_index_sequence<tupleMemberCount<Schema>()>{});
+            }(std::make_index_sequence<schema::tupleMemberCount<Schema>()>{});
         }
     });
     return out;
@@ -436,6 +404,11 @@ struct FieldScope
  * A command binding one of these does not write a value, it moves where the
  * commands under it write, so the generator needs the registry the entries live
  * in rather than the field's own.
+ *
+ * @param list The registry id list.
+ * @param registry Registry id.
+ * @param field Field index.
+ * @return Whether the field holds a child scope, and which registry it holds.
  */
 template <typename... Ts>
 constexpr FieldScope resolveScopeAt(RegistryIdList<Ts...> list, uint16_t registry, uint16_t field)

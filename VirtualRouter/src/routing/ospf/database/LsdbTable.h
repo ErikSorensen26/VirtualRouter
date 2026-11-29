@@ -42,9 +42,9 @@ namespace routing::ospf
  * All public methods must be called from the area's single-threaded
  * `ProcessQueue`.  There is no internal locking; the OSPF scheduler enforces
  * the single-writer invariant.  The one exception is @ref forEachShown, which a
- * show calls from its own thread: it walks the lock-free `U_LSDB` index under
- * an RCU guard, records are retired through RCU rather than freed in place, and
- * installed headers are written with @ref storeHeader / @ref storeAge.
+ * show calls from its own thread: records are retired through RCU rather than
+ * freed in place and installed headers are written with @ref storeHeader /
+ * @ref storeAge, but the `U_LSDB` index it walks is not synchronized with the writer.
  *
  * @warning Move construction and assignment are deleted.  Do not attempt to
  * move an `LsdbTable` after construction; pointer indexes would be dangling.
@@ -68,8 +68,8 @@ public:
     // CAPACITY
 
     /**
-     * @brief Kept for callers sizing the table up front; a no-op, since the lock-free index grows without rehashing.
-     * @param n Number of entries expected.
+     * @brief Pre-allocates bucket capacity in the primary unordered index.
+     * @param n Number of entries to reserve capacity for.
      */
     void reserve(size_t n);
     size_t size() const noexcept;
@@ -179,10 +179,10 @@ public:
     void forEach(Fn&& fn) const;
 
     /**
-     * @brief Invokes `fn` for every installed record, from any thread; the only method a show may call.
+     * @brief Invokes `fn` for every installed record; the only method a show may call.
      *
-     * Walks the lock-free index; the caller must hold a `utils::RCU::Guard` for as long as it keeps any reference it
-     * was handed, and must read headers through @ref loadHeader.
+     * The caller must hold a `utils::RCU::Guard` for as long as it keeps a record reference, and must read headers
+     * through @ref loadHeader. The index itself is not safe to walk while the writer inserts or erases.
      *
      * @tparam Fn Callable with signature `void(const LsaKey&, const LsaRecord&)`.
      * @param fn  Callable invoked once per installed record.
@@ -330,7 +330,7 @@ inline Body& LsdbTable::emplaceBody(LsaRecord& rec)
 template <typename Fn>
 inline void LsdbTable::forEach(Fn&& fn) const
 {
-    // The owning store, not the lock-free index: the writer's own walk needs no RCU guard, and fn may erase.
+    // The owning store, not the pointer index: fn may erase.
     for (auto& kv : dbStorage)
         fn(kv.first, const_cast<LsaRecord&>(kv.second));
 }
@@ -338,9 +338,9 @@ inline void LsdbTable::forEach(Fn&& fn) const
 template <typename Fn>
 inline void LsdbTable::forEachShown(Fn&& fn) const
 {
-    for (const auto& entry : db)
-        if (const LsaRecord* rec = entry.value.load(std::memory_order_acquire))
-            fn(entry.key, *rec);
+    for (const auto& [key, rec] : db)
+        if (rec)
+            fn(key, *rec);
 }
 
 template <typename Fn>

@@ -31,8 +31,7 @@ constexpr bool isLittleEndian = false;
 /**
  * @brief Swaps the byte order of a 32-bit value unconditionally.
  *
- * Implemented using one htonl call to ensure correctness on all
- * platforms without relying on compiler builtins.
+ * Done with shifts and masks, so it swaps whatever the host's byte order is.
  *
  * @param val  Value to byte-swap.
  * @return     @p val with its bytes reversed.
@@ -46,8 +45,7 @@ inline uint32_t byteSwap32(uint32_t val)
 /**
  * @brief Swaps the byte order of a 64-bit value unconditionally.
  *
- * Implemented using two htonl() calls to ensure correctness on all
- * platforms without relying on compiler builtins.
+ * Swaps each half with @ref byteSwap32 and exchanges them.
  *
  * @param val  Value to byte-swap.
  * @return     @p val with its bytes reversed.
@@ -56,72 +54,6 @@ inline uint64_t byteSwap64(uint64_t val)
 {
     return (static_cast<uint64_t>(byteSwap32(static_cast<uint32_t>(val))) << 32)
         | byteSwap32(static_cast<uint32_t>(val >> 32));
-}
-
-/**
- * @brief Converts a 64-bit value from host byte order to network (big-endian) byte order.
- *
- * A no-op on big-endian hosts. On little-endian hosts this delegates to byteSwap64().
- *
- * @param val  Host-order value.
- * @return     Network-order representation of @p val.
- */
-inline uint64_t htonll(uint64_t val) {
-#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-    return byteSwap64(val);
-#else
-    return val;
-#endif
-}
-
-/**
- * @brief Converts a 64-bit value from network byte order to host byte order.
- *
- * Symmetric with htonll(); always performs a byte swap because the
- * underlying byteSwap64() is its own inverse.
- *
- * @param val  Network-order value.
- * @return     Host-order representation of @p val.
- */
-inline uint64_t ntohll(uint64_t val) {
-    return byteSwap64(val);
-}
-
-/**
- * @brief Converts a 128-bit value from host byte order to network (big-endian) byte order.
- *
- * Used for IPv6 address fields in packet headers. A no-op on big-endian hosts.
- *
- * TODO: Broken on little-endian hosts: `hi`/`lo` already hold `htonll(H)`/`htonll(L)`, but the
- * return expression calls `htonll` on them again, which undoes that first swap (`htonll` is its
- * own inverse). The result is `(L << 64) | H` -- the two 64-bit halves relocated to the opposite
- * half, each still in host byte order internally -- not the fully byte-reversed 128-bit value a
- * correct network-order conversion requires.
- *
- * @param val  Host-order 128-bit value.
- * @return     Network-order representation of @p val.
- */
-inline __uint128_t htondll(__uint128_t val) {
-#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-    uint64_t hi = htonll(static_cast<uint64_t>(val >> 64));
-    uint64_t lo = htonll(static_cast<uint64_t>(val & 0xFFFFFFFFFFFFFFFF));
-    return (static_cast<__uint128_t>(htonll(lo)) << 64) | htonll(hi);
-#else
-    return val;
-#endif
-}
-
-/**
- * @brief Converts a 128-bit value from network byte order to host byte order.
- *
- * Symmetric with htondll(); delegates to htondll() because the operation is
- * self-inverse.
- *
- * @param val  Network-order 128-bit value.
- * @return     Host-order representation of @p val.
- */
-inline __uint128_t ntohdll(__uint128_t val) {
-    return htondll(val);
 }
 
 /// @brief The smallest unsigned integer type that holds @p b bits (rounded up to whole bytes); up to 128 bits.
@@ -143,17 +75,6 @@ public:
         __uint128_t>>>>;
 };
 
-
-// MASK HELPERS
-
-/// @brief A @p T whose low @p bits bits are set; @p bits may equal the width of @p T, where the result is 0 rather than all ones.
-template <typename T>
-inline T maskBits(size_t bits)
-{
-    constexpr size_t bitSiz = sizeof(T) * 8;
-    assert(bits <= bitSiz);
-    return (bits == bitSiz) ? T(0) : static_cast<T>((T(1) << bits) - 1);
-}
 
 // FIXED-WIDTH BIG-ENDIAN READS
 
@@ -188,6 +109,7 @@ inline T read(const uint8_t* p)
  *
  * @param p Start of the bytes.
  * @param n Number of bytes to read, from 1 to sizeof(T).
+ * @return The value.
  */
 template <typename T>
 requires std::is_integral_v<T>

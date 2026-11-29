@@ -21,9 +21,7 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
-#include <Any.hpp>
-
-#define IGNOR(type) ::config::IgnoreCompare<type>
+#include "utils/Any.hpp"
 
 namespace config
 {
@@ -42,9 +40,6 @@ template <typename T, typename K>
 using OwnedApplyFn = void (*)(Context&, T*, const K&); ///< Callback signature for owned-list appliers.
 template <typename T>
 using ValidateFn = bool (*)(Context& ctx, T& val); ///< Callback signature for validators.
-
-namespace detail
-{
 
 /// @brief Context type lambda @p Fn takes first; declared only, used inside decltype.
 template <typename C, typename R, typename F, typename... Args>
@@ -73,20 +68,19 @@ constexpr auto spread()
         if constexpr (!std::is_void_v<R>) return out;
     };
 }
-}
 
 /// @brief Callback thunk from one or more captureless lambdas, each taking a different context type first.
 template <auto... Fns>
 constexpr auto withCb()
 {
-    return detail::spread<void, Fns...>();
+    return spread<void, Fns...>();
 }
 
 /// @brief Validator thunk from one or more captureless lambdas; false when none matches the bound context.
 template <auto... Fns>
 constexpr auto withVb()
 {
-    return detail::spread<bool, Fns...>();
+    return spread<bool, Fns...>();
 }
 
 /// @brief Command-tree node index of a field never written from the CLI.
@@ -164,7 +158,7 @@ template <typename T>
 concept IsIgnoreCompare =
     std::derived_from<T, IgnoreCompareFlag>;
 
-/// @brief True for a bare bool tuple member, or the same seen through IGNOR(bool).
+/// @brief True for a bare bool tuple member, or the same seen through IgnoreCompare<bool>.
 template <typename T>
 concept IgnoredBool =
     IsIgnoreCompare<T> && std::is_same_v<typename T::type, bool>;

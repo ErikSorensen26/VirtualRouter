@@ -1,6 +1,7 @@
 /**
  * @file Eigrp.h
  * @brief Core EIGRP process object: owns all per-process subsystems.
+ * @ingroup EIGRP_CORE
  */
 
 /**
@@ -33,7 +34,8 @@
 #include "interface/InterfaceManager.h"
 #include "Topology.h"
 #include "RouteManager.h"
-#include "registry/show/global/EigrpShow.h"
+#include "registry/show/stats/eigrp/EigrpShow.h"
+#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
 
 namespace core { class VirtualRouter; }
 namespace interface { enum class InterfaceType : uint8_t; }
@@ -108,7 +110,7 @@ struct EigrpNeighborContext
  * Each `Eigrp` instance represents a single running EIGRP process — one AS
  * number combined with one address family (IPv4 or IPv6). Classic and named
  * CLI configuration both reach this same class; the two syntaxes just write
- * into the same underlying @ref EigrpConfig.
+ * into the same underlying @c config::EigrpRegistry.
  *
  * An `Eigrp` instance owns:
  * - @ref EigrpTopology — wraps the @ref DualEngine and @ref TopologyTable
@@ -183,14 +185,18 @@ public:
      * @brief Schedules an auto-summarization enable/disable on the process queue.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param enable True to enable auto-summarization.
      */
     void enqueueSetAutoSummarization(bool enable);
 
     /**
-     * @brief Schedules a shutdown/restart on the process queue, based on the
-     *        current value of the `shutdown` config field.
+     * @brief Schedules a shutdown/restart on the process queue, according to
+     *        @p shut.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param shut True to shut down, false to start.
      */
     void enqueueSetShutdown(bool shut);
 
@@ -203,14 +209,13 @@ public:
     void enqueueSyncTopology();
 
     /**
-     * @brief Schedules adding or removing a statically configured unicast
-     *        neighbor on @p key's interface, on the process queue.
+     * @brief Schedules adding or removing a statically
+     *        configured unicast neighbor on the process queue.
      *
      * Config-change entry point. Safe to call from any thread.
      *
      * @param addr Neighbor's IP address.
-     * @param key  Interface the neighbor is configured under.
-     * @param add  True to create the neighbor, false to delete it.
+     * @param key  Interface to add the neighbor under, or null to delete it.
      */
     void enqueueSetUnicastNeighbor(const types::IPAddress& addr, interface::InterfaceKey* key);
 
@@ -219,6 +224,9 @@ public:
      *        queue; a no-op if PASSIVE_INTERFACE is overridden at the interface level.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param iface Interface to toggle.
+     * @param passive True to make it passive.
      */
     void enqueueSetPassive(const interface::InterfaceKey& iface, bool passive);
 
@@ -226,6 +234,8 @@ public:
      * @brief Schedules a Router ID resync on the process queue.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param rid Configured Router ID, or empty to return to automatic selection.
      */
     void enqueueSetRouterId(std::optional<uint32_t> rid);
 
@@ -325,8 +335,7 @@ private:
      * @brief Selects a Router ID for this process from active interface addresses.
      *
      * Prefers the highest loopback IPv4 address, falling back to the highest
-     * non-loopback IPv4 address. Has no effect if the RID was set statically
-     * via @ref routerID(uint32_t).
+     * non-loopback IPv4 address. Overwrites the stored id, even one set by @ref setRouterID, with 0 if none is found.
      *
      * @return True if a Router ID was found; false if no suitable address exists.
      */

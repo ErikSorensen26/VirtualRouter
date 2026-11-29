@@ -13,9 +13,9 @@
 #ifndef GLOBAL_REGISTRY_H
 #define GLOBAL_REGISTRY_H
 
-#include <IPAddress.h>
-#include "VrfRegistry.h"
-#include "registry/TupleSchema.hpp"
+#include "types/IPAddress.h"
+#include "registry/config/global/VrfRegistry.h"
+#include "registry/config/global/GlobalTypes.hpp"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/policy/AccessListRegistry.h"
 #include "registry/config/policy/RouteMapRegistry.h"
@@ -30,146 +30,6 @@ struct EigrpNamedRegistry;
 struct BgpRegistry;
 struct OspfRegistry;
 }
-
-#undef IP_TCP
-#undef IP_RSVP
-
-/**
- * @brief Naming convention for multilink bundle interfaces.
- * @ingroup CONFIG_GLOBAL
- */
-namespace config
-{
-enum class GlobalMultilinkBundleName { AUTHENTICATED, BOTH, ENDPOINT, RFC, COUNT };
-}
-
-/**
- * @brief IP address pool allocation strategy.
- * @ingroup CONFIG_GLOBAL
- */
-namespace config
-{
-enum class GlobalAddressPoolMode { DHCP_POOL, DHCP_PROXY_CLIENT, LOCAL, COUNT };
-}
-
-/**
- * @brief Scope of gratuitous ARP announcements sent on interface events.
- * @ingroup CONFIG_GLOBAL
- */
-namespace config
-{
-enum class GlobalGratuitousType { LOCAL, NONE, ALL, COUNT };
-}
-
-/**
- * @brief IP protocol number aliases used in extended ACL protocol matching.
- * @ingroup CONFIG_GLOBAL
- */
-namespace config
-{
-enum class GlobalExtendedAclType : uint8_t
-{
-    IP = 0,
-    ICMP = 1,
-    IGMP = 2,
-    IP_IN_IP = 4,
-    TCP = 6,
-    UDP = 17,
-    GRE = 47,
-    ESP = 50,
-    AHP = 51,
-    EIGRP = 88,
-    OSPF = 89,
-    NOS = 94,
-    PIM = 103,
-    PCP = 108,
-    COUNT,
-};
-}
-
-/**
- * @brief DSCP codepoint values for QoS classification in ACL matching.
- * @ingroup CONFIG_GLOBAL
- */
-namespace config
-{
-enum class GlobalDscp : uint8_t
-{
-    AF11 = 0b001010,
-    AF12 = 0b001100,
-    AF13 = 0b001110,
-    AF21 = 0b010010,
-    AF22 = 0b010100,
-    AF23 = 0b010110,
-    AF31 = 0b011010,
-    AF32 = 0b011100,
-    AF33 = 0b011110,
-    AF41 = 0b100010,
-    AF42 = 0b100100,
-    AF43 = 0b100110,
-    DSCP_CS1 = 0b001000,
-    DSCP_CS2 = 0b010000,
-    DSCP_CS3 = 0b011000,
-    DSCP_CS4 = 0b100000,
-    DSCP_CS5 = 0b101000,
-    DSCP_CS6 = 0b110000,
-    DSCP_CS7 = 0b111000,
-    DF = 000000,
-    EF = 0b101110,
-    COUNT,
-};
-}
-
-/**
- * @brief IP header option types for extended ACL matching.
- * @ingroup CONFIG_GLOBAL
- */
-namespace config
-{
-enum class GlobalIPOption : uint8_t
-{
-    option = 1,
-    COUNT,
-};
-}
-
-namespace config
-{
-struct [[= config::TupleSchema{}]] GlobalIPExtendedAcl
-{
-    uint32_t sequence{};
-    bool permit{};
-    types::IPv4Prefix source{};
-    types::IPv4Prefix destination{};
-    bool log{};
-    bool logInput{};
-    config::GlobalDscp dscp{};
-    bool fragments{};
-    bool operator==(const GlobalIPExtendedAcl&) const = default;
-};
-}
-
-namespace config
-{
-struct [[= config::TupleSchema{}]] GlobalIPv6Neighbor
-{
-    types::IPv6Address address{};
-    ::interface::InterfaceKey iface{};
-    types::Mac mac{};
-    bool operator==(const GlobalIPv6Neighbor&) const = default;
-};
-}
-
-namespace config
-{
-struct [[= config::TupleSchema{}]] GlobalLineRange
-{
-    uint16_t start{};
-    uint16_t end{};
-    bool operator==(const GlobalLineRange&) const = default;
-};
-}
-
 
 namespace config
 {

@@ -2,6 +2,10 @@
  * @file FormatPlaceholders.hpp
  * @brief Stand-in values for the names a show format reads, so it can render before its prop tree has them.
  * @ingroup UTILS_DEBUG
+ *
+ * @defgroup UTILS_DEBUG Debug Utilities
+ * @ingroup UTILS
+ * @brief Helpers for developing and inspecting the router.
  */
 
 #ifndef FORMAT_PLACEHOLDERS
@@ -16,7 +20,7 @@
 #include <vector>
 
 #include "command/show/nodes/FormatNode.hpp"
-#include "registry/show/ShowContext.hpp"
+#include "registry/show/data/Context.hpp"
 #include "utils/TokenHash.hpp"
 
 /**
@@ -226,13 +230,15 @@ private:
  * @brief What a format renders against while its props are being written.
  * @ingroup UTILS_DEBUG
  *
- * Uses the real values where they have a name and falls back to placeholders for the rest. The placeholders are owned
- * here, so the scope cannot be copied or moved.
+ * context() answers with placeholders only; the real values are consulted just to count the names they lack (see the
+ * TODO on the constructor). The placeholders are owned here, so the scope cannot be copied or moved.
  */
 class PlaceholderScope
 {
 public:
     /**
+     * @brief Builds the placeholders for one format and counts the names @p real lacks.
+     *
      * @param root The format being rendered.
      * @param real The format's own values, if it has any yet.
      */

@@ -1,0 +1,156 @@
+/**
+ * @file ActionReflection.hpp
+ * @brief Compile-time reflection core for action registries: name -> hash -> handler.
+ * @ingroup ACTION
+ */
+
+#ifndef ACTION_REFLECTION_HPP
+#define ACTION_REFLECTION_HPP
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <meta>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "utils/TokenHash.hpp"
+
+namespace action::refl
+{
+/// @brief The suffix every generated handler carries; it is the whole registration.
+inline constexpr std::string_view handlerSuffix = "_FN";
+
+/// @brief True when @p name is the identifier of a generated handler.
+consteval bool isHandlerName(std::string_view name)
+{
+    return name.size() > handlerSuffix.size() &&
+           name.substr(name.size() - handlerSuffix.size()) == handlerSuffix;
+}
+
+/**
+ * @brief Every handler function declared in a handlers namespace, in declaration order.
+ *
+ * Members that are not functions, or that are not named `<ENTRY>_FN`, are skipped
+ * rather than rejected, so a handler namespace can carry helpers of its own.
+ *
+ * @param ns Reflection of the namespace to inspect.
+ * @return The reflected handler functions, in the order they were declared.
+ */
+consteval std::vector<std::meta::info> handlersOf(std::meta::info ns)
+{
+    std::vector<std::meta::info> out;
+    for (std::meta::info member : std::meta::members_of(ns, std::meta::access_context::unchecked()))
+        if (std::meta::is_function(member) && std::meta::has_identifier(member) &&
+            isHandlerName(std::meta::identifier_of(member)))
+            out.push_back(member);
+    return out;
+}
+
+/**
+ * @brief The handler functions of @p NS, materialized once per translation unit.
+ *
+ * Every question below starts from this list, and re-deriving it per handler
+ * would make a registry with N entries cost N scans of its namespace per
+ * instantiation. Materializing it into static storage makes each later lookup
+ * an index into an array.
+ */
+template <std::meta::info NS>
+inline constexpr auto handlerTable = std::define_static_array(handlersOf(NS));
+
+/// @brief Number of handlers @p NS declares.
+template <std::meta::info NS>
+consteval std::size_t handlerCount()
+{
+    return handlerTable<NS>.size();
+}
+
+/**
+ * @brief The action name of handler @p i: its identifier without the `_FN` suffix.
+ *
+ * This is the string the grammar's entry word hashes to, so it is what ties a
+ * typed command word to the function that runs it. The index is a runtime value
+ * here because @ref makeHashes walks the whole list in one pass.
+ *
+ * @param i Handler position in declaration order.
+ * @return The action name.
+ */
+template <std::meta::info NS>
+consteval std::string_view handlerName(std::size_t i)
+{
+    const std::string_view id = std::meta::identifier_of(handlerTable<NS>[i]);
+    return id.substr(0, id.size() - handlerSuffix.size());
+}
+
+/// @brief The action name of handler @p I, answered at compile time.
+template <std::meta::info NS, std::size_t I>
+consteval std::string_view handlerName()
+{
+    return handlerName<NS>(I);
+}
+
+/**
+ * @brief The handler function @p I itself, as the entry pack element.
+ *
+ * Splicing needs a constant index, so this is index-templated; a runtime walk
+ * of the handlers uses @ref handlerTable and @ref handlerName instead.
+ *
+ * @return The handler.
+ */
+template <std::meta::info NS, std::size_t I>
+consteval auto handlerAt()
+{
+    return &[: handlerTable<NS>[I] :];
+}
+
+/**
+ * @brief Every handler name hash of @p NS, in declaration order.
+ *
+ * Parallel to the registry enum (@ref namesMatch checks it), which is what lets a typed entry word looked up by hash
+ * land on the right index. The whole list is hashed in one pass rather than rescanned per index.
+ *
+ * @return The hashes.
+ */
+template <std::meta::info NS>
+consteval auto makeHashes()
+{
+    constexpr auto handlers = handlerTable<NS>;
+    std::array<uint32_t, handlers.size()> out{};
+    for (std::size_t i = 0; i < handlers.size(); ++i)
+        out[i] = utils::tokenHash(handlerName<NS>(i));
+    return out;
+}
+
+/**
+ * @brief True when @p ENUM's enumerators and @p NS's handlers are the same names in the same order.
+ *
+ * The enum and the handler namespace are declared separately, so this check is
+ * what keeps them in step: it is the only thing that would catch one edited so
+ * that a name no longer lines up with its handler.
+ *
+ * @tparam ENUM The registry's entry enum.
+ * @tparam NS   Reflection of the registry's handlers namespace.
+ * @return True if they line up.
+ */
+template <typename ENUM, std::meta::info NS>
+consteval bool namesMatch()
+{
+    constexpr auto enumerators = std::define_static_array(std::meta::enumerators_of(^^ENUM));
+    constexpr std::size_t entries = enumerators.size();
+
+    if (handlerCount<NS>() != entries)
+        return false;
+
+    for (std::size_t i = 0; i < entries; ++i)
+        if (std::meta::identifier_of(enumerators[i]) != handlerName<NS>(i))
+            return false;
+    return true;
+}
+
+/// @brief The entry-name hashes of @p NS, materialized once.
+template <std::meta::info NS>
+inline constexpr auto hashesOf = makeHashes<NS>();
+}
+
+#endif // ACTION_REFLECTION_HPP

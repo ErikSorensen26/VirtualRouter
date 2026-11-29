@@ -55,6 +55,21 @@ endif()
 # until those structs are renamed apart and Global.cpp can include both headers.
 set_source_files_properties(src/core/Global.cpp PROPERTIES COMPILE_OPTIONS "-Wno-delete-incomplete")
 
+# The show engine is where a `show` of thousands of rows spends its time: in a debug build (-O0, no inlining) every
+# std::string/std::vector/std::span call in it is real, which makes such a show 10-25x slower. These files — the show
+# engine, the format and image readers, and the executor and renderer that instantiate ShowContext.hpp's prop-fetching
+# templates — are compiled optimized whatever the build type (-g stays). Turn it off to step through them.
+option(VR_OPTIMIZE_SHOW_IN_DEBUG "Compile the show engine optimized even in a debug build" ON)
+if (VR_OPTIMIZE_SHOW_IN_DEBUG)
+    file(GLOB_RECURSE VR_SHOW_ENGINE_CPP CONFIGURE_DEPENDS ${VR_SRC}/registry/show/*.cpp)
+    list(APPEND VR_SHOW_ENGINE_CPP
+        ${VR_SRC}/command/show/Formats.cpp
+        ${VR_SRC}/command/Image.cpp
+        ${VR_SRC}/cli/execution/ShowExecutor.cpp)
+    set_source_files_properties(${VR_SHOW_ENGINE_CPP} PROPERTIES
+        COMPILE_OPTIONS "-O2;-finline-functions;-finline-small-functions")
+endif()
+
 add_library(VirtualRouter STATIC
     ${VR_SRC_CPP}
     ${VR_COMMON_CPP}

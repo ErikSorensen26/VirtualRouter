@@ -54,7 +54,7 @@
 #include <registry/config/FieldAccessor.hpp>
 #include <types/IPAddress.h>
 #include "processing/Encapsulation.h"
-#include "registry/show/global/OspfShow.h"
+#include "registry/show/stats/ospf/OspfShow.h"
 
 #include "mocks/MockInterface.hpp"
 #include "mocks/MockFileSystem.hpp"
@@ -991,7 +991,7 @@ protected:
 
             body.buildBody(buf + offset + packet::Ospfv2LSAHeader::fixedSize, bodyLen);
 
-            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 2328 §C.4
+            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 2328 §12.1.7
             routing::ospf::ChecksumFletcher check;
             check.addBytes(buf + offset + 2, lsaLen - 2);
             lsaHdr.setChecksum(check.finalize());
@@ -1226,7 +1226,7 @@ protected:
 
             body.buildBody(buf + offset + packet::Ospfv3LSAHeader::fixedSize, bodyLen);
 
-            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 5340 §A.3
+            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 5340 §A.4.2
             routing::ospf::ChecksumFletcher check;
             check.addBytes(buf + offset + 2, lsaLen - 2);
             lsaHdr.setChecksum(check.finalize());
@@ -1764,7 +1764,7 @@ TEST_F(Internal_OspfTest, Hello_From_Self_Router_Id_Is_Discarded)
     uint32_t mask = ospfInterface->interfaceAddress.getMask();
     uint32_t selfRid = ospfInstance->getRouterId();
 
-    // Hello whose router ID matches our own — must be discarded per RFC 2328 §8.2.
+    // A Hello carrying our own router ID is our own packet and must be discarded (RFC 2328 §8.2 bars locally originated packets).
     buildHelloV2(testPacket, selfRid, ospfInterface->getAreaId(),
                   helloInterval, deadInterval, mask, 1, 0, 0, {});
     deliverV2(testPacket, types::IPv4Address{0xC0A80102});
@@ -2687,7 +2687,7 @@ TEST_F(Internal_OspfTest, CompareLSASummary_True_When_Incoming_Is_MaxAge_And_Sto
     routing::ospf::LsaHeader incoming;
     incoming.sequence = routing::OSPF_INITIAL_SEQUENCE;
     incoming.checksum = 0x1234;
-    incoming.age = routing::OSPF_MAX_AGE; // MaxAge instance is always more recent (RFC 2328 §13.1)
+    incoming.age = routing::OSPF_MAX_AGE; // At equal sequence and checksum the MaxAge instance is more recent (RFC 2328 §13.1)
 
     EXPECT_TRUE(compareLSASummary(incoming, key));
 }
@@ -8286,7 +8286,7 @@ TEST_F(Internal_OspfTest, GracefulRestart_ReceivedRestartBitWithoutGraceLsa_Does
     deliverV2(testPacket, types::IPv4Address{0xC0A80102}, false /* unicast */, nullptr, 12 /* LLS block size */);
     wait();
 
-    // Per RFC 3623 SS3, the LLS restart bit alone must not trigger helper mode.
+    // Helper mode is entered on receiving a grace-LSA (RFC 3623 §3.1), so the LLS restart bit alone must not trigger it.
     EXPECT_FALSE(nbr->helpingRestart.load());
 }
 
@@ -10387,7 +10387,7 @@ AreaTypeGroups collectAreaTypeGroups(show::ospf::Ospf& stat)
     return out;
 }
 
-// The listed row for one LSA, or null; the caller keeps @p groups alive while it reads the row.
+// The listed row for one LSA, or null; the caller keeps groups alive while it reads the row.
 const show::ospfdb::LsaStat* findLsaRow(const AreaTypeGroups& groups, const char* type, uint32_t lsid, uint32_t adv)
 {
     for (const auto& group : groups.groups)

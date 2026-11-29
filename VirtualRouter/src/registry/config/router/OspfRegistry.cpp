@@ -1,16 +1,47 @@
 // OspfRegistry.cpp
 
-#include "OspfRegistry.h"
+#include "registry/config/router/OspfRegistry.h"
 
-#include "ospf/OspfProcess.h"
-#include "ospf/area/Area.h"
-#include "Global.h"
-#include "VirtualRouter.h"
+#include "routing/ospf/OspfProcess.h"
+#include "routing/ospf/area/Area.h"
+#include "core/Global.h"
+#include "core/VirtualRouter.h"
 
 namespace config
 {
 consteval { config::defineHooks<config::OspfAreaRegistry>(); }
 consteval { config::defineHooks<config::OspfRegistry>(); }
+
+namespace
+{
+// Adds or removes the named VRF's instance of one address family.
+template <types::AddressFamily FAMILY>
+constexpr auto instanceChanged = [](core::Global& global, config::OspfRegistry* reg, const std::string& key)
+{
+    core::VirtualRouter* vrf = global.getRoutingInstance(key);
+    if (reg)
+    {
+        vrf->addOspfv3(
+            *reg, reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
+            FAMILY);
+    }
+    else
+    {
+        vrf->removeOspfv3(
+            reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
+            FAMILY);
+    }
+};
+
+// An instance may only name a VRF that exists.
+constexpr auto vrfExists = [](core::Global& global, std::string& key)
+{
+    if (global.getRoutingInstance(key))
+        return true;
+    // TODO add warning
+    return false;
+};
+}
 
 template <>
 const void* Registry<config::OspfAreaRegistry>::callbacksBlob()
@@ -36,42 +67,8 @@ template <>
 const void* Registry<config::OspfRegistry>::callbacksBlob()
 {
     static const typename [: config::hooksOf<^^config::OspfRegistry>() :] cb = {
-        .IPV4_INSTANCES = withCb<
-            [](core::Global& global, config::OspfRegistry* reg, const std::string& key)
-            {
-                core::VirtualRouter* vrf = global.getRoutingInstance(key);
-                if (reg)
-                {
-                    vrf->addOspfv3(
-                        *reg, reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
-                        types::AddressFamily::IPv4);
-                }
-                else
-                {
-                    vrf->removeOspfv3(
-                        reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
-                        types::AddressFamily::IPv4);
-                }
-            }
-        >(),
-        .IPV6_INSTANCES = withCb<
-            [](core::Global& global, config::OspfRegistry* reg, const std::string& key)
-            {
-                core::VirtualRouter* vrf = global.getRoutingInstance(key);
-                if (reg)
-                {
-                    vrf->addOspfv3(
-                        *reg, reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
-                        types::AddressFamily::IPv6);
-                }
-                else
-                {
-                    vrf->removeOspfv3(
-                        reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
-                        types::AddressFamily::IPv6);
-                }
-            }
-        >(),
+        .IPV4_INSTANCES = withCb<instanceChanged<types::AddressFamily::IPv4>>(),
+        .IPV6_INSTANCES = withCb<instanceChanged<types::AddressFamily::IPv6>>(),
         .NETWORKS = withCb<
             [](routing::ospf::OspfProcess& base, OspfNetwork&, bool)
             {
@@ -98,24 +95,8 @@ template <>
 const void* Registry<config::OspfRegistry>::validatorsBlob()
 {
     static const typename [: config::validatorsOf<^^config::OspfRegistry>() :] vb = {
-        .IPV4_INSTANCES = withVb<
-            [](core::Global& global, std::string& key)
-            {
-                if (global.getRoutingInstance(key))
-                    return true;
-                // TODO add warning
-                return false;
-            }
-        >(),
-        .IPV6_INSTANCES = withVb<
-            [](core::Global& global, std::string& key)
-            {
-                if (global.getRoutingInstance(key))
-                    return true;
-                // TODO add warning
-                return false;
-            }
-        >(),
+        .IPV4_INSTANCES = withVb<vrfExists>(),
+        .IPV6_INSTANCES = withVb<vrfExists>(),
     };
     return &vb;
 }
