@@ -4,3 +4,5 @@ build/
 Tests/Routing/src2
 docs/doxy/
 \'
+VirtualRouter/show/
+Utils/
