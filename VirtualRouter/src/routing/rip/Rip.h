@@ -11,6 +11,7 @@ namespace routing::rip
 {
 
 /**
+ * @brief Placeholder for a future RIP implementation; currently empty.
  * @ingroup ROUTING
  */
 class Rip

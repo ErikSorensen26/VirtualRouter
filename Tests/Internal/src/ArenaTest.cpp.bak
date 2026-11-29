@@ -1,0 +1,2671 @@
+// ArenaTest.cpp
+// Adversarial tests for the shared-memory arenas (snake_case shm:: API): crashes, threads, processes, growth.
+// Tests of behaviour the arenas were not built for (misuse detection, scribbled memory, live scavenging, writer
+// leases, seqlock reads, replace, one handle shared by threads) are kept below inside #if 0 with the reason.
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <random>
+#include <set>
+#include <thread>
+#include <vector>
+
+#include <signal.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <memory/concurrent_arena.hpp>
+#include <memory/snapshot_arena.hpp>
+
+using namespace shm;
+
+namespace {
+
+// Unique segment name per test, unlinked on scope exit.
+struct Seg
+{
+    std::string name;
+    Seg()
+    {
+        static std::atomic<int> counter{0};
+        name = "/vrt_arena_" + std::to_string(::getpid()) + "_" + std::to_string(counter++);
+    }
+    ~Seg() { MappedRegion::destroy(name); }
+};
+
+// Runs fn in a forked child; the exit code is fn's return value, 90 for an exception.
+pid_t spawn(const std::function<int()>& fn)
+{
+    pid_t pid = ::fork();
+    if (pid == 0)
+    {
+        int code = 90;
+        try { code = fn(); } catch (...) { code = 90; }
+        ::_exit(code);
+    }
+    return pid;
+}
+
+// Waits for a child and returns its exit code, or 128+signal if it was killed.
+int reap(pid_t pid)
+{
+    int st = 0;
+    ::waitpid(pid, &st, 0);
+    if (WIFEXITED(st)) return WEXITSTATUS(st);
+    return 128 + WTERMSIG(st);
+}
+
+void killAndReap(pid_t pid)
+{
+    ::kill(pid, SIGKILL);
+    ::waitpid(pid, nullptr, 0);
+}
+
+int stressScale()
+{
+    const char* e = std::getenv("ARENA_STRESS");
+    return e ? std::max(1, std::atoi(e)) : 1;
+}
+
+struct Rec
+{
+    uint32_t producer;
+    uint32_t seq;
+    uint64_t check;
+};
+
+uint64_t mixRec(uint32_t p, uint32_t s)
+{
+    uint64_t x = (uint64_t(p) << 32 | s) + 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+Rec makeRec(uint32_t p, uint32_t s) { return Rec{p, s, mixRec(p, s)}; }
+bool recOk(const Rec& r) { return r.check == mixRec(r.producer, r.seq); }
+
+ConcurrentArena makeArena(const Seg& s, uint32_t blocks = 16, size_t payload = sizeof(Rec))
+{
+    return ConcurrentArena::create(s.name, blocks, payload, 16);
+}
+
+// allocate() with auto-grow on, which the API leaves off by default.
+BlockIndex allocGrow(ConcurrentArena& a) { return a.allocate(true); }
+
+// Writes a field straight into a segment from outside the arena handle, as a crashed process would have left it.
+template <class T>
+void poke(const std::string& name, size_t offset, T v)
+{
+    MappedRegion raw = MappedRegion::attach(name);
+    std::memcpy(static_cast<char*>(raw.data()) + offset, &v, sizeof v);
+}
+
+ConcurrentArenaHeader* rawCHeader(MappedRegion& raw) { return reinterpret_cast<ConcurrentArenaHeader*>(raw.data()); }
+
+ConcurrentBlockHeader& rawBlock(MappedRegion& raw, BlockIndex idx)
+{
+    return *reinterpret_cast<ConcurrentBlockHeader*>(static_cast<char*>(raw.data()) + idx);
+}
+
+// Consistency oracle: after startup_recover() every block must be reachable exactly once. Drains the ready list,
+// then allocates everything the free list will give; the result must be exactly block_count distinct blocks.
+size_t countDistinctBlocks(ConcurrentArena& a)
+{
+    for (BlockIndex b : a.wait_and_drain_ready(0)) a.free(b);
+    std::set<BlockIndex> got;
+    while (true)
+    {
+        BlockIndex b = a.allocate(false);
+        if (b == kNilIndex) break;
+        if (!got.insert(b).second) return SIZE_MAX;   // handed out twice
+    }
+    for (BlockIndex b : got) a.free(b);
+    return got.size();
+}
+
+// Zero-filled memory shared with every child forked afterwards.
+template <class T>
+T* sharedAnon(size_t n = 1)
+{
+    void* p = ::mmap(nullptr, sizeof(T) * n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (p == MAP_FAILED) throw std::runtime_error("mmap anon failed");
+    return static_cast<T*>(p);
+}
+
+template <class T>
+void sharedFree(T* p, size_t n = 1)
+{
+    ::munmap(p, sizeof(T) * n);
+}
+
+uint64_t mix64(uint64_t a, uint64_t b)
+{
+    uint64_t x = (a << 32 ^ b) + 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+
+// Self-checking SnapshotArena payload.
+struct VRec
+{
+    uint64_t key;
+    uint64_t version;
+    uint64_t check;
+};
+VRec makeV(uint64_t key, uint64_t version) { return VRec{key, version, mix64(key, version)}; }
+bool vOk(const VRec& r, uint64_t key) { return r.key == key && r.check == mix64(r.key, r.version); }
+
+// Copies a committed record out by key, or returns false if the reader's index has no such key.
+template <class T>
+bool readKey(SnapshotArena& a, uint64_t key, T* out)
+{
+    const BlockIndex b = a.lookup(key);
+    if (b == kNilIndex) return false;
+    std::memcpy(out, a.data(b), sizeof(T));
+    return true;
+}
+
+// Fails a hung test instead of hanging the suite.
+struct Watchdog
+{
+    explicit Watchdog(unsigned seconds) { ::alarm(seconds); }
+    ~Watchdog() { ::alarm(0); }
+};
+
+} // namespace
+
+TEST(ArenaCommonTest, RejectsBadParameters)
+{
+    Seg s;
+    EXPECT_ANY_THROW(ConcurrentArena::create("/a/b", 4, 8));
+    EXPECT_THROW(ConcurrentArena::create(s.name, 4, 0), std::invalid_argument);   // an empty payload
+    EXPECT_THROW(SnapshotArena::create(s.name, 4, 0), std::invalid_argument);
+    EXPECT_THROW(ConcurrentArena::create(s.name, 4, 8, 3), std::invalid_argument);
+    EXPECT_THROW(ConcurrentArena::create(s.name, 4, 8, 1 << 20), std::invalid_argument);   // above a page: cannot be honoured
+    EXPECT_THROW(ConcurrentArena::create(s.name, 4, SIZE_MAX, 16), std::invalid_argument);
+    EXPECT_THROW(ConcurrentArena::create(s.name, 4, SIZE_MAX - 3, 16), std::invalid_argument);
+    EXPECT_THROW(ConcurrentArena::create(s.name, 0xFFFFFFFF, 1 << 20, 16), std::invalid_argument);   // past the 4 GiB offset ceiling
+    EXPECT_THROW(SnapshotArena::create(s.name, 4, 8, 0), std::invalid_argument);
+    EXPECT_THROW(SnapshotArena::create(s.name, 4, 8, 1 << 20), std::invalid_argument);
+    EXPECT_THROW(SnapshotArena::create(s.name, 4, SIZE_MAX - 3, 16), std::invalid_argument);
+}
+
+TEST(ArenaCommonTest, CreateReplacesWithoutDisturbingOldPeers)
+{
+    Seg s;
+    auto old = makeArena(s);
+    BlockIndex b = old.allocate();
+    *static_cast<uint64_t*>(old.data(b)) = 0x1234;
+    auto fresh = ConcurrentArena::create(s.name, 4, 200, 16);   // different geometry, same name
+    // The peer keeps its own (now unlinked) object, intact, instead of being re-initialised or faulted.
+    EXPECT_EQ(*static_cast<uint64_t*>(old.data(b)), 0x1234u);
+    EXPECT_EQ(old.payload_size(), sizeof(Rec));
+    EXPECT_EQ(fresh.payload_size(), 200u);
+    EXPECT_NO_THROW(old.free(b));
+}
+
+TEST(ArenaCommonTest, AttachRefusesGarbageAndForeignSegments)
+{
+    Seg s;
+    EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);   // missing
+    {
+        MappedRegion r = MappedRegion::create(s.name, 8192);
+        std::mt19937_64 rng(1);
+        for (size_t i = 0; i < 8192; ++i) static_cast<uint8_t*>(r.data())[i] = uint8_t(rng());
+        EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);
+        EXPECT_THROW(SnapshotArena::attach(s.name), std::runtime_error);
+    }
+    {
+        // All-zero (never initialised) segment.
+        MappedRegion r = MappedRegion::create(s.name, 8192);
+        EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);
+        EXPECT_THROW(SnapshotArena::attach(s.name), std::runtime_error);
+    }
+    {
+        // Wrong arena type, in both directions.
+        auto a = makeArena(s);
+        EXPECT_THROW(SnapshotArena::attach(s.name), std::runtime_error);
+        auto t = SnapshotArena::create(s.name, 4, 16, 16);
+        EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);
+    }
+}
+
+#if 0 // out of design, the forged-field half: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ArenaCommonTest, AttachRefusesGarbageForeignAndForgedSegments)
+{
+    Seg s;
+    EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);   // missing
+    {
+        MappedRegion r = MappedRegion::create(s.name, 8192);
+        std::mt19937_64 rng(1);
+        for (size_t i = 0; i < 8192; ++i) static_cast<uint8_t*>(r.data())[i] = uint8_t(rng());
+        EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);
+        EXPECT_THROW(TableArena::attach(s.name), std::runtime_error);
+    }
+    {
+        // All-zero (never initialised) segment.
+        MappedRegion r = MappedRegion::create(s.name, 8192);
+        EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);
+    }
+    {
+        // Wrong arena type, in both directions.
+        auto a = makeArena(s);
+        EXPECT_THROW(TableArena::attach(s.name), std::runtime_error);
+        auto t = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+        EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);
+    }
+    // Each numeric field forged on its own must be refused, not trusted.
+    struct Field { size_t off; size_t len; uint64_t evil; const char* what; };
+    const Field fields[] = {
+        {offsetof(ConcurrentArenaHeader, blockStride), 4, 0, "stride 0"},
+        {offsetof(ConcurrentArenaHeader, blockStride), 4, 1, "stride 1"},
+        {offsetof(ConcurrentArenaHeader, blockHeaderBytes), 4, 0, "block header 0"},
+        {offsetof(ConcurrentArenaHeader, arenaHeaderBytes), 4, 0, "arena header 0"},
+        {offsetof(ConcurrentArenaHeader, arenaHeaderBytes), 4, 0xFFFFFFF0u, "arena header huge"},
+        {offsetof(ConcurrentArenaHeader, maxBytes), 8, ~0ull, "maxBytes huge"},
+        {offsetof(ConcurrentArenaHeader, maxBytes), 8, 16, "maxBytes tiny"},
+        {offsetof(ConcurrentArenaHeader, blockCount), 4, 0x7FFFFFFFu, "blockCount huge"},
+        {offsetof(ConcurrentArenaHeader, blockPayloadSize), 4, 0, "payload 0"},
+        {offsetof(ConcurrentArenaHeader, magic), 8, 0, "magic cleared"},
+    };
+    for (const Field& f : fields)
+    {
+        auto a = makeArena(s);
+        scribble(s.name, f.off, &f.evil, f.len);
+        EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error) << f.what;
+    }
+    // The same for the table header.
+    const Field tfields[] = {
+        {offsetof(TableArenaHeader, blockStride), 4, 0, "table stride 0"},
+        {offsetof(TableArenaHeader, blockCount), 4, 0x7FFFFFFFu, "table blockCount huge"},
+        {offsetof(TableArenaHeader, maxBytes), 8, ~0ull, "table maxBytes huge"},
+        {offsetof(TableArenaHeader, magic), 8, 0, "table magic cleared"},
+    };
+    for (const Field& f : tfields)
+    {
+        auto t = TableArena::create(s.name, 8, 16, 16, 1 << 20);
+        scribble(s.name, f.off, &f.evil, f.len);
+        EXPECT_THROW(TableArena::attach(s.name), std::runtime_error) << f.what;
+    }
+}
+#endif
+
+#if 0 // out of design: permission checks on attach: not part of the design
+TEST(ArenaCommonTest, AttachRefusesWorldWritableSegments)
+{
+    Seg s;
+    auto a = makeArena(s);
+    int fd = ::shm_open(s.name.c_str(), O_RDWR, 0600);
+    ASSERT_GE(fd, 0);
+    ASSERT_EQ(::fchmod(fd, 0666), 0);
+    ::close(fd);
+    EXPECT_THROW(ConcurrentArena::attach(s.name), std::runtime_error);
+    EXPECT_THROW(TableArena::attach(s.name), std::runtime_error);
+}
+#endif
+
+#if 0 // out of design: GrowLock::acquire() blocks by design (no timeout); pid start-time tags: GrowLock accepts pid recycling as a documented delay, not a correctness issue
+TEST(ArenaCommonTest, GrowLockHolderRules)
+{
+    GrowLock lock;
+    EXPECT_TRUE(lock.acquire(100));
+    EXPECT_EQ(lock.debugHolder(), uint32_t(::getpid()));
+    lock.release();
+    EXPECT_EQ(lock.debugHolder(), 0u);
+    lock.release();   // not held: no-op
+    EXPECT_EQ(lock.debugHolder(), 0u);
+
+    // Held by a reaped child: reclaimed.
+    pid_t dead = spawn([] { return 0; });
+    reap(dead);
+    lock.debugForgeHolder(uint32_t(dead), 0);
+    EXPECT_TRUE(lock.acquire(2000));
+    lock.release();
+
+    // Pid still in use but by a different process incarnation (start time differs): reclaimed.
+    const int64_t start = processStartTicks(::getpid());
+    ASSERT_GE(start, 0);
+    lock.debugForgeHolder(uint32_t(::getpid()), uint32_t((start + 7) & 0xFFFFFF) | 1u);
+    EXPECT_TRUE(lock.acquire(2000));
+    lock.release();
+
+    // Held by a live process: the waiter gives up instead of stealing or spinning forever, and release by a non-holder changes nothing.
+    const pid_t parent = ::getppid();
+    lock.debugForgeHolder(uint32_t(parent), uint32_t(processStartTicks(parent)));
+    EXPECT_FALSE(lock.acquire(50));
+    lock.release();
+    EXPECT_EQ(lock.debugHolder(), uint32_t(parent));
+}
+#endif
+
+#if 0 // out of design: pid start-time tags: GrowLock accepts pid recycling as a documented delay, not a correctness issue
+// A start tag of 0 means "unknown", so a live holder with it must never be mistaken for a recycled pid and robbed of the lock.
+TEST(ArenaCommonTest, GrowLockNeverStealsFromALiveHolderWhoseStartTagIsUnknown)
+{
+    GrowLock lock;
+    lock.debugForgeHolder(uint32_t(::getppid()), 0);
+    EXPECT_FALSE(lock.acquire(50));
+    EXPECT_EQ(lock.debugHolder(), uint32_t(::getppid()));
+}
+#endif
+
+TEST(ArenaCommonTest, UnreapedZombieCountsAsDead)
+{
+    pid_t child = spawn([] { return 0; });
+    for (int i = 0; i < 300 && process_alive(child); ++i) ::usleep(10000);
+    EXPECT_FALSE(process_alive(child));   // exited, parent has not reaped it yet
+    reap(child);
+}
+
+#if 0 // out of design: no nextBlockCount(): growth is doubling clamped to the 4 GiB ceiling
+TEST(ArenaCommonTest, NextBlockCountIsMonotonicAndClamped)
+{
+    uint32_t n = 0;
+    for (int i = 0; i < 400; ++i)
+    {
+        const uint32_t next = nextBlockCount(n, 64, 48, 1 << 20);
+        ASSERT_GE(next, n);
+        ASSERT_LE(64 + size_t(next) * 48, size_t(1 << 20));
+        if (next == n) break;
+        n = next;
+    }
+    EXPECT_EQ(nextBlockCount(n, 64, 48, 1 << 20), n);
+    EXPECT_EQ(nextBlockCount(5, 4096, 48, 100), 5u);
+}
+#endif
+
+TEST(ArenaCommonTest, ShmLimitIsAnExceptionNotACrash)
+{
+    Seg s;
+    pid_t child = spawn([&] {
+        ::signal(SIGXFSZ, SIG_IGN);
+        auto a = ConcurrentArena::create(s.name, 4, 1024, 16);
+        struct rlimit rl{};
+        ::getrlimit(RLIMIT_FSIZE, &rl);
+        rl.rlim_cur = 64 * 1024;   // the object may not grow past 64 KiB
+        ::setrlimit(RLIMIT_FSIZE, &rl);
+        bool threw = false;
+        try { for (int i = 0; i < 1000; ++i) if (allocGrow(a) == kNilIndex) break; }
+        catch (const std::runtime_error&) { threw = true; }
+        if (!threw) return 1;
+        a.startup_recover();   // the arena is still coherent after the failed grow
+        return countDistinctBlocks(a) == a.block_count() ? 0 : 2;
+    });
+    EXPECT_EQ(reap(child), 0);
+}
+
+TEST(ConcurrentArenaTest, AllocateFreeRoundTripAndExhaustion)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    std::set<BlockIndex> got;
+    for (int i = 0; i < 8; ++i)
+    {
+        BlockIndex b = a.allocate();
+        ASSERT_NE(b, kNilIndex);
+        EXPECT_TRUE(got.insert(b).second);
+    }
+    EXPECT_EQ(a.allocate(), kNilIndex);
+    for (BlockIndex b : got) a.free(b);
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+
+TEST(ConcurrentArenaTest, PayloadsAreAlignedAndDisjoint)
+{
+    for (size_t align : {size_t(8), size_t(16), size_t(64), size_t(4096)})
+    {
+        Seg s;
+        auto a = ConcurrentArena::create(s.name, 8, 100, align);
+        std::vector<BlockIndex> v;
+        for (int i = 0; i < 8; ++i) v.push_back(a.allocate());
+        for (BlockIndex b : v)
+        {
+            EXPECT_EQ(reinterpret_cast<uintptr_t>(a.data(b)) % std::max<size_t>(align, 8), 0u) << align;
+            std::memset(a.data(b), int(b & 0xFF), 100);
+        }
+        for (BlockIndex b : v)
+            for (size_t i = 0; i < 100; ++i) ASSERT_EQ(static_cast<uint8_t*>(a.data(b))[i], uint8_t(b & 0xFF));
+    }
+}
+
+#if 0 // out of design: the ceiling is the 4 GiB offset limit here (no maxBytes); reaching it means committing GiBs of shm
+TEST(ConcurrentArenaTest, GrowsToCeilingThenReportsExhaustion)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 2, 64, 16, 64 * 1024);
+    std::set<BlockIndex> got;
+    while (true)
+    {
+        BlockIndex b = a.allocate();
+        if (b == kNilIndex) break;
+        ASSERT_TRUE(got.insert(b).second);
+    }
+    EXPECT_EQ(got.size(), a.blockCount());
+    EXPECT_GT(got.size(), 100u);
+    EXPECT_THROW(a.reserve(a.blockCount() + 1000), std::length_error);
+    for (BlockIndex b : got) a.free(b);
+    EXPECT_EQ(countDistinctBlocks(a), got.size());
+}
+#endif
+
+#if 0 // out of design: misuse detection: design note 1 / mark_ready() say bogus offsets and caller misuse are not checked, by design
+TEST(ConcurrentArenaTest, MisuseThrowsAndNeverCorrupts)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    BlockIndex b = a.allocate();
+    for (BlockIndex bad : {BlockIndex(0), BlockIndex(1), b + 1, BlockIndex(0xFFFFFFFF), BlockIndex(1 << 19), BlockIndex(0x7FFFFFF0)})
+    {
+        EXPECT_THROW(a.free(bad), std::invalid_argument) << bad;
+        EXPECT_THROW(a.markReady(bad), std::invalid_argument) << bad;
+        EXPECT_THROW(a.data(bad), std::invalid_argument) << bad;
+    }
+    a.free(b);
+    EXPECT_THROW(a.free(b), std::invalid_argument);        // double free
+    EXPECT_THROW(a.markReady(b), std::invalid_argument);   // publish after free
+    BlockIndex c = a.allocate();
+    a.markReady(c);
+    EXPECT_THROW(a.markReady(c), std::invalid_argument);   // double publish
+    EXPECT_THROW(a.free(c), std::invalid_argument);        // free of a block that is still queued
+    auto drained = a.waitAndDrainReady(0);
+    ASSERT_EQ(drained.size(), 1u);
+    EXPECT_THROW(a.markReady(c), std::invalid_argument);   // PROCESSING, not ALLOCATING
+    a.free(c);
+    EXPECT_THROW(a.free(c), std::invalid_argument);
+    EXPECT_EQ(countDistinctBlocks(a), 8u);                 // nothing was duplicated or lost by the misuse
+}
+#endif
+
+#if 0 // out of design: misuse detection: design note 1 / mark_ready() say bogus offsets and caller misuse are not checked, by design
+TEST(ConcurrentArenaTest, CannotFreeOrPublishAnotherProcessesBlock)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    BlockIndex b = a.allocate();
+    pid_t child = spawn([&] {
+        auto c = ConcurrentArena::attach(s.name);
+        try { c.free(b); return 1; } catch (const std::invalid_argument&) {}
+        try { c.markReady(b); return 2; } catch (const std::invalid_argument&) {}
+        return 0;
+    });
+    EXPECT_EQ(reap(child), 0);
+    EXPECT_NO_THROW(a.free(b));   // still ours
+}
+#endif
+
+TEST(ConcurrentArenaTest, DrainReturnsPublicationOrder)
+{
+    Seg s;
+    auto a = makeArena(s, 16);
+    std::vector<BlockIndex> order;
+    for (uint32_t i = 0; i < 10; ++i)
+    {
+        BlockIndex b = a.allocate();
+        *static_cast<Rec*>(a.data(b)) = makeRec(1, i);
+        a.mark_ready(b);
+        order.push_back(b);
+    }
+    auto got = a.wait_and_drain_ready(0);
+    ASSERT_EQ(got, order);
+    for (uint32_t i = 0; i < got.size(); ++i)
+    {
+        EXPECT_EQ(static_cast<Rec*>(a.data(got[i]))->seq, i);
+        a.free(got[i]);
+    }
+    EXPECT_TRUE(a.wait_and_drain_ready(10).empty());
+}
+
+TEST(ConcurrentArenaTest, DrainWakesOnPublishAcrossProcesses)
+{
+    Seg s;
+    auto a = makeArena(s, 4);
+    pid_t child = spawn([&] {
+        auto c = ConcurrentArena::attach(s.name);
+        ::usleep(150000);
+        BlockIndex b = c.allocate();
+        c.mark_ready(b);
+        return 0;
+    });
+    auto t0 = std::chrono::steady_clock::now();
+    auto got = a.wait_and_drain_ready(5000);
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    EXPECT_EQ(got.size(), 1u);
+    EXPECT_LT(ms, 2000);
+    EXPECT_EQ(reap(child), 0);
+}
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+// ------------------------------------------------------------------------------------------------
+// ConcurrentArena: corruption injection
+// ------------------------------------------------------------------------------------------------
+
+TEST(ConcurrentArenaCorruptionTest, GarbageFreeHeadIsContainedAndNeverFollowed)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    for (uint32_t evil : {0xFFFFFFF0u, 0x7u, uint32_t(1 << 30), 0x43u})
+    {
+        scribbleValue(s.name, offsetof(ConcurrentArenaHeader, freeHead), makeHead(evil, 5));
+        BlockIndex b = kNilIndex;
+        EXPECT_NO_THROW(b = a.allocate(false));
+        EXPECT_EQ(b, kNilIndex);   // the damaged list is dropped, nothing is handed out from garbage
+        EXPECT_GT(a.corruptionEvents(), 0u);
+        a.startupRecover();
+        EXPECT_EQ(countDistinctBlocks(a), 8u);   // and every block is back after a quiet-moment recovery
+    }
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, GarbageNextLinkTruncatesTheListAndNothingElse)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    const BlockIndex head = rawFreeHead(s.name);
+    const uint32_t evil = 0x12345678;
+    scribble(s.name, head + offsetof(ConcurrentBlockHeader, nextReady), &evil, 4);   // the free link lives in the head block's header
+    BlockIndex b = a.allocate(false);
+    EXPECT_EQ(b, head);
+    EXPECT_EQ(a.allocate(false), kNilIndex);
+    EXPECT_GT(a.corruptionEvents(), 0u);
+    a.free(b);
+    a.startupRecover();
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, FreeListPointingAtAnInUseBlockNeverDoubleAllocates)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    BlockIndex held = a.allocate();
+    *static_cast<uint64_t*>(a.data(held)) = 0xFEED;
+    // The list head now names a block that is allocated: the classic "freed twice" damage.
+    scribbleValue(s.name, offsetof(ConcurrentArenaHeader, freeHead), makeHead(held, 99));
+    std::set<BlockIndex> handedOut;
+    for (int i = 0; i < 20; ++i)
+    {
+        BlockIndex b = a.allocate(false);
+        if (b == kNilIndex) break;
+        EXPECT_NE(b, held);
+        EXPECT_TRUE(handedOut.insert(b).second);
+    }
+    EXPECT_EQ(*static_cast<uint64_t*>(a.data(held)), 0xFEEDu);   // untouched
+    EXPECT_GT(a.corruptionEvents(), 0u);
+    a.free(held);
+    a.startupRecover();
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, WritingToABlockAfterFreeingItCannotDamageTheFreeList)
+{
+    Seg s;
+    auto a = makeArena(s, 8, 64);
+    std::vector<BlockIndex> blocks;
+    for (int i = 0; i < 8; ++i) blocks.push_back(a.allocate(false));
+    void* stale[8];
+    for (int i = 0; i < 8; ++i) stale[i] = a.data(blocks[i]);
+    for (BlockIndex b : blocks) a.free(b);
+    // A buggy caller keeps scribbling through its stale pointers: the whole payload, every byte 0xFF.
+    for (int i = 0; i < 8; ++i) std::memset(stale[i], 0xFF, 64);
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+    EXPECT_EQ(a.corruptionEvents(), 0u);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, FreeListCycleTerminates)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    const BlockIndex x = rawFreeHead(s.name);
+    uint32_t y = 0;
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        std::memcpy(&y, static_cast<char*>(raw.data()) + x + offsetof(ConcurrentBlockHeader, nextReady), 4);
+    }
+    scribble(s.name, y + offsetof(ConcurrentBlockHeader, nextReady), &x, 4);   // x -> y -> x
+    std::set<BlockIndex> got;
+    for (int i = 0; i < 100; ++i)
+    {
+        BlockIndex b = a.allocate(false);
+        if (b == kNilIndex) break;
+        EXPECT_TRUE(got.insert(b).second);
+    }
+    EXPECT_LE(got.size(), 8u);
+    for (BlockIndex b : got) a.free(b);
+    a.startupRecover();
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, DamagedBlockStateWordIsNeverTrusted)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    BlockIndex b = a.allocate();
+    scribbleValue(s.name, b + offsetof(ConcurrentBlockHeader, word), uint64_t(0xDEADBEEFDEADBEEFull));
+    EXPECT_THROW(a.free(b), std::invalid_argument);        // not a state a holder can be in
+    EXPECT_THROW(a.markReady(b), std::invalid_argument);
+    EXPECT_NO_THROW(a.scavenge());                         // garbage state: skipped, not followed
+    a.startupRecover();                                    // resets the damaged block
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, ForgedBlockCountsNeverWalkOffTheMapping)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    for (uint32_t evil : {0xFFFFFFFFu, 0x7FFFFFFFu, 1u << 20, 100000u})
+    {
+        scribbleValue(s.name, offsetof(ConcurrentArenaHeader, blockCount), evil);
+        EXPECT_THROW(a.allocate(), ArenaCorruptionError) << evil;
+        EXPECT_THROW(a.scavenge(), ArenaCorruptionError) << evil;
+        EXPECT_THROW(a.startupRecover(), ArenaCorruptionError) << evil;
+        EXPECT_THROW(a.reserve(evil), std::exception) << evil;
+        scribbleValue(s.name, offsetof(ConcurrentArenaHeader, blockCount), uint32_t(8));   // rewriting the real count heals it
+        EXPECT_EQ(countDistinctBlocks(a), 8u);
+    }
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+// Makes the backing object bigger than the arena's own ceiling, as a forged or damaged segment could be.
+static void inflateObject(const std::string& name, size_t bytes)
+{
+    int fd = ::shm_open(name.c_str(), O_RDWR, 0600);
+    ASSERT_GE(fd, 0);
+    ASSERT_EQ(::ftruncate(fd, static_cast<off_t>(bytes)), 0);
+    ::close(fd);
+}
+
+TEST(ConcurrentArenaCorruptionTest, ForgedBlockCountBeyondTheCeilingIsRefusedEvenInsideAnOversizeObject)
+{
+    Seg s;
+    auto creator = makeArena(s, 8, sizeof(Rec), 1 << 20);
+    inflateObject(s.name, 4 << 20);                 // the object now holds far more than maxBytes allows
+    auto a = ConcurrentArena::attach(s.name);       // maps all 4 MiB
+    scribbleValue(s.name, offsetof(ConcurrentArenaHeader, blockCount), uint32_t((2 << 20) / 48));   // fits the object, not the ceiling
+    EXPECT_THROW(a.allocate(), ArenaCorruptionError);
+    EXPECT_THROW(a.startupRecover(), ArenaCorruptionError);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, ReadyChainDamageNeverHandsOutABlockTwice)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    std::vector<BlockIndex> pub;
+    for (int i = 0; i < 4; ++i) { BlockIndex b = a.allocate(); a.markReady(b); pub.push_back(b); }
+    BlockIndex held = a.allocate();
+    // The newest ready block now links to a block somebody else holds.
+    scribbleValue(s.name, pub.back() + offsetof(ConcurrentBlockHeader, nextReady), uint32_t(held));
+    auto got = a.waitAndDrainReady(0);
+    std::set<BlockIndex> uniq(got.begin(), got.end());
+    EXPECT_EQ(uniq.size(), got.size());
+    EXPECT_EQ(uniq.count(held), 0u);
+    EXPECT_GT(a.corruptionEvents(), 0u);
+    // A self-cycle ends the walk instead of spinning.
+    BlockIndex c = a.allocate();
+    a.markReady(c);
+    scribbleValue(s.name, c + offsetof(ConcurrentBlockHeader, nextReady), uint32_t(c));
+    EXPECT_NO_THROW(a.waitAndDrainReady(0));
+    // A link off the arena ends the walk too.
+    BlockIndex d = a.allocate();
+    a.markReady(d);
+    scribbleValue(s.name, d + offsetof(ConcurrentBlockHeader, nextReady), uint32_t(0x7FFFFFF0));
+    EXPECT_NO_THROW(a.waitAndDrainReady(0));
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, ScribbledClaimSlotsAndLocksDoNotCrashOrHang)
+{
+    Seg s;
+    auto a = makeArena(s, 8);
+    a.setGrowLockTimeoutMs(50);
+    for (uint32_t slot = 0; slot < kClaimSlots; ++slot)
+    {
+        scribbleValue(s.name, offsetof(ConcurrentArenaHeader, claimPid) + slot * sizeof(uint64_t), uint64_t(0x3FFFFE));   // a dead pid
+        scribbleValue(s.name, offsetof(ConcurrentArenaHeader, claimHead) + slot * sizeof(uint32_t), uint32_t(0xABCDEF01));
+    }
+    EXPECT_NO_THROW(a.scavenge());
+    EXPECT_NO_THROW(a.waitAndDrainReady(0));
+    // The grow lock held by a live process that never lets go: a bounded wait, not a hang.
+    a.debugForgeGrowLockHolder(uint32_t(::getppid()), uint32_t(processStartTicks(::getppid())));
+    for (int i = 0; i < 8; ++i) a.allocate(false);
+    EXPECT_THROW(a.allocate(), ArenaTimeoutError);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaCorruptionTest, RandomScribbleFuzzNeverCrashes)
+{
+    // Each seed runs in its own process: a crash anywhere fails the test through the exit code.
+    for (uint64_t seed = 1; seed <= 24 * uint64_t(stressScale()); ++seed)
+    {
+        Seg s;
+        pid_t child = spawn([&] {
+            auto a = ConcurrentArena::create(s.name, 12, sizeof(Rec), 16, 1 << 16);
+            a.setGrowLockTimeoutMs(20);
+            std::vector<BlockIndex> mine;
+            for (int i = 0; i < 6; ++i) mine.push_back(a.allocate());
+            for (int i = 0; i < 3; ++i) { a.markReady(mine.back()); mine.pop_back(); }
+            std::mt19937_64 rng(seed);
+            MappedRegion raw = MappedRegion::attach(s.name);
+            auto* bytes = static_cast<uint8_t*>(raw.data());
+            const size_t total = raw.size();
+            for (int round = 0; round < 40; ++round)
+            {
+                for (int h = 0, n = 1 + int(rng() % 12); h < n; ++h)
+                {
+                    const size_t off = rng() % total;
+                    bytes[off] = uint8_t(rng());
+                    if (rng() % 3 == 0) bytes[off] ^= uint8_t(1u << (rng() % 8));
+                }
+                for (int op = 0; op < 20; ++op)
+                {
+                    try
+                    {
+                        switch (rng() % 7)
+                        {
+                        case 0: { BlockIndex b = a.allocate(rng() % 2 != 0); if (b != kNilIndex) mine.push_back(b); break; }
+                        case 1: if (!mine.empty()) { a.free(mine.back()); mine.pop_back(); } break;
+                        case 2: if (!mine.empty()) { a.markReady(mine.back()); mine.pop_back(); } break;
+                        case 3: for (BlockIndex b : a.waitAndDrainReady(0)) mine.push_back(b); break;
+                        case 4: a.scavenge(); break;
+                        case 5: if (!mine.empty()) std::memset(a.data(mine.back()), 0, sizeof(Rec)); break;
+                        default: if (rng() % 10 == 0) a.startupRecover(); else a.grow(); break;
+                        }
+                    }
+                    catch (const std::exception&) { if (!mine.empty() && rng() % 2) mine.pop_back(); }
+                }
+            }
+            try { auto c = ConcurrentArena::attach(s.name); (void)c; } catch (const std::exception&) {}
+            return 0;
+        });
+        ASSERT_EQ(reap(child), 0) << "seed " << seed;
+    }
+}
+#endif
+
+TEST(ConcurrentArenaStressTest, ThreadsWithOwnHandlesAllocFreeWithoutOverlap)
+{
+    Seg s;
+    auto base = ConcurrentArena::create(s.name, 4, sizeof(Rec), 16);
+    const int threads = 8, iters = 15000 * stressScale();
+    std::atomic<int> bad{0};
+    std::vector<std::thread> ts;
+    for (int t = 0; t < threads; ++t)
+        ts.emplace_back([&, t] {
+            auto a = ConcurrentArena::attach(s.name);
+            std::vector<BlockIndex> held;
+            std::mt19937 rng(t);
+            for (int i = 0; i < iters; ++i)
+            {
+                if (held.size() < 20 && rng() % 2)
+                {
+                    BlockIndex b = allocGrow(a);
+                    if (b == kNilIndex) continue;
+                    *static_cast<Rec*>(a.data(b)) = makeRec(t, i);
+                    held.push_back(b);
+                }
+                else if (!held.empty())
+                {
+                    BlockIndex b = held.back();
+                    held.pop_back();
+                    if (!recOk(*static_cast<Rec*>(a.data(b)))) ++bad;   // someone else wrote into a block we hold
+                    a.free(b);
+                }
+            }
+            for (BlockIndex b : held) a.free(b);
+        });
+    for (auto& t : ts) t.join();
+    EXPECT_EQ(bad.load(), 0);
+    EXPECT_EQ(countDistinctBlocks(base), base.block_count());
+}
+
+TEST(ConcurrentArenaStressTest, ProducersAndConsumersDeliverEverythingExactlyOnce)
+{
+    Seg s;
+    auto base = ConcurrentArena::create(s.name, 8, sizeof(Rec), 16);
+    const uint32_t producers = 4, consumers = 3, perProducer = 4000 * stressScale();
+    const uint32_t total = producers * perProducer;
+    std::atomic<uint32_t> received{0};
+    std::vector<std::vector<Rec>> seen(consumers);
+    std::vector<std::thread> ts;
+    for (uint32_t c = 0; c < consumers; ++c)
+        ts.emplace_back([&, c] {
+            auto h = ConcurrentArena::attach(s.name);
+            while (received.load() < total)
+            {
+                for (BlockIndex b : h.wait_and_drain_ready(20))
+                {
+                    seen[c].push_back(*static_cast<Rec*>(h.data(b)));
+                    h.free(b);
+                    ++received;
+                }
+            }
+        });
+    for (uint32_t p = 0; p < producers; ++p)
+        ts.emplace_back([&, p] {
+            auto h = ConcurrentArena::attach(s.name);
+            for (uint32_t i = 0; i < perProducer; ++i)
+            {
+                BlockIndex b = allocGrow(h);
+                while (b == kNilIndex) { std::this_thread::yield(); b = allocGrow(h); }
+                *static_cast<Rec*>(h.data(b)) = makeRec(p, i);
+                h.mark_ready(b);
+            }
+        });
+    for (auto& t : ts) t.join();
+    std::map<uint64_t, int> count;
+    for (auto& v : seen)
+    {
+        uint64_t last[4] = {~0ull, ~0ull, ~0ull, ~0ull};
+        for (const Rec& r : v)
+        {
+            ASSERT_TRUE(recOk(r));
+            ++count[(uint64_t(r.producer) << 32) | r.seq];
+            if (last[r.producer] != ~0ull) { ASSERT_GT(r.seq, last[r.producer]) << "per-producer order broken inside one consumer"; }
+            last[r.producer] = r.seq;
+        }
+    }
+    EXPECT_EQ(count.size(), total);
+    for (auto& [k, n] : count) ASSERT_EQ(n, 1) << "duplicate delivery of " << k;
+    EXPECT_EQ(countDistinctBlocks(base), base.block_count());
+}
+
+TEST(ConcurrentArenaStressTest, ConcurrentGrowNeverDuplicatesBlocks)
+{
+    Seg s;
+    auto base = ConcurrentArena::create(s.name, 1, 32, 16);
+    std::mutex m;
+    std::set<BlockIndex> all;
+    std::atomic<bool> dup{false};
+    std::vector<std::thread> ts;
+    for (int t = 0; t < 8; ++t)
+        ts.emplace_back([&] {
+            auto a = ConcurrentArena::attach(s.name);
+            std::vector<BlockIndex> mine;
+            for (int i = 0; i < 2000; ++i)
+            {
+                BlockIndex b = allocGrow(a);
+                if (b == kNilIndex) break;
+                mine.push_back(b);
+            }
+            std::lock_guard<std::mutex> g(m);
+            for (BlockIndex b : mine) if (!all.insert(b).second) dup = true;
+        });
+    for (auto& t : ts) t.join();
+    EXPECT_FALSE(dup.load());
+    EXPECT_EQ(all.size(), size_t(8 * 2000));   // every allocation got a distinct block
+    EXPECT_LE(all.size(), size_t(base.block_count()));
+}
+
+#if 0 // out of design: live scavenge()/claim slots: dead-process recovery is startup_recover() at a quiet moment, by design
+TEST(ConcurrentArenaProcessTest, TwoThreadsOfOneProcessDrainWithoutLosingEachOthersClaims)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 64, 16, 16, 1 << 20);
+    for (int i = 0; i < 4; ++i) { BlockIndex b = a.allocate(); a.markReady(b); }
+    pid_t child = spawn([&] {
+        auto h1 = ConcurrentArena::attach(s.name);
+        h1.debugDrainAndStall(2);   // first drain dies mid-walk, its chain recorded in a claim slot
+        auto h2 = ConcurrentArena::attach(s.name);
+        for (int i = 0; i < 4; ++i) { BlockIndex b = h2.allocate(); h2.markReady(b); }
+        h2.waitAndDrainReady(0);    // a second drain in the same process must not overwrite or clear the first one's claim
+        return 0;
+    });
+    EXPECT_EQ(reap(child), 0);
+    EXPECT_EQ(a.scavenge(), 4u + 4u);   // the first chain (4) and the second drain's blocks (4) are all recovered
+    EXPECT_EQ(countDistinctBlocks(a), 64u);
+}
+#endif
+
+#if 0 // out of design: needs debug hooks the arenas don't have; also only about link validation, scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaTest, BlocksPublishedByAConcurrentGrowAreNotMistakenForDamage)
+{
+    // Regression, made deterministic: an allocator reads the block count, then another handle grows the arena and pushes new blocks, then the allocator reads the free list.
+    // Those blocks lie beyond the count it read; that is normal growth, not a link off the arena, and must neither be refused nor cut the free list.
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 1, 32, 16, 1 << 20);
+    auto other = ConcurrentArena::attach(s.name);
+    BlockIndex first = a.allocate(false);           // the free list is now empty
+    ASSERT_NE(first, kNilIndex);
+    a.debugSetAfterCountSnapshotHook([&] { other.reserve(100); });
+    BlockIndex b = a.allocate(false);
+    a.debugSetAfterCountSnapshotHook(nullptr);
+    EXPECT_NE(b, kNilIndex) << "a block published by a concurrent grow was refused";
+    EXPECT_EQ(a.corruptionEvents(), 0u);
+    a.free(first);
+    if (b != kNilIndex) a.free(b);
+    EXPECT_EQ(countDistinctBlocks(a), 100u);           // none of the 99 new blocks were dropped
+}
+#endif
+
+#if 0 // out of design: needs debug hooks the arenas don't have; also only about link validation, scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(ConcurrentArenaTest, ALinkToABlockPublishedByAConcurrentGrowIsNotMistakenForDamage)
+{
+    // Same race, other shape: the head block is old (inside the count the allocator read) but the link under it points at a block the concurrent grow just published.
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 1, 32, 16, 1 << 20);
+    auto other = ConcurrentArena::attach(s.name);
+    BlockIndex first = a.allocate(false);
+    ASSERT_NE(first, kNilIndex);
+    a.debugSetAfterCountSnapshotHook([&] { other.reserve(100); a.free(first); });   // head = the old block, next = a new one
+    BlockIndex b = a.allocate(false);
+    a.debugSetAfterCountSnapshotHook(nullptr);
+    EXPECT_EQ(b, first);
+    EXPECT_EQ(a.corruptionEvents(), 0u);
+    a.free(b);
+    EXPECT_EQ(countDistinctBlocks(a), 100u);           // the 99 blocks under the old head were not cut off
+}
+#endif
+
+#if 0 // out of design: needs debug hooks the arenas don't have (covered by AttachingWhileOthersGrowTheArenaNeverFails)
+TEST(ConcurrentArenaTest, AttachSurvivesAGrowBetweenItsReadOfTheCountAndTheSize)
+{
+    // Regression, made deterministic: the block count is read, then another process grows the arena, then the object's size is read.
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 4, 32, 16, 1 << 20);
+    ConcurrentArena::debugSetAttachRaceHook([&] { a.reserve(a.blockCount() + 200); });
+    EXPECT_NO_THROW({ auto h = ConcurrentArena::attach(s.name); EXPECT_GE(h.blockCount(), 4u); });
+    ConcurrentArena::debugSetAttachRaceHook(nullptr);
+    EXPECT_EQ(countDistinctBlocks(a), a.blockCount());
+}
+#endif
+
+TEST(ConcurrentArenaProcessTest, AttachingWhileOthersGrowTheArenaNeverFails)
+{
+    for (int round = 0; round < 6 * stressScale(); ++round)
+    {
+        Seg s;
+        auto a = ConcurrentArena::create(s.name, 1, 16, 16);
+        std::vector<pid_t> growers;
+        for (int k = 0; k < 2; ++k)
+            growers.push_back(spawn([&] {
+                auto h = ConcurrentArena::attach(s.name);
+                for (int i = 0; i < 100000; ++i) if (allocGrow(h) == kNilIndex) return 1;   // grows step by step
+                return 0;
+            }));
+        int attaches = 0, failures = 0;
+        std::string firstError;
+        int alive = int(growers.size());
+        while (alive > 0)
+        {
+            for (int i = 0; i < 50; ++i)
+            {
+                try { auto h = ConcurrentArena::attach(s.name); (void)h; ++attaches; }
+                catch (const std::exception& e) { ++failures; if (firstError.empty()) firstError = e.what(); }
+            }
+            for (pid_t& g : growers)
+                if (g != 0 && ::waitpid(g, nullptr, WNOHANG) == g) { g = 0; --alive; }
+        }
+        EXPECT_EQ(failures, 0) << firstError << " (" << attaches << " attaches, round " << round << ")";
+    }
+}
+
+#if 0 // out of design: needs debug hooks the arenas don't have (covered by AttachingWhileTheWriterGrowsTheArenaNeverFails)
+TEST(TableArenaTest, AttachSurvivesAGrowBetweenItsReadOfTheCountAndTheSize)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+    TableArena::debugSetAttachRaceHook([&] { w.reserve(w.blockCount() + 200); });
+    EXPECT_NO_THROW({ auto h = TableArena::attach(s.name); EXPECT_GE(h.blockCount(), 4u); });
+    TableArena::debugSetAttachRaceHook(nullptr);
+}
+#endif
+
+TEST(SnapshotArenaTest, AttachingWhileTheWriterGrowsTheArenaNeverFails)
+{
+    for (int round = 0; round < 6 * stressScale(); ++round)
+    {
+        Seg s;
+        auto w = SnapshotArena::create(s.name, 1, 16, 16);
+        std::atomic<bool> done{false};
+        std::thread writer([&] { uint64_t k = 1; while (w.begin_write(true) != kNilIndex && k < 200000) { ++k; } done = true; });
+        int failures = 0;
+        std::string firstError;
+        while (!done)
+        {
+            for (int i = 0; i < 50; ++i)
+            {
+                try { auto h = SnapshotArena::attach(s.name); h.rebuild_index(); }
+                catch (const std::exception& e) { ++failures; if (firstError.empty()) firstError = e.what(); }
+            }
+        }
+        writer.join();
+        EXPECT_EQ(failures, 0) << firstError << " (round " << round << ")";
+    }
+}
+
+TEST(ConcurrentArenaProcessTest, ConcurrentGrowthFromManyProcessesNeverDropsBlocks)
+{
+    for (int round = 0; round < 12 * stressScale(); ++round)
+    {
+        Seg s;
+        auto a = ConcurrentArena::create(s.name, 1, 32, 16);
+        std::vector<pid_t> kids;
+        for (int k = 0; k < 4; ++k)
+            kids.push_back(spawn([&] {
+                auto h = ConcurrentArena::attach(s.name);
+                std::vector<BlockIndex> held;
+                for (int i = 0; i < 3000; ++i)
+                {
+                    BlockIndex b = allocGrow(h);
+                    if (b == kNilIndex) return 1;
+                    held.push_back(b);
+                    if (i % 7 == 0) { h.free(held.back()); held.pop_back(); }
+                }
+                for (BlockIndex b : held) h.free(b);
+                return 0;
+            }));
+        for (pid_t k : kids) ASSERT_EQ(reap(k), 0);
+        ASSERT_EQ(countDistinctBlocks(a), a.block_count()) << "blocks lost in round " << round;
+    }
+}
+
+TEST(ConcurrentArenaProcessTest, ProducerProcessesFeedOneConsumer)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 8, sizeof(Rec), 16);
+    const uint32_t producers = 4, per = 3000 * stressScale();
+    std::vector<pid_t> kids;
+    for (uint32_t p = 0; p < producers; ++p)
+        kids.push_back(spawn([&, p] {
+            auto h = ConcurrentArena::attach(s.name);
+            for (uint32_t i = 0; i < per; ++i)
+            {
+                BlockIndex b = allocGrow(h);
+                while (b == kNilIndex) { ::sched_yield(); b = allocGrow(h); }
+                *static_cast<Rec*>(h.data(b)) = makeRec(p, i);
+                h.mark_ready(b);
+            }
+            return 0;
+        }));
+    std::set<uint64_t> seen;
+    while (seen.size() < producers * per)
+    {
+        for (BlockIndex b : a.wait_and_drain_ready(2000))
+        {
+            Rec r = *static_cast<Rec*>(a.data(b));
+            ASSERT_TRUE(recOk(r));
+            ASSERT_TRUE(seen.insert((uint64_t(r.producer) << 32) | r.seq).second);
+            a.free(b);
+        }
+    }
+    for (pid_t k : kids) EXPECT_EQ(reap(k), 0);
+    EXPECT_EQ(countDistinctBlocks(a), a.block_count());
+}
+
+// A producer killed holding blocks: the next rescan sees their holder pid is dead and frees them, without startup_recover().
+TEST(ConcurrentArenaProcessTest, KilledProducerBlocksAreReclaimedLive)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 32, sizeof(Rec), 16);
+    pid_t child = spawn([&] {
+        auto h = ConcurrentArena::attach(s.name);
+        for (int i = 0; i < 20; ++i) h.allocate();
+        ::raise(SIGKILL);
+        return 0;
+    });
+    reap(child);
+    EXPECT_EQ(countDistinctBlocks(a), 32u);   // the dead producer's 20 came back at the first rescan
+}
+
+#if 0 // out of design: live scavenge()/claim slots: dead-process recovery is startup_recover() at a quiet moment, by design
+TEST(ConcurrentArenaProcessTest, UnreapedZombieHolderIsScavenged)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 8, sizeof(Rec), 16, 1 << 20);
+    pid_t child = spawn([&] {
+        auto h = ConcurrentArena::attach(s.name);
+        h.allocate(false);
+        h.allocate(false);
+        return 0;
+    });
+    for (int i = 0; i < 300 && processAlive(child); ++i) ::usleep(10000);
+    EXPECT_EQ(a.scavenge(), 2u);   // the child is a zombie right now: dead for our purposes
+    reap(child);
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+#endif
+
+#if 0 // out of design: pid start-time tags: GrowLock accepts pid recycling as a documented delay, not a correctness issue; live scavenge()/claim slots: dead-process recovery is startup_recover() at a quiet moment, by design
+// A start-time tag guaranteed to differ from this process's own and to be non-zero.
+static uint32_t otherStartTag()
+{
+    uint32_t other = (selfStart24() ^ 0x5A5A5Au) & 0xFFFFFFu;
+    return other == 0 ? 1u : other;
+}
+
+TEST(ConcurrentArenaProcessTest, RecycledPidIsNotMistakenForTheDeadHolder)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 8, sizeof(Rec), 16, 1 << 20);
+    BlockIndex mine = a.allocate();
+    BlockIndex stale = a.allocate();
+    // `stale` was held by a process that died, and its pid now belongs to this live process: same pid, different start time.
+    scribbleValue(s.name, stale + offsetof(ConcurrentBlockHeader, word), packBlock(BlockState::ALLOCATING, uint32_t(::getpid()), otherStartTag()));
+    EXPECT_THROW(a.free(stale), std::invalid_argument);   // it is not this process's block, whatever its pid says
+    EXPECT_THROW(a.markReady(stale), std::invalid_argument);
+    EXPECT_EQ(a.scavenge(), 1u);                 // the dead holder's block is reclaimed ...
+    EXPECT_NO_THROW(a.free(mine));               // ... and this process's own block is left alone
+    EXPECT_THROW(a.free(stale), std::invalid_argument);   // and it is not ours to free any more
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+#endif
+
+#if 0 // out of design: pid start-time tags: GrowLock accepts pid recycling as a documented delay, not a correctness issue; live scavenge()/claim slots: dead-process recovery is startup_recover() at a quiet moment, by design
+TEST(ConcurrentArenaProcessTest, RecycledPidDoesNotHideADeadConsumersClaim)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 16, sizeof(Rec), 16, 1 << 20);
+    for (int i = 0; i < 4; ++i) { BlockIndex b = a.allocate(); a.markReady(b); }
+    pid_t child = spawn([&] {
+        auto h = ConcurrentArena::attach(s.name);
+        h.debugDrainAndStall(2);   // detaches the list, marks 2 PROCESSING, then dies holding the claim
+        return 0;
+    });
+    reap(child);
+    {
+        // The dead consumer's pid has since been reused by this live process: rewrite the claim owner to say so.
+        MappedRegion raw = MappedRegion::attach(s.name);
+        auto* h = reinterpret_cast<ConcurrentArenaHeader*>(raw.data());
+        int found = 0;
+        for (uint32_t slot = 0; slot < kClaimSlots; ++slot)
+        {
+            if (h->claimPid[slot].load() == 0) continue;
+            h->claimPid[slot].store((uint64_t(otherStartTag()) << 32) | uint32_t(::getpid()));
+            ++found;
+        }
+        ASSERT_EQ(found, 1);
+    }
+    EXPECT_EQ(a.scavenge(), 4u);   // the chain is recovered even though its recorded pid is alive
+    EXPECT_EQ(countDistinctBlocks(a), 16u);
+}
+#endif
+
+// A consumer killed holding a drained batch: the blocks come back as Free and the messages are not delivered again
+// (at-most-once; the protocol re-sends anything it was not acked for).
+TEST(ConcurrentArenaProcessTest, ConsumerKilledMidDrainFreesItsBatch)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 32, sizeof(Rec), 16);
+    for (uint32_t i = 0; i < 20; ++i)
+    {
+        BlockIndex b = a.allocate();
+        *static_cast<Rec*>(a.data(b)) = makeRec(1, i);
+        a.mark_ready(b);
+    }
+    pid_t child = spawn([&] {
+        auto h = ConcurrentArena::attach(s.name);
+        auto got = h.wait_and_drain_ready(0);   // detaches the whole list, then dies before freeing any of it
+        return got.size() == 20 ? 0 : 1;
+    });
+    ASSERT_EQ(reap(child), 0);
+    EXPECT_TRUE(a.wait_and_drain_ready(0).empty());   // the dead consumer's batch is freed by the scan, not redelivered
+    EXPECT_EQ(countDistinctBlocks(a), 32u);
+    a.startup_recover();
+    EXPECT_TRUE(a.wait_and_drain_ready(0).empty());
+}
+
+TEST(ConcurrentArenaProcessTest, DeadGrowerDoesNotWedgeOrDuplicate)
+{
+    Seg s;
+    Watchdog wd(60);
+    auto a = ConcurrentArena::create(s.name, 4, 32, 16);
+    pid_t child = spawn([&] {
+        auto h = ConcurrentArena::attach(s.name);
+        h.debug_acquire_grow_lock_and_abandon();
+        ::raise(SIGKILL);
+        return 0;
+    });
+    reap(child);
+    std::set<BlockIndex> got;
+    for (int i = 0; i < 300; ++i) { BlockIndex b = allocGrow(a); ASSERT_NE(b, kNilIndex); ASSERT_TRUE(got.insert(b).second); }
+}
+
+TEST(ConcurrentArenaProcessTest, RepeatedKillStormKeepsTheArenaRecoverable)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 64, sizeof(Rec), 16);
+    std::mt19937 rng(7);
+    for (int round = 0; round < 10 * stressScale(); ++round)
+    {
+        std::vector<pid_t> kids;
+        for (int k = 0; k < 4; ++k)
+            kids.push_back(spawn([&, k] {
+                auto h = ConcurrentArena::attach(s.name);
+                std::vector<BlockIndex> held;
+                while (true)
+                {
+                    BlockIndex b = h.allocate();
+                    if (b == kNilIndex) { for (BlockIndex x : held) h.free(x); held.clear(); continue; }
+                    *static_cast<Rec*>(h.data(b)) = makeRec(k, 1);
+                    if (held.size() % 3 == 0) h.mark_ready(b); else held.push_back(b);
+                    for (BlockIndex r : h.wait_and_drain_ready(0)) h.free(r);
+                    if (held.size() > 8) { h.free(held.back()); held.pop_back(); }
+                }
+                return 0;
+            }));
+        ::usleep(20000 + rng() % 40000);
+        for (pid_t k : kids) killAndReap(k);
+        // A quiet-moment recovery must bring every block back, with none duplicated.
+        a.startup_recover();
+        ASSERT_EQ(countDistinctBlocks(a), a.block_count()) << "round " << round;
+    }
+}
+
+TEST(SnapshotArenaTest, CommitLookupErase)
+{
+    Seg s;
+    auto t = SnapshotArena::create(s.name, 4, 16, 16);
+    uint64_t v = 11;
+    BlockIndex b = t.begin_write();
+    std::memcpy(t.data(b), &v, 8);
+    t.commit(b, 100);
+    EXPECT_EQ(t.lookup(100), b);
+    uint64_t out = 0;
+    EXPECT_TRUE(readKey(t, 100, &out));
+    EXPECT_EQ(out, 11u);
+    EXPECT_FALSE(readKey(t, 101, &out));
+    EXPECT_THROW(t.commit(t.begin_write(), kEmptyKey), std::invalid_argument);
+
+    auto r = SnapshotArena::attach(s.name);
+    r.rebuild_index();
+    EXPECT_EQ(r.lookup(100), b);
+    EXPECT_TRUE(readKey(r, 100, &out));
+    EXPECT_EQ(out, 11u);
+
+    // A committed key can't be committed again on a second block (it used to leak the first one); erase, then commit.
+    BlockIndex b2 = t.begin_write();
+    v = 22;
+    std::memcpy(t.data(b2), &v, 8);
+    EXPECT_THROW(t.commit(b2, 100), std::invalid_argument);
+    EXPECT_EQ(t.lookup(100), b);
+    t.erase(b);
+    t.commit(b2, 100);
+    EXPECT_EQ(t.lookup(100), b2);
+    r.rebuild_index();
+    EXPECT_TRUE(readKey(r, 100, &out));
+    EXPECT_EQ(out, 22u);
+    EXPECT_EQ(t.local_free_count(), 2u);   // of 4: b2 committed, the block the kEmptyKey commit refused still taken; b is free again, not leaked
+
+    t.erase(b2);
+    EXPECT_EQ(t.lookup(100), kNilIndex);
+    r.rebuild_index();
+    EXPECT_FALSE(readKey(r, 100, &out));
+}
+
+#if 0 // out of design, the replace/read_copy half: replace (commit of an existing key): design note 5, not in either design; seqlock read_copy/begin_update: torn reads are explicitly allowed for readers
+// ------------------------------------------------------------------------------------------------
+// TableArena
+// ------------------------------------------------------------------------------------------------
+
+TEST(TableArenaTest, CommitLookupEraseAndReplace)
+{
+    Seg s;
+    auto t = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+    uint64_t v = 11;
+    BlockIndex b = t.beginWrite();
+    std::memcpy(t.data(b), &v, 8);
+    t.commit(b, 100);
+    EXPECT_EQ(t.lookup(100), b);
+    uint64_t out = 0;
+    EXPECT_EQ(t.readCopy(100, &out, 8), ReadResult::Ok);
+    EXPECT_EQ(out, 11u);
+    EXPECT_EQ(t.readCopy(101, &out, 8), ReadResult::Missing);
+
+    // Committing an existing key replaces it and retires the old block: the key never sits on two blocks.
+    v = 22;
+    BlockIndex b2 = t.beginWrite();
+    std::memcpy(t.data(b2), &v, 8);
+    t.commit(b2, 100);
+    EXPECT_EQ(t.lookup(100), b2);
+    EXPECT_EQ(t.readCopy(100, &out, 8), ReadResult::Ok);
+    EXPECT_EQ(out, 22u);
+    auto r = TableArena::attach(s.name);
+    r.rebuildIndex();
+    EXPECT_EQ(r.lookup(100), b2);
+    EXPECT_EQ(r.readCopy(100, &out, 8), ReadResult::Ok);
+    EXPECT_EQ(out, 22u);
+
+    t.erase(b2);
+    EXPECT_EQ(t.lookup(100), kNilIndex);
+    r.rebuildIndex();
+    EXPECT_EQ(r.readCopy(100, &out, 8), ReadResult::Missing);
+}
+#endif
+
+#if 0 // out of design: misuse detection: design note 1 / mark_ready() say bogus offsets and caller misuse are not checked, by design
+TEST(TableArenaTest, MisuseThrowsWithoutCorruptingTheFreeList)
+{
+    Seg s;
+    auto t = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+    BlockIndex b = t.beginWrite();
+    EXPECT_THROW(t.commit(b, kEmptyKey), std::invalid_argument);
+    t.commit(b, 5);
+    EXPECT_THROW(t.commit(b, 6), std::invalid_argument);        // already committed
+    BlockIndex c = t.beginWrite();
+    t.erase(c);
+    EXPECT_THROW(t.erase(c), std::invalid_argument);            // double erase
+    EXPECT_THROW(t.commit(c, 7), std::invalid_argument);        // commit of a block that was not taken
+    for (BlockIndex bad : {BlockIndex(0), BlockIndex(b + 1), BlockIndex(0xFFFFFFF0u), BlockIndex(0x7FFFFFF0)})
+    {
+        EXPECT_THROW(t.erase(bad), std::invalid_argument) << bad;
+        EXPECT_THROW(t.commit(bad, 9), std::invalid_argument) << bad;
+        EXPECT_THROW(t.data(bad), std::invalid_argument) << bad;
+    }
+    // Every block is accounted for exactly once: b (committed) plus three free.
+    std::set<BlockIndex> got;
+    while (true) { BlockIndex x = t.beginWrite(false); if (x == kNilIndex) break; ASSERT_TRUE(got.insert(x).second); }
+    EXPECT_EQ(got.size(), 3u);
+    EXPECT_EQ(got.count(b), 0u);
+}
+#endif
+
+TEST(SnapshotArenaTest, GrowsInPlace)
+{
+    Seg s;
+    auto t = SnapshotArena::create(s.name, 1, 32, 16);
+    for (uint64_t k = 1; k < 400; ++k) { BlockIndex b = t.begin_write(true); ASSERT_NE(b, kNilIndex); t.commit(b, k); }
+    auto r = SnapshotArena::attach(s.name);
+    r.rebuild_index();
+    for (uint64_t k = 1; k < 400; ++k) ASSERT_NE(r.lookup(k), kNilIndex) << k;
+}
+
+#if 0 // out of design: writer lease: one writer is a usage contract, not enforced
+TEST(TableArenaTest, OnlyOneWriterAtATime)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+    EXPECT_TRUE(w.isWriter());
+    auto other = TableArena::attach(s.name);
+    EXPECT_FALSE(other.isWriter());
+    EXPECT_THROW(other.beginWrite(), ArenaWriterConflictError);
+    EXPECT_THROW(other.erase(w.beginWrite()), ArenaWriterConflictError);
+    EXPECT_THROW(other.reserve(100), ArenaWriterConflictError);
+    EXPECT_THROW(other.rebuildIndex(true), ArenaWriterConflictError);   // a live handle (even in this process) holds the lease
+    // A forked child inherits the handle but not the right to write.
+    pid_t child = spawn([&] {
+        try { w.beginWrite(); return 1; } catch (const ArenaWriterConflictError&) { return 0; }
+    });
+    EXPECT_EQ(reap(child), 0);
+    // A forged lease is noticed on the writer's next call.
+    scribbleValue(s.name, offsetof(TableArenaHeader, writerLease), uint64_t(0x123456789ull));
+    EXPECT_THROW(w.beginWrite(), ArenaWriterConflictError);
+}
+#endif
+
+#if 0 // out of design: writer lease: one writer is a usage contract, not enforced
+TEST(TableArenaTest, LeaseIsReleasedWhenTheWriterHandleGoesAway)
+{
+    Seg s;
+    {
+        auto w = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+        BlockIndex b = w.beginWrite();
+        w.commit(b, 1);
+    }
+    auto next = TableArena::attach(s.name);
+    EXPECT_NO_THROW(next.rebuildIndex(true));   // clean takeover, no waiting for a death
+    EXPECT_TRUE(next.isWriter());
+    EXPECT_NE(next.lookup(1), kNilIndex);
+    auto moved = std::move(next);
+    EXPECT_TRUE(moved.isWriter());              // the lease moved with the handle, it was not duplicated or dropped
+}
+#endif
+
+TEST(SnapshotArenaTest, DeadWriterRecoveryFreesTheUncommittedBlock)
+{
+    Seg s;
+    pid_t child = spawn([&] {
+        auto w = SnapshotArena::create(s.name, 8, 16, 16);
+        for (uint64_t k = 1; k <= 3; ++k) { BlockIndex b = w.begin_write(); uint64_t v = k * 10; std::memcpy(w.data(b), &v, 8); w.commit(b, k); }
+        BlockIndex b = w.begin_write();   // claims a block and dies mid-write, never committing it
+        std::memset(w.data(b), 0xAB, 16);
+        ::raise(SIGKILL);
+        return 0;
+    });
+    reap(child);
+    auto r = SnapshotArena::attach(s.name);
+    r.rebuild_index(true);
+    uint64_t out = 0;
+    for (uint64_t k = 1; k <= 3; ++k) { ASSERT_TRUE(readKey(r, k, &out)); EXPECT_EQ(out, k * 10); }
+    EXPECT_EQ(r.local_free_count(), 5u);   // the half-written block is free again
+    BlockIndex b = r.begin_write();
+    uint64_t v = 77;
+    std::memcpy(r.data(b), &v, 8);
+    r.commit(b, 4);
+    ASSERT_TRUE(readKey(r, 4, &out));
+    EXPECT_EQ(out, 77u);
+}
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(TableArenaTest, DuplicateKeysFromDamageAreResolvedByTheWriter)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+    BlockIndex a = w.beginWrite(), b = w.beginWrite();
+    w.commit(a, 9);
+    scribbleValue(s.name, b + offsetof(TableBlockHeader, key), uint64_t(9));   // a second block claims the same key
+    EXPECT_EQ(w.rebuildIndex(), 1u);
+    auto r = TableArena::attach(s.name);
+    r.rebuildIndex();
+    EXPECT_NE(r.lookup(9), kNilIndex);
+    std::set<BlockIndex> got;
+    while (true) { BlockIndex x = w.beginWrite(false); if (x == kNilIndex) break; ASSERT_TRUE(got.insert(x).second); }
+    EXPECT_EQ(got.size(), 3u);   // the duplicate block went back to the free list exactly once
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(TableArenaTest, ForgedHeaderValuesAreContained)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 4, 16, 16, 1 << 20);
+    scribbleValue(s.name, offsetof(TableArenaHeader, blockCount), uint32_t(0x7FFFFFFF));
+    EXPECT_THROW(w.rebuildIndex(), ArenaCorruptionError);
+    EXPECT_THROW(w.beginWrite(), ArenaCorruptionError);
+    scribbleValue(s.name, offsetof(TableArenaHeader, blockCount), uint32_t(4));
+    EXPECT_NO_THROW(w.rebuildIndex());
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(TableArenaTest, ForgedBlockCountBeyondTheCeilingIsRefusedEvenInsideAnOversizeObject)
+{
+    Seg s;
+    auto creator = TableArena::create(s.name, 8, 16, 16, 1 << 20);
+    inflateObject(s.name, 4 << 20);
+    auto a = TableArena::attach(s.name);
+    scribbleValue(s.name, offsetof(TableArenaHeader, blockCount), uint32_t((2 << 20) / 32));
+    EXPECT_THROW(a.rebuildIndex(), ArenaCorruptionError);
+}
+#endif
+
+#if 0 // out of design: seqlock read_copy/begin_update: torn reads are explicitly allowed for readers
+TEST(TableArenaTest, SeqlockReadersNeverSeeATornOrForeignPayload)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 8, 64, 16, 1 << 20);
+    struct Payload { uint64_t key, stamp, fill[6]; };
+    static_assert(sizeof(Payload) == 64);
+    std::atomic<bool> stop{false};
+    std::atomic<uint64_t> good{0}, bad{0};
+    std::vector<std::thread> readers;
+    for (int r = 0; r < 3; ++r)
+        readers.emplace_back([&] {
+            auto h = TableArena::attach(s.name);
+            while (!stop)
+            {
+                h.rebuildIndex();
+                for (uint64_t key = 1; key <= 6; ++key)
+                {
+                    Payload p{};
+                    if (h.readCopy(key, &p, sizeof p) != ReadResult::Ok) continue;
+                    bool ok = p.key == key;
+                    for (uint64_t f : p.fill) ok = ok && f == (p.stamp ^ key);
+                    ok ? ++good : ++bad;
+                }
+            }
+        });
+    std::mt19937 rng(3);
+    uint64_t stamp = 1;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500 * stressScale());
+    auto fill = [&](Payload& p, uint64_t key) { p.key = key; p.stamp = ++stamp; for (auto& f : p.fill) f = p.stamp ^ key; };
+    while (std::chrono::steady_clock::now() < until)
+    {
+        const uint64_t key = 1 + rng() % 6;
+        Payload p{};
+        fill(p, key);
+        switch (rng() % 3)
+        {
+        case 0:   // erase then reuse the block: the case that tears naive readers
+            if (BlockIndex old = w.lookup(key); old != kNilIndex) w.erase(old);
+            { BlockIndex b = w.beginWrite(); std::memcpy(w.data(b), &p, sizeof p); w.commit(b, key); }
+            break;
+        case 1:   // copy-on-write replace
+            { BlockIndex b = w.beginWrite(); std::memcpy(w.data(b), &p, sizeof p); w.commit(b, key); }
+            break;
+        default:  // in-place update
+            if (BlockIndex b = w.lookup(key); b != kNilIndex) { std::memcpy(w.beginUpdate(b), &p, sizeof p); w.endUpdate(b); }
+            else { BlockIndex n = w.beginWrite(); std::memcpy(w.data(n), &p, sizeof p); w.commit(n, key); }
+        }
+    }
+    stop = true;
+    for (auto& t : readers) t.join();
+    EXPECT_EQ(bad.load(), 0u);
+    EXPECT_GT(good.load(), 100u);
+}
+#endif
+
+#if 0 // out of design: scribbled/forged shared memory: the arenas trust their segment between cooperating processes
+TEST(TableArenaTest, RandomScribbleFuzzNeverCrashes)
+{
+    for (uint64_t seed = 1; seed <= 24 * uint64_t(stressScale()); ++seed)
+    {
+        Seg s;
+        pid_t child = spawn([&] {
+            auto w = TableArena::create(s.name, 12, 24, 16, 1 << 16);
+            w.setGrowLockTimeoutMs(20);
+            for (uint64_t k = 1; k <= 6; ++k) { BlockIndex b = w.beginWrite(); w.commit(b, k); }
+            auto r = TableArena::attach(s.name);
+            r.rebuildIndex();
+            std::mt19937_64 rng(seed);
+            MappedRegion raw = MappedRegion::attach(s.name);
+            auto* bytes = static_cast<uint8_t*>(raw.data());
+            const size_t total = raw.size();
+            for (int round = 0; round < 40; ++round)
+            {
+                for (int h = 0, n = 1 + int(rng() % 12); h < n; ++h) bytes[rng() % total] = uint8_t(rng());
+                for (int op = 0; op < 20; ++op)
+                {
+                    try
+                    {
+                        uint8_t buf[24];
+                        switch (rng() % 7)
+                        {
+                        case 0: { BlockIndex b = w.beginWrite(rng() % 2); if (b != kNilIndex) w.commit(b, 100 + rng() % 50); break; }
+                        case 1: if (BlockIndex b = w.lookup(1 + rng() % 8); b != kNilIndex) w.erase(b); break;
+                        case 2: w.erase(static_cast<BlockIndex>(rng())); break;
+                        case 3: r.rebuildIndex(); break;
+                        case 4: (void)r.readCopy(1 + rng() % 8, buf, sizeof buf); break;
+                        case 5: (void)w.rebuildIndex(); break;
+                        default: w.grow(); break;
+                        }
+                    }
+                    catch (const std::exception&) {}
+                }
+            }
+            return 0;
+        });
+        ASSERT_EQ(reap(child), 0) << "seed " << seed;
+    }
+}
+#endif
+
+namespace {
+struct RouteUpdate
+{
+    uint32_t producer;
+    uint32_t seq;
+    uint64_t prefix;   // key
+    uint8_t withdraw;
+    uint8_t pad[7];
+    uint64_t nexthop;
+};
+uint64_t nexthopFor(uint64_t prefix, uint32_t seq) { return mixRec(uint32_t(prefix), seq); }
+}
+
+TEST(ArenaScenarioTest, RouteUpdatesFlowFromProducersThroughQueueIntoSharedTable)
+{
+    Seg q, tbl;
+    auto queue = ConcurrentArena::create(q.name, 16, sizeof(RouteUpdate), 16);
+    auto table = SnapshotArena::create(tbl.name, 16, 16, 16);
+    const uint32_t producers = 3, perProducer = 2500 * stressScale();
+    std::vector<pid_t> kids;
+    for (uint32_t p = 0; p < producers; ++p)
+        kids.push_back(spawn([&, p] {
+            auto h = ConcurrentArena::attach(q.name);
+            std::mt19937 rng(p);
+            for (uint32_t i = 0; i < perProducer; ++i)
+            {
+                BlockIndex b = allocGrow(h);
+                while (b == kNilIndex) { ::sched_yield(); b = allocGrow(h); }
+                auto* u = static_cast<RouteUpdate*>(h.data(b));
+                // Each producer owns the prefixes congruent to its id, so the final state is deterministic.
+                u->producer = p;
+                u->seq = i;
+                u->prefix = 1 + (rng() % 40) * producers + p;
+                u->withdraw = rng() % 4 == 0;
+                u->nexthop = nexthopFor(u->prefix, i);
+                h.mark_ready(b);
+            }
+            return 0;
+        }));
+
+    std::map<uint32_t, std::vector<RouteUpdate>> perProd;
+    uint32_t applied = 0;
+    while (applied < producers * perProducer)
+    {
+        for (BlockIndex b : queue.wait_and_drain_ready(2000))
+        {
+            RouteUpdate u = *static_cast<RouteUpdate*>(queue.data(b));
+            queue.free(b);
+            ++applied;
+            perProd[u.producer].push_back(u);
+            BlockIndex old = table.lookup(u.prefix);
+            if (old != kNilIndex) table.erase(old);   // erase, then commit: the table has no in-place replace
+            if (!u.withdraw)
+            {
+                uint64_t rec[2] = {u.prefix, u.nexthop};
+                BlockIndex nb = table.begin_write(true);
+                std::memcpy(table.data(nb), rec, 16);
+                table.commit(nb, u.prefix);
+            }
+        }
+    }
+    for (pid_t k : kids) EXPECT_EQ(reap(k), 0);
+
+    // Replay each producer's updates in order to get the expected table (prefixes are disjoint per producer).
+    std::map<uint64_t, uint64_t> expect;
+    for (auto& [p, v] : perProd)
+    {
+        for (uint32_t i = 1; i < v.size(); ++i) ASSERT_LT(v[i - 1].seq, v[i].seq) << "producer order violated";
+        for (const RouteUpdate& u : v)
+        {
+            if (u.withdraw) expect.erase(u.prefix); else expect[u.prefix] = u.nexthop;
+        }
+    }
+    auto verify = SnapshotArena::attach(tbl.name);
+    verify.rebuild_index();
+    for (auto& [prefix, nh] : expect)
+    {
+        uint64_t rec[2] = {};
+        ASSERT_TRUE(readKey(verify, prefix, &rec)) << prefix;
+        EXPECT_EQ(rec[0], prefix);
+        EXPECT_EQ(rec[1], nh);
+    }
+    for (uint64_t k = 1; k <= 130; ++k)
+    {
+        if (!expect.count(k)) { EXPECT_EQ(verify.lookup(k), kNilIndex) << k; }
+    }
+    EXPECT_EQ(countDistinctBlocks(queue), queue.block_count());
+}
+
+// A process killed after popping a block off the free list but before claiming it leaves the block Free and on no list.
+// Pins: it is never handed out twice, and the next rescan links it again.
+TEST(ArenaGapConcurrentTest, BlockPoppedButNeverClaimedIsRelinkedNotDuplicated)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 16, sizeof(Rec), 16);
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        auto* h = rawCHeader(raw);
+        PackedHead head = h->free_head.load();
+        const BlockIndex victim = head_index(head);
+        ASSERT_NE(victim, kNilIndex);
+        const BlockIndex next = rawBlock(raw, victim).next.load();   // the free link lives in the block header
+        h->free_head.store(make_head(next, head_generation(head) + 1));   // popped; the claim CAS never happened
+    }
+    EXPECT_EQ(countDistinctBlocks(a), 16u);   // the rescan found it: its word still says Free
+    a.startup_recover();
+    EXPECT_EQ(countDistinctBlocks(a), 16u);
+}
+
+// A consumer killed right after detaching the ready list: the blocks are Ready on no chain, and an idle drain's scan delivers them.
+TEST(ArenaGapConcurrentTest, ReadyChainDetachedIsDeliveredByTheHealingScan)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 16, sizeof(Rec), 16);
+    for (uint32_t i = 0; i < 6; ++i)
+    {
+        BlockIndex b = a.allocate();
+        *static_cast<Rec*>(a.data(b)) = makeRec(1, i);
+        a.mark_ready(b);
+    }
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        rawCHeader(raw)->ready_head.store(kEmptyHead);   // exchange() done, then the consumer died
+    }
+    auto got = a.wait_and_drain_ready(0);
+    ASSERT_EQ(got.size(), 6u);   // every message survives, none duplicated
+    for (uint32_t i = 0; i < got.size(); ++i)
+    {
+        const Rec r = *static_cast<Rec*>(a.data(got[i]));
+        EXPECT_TRUE(recOk(r));
+        EXPECT_EQ(r.seq, i);   // in publication order
+        a.free(got[i]);
+    }
+    EXPECT_TRUE(a.drain_by_scan().empty());   // and nothing is delivered twice
+    EXPECT_EQ(countDistinctBlocks(a), 16u);
+}
+
+// mark_ready() flips the word to Ready and then pushes; dying in between leaves a Ready block on no list, which the healing scan delivers.
+TEST(ArenaGapConcurrentTest, DeathBetweenReadyStateAndPublishIsRecoverable)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 8, sizeof(Rec), 16);
+    BlockIndex b = a.allocate();
+    *static_cast<Rec*>(a.data(b)) = makeRec(2, 99);
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        rawBlock(raw, b).word.store(pack_block(BlockState::Ready));
+    }
+    auto got = a.wait_and_drain_ready(0);
+    ASSERT_EQ(got.size(), 1u);
+    EXPECT_EQ(static_cast<Rec*>(a.data(got[0]))->seq, 99u);
+    a.free(got[0]);
+    EXPECT_EQ(countDistinctBlocks(a), 8u);
+}
+
+#if 0 // out of design: the ceiling is the 4 GiB offset limit here (no maxBytes); reaching it means committing GiBs of shm (the below-ceiling case is ported)
+// A grower that dies after publishing the new blockCount but before pushing the new blocks strands them. When the arena is at its
+// ceiling nobody grows again, so allocate() must still find the stranded blocks.
+TEST(ArenaGapConcurrentTest, GrowerDeathAtTheCeilingDoesNotStrandTheNewBlocks)
+{
+    Seg s;
+    Watchdog wd(60);
+    auto a = ConcurrentArena::create(s.name, 2, 32, 16, 4096);
+    const size_t stride = 16 + 32;   // block header + payload at 16-byte alignment: recomputed below from the real geometry
+    (void)stride;
+    // Find the real ceiling in blocks by growing to it in a scratch arena.
+    uint32_t ceilingBlocks = 0;
+    {
+        Seg probe;
+        auto p = ConcurrentArena::create(probe.name, 2, 32, 16, 4096);
+        while (p.allocate() != kNilIndex) {}
+        ceilingBlocks = p.blockCount();
+    }
+    ASSERT_GT(ceilingBlocks, 4u);
+    // Reproduce the exact state a grower killed inside finishGrow() leaves: object extended, blockCount published, pushedBlocks behind.
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        auto* h = rawCHeader(raw);
+        const uint64_t total = h->arenaHeaderBytes + uint64_t(ceilingBlocks) * h->blockStride;
+        growShmObject(s.name, total);
+        h->blockCount.store(ceilingBlocks);   // pushedBlocks stays at 2
+    }
+    std::set<BlockIndex> got;
+    while (true)
+    {
+        BlockIndex b = a.allocate();
+        if (b == kNilIndex) break;
+        ASSERT_TRUE(got.insert(b).second);
+    }
+    EXPECT_EQ(got.size(), ceilingBlocks) << "blocks published by a dead grower were never pushed onto the free list";
+}
+#endif
+
+// A grower killed after publishing the new block_count but before linking the new blocks: the next grow links them, once each.
+TEST(ArenaGapConcurrentTest, GrowerDeathIsFinishedByTheNextGrower)
+{
+    Seg s;
+    Watchdog wd(60);
+    auto a = ConcurrentArena::create(s.name, 2, 32, 16);
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        auto* h = rawCHeader(raw);
+        const uint64_t total = h->arena_header_bytes + 10ull * h->block_stride;
+        grow_shm_object(s.name, total);
+        h->backing_bytes.store(total);
+        h->block_count.store(10);   // pushed_blocks stays at 2
+    }
+    std::set<BlockIndex> got;
+    for (int i = 0; i < 400; ++i)
+    {
+        BlockIndex b = allocGrow(a);
+        ASSERT_NE(b, kNilIndex);
+        ASSERT_TRUE(got.insert(b).second) << "block handed out twice after a dead grower";
+    }
+    for (BlockIndex b : got) a.free(b);
+    EXPECT_EQ(countDistinctBlocks(a), size_t(a.block_count()));
+}
+
+#if 0 // out of design: live scavenge()/claim slots: dead-process recovery is startup_recover() at a quiet moment, by design
+// More live consumers than claim slots: the extra drains run unprotected but must still deliver every message exactly once.
+TEST(ArenaGapConcurrentTest, ClaimTableFullStillDeliversExactlyOnce)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 32, sizeof(Rec), 16, 1 << 20);
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        for (uint32_t i = 0; i < kClaimSlots; ++i) rawCHeader(raw)->claimPid[i].store(selfIdentity());   // 32 live "consumers"
+    }
+    for (uint32_t i = 0; i < 20; ++i)
+    {
+        BlockIndex b = a.allocate();
+        *static_cast<Rec*>(a.data(b)) = makeRec(3, i);
+        a.markReady(b);
+    }
+    auto got = a.waitAndDrainReady(0);
+    ASSERT_EQ(got.size(), 20u);
+    for (uint32_t i = 0; i < 20; ++i)
+    {
+        EXPECT_EQ(static_cast<Rec*>(a.data(got[i]))->seq, i);   // publication order preserved
+        a.free(got[i]);
+    }
+    EXPECT_EQ(countDistinctBlocks(a), 32u);
+    EXPECT_EQ(a.corruptionEvents(), 0u);
+}
+#endif
+
+#if 0 // out of design: live scavenge()/claim slots: dead-process recovery is startup_recover() at a quiet moment, by design (ConsumerKilledMidDrainLosesNothing covers the startup_recover() side)
+// The 33rd consumer has no claim slot, so one killed mid-drain cannot be recovered live. Pins that limit and that startupRecover() fixes it.
+TEST(ArenaGapConcurrentTest, UnprotectedDrainKilledMidWalkIsRecoveredAtStartup)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 32, sizeof(Rec), 16, 1 << 20);
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        for (uint32_t i = 0; i < kClaimSlots; ++i) rawCHeader(raw)->claimPid[i].store(selfIdentity());
+    }
+    for (uint32_t i = 0; i < 12; ++i)
+    {
+        BlockIndex b = a.allocate();
+        *static_cast<Rec*>(a.data(b)) = makeRec(4, i);
+        a.markReady(b);
+    }
+    pid_t child = spawn([&] {
+        auto h = ConcurrentArena::attach(s.name);
+        h.debugDrainAndStall(5);
+        return 0;
+    });
+    ASSERT_EQ(reap(child), 0);
+    a.scavenge();   // cannot know about the unrecorded chain; must at least not duplicate or crash
+    EXPECT_EQ(a.corruptionEvents(), 0u);
+    {
+        MappedRegion raw = MappedRegion::attach(s.name);
+        for (uint32_t i = 0; i < kClaimSlots; ++i) rawCHeader(raw)->claimPid[i].store(0);
+    }
+    a.startupRecover();
+    std::set<uint32_t> seen;
+    for (BlockIndex b : a.waitAndDrainReady(0))
+    {
+        seen.insert(static_cast<Rec*>(a.data(b))->seq);
+        a.free(b);
+    }
+    EXPECT_EQ(seen.size(), 12u);
+    EXPECT_EQ(countDistinctBlocks(a), 32u);
+}
+#endif
+
+// An allocation a producer never published must come back as Free at startup_recover(), never be delivered to consumers as a message.
+TEST(ArenaGapConcurrentTest, StartupRecoverReturnsUnpublishedAllocationsToTheFreeList)
+{
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 16, sizeof(Rec), 16);
+    pid_t child = spawn([&] {
+        auto h = ConcurrentArena::attach(s.name);
+        for (uint32_t i = 0; i < 5; ++i)
+        {
+            BlockIndex b = h.allocate();
+            if (b == kNilIndex) return 1;
+            *static_cast<Rec*>(h.data(b)) = makeRec(9, i);   // filled, never mark_ready()'d
+        }
+        return 0;   // exits holding five Allocating blocks
+    });
+    ASSERT_EQ(reap(child), 0);
+    a.startup_recover();
+    EXPECT_TRUE(a.wait_and_drain_ready(0).empty()) << "an unpublished allocation was delivered as a message";
+    EXPECT_EQ(countDistinctBlocks(a), 16u);
+}
+
+#if 0 // out of design: GrowLock stores the full 32-bit pid here; no 22-bit packing to overflow
+// GrowLock packs the holder pid into 22 bits; that is only sound while the kernel never hands out a larger pid.
+TEST(ArenaGapConcurrentTest, GrowLockPidFieldFitsThisKernelsPidSpace)
+{
+    std::ifstream f("/proc/sys/kernel/pid_max");
+    uint64_t pidMax = 0;
+    f >> pidMax;
+    if (pidMax == 0) GTEST_SKIP() << "pid_max unreadable";
+    EXPECT_LE(pidMax, 4194304u) << "pids above 2^22-1 would alias another pid (or 0 = free) in GrowLock's state word";
+    Seg s;
+    auto a = ConcurrentArena::create(s.name, 2, 32, 16, 1 << 20);
+    a.debugForgeGrowLockHolder(4194303u, 123);
+    EXPECT_EQ(a.debugGrowLockHolder(), 4194303u);
+}
+#endif
+
+// Producers and consumers are killed at random instants. After a quiet-moment startup_recover():
+//   * no block is ever handed out twice and no payload is torn,
+//   * every block is reachable exactly once.
+// Delivery is at-most-once: a message a consumer died holding is freed, not retried (the protocol re-sends), so the
+// number never delivered is printed, not asserted.
+TEST(ArenaGapConcurrentStormTest, KilledProducersAndConsumersNeverDuplicateOrTear)
+{
+    Watchdog wd(300);
+    constexpr int kProducers = 3, kConsumers = 2;
+    constexpr uint32_t kMaxSeq = 1u << 18;
+    constexpr uint32_t kBlocks = 48;
+    std::mt19937 rng(11);
+    uint64_t totalDelivered = 0, totalMarked = 0, totalLost = 0;
+    const int rounds = 12 * stressScale();
+    for (int round = 0; round < rounds; ++round)
+    {
+        Seg s;
+        auto a = ConcurrentArena::create(s.name, kBlocks, sizeof(Rec), 16);
+        auto* marked = sharedAnon<std::atomic<uint32_t>>(kProducers);
+        auto* delivered = sharedAnon<std::atomic<uint8_t>>(size_t(kProducers) * kMaxSeq);
+        auto* badPayload = sharedAnon<std::atomic<uint64_t>>(1);
+        std::vector<pid_t> kids;
+        for (int p = 0; p < kProducers; ++p)
+            kids.push_back(spawn([&, p] {
+                auto h = ConcurrentArena::attach(s.name);
+                for (uint32_t seq = 1; seq < kMaxSeq; ++seq)
+                {
+                    BlockIndex b = h.allocate();
+                    if (b == kNilIndex) { ::sched_yield(); --seq; continue; }
+                    *static_cast<Rec*>(h.data(b)) = makeRec(p, seq);
+                    h.mark_ready(b);
+                    marked[p].store(seq, std::memory_order_release);
+                }
+                return 0;
+            }));
+        for (int c = 0; c < kConsumers; ++c)
+            kids.push_back(spawn([&] {
+                auto h = ConcurrentArena::attach(s.name);
+                while (true)
+                {
+                    for (BlockIndex b : h.wait_and_drain_ready(20))
+                    {
+                        const Rec r = *static_cast<Rec*>(h.data(b));
+                        if (!recOk(r) || r.producer >= kProducers || r.seq >= kMaxSeq) badPayload->fetch_add(1);
+                        else delivered[size_t(r.producer) * kMaxSeq + r.seq].store(1, std::memory_order_relaxed);
+                        h.free(b);
+                    }
+                }
+                return 0;
+            }));
+        ::usleep(30000 + rng() % 70000);
+        for (pid_t k : kids) killAndReap(k);
+
+        auto drainRecording = [&] {
+            while (true)
+            {
+                auto v = a.wait_and_drain_ready(0);
+                if (v.empty()) break;
+                for (BlockIndex b : v)
+                {
+                    const Rec r = *static_cast<Rec*>(a.data(b));
+                    if (!recOk(r) || r.producer >= kProducers || r.seq >= kMaxSeq) badPayload->fetch_add(1);
+                    else delivered[size_t(r.producer) * kMaxSeq + r.seq].store(1, std::memory_order_relaxed);
+                    a.free(b);
+                }
+            }
+        };
+        auto countLost = [&] {
+            uint64_t lost = 0;
+            for (int p = 0; p < kProducers; ++p)
+                for (uint32_t seq = 1; seq <= marked[p].load(); ++seq)
+                    if (!delivered[size_t(p) * kMaxSeq + seq].load()) ++lost;
+            return lost;
+        };
+
+        a.startup_recover();
+        drainRecording();
+        EXPECT_EQ(countDistinctBlocks(a), size_t(kBlocks)) << "round " << round;
+        totalLost += countLost();
+        EXPECT_EQ(badPayload->load(), 0u) << "torn or foreign payload delivered, round " << round;
+        for (int p = 0; p < kProducers; ++p) totalMarked += marked[p].load();
+        for (size_t i = 0; i < size_t(kProducers) * kMaxSeq; ++i) totalDelivered += delivered[i].load();
+        sharedFree(marked, kProducers);
+        sharedFree(delivered, size_t(kProducers) * kMaxSeq);
+        sharedFree(badPayload, 1);
+    }
+    std::cout << "[ storm ] rounds=" << rounds << " marked=" << totalMarked << " delivered=" << totalDelivered
+              << " lostWithDeadConsumers=" << totalLost << "\n";
+}
+
+// Growers killed at random instants. A crash must never duplicate a block or wedge allocate(), and nothing may stay lost:
+// the rescan frees the dead pids' blocks and relinks anything a kill left unlinked, with no startup_recover().
+TEST(ArenaGapConcurrentStormTest, GrowStormNeverDuplicatesOrWedges)
+{
+    Watchdog wd(300);
+    std::mt19937 rng(23);
+    const int rounds = 25 * stressScale();
+    constexpr int kKids = 4;
+    constexpr uint32_t kCap = 4096;   // the kids stop growing here, so a round stays a few hundred KiB
+    uint64_t totalLeak = 0, worst = 0;
+    for (int round = 0; round < rounds; ++round)
+    {
+        Seg s;
+        auto a = ConcurrentArena::create(s.name, 2, 32, 16);
+        std::vector<pid_t> kids;
+        for (int k = 0; k < kKids; ++k)
+            kids.push_back(spawn([&] {
+                auto h = ConcurrentArena::attach(s.name);
+                std::vector<BlockIndex> held;
+                while (true)
+                {
+                    BlockIndex b = h.allocate(h.block_count() < kCap);
+                    if (b == kNilIndex) { for (BlockIndex x : held) h.free(x); held.clear(); continue; }
+                    held.push_back(b);
+                }
+                return 0;
+            }));
+        ::usleep(5000 + rng() % 40000);
+        for (pid_t k : kids) killAndReap(k);
+        const size_t distinct = countDistinctBlocks(a);
+        ASSERT_NE(distinct, SIZE_MAX) << "duplicate block, round " << round;
+        const uint64_t leaked = a.block_count() - distinct;
+        totalLeak += leaked;
+        worst = std::max<uint64_t>(worst, leaked);
+        EXPECT_EQ(leaked, 0u) << "blocks stayed lost after the kids died, round " << round << " (blockCount " << a.block_count() << ")";
+        a.startup_recover();
+        ASSERT_EQ(countDistinctBlocks(a), size_t(a.block_count())) << "round " << round;
+    }
+    std::cout << "[ storm ] grow rounds=" << rounds << " leakedLive total=" << totalLeak << " worstRound=" << worst << "\n";
+}
+
+#if 0 // out of design: replace (commit of an existing key): design note 5, not in either design
+// ------------------------------------------------------------------------------------------------
+// TableArena
+// ------------------------------------------------------------------------------------------------
+
+// commit() of an existing key publishes the new block and only then retires the old one. A writer dying in that window leaves the key on
+// two blocks, and the duplicate is resolved by block OFFSET, which says nothing about which version is newer. The version a reader
+// already observed must never roll back.
+TEST(ArenaGapTableTest, DuplicateLeftByACrashedReplaceKeepsTheNewestVersion)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 8, sizeof(VRec), 16, 1 << 20);
+    uint64_t version = 0;
+    BlockIndex oldBlock = kNilIndex, newBlock = kNilIndex;
+    VRec oldPayload{};
+    uint64_t oldSeq = 0;
+    // Replace until the newer version sits at a HIGHER offset than the one it replaced (the free list alternates, so this takes <= 3 steps).
+    for (int i = 0; i < 6; ++i)
+    {
+        oldBlock = w.lookup(7);
+        if (oldBlock != kNilIndex)
+        {
+            std::memcpy(&oldPayload, w.data(oldBlock), sizeof oldPayload);
+            MappedRegion raw = MappedRegion::attach(s.name);
+            oldSeq = reinterpret_cast<TableBlockHeader*>(static_cast<char*>(raw.data()) + oldBlock)->seq.load();   // the stamp the old block had when it was committed
+        }
+        BlockIndex b = w.beginWrite();
+        const VRec v = makeV(7, ++version);
+        std::memcpy(w.data(b), &v, sizeof v);
+        w.commit(b, 7);
+        newBlock = b;
+        if (oldBlock != kNilIndex && newBlock > oldBlock) break;
+    }
+    ASSERT_NE(oldBlock, kNilIndex);
+    ASSERT_GT(newBlock, oldBlock) << "could not arrange the newer version above the older";
+    ASSERT_EQ(oldPayload.version + 1, version);
+
+    // A reader observes the new version.
+    auto r = TableArena::attach(s.name);
+    r.rebuildIndex();
+    VRec seen{};
+    ASSERT_EQ(r.readCopy(7, &seen, sizeof seen), ReadResult::Ok);
+    ASSERT_EQ(seen.version, version);
+
+    // The crash window: the new block is published but the old block was never retired (still keyed, with its original commit stamp, payload intact).
+    scribbleValue(s.name, oldBlock + offsetof(TableBlockHeader, seq), oldSeq);
+    scribbleValue(s.name, oldBlock + offsetof(TableBlockHeader, key), uint64_t(7));
+
+    r.rebuildIndex();
+    VRec after{};
+    ASSERT_EQ(r.readCopy(7, &after, sizeof after), ReadResult::Ok);
+    EXPECT_EQ(after.version, version) << "reader rolled back from version " << version << " to " << after.version << " after a crashed replace";
+
+    EXPECT_EQ(w.rebuildIndex(), 1u);   // the writer resolves the duplicate
+    VRec fromWriter{};
+    ASSERT_EQ(w.readCopy(7, &fromWriter, sizeof fromWriter), ReadResult::Ok);
+    EXPECT_EQ(fromWriter.version, version) << "writer kept the stale duplicate (" << fromWriter.version << ") over the newer one (" << version << ")";
+}
+#endif
+
+#if 0 // out of design: replace (commit of an existing key): design note 5, not in either design
+// The new writer's stamps must outrank every stamp the dead writer left, or a duplicate left by the dead writer would beat the newer record.
+TEST(ArenaGapTableTest, TakeoverWriterStampsOutrankTheDeadWritersSoItsDuplicatesLose)
+{
+    Seg s;
+    BlockIndex firstBlock = kNilIndex;
+    uint64_t firstSeq = 0;
+    {
+        auto a = TableArena::create(s.name, 8, sizeof(VRec), 16, 1 << 20);
+        // Push the first writer's clock far ahead, so the record committed last carries a large stamp.
+        for (int i = 0; i < 200; ++i)
+        {
+            BlockIndex x = a.beginWrite();
+            const VRec y = makeV(6, i + 1);
+            std::memcpy(a.data(x), &y, sizeof y);
+            a.commit(x, 6);
+        }
+        BlockIndex b = a.beginWrite();
+        const VRec v = makeV(5, 1);
+        std::memcpy(a.data(b), &v, sizeof v);
+        a.commit(b, 5);
+        firstBlock = b;
+        MappedRegion raw = MappedRegion::attach(s.name);
+        firstSeq = reinterpret_cast<TableBlockHeader*>(static_cast<char*>(raw.data()) + b)->seq.load();
+        ASSERT_GT(firstSeq, 800u);
+    }
+    auto w = TableArena::attach(s.name);
+    ASSERT_NO_THROW(w.rebuildIndex(true));
+    BlockIndex n = w.beginWrite();
+    const VRec v2 = makeV(5, 2);
+    std::memcpy(w.data(n), &v2, sizeof v2);
+    w.commit(n, 5);   // replaces version 1 and retires its block
+    ASSERT_NE(n, firstBlock);
+    // Put the dead writer's block back as it was committed: key 5, its original stamp, version 1.
+    scribbleValue(s.name, firstBlock + offsetof(TableBlockHeader, seq), firstSeq);
+    scribbleValue(s.name, firstBlock + offsetof(TableBlockHeader, key), uint64_t(5));
+    w.rebuildIndex();
+    VRec out{};
+    ASSERT_EQ(w.readCopy(5, &out, sizeof out), ReadResult::Ok);
+    EXPECT_EQ(out.version, 2u) << "a stale duplicate from the dead writer outranked the new writer's record";
+}
+#endif
+
+#if 0 // out of design: seqlock read_copy/begin_update: torn reads are explicitly allowed for readers; writer lease: one writer is a usage contract, not enforced
+// A writer that is stopped (alive but not running) inside an update must not hang readers, must not let a second writer in,
+// and a SIGKILL afterwards must let a takeover recover cleanly.
+TEST(ArenaGapTableTest, StoppedWriterNeitherHangsReadersNorAllowsASecondWriter)
+{
+    Seg s;
+    Watchdog wd(60);
+    { auto w = TableArena::create(s.name, 8, sizeof(VRec), 16, 1 << 20); (void)w; }   // lease released on scope exit
+    auto* ready = sharedAnon<std::atomic<int>>(1);
+    pid_t child = spawn([&] {
+        auto w = TableArena::attach(s.name);
+        w.rebuildIndex(true);
+        for (uint64_t k = 1; k <= 3; ++k)
+        {
+            BlockIndex b = w.beginWrite();
+            const VRec v = makeV(k, 1);
+            std::memcpy(w.data(b), &v, sizeof v);
+            w.commit(b, k);
+        }
+        w.beginUpdate(w.lookup(2));
+        ready->store(1);
+        ::raise(SIGSTOP);
+        return 0;
+    });
+    while (ready->load() == 0) ::usleep(1000);
+    ::usleep(20000);
+
+    auto r = TableArena::attach(s.name);
+    r.rebuildIndex();
+    VRec out{};
+    const auto t0 = std::chrono::steady_clock::now();
+    EXPECT_EQ(r.readCopy(2, &out, sizeof out), ReadResult::Busy);
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    EXPECT_LT(ms, 2000) << "a stopped writer made a reader spin for " << ms << " ms";
+    ASSERT_EQ(r.readCopy(1, &out, sizeof out), ReadResult::Ok);   // other keys stay readable
+    EXPECT_TRUE(vOk(out, 1));
+
+    EXPECT_THROW(r.rebuildIndex(true), ArenaWriterConflictError);   // alive, so no takeover
+
+    killAndReap(child);
+    EXPECT_EQ(r.rebuildIndex(true), 1u);   // dead now: takeover drops the torn record only
+    EXPECT_TRUE(r.isWriter());
+    EXPECT_EQ(r.readCopy(2, &out, sizeof out), ReadResult::Missing);
+    ASSERT_EQ(r.readCopy(3, &out, sizeof out), ReadResult::Ok);
+    EXPECT_TRUE(vOk(out, 3));
+    sharedFree(ready, 1);
+}
+#endif
+
+// A live writer doing nothing but erase/commit churn on a fixed key set must neither leak blocks nor keep growing the arena.
+TEST(ArenaGapTableTest, SteadyStateChurnNeverLeaksBlocks)
+{
+    Seg s;
+    constexpr uint64_t kKeys = 16;
+    auto w = SnapshotArena::create(s.name, 4, sizeof(VRec), 16);
+    std::mt19937 rng(77);
+    uint64_t ver[kKeys + 1] = {};
+    uint32_t peak = 0;
+    for (int step = 0; step < 60000 * stressScale(); ++step)
+    {
+        const uint64_t k = 1 + rng() % kKeys;
+        const VRec v = makeV(k, ++ver[k]);
+        if (BlockIndex b = w.lookup(k); b != kNilIndex) w.erase(b);
+        if (rng() % 4 != 0)
+        {
+            BlockIndex b = w.begin_write(true);
+            ASSERT_NE(b, kNilIndex);
+            std::memcpy(w.data(b), &v, sizeof v);
+            w.commit(b, k);
+        }
+        if (step == 3000) peak = w.block_count();
+        if (step % 997 == 0)
+        {
+            size_t committed = 0;
+            for (uint64_t key = 1; key <= kKeys; ++key) committed += w.lookup(key) != kNilIndex;
+            ASSERT_EQ(committed + w.local_free_count(), size_t(w.block_count())) << "block leaked at step " << step;
+        }
+    }
+    EXPECT_EQ(w.block_count(), peak) << "the arena kept growing under steady churn: a block is not being returned";
+    // The shared state agrees with the writer's private books.
+    auto r = SnapshotArena::attach(s.name);
+    r.rebuild_index();
+    for (uint64_t key = 1; key <= kKeys; ++key) EXPECT_EQ(r.lookup(key), w.lookup(key)) << key;
+}
+
+#if 0 // out of design: writer lease: one writer is a usage contract, not enforced
+// A reader handle must not be able to obtain a writable pointer into a payload: it would bypass the seqlock and the writer lease.
+TEST(ArenaGapTableTest, ReaderHandleCannotGetAWritablePayloadPointer)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 4, sizeof(VRec), 16, 1 << 20);
+    BlockIndex b = w.beginWrite();
+    const VRec v = makeV(1, 1);
+    std::memcpy(w.data(b), &v, sizeof v);
+    w.commit(b, 1);
+    auto r = TableArena::attach(s.name);
+    r.rebuildIndex();
+    const BlockIndex rb = r.lookup(1);
+    ASSERT_NE(rb, kNilIndex);
+    EXPECT_NO_THROW((void)std::as_const(r).data(rb));   // read-only access stays allowed
+    EXPECT_THROW((void)r.data(rb), ArenaWriterConflictError) << "a non-writer was handed a mutable pointer into shared payload";
+}
+#endif
+
+#if 0 // out of design: writer lease: one writer is a usage contract, not enforced
+// The writer lease is judged by pid alone. If the dead writer's pid has been recycled into any live process, takeover is refused
+// forever. Pins the current behaviour so a fix (a start-time tag in the lease) flips this test on purpose.
+TEST(ArenaGapTableTest, LeaseHeldByARecycledLivePidBlocksTakeover)
+{
+    Seg s;
+    { auto w = TableArena::create(s.name, 4, sizeof(VRec), 16, 1 << 20); (void)w; }
+    pid_t bystander = spawn([] { ::pause(); return 0; });
+    ::usleep(10000);
+    scribbleValue(s.name, offsetof(TableArenaHeader, writerLease), (uint64_t(0x77) << 32) | uint64_t(bystander));
+    auto r = TableArena::attach(s.name);
+    EXPECT_THROW(r.rebuildIndex(true), ArenaWriterConflictError);
+    killAndReap(bystander);
+    EXPECT_NO_THROW(r.rebuildIndex(true));   // once the pid really is gone the lease is takeable
+    EXPECT_TRUE(r.isWriter());
+}
+#endif
+
+#if 0 // out of design: replace (commit of an existing key): design note 5, not in either design; seqlock read_copy/begin_update: torn reads are explicitly allowed for readers
+// Writer SIGKILLed at random instants while replacing / updating records, with two readers watching. After every takeover:
+//   * every acknowledged key is present at a version >= the acknowledged one (copy-on-write replace never loses a record),
+//   * the only record that may disappear is the one an in-place update was in flight on,
+//   * no payload is torn, blocks are conserved (committed + free == blockCount),
+//   * no version a reader already observed rolls back.
+TEST(ArenaGapTableStormTest, KilledWriterNeverLosesOrRollsBackAcknowledgedRecords)
+{
+    Watchdog wd(300);
+    constexpr int kKeys = 24;
+    struct Shared
+    {
+        std::atomic<uint64_t> acked[kKeys + 1];
+        std::atomic<uint64_t> observed[kKeys + 1];
+        std::atomic<uint64_t> inflight;       // key an in-place update is open on, or 0
+        std::atomic<uint64_t> badPayload;
+        std::atomic<uint64_t> liveRegress;    // a reader saw a version go backwards while the writer was alive
+    };
+    Seg s;
+    { auto w = TableArena::create(s.name, 4, sizeof(VRec), 16, 1 << 20); (void)w; }
+    auto* sh = sharedAnon<Shared>(1);
+    std::mt19937 rng(5);
+    uint64_t torn = 0, repairedDup = 0;
+    const int rounds = 14 * stressScale();
+    for (int round = 0; round < rounds; ++round)
+    {
+        sh->inflight.store(0);
+        std::vector<pid_t> kids;
+        kids.push_back(spawn([&, round] {
+            auto w = TableArena::attach(s.name);
+            w.rebuildIndex(true);
+            std::mt19937 lrng(1000 + round);
+            uint64_t ver[kKeys + 1] = {};
+            for (uint64_t k = 1; k <= kKeys; ++k)
+            {
+                VRec v{};
+                if (w.readCopy(k, &v, sizeof v) == ReadResult::Ok) ver[k] = v.version;
+                ver[k] = std::max(ver[k], sh->acked[k].load());
+            }
+            while (true)
+            {
+                const uint64_t k = 1 + lrng() % kKeys;
+                const VRec v = makeV(k, ++ver[k]);
+                BlockIndex cur = w.lookup(k);
+                if (cur != kNilIndex && lrng() % 3 == 0)
+                {
+                    sh->inflight.store(k);
+                    void* p = w.beginUpdate(cur);
+                    std::memcpy(p, &v, sizeof v);
+                    w.endUpdate(cur);
+                    sh->inflight.store(0);
+                }
+                else
+                {
+                    BlockIndex b = w.beginWrite();
+                    if (b == kNilIndex) return 2;
+                    std::memcpy(w.data(b), &v, sizeof v);
+                    w.commit(b, k);
+                }
+                sh->acked[k].store(v.version, std::memory_order_release);
+            }
+            return 0;
+        }));
+        for (int rd = 0; rd < 2; ++rd)
+            kids.push_back(spawn([&] {
+                auto h = TableArena::attach(s.name);
+                uint64_t last[kKeys + 1] = {};
+                while (true)
+                {
+                    h.rebuildIndex();
+                    for (uint64_t k = 1; k <= kKeys; ++k)
+                    {
+                        VRec v{};
+                        if (h.readCopy(k, &v, sizeof v) != ReadResult::Ok) continue;
+                        if (!vOk(v, k)) { sh->badPayload.fetch_add(1); continue; }
+                        if (v.version < last[k]) sh->liveRegress.fetch_add(1);
+                        last[k] = std::max(last[k], v.version);
+                        uint64_t o = sh->observed[k].load();
+                        while (o < v.version && !sh->observed[k].compare_exchange_weak(o, v.version)) {}
+                    }
+                }
+                return 0;
+            }));
+        ::usleep(40000 + rng() % 90000);
+        for (pid_t k : kids) killAndReap(k);
+
+        auto t = TableArena::attach(s.name);
+        const size_t repaired = t.rebuildIndex(true);
+        ASSERT_TRUE(t.isWriter());
+        const uint64_t inflight = sh->inflight.load();
+        size_t committed = 0;
+        for (uint64_t k = 1; k <= kKeys; ++k)
+        {
+            VRec v{};
+            const ReadResult rr = t.readCopy(k, &v, sizeof v);
+            const uint64_t acked = sh->acked[k].load(), observed = sh->observed[k].load();
+            if (rr == ReadResult::Ok)
+            {
+                ++committed;
+                ASSERT_TRUE(vOk(v, k)) << "torn payload for key " << k << " round " << round;
+                EXPECT_GE(v.version, acked) << "acknowledged version lost, key " << k << " round " << round;
+                EXPECT_GE(v.version, observed) << "a version a reader had observed rolled back, key " << k << " round " << round;
+            }
+            else
+            {
+                if (k == inflight)
+                {
+                    ++torn;
+                }
+                else
+                {
+                    EXPECT_EQ(acked, 0u) << "acknowledged key " << k << " vanished (result " << int(rr) << ") though no update was in flight on it, round " << round;
+                }
+            }
+        }
+        repairedDup += repaired;
+        EXPECT_EQ(committed + t.localFreeCount(), size_t(t.blockCount())) << "blocks not conserved, round " << round;
+        // The recovered arena keeps working: write every key once more so the next round starts from a full table.
+        for (uint64_t k = 1; k <= kKeys; ++k)
+        {
+            VRec cur{};
+            uint64_t nv = std::max(sh->acked[k].load(), sh->observed[k].load()) + 1;
+            if (t.readCopy(k, &cur, sizeof cur) == ReadResult::Ok) nv = std::max(nv, cur.version + 1);
+            BlockIndex b = t.beginWrite();
+            ASSERT_NE(b, kNilIndex);
+            const VRec v = makeV(k, nv);
+            std::memcpy(t.data(b), &v, sizeof v);
+            t.commit(b, k);
+            sh->acked[k].store(nv);
+        }
+    }
+    EXPECT_EQ(sh->badPayload.load(), 0u) << "a reader was handed a torn payload";
+    std::cout << "[ storm ] table rounds=" << rounds << " inFlightUpdatesDropped=" << torn << " blocksRepaired=" << repairedDup << "\n";
+    sharedFree(sh, 1);
+}
+#endif
+
+#if 0 // out of design: replace (commit of an existing key): design note 5, not in either design
+// Copy-on-write replace publishes the new block before it retires the old one, so for a moment the key sits on two blocks; a reader
+// rebuilding its index in that window picks one by offset. A reader must never see a record's version go backwards while the writer is alive.
+TEST(ArenaGapTableTest, LiveReadersNeverSeeAVersionGoBackwardsDuringReplace)
+{
+    Seg s;
+    auto w = TableArena::create(s.name, 8, sizeof(VRec), 16, 1 << 20);
+    { BlockIndex b = w.beginWrite(); const VRec v = makeV(1, 1); std::memcpy(w.data(b), &v, sizeof v); w.commit(b, 1); }
+    std::atomic<bool> stop{false};
+    std::atomic<uint64_t> regress{0}, reads{0};
+    std::vector<std::thread> readers;
+    for (int r = 0; r < 2; ++r)
+        readers.emplace_back([&] {
+            auto h = TableArena::attach(s.name);
+            uint64_t last = 0;
+            while (!stop)
+            {
+                h.rebuildIndex();
+                VRec v{};
+                if (h.readCopy(1, &v, sizeof v) != ReadResult::Ok) continue;
+                ++reads;
+                if (v.version < last) ++regress;
+                last = std::max(last, v.version);
+            }
+        });
+    uint64_t version = 1;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500 * stressScale());
+    while (std::chrono::steady_clock::now() < until)
+    {
+        BlockIndex b = w.beginWrite();
+        const VRec v = makeV(1, ++version);
+        std::memcpy(w.data(b), &v, sizeof v);
+        w.commit(b, 1);
+    }
+    stop = true;
+    for (auto& t : readers) t.join();
+    EXPECT_GT(reads.load(), 100u);
+    EXPECT_EQ(regress.load(), 0u) << "readers saw a version go backwards " << regress.load() << " times in " << reads.load() << " reads";
+}
+#endif
+
+// Writer killed while growing a tiny table with a stream of new keys: every acknowledged key must survive, the grow lock must not wedge
+// the recovery, and block accounting must balance.
+TEST(ArenaGapTableStormTest, KilledWhileGrowingKeepsEveryAcknowledgedKey)
+{
+    Watchdog wd(300);
+    std::mt19937 rng(41);
+    const int rounds = 30 * stressScale();
+    for (int round = 0; round < rounds; ++round)
+    {
+        Seg s;
+        { auto w = SnapshotArena::create(s.name, 1, sizeof(VRec), 16); (void)w; }
+        auto* ackedUpTo = sharedAnon<std::atomic<uint64_t>>(1);
+        pid_t child = spawn([&] {
+            auto w = SnapshotArena::attach(s.name);
+            w.rebuild_index(true);
+            for (uint64_t k = 1;; ++k)
+            {
+                BlockIndex b = w.begin_write(true);
+                if (b == kNilIndex) return 2;
+                const VRec v = makeV(k, 1);
+                std::memcpy(w.data(b), &v, sizeof v);
+                w.commit(b, k);
+                ackedUpTo->store(k, std::memory_order_release);
+            }
+            return 0;
+        });
+        ::usleep(2000 + rng() % 25000);
+        killAndReap(child);
+        auto t = SnapshotArena::attach(s.name);
+        EXPECT_NO_THROW(t.rebuild_index(true)) << "recovery wedged after a grow-time kill, round " << round;
+        const uint64_t acked = ackedUpTo->load();
+        size_t committed = 0;
+        for (uint64_t k = 1; k <= acked + 1; ++k)
+        {
+            VRec v{};
+            const bool ok = readKey(t, k, &v);
+            if (k <= acked)
+            {
+                ASSERT_TRUE(ok) << "acknowledged key " << k << " of " << acked << " lost, round " << round;
+                EXPECT_TRUE(vOk(v, k));
+            }
+            if (ok) ++committed;
+        }
+        EXPECT_EQ(committed + t.local_free_count(), size_t(t.block_count())) << "round " << round;
+        // And it still takes new writes.
+        BlockIndex b = t.begin_write(true);
+        ASSERT_NE(b, kNilIndex) << "round " << round << " acked " << acked << " blockCount " << t.block_count() << " free " << t.local_free_count() << " committed " << committed;
+        const VRec v = makeV(acked + 1000, 1);
+        std::memcpy(t.data(b), &v, sizeof v);
+        t.commit(b, acked + 1000);
+        sharedFree(ackedUpTo, 1);
+    }
+}
+
+#if 0 // out of design: one handle shared by threads: each thread attaches its own handle; data() pointers die on grow by design
+// ------------------------------------------------------------------------------------------------
+// One handle shared by many threads
+// ------------------------------------------------------------------------------------------------
+
+// The arena grows while four threads hammer the very same handle. Growth used to move the mapping under the other threads.
+TEST(ArenaThreadTest, OneConcurrentHandleSharedByThreadsSurvivesGrowthWithoutDuplicates)
+{
+    Seg s;
+    Watchdog wd(120);
+    auto a = ConcurrentArena::create(s.name, 2, 32, 16, 64 << 20);
+    constexpr int kThreads = 4;
+    const int rounds = 20000 * stressScale();
+    std::vector<std::atomic<uint8_t>> owned(1 << 22);
+    std::atomic<uint64_t> duplicates{0}, bad{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < kThreads; ++t)
+        threads.emplace_back([&, t] {
+            std::vector<BlockIndex> mine;
+            for (int i = 0; i < rounds; ++i)
+            {
+                const BlockIndex b = a.allocate();
+                if (b == kNilIndex) { bad++; continue; }
+                if (owned[b >> 4].exchange(1)) duplicates++;
+                *static_cast<uint64_t*>(a.data(b)) = (uint64_t(t) << 32) | b;
+                mine.push_back(b);
+                if (mine.size() > 64)
+                {
+                    for (BlockIndex x : mine)
+                    {
+                        if (*static_cast<uint64_t*>(a.data(x)) != ((uint64_t(t) << 32) | x)) bad++;   // somebody else wrote into a block we hold
+                        owned[x >> 4] = 0;
+                        a.free(x);
+                    }
+                    mine.clear();
+                }
+            }
+            for (BlockIndex x : mine) { owned[x >> 4] = 0; a.free(x); }
+        });
+    for (auto& th : threads) th.join();
+    EXPECT_EQ(duplicates.load(), 0u);
+    EXPECT_EQ(bad.load(), 0u);
+    EXPECT_GT(a.blockCount(), 2u);   // it really did grow
+    EXPECT_EQ(countDistinctBlocks(a), size_t(a.blockCount()));
+    EXPECT_EQ(a.corruptionEvents(), 0u);
+}
+#endif
+
+#if 0 // out of design: one handle shared by threads: each thread attaches its own handle; data() pointers die on grow by design
+// Producers and consumers are threads of one process sharing one handle: every message is delivered exactly once.
+TEST(ArenaThreadTest, OneConcurrentHandleSharedByProducerAndConsumerThreadsDeliversExactlyOnce)
+{
+    Seg s;
+    Watchdog wd(120);
+    auto a = ConcurrentArena::create(s.name, 8, sizeof(Rec), 16, 64 << 20);
+    constexpr uint32_t kProducers = 3, kConsumers = 2;
+    const uint32_t perProducer = 40000 * stressScale();
+    std::vector<std::atomic<uint8_t>> seen(size_t(kProducers) * perProducer);
+    std::atomic<uint64_t> delivered{0}, bad{0}, dupes{0};
+    std::atomic<bool> producersDone{false};
+    std::vector<std::thread> threads;
+    for (uint32_t c = 0; c < kConsumers; ++c)
+        threads.emplace_back([&] {
+            while (true)
+            {
+                const auto got = a.waitAndDrainReady(20);
+                for (BlockIndex b : got)
+                {
+                    const Rec r = *static_cast<Rec*>(a.data(b));
+                    if (!recOk(r) || r.producer >= kProducers || r.seq >= perProducer) bad++;
+                    else if (seen[size_t(r.producer) * perProducer + r.seq].exchange(1)) dupes++;
+                    else delivered++;
+                    a.free(b);
+                }
+                if (got.empty() && producersDone) break;
+            }
+        });
+    std::vector<std::thread> producers;
+    for (uint32_t p = 0; p < kProducers; ++p)
+        producers.emplace_back([&, p] {
+            for (uint32_t seq = 0; seq < perProducer; ++seq)
+            {
+                BlockIndex b = a.allocate();
+                while (b == kNilIndex) { std::this_thread::yield(); b = a.allocate(); }
+                *static_cast<Rec*>(a.data(b)) = makeRec(p, seq);
+                a.markReady(b);
+            }
+        });
+    for (auto& t : producers) t.join();
+    producersDone = true;
+    for (auto& t : threads) t.join();
+    EXPECT_EQ(delivered.load(), uint64_t(kProducers) * perProducer);
+    EXPECT_EQ(dupes.load(), 0u);
+    EXPECT_EQ(bad.load(), 0u);
+    EXPECT_EQ(countDistinctBlocks(a), size_t(a.blockCount()));
+}
+#endif
+
+#if 0 // out of design: seqlock read_copy/begin_update: torn reads are explicitly allowed for readers
+// Several reader threads, each with its own handle and index, re-index and read while the writer thread grows the table from one block.
+TEST(ArenaThreadTest, TableReaderThreadsWithOwnHandlesReadWhileTheWriterGrows)
+{
+    Seg s;
+    Watchdog wd(120);
+    auto w = TableArena::create(s.name, 1, sizeof(VRec), 16, 64 << 20);
+    constexpr uint64_t kKeys = 4000;
+    std::atomic<bool> stop{false};
+    std::atomic<uint64_t> good{0}, torn{0}, regress{0}, corrupt{0};
+    std::vector<std::thread> readers;
+    for (int t = 0; t < 4; ++t)
+        readers.emplace_back([&, t] {
+            auto r = TableArena::attach(s.name);
+            std::mt19937 rng(100 + t);
+            std::vector<uint64_t> highest(kKeys + 1);
+            while (!stop)
+            {
+                if (rng() % 64 == 0) r.rebuildIndex();
+                const uint64_t key = 1 + rng() % kKeys;
+                VRec v{};
+                if (r.readCopy(key, &v, sizeof v) != ReadResult::Ok) continue;
+                if (!vOk(v, key)) { torn++; continue; }
+                if (v.version < highest[key]) regress++;
+                highest[key] = std::max(highest[key], v.version);
+                good++;
+            }
+            corrupt += r.corruptionEvents();
+        });
+    uint64_t version = 0;
+    for (uint64_t key = 1; key <= kKeys; ++key)
+    {
+        BlockIndex b = w.beginWrite();
+        const VRec v = makeV(key, ++version);
+        std::memcpy(w.data(b), &v, sizeof v);
+        w.commit(b, key);
+    }
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(800 * stressScale());
+    while (std::chrono::steady_clock::now() < until)
+        for (uint64_t key = 1; key <= kKeys; key += 7)
+        {
+            BlockIndex b = w.beginWrite();
+            const VRec v = makeV(key, ++version);
+            std::memcpy(w.data(b), &v, sizeof v);
+            w.commit(b, key);
+        }
+    stop = true;
+    for (auto& t : readers) t.join();
+    EXPECT_EQ(torn.load(), 0u);
+    EXPECT_EQ(regress.load(), 0u);
+    EXPECT_GT(good.load(), 1000u);
+    EXPECT_EQ(corrupt.load(), 0u);
+}
+#endif

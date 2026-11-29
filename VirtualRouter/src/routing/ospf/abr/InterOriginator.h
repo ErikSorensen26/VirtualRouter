@@ -206,6 +206,6 @@ private:
 
     OspfProcess& process;
 };
-}
+} // namespace routing::ospf
 
 #endif // OSPF_INTER_ORIGINATOR_H

@@ -12,7 +12,7 @@ std::string renderRunningConfig(const CommandPathIndex& index, GlobalRegistry& g
 {
     ConfigWriter writer;
     ConfigSerializer serializer(index, writer);
-    serializer.serialize<config::Global>(global);
+    serializer.serialize<config::GlobalRegistry>(global);
     return writer.take();
 }
 }

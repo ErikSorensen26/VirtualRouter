@@ -1,0 +1,362 @@
+<show name="example">
+    <sep width="$TERM">=-</sep>
+    <line center="64">end of report for "${HOST}" (${GENERATED})</line>
+    <sep width="$TERM">=-</sep>
+
+    <line>
+        <b label="name">${KEY}</b> is 
+        <span if="${ADMIN_UP}" label="admin-up">
+            <span if="${LINE_UP}" color="GREEN">up</span>
+            <span unless="${LINE_UP}" color="RED">down</span>
+        </span>
+        <span unless="${ADMIN_UP}" label="admin-up">
+            <bt color="BLACK">administratively down</bt>
+        </span> line protocol is 
+        <span if="${LINE_UP &amp;&amp; ADMIN_UP}" label="line-up">up</span>
+        <span unless="${LINE_UP &amp;&amp; ADMIN_UP}" label="line-up">down</span>
+    </line>
+    <kv sep=": " indent="2">
+        <e key="Hardware" label="hardware">Ethernet, address is <span label="mac">${MAC}</span></e>
+        <e key="Description" label="description">
+            <span if="${DESCRIPTION}">${DESCRIPTION}</span>
+            <span unless="${DESCRIPTION}">&lt;none&gt;</span>
+        </e>
+        <e key="Internet address" label="address">
+            <span if="${IPV4_ADDRESS}">${IPV4_ADDRESS}</span>
+            <span unless="${IPV4_ADDRESS}">unassigned</span>
+        </e>
+        <e key="IPv6 address" label="ipv6-addresses">
+            <lines>
+                <span if="${IPV6_ADDRESSES}">${IPV6_ADDRESSES}</span>
+                <span unless="${IPV6_ADDRESSES}">unassigned</span>
+            </lines>
+        </e>
+        <e key="MTU" label="mtu">${MTU} bytes</e>
+        <e key="Packets" label="packets">${IN_PACKETS} input, ${OUT_PACKETS} output</e>
+        <e key="Utilization" label="utilization">
+            <pct precision="1">${UTILIZATION * 100}</pct>
+        </e>
+    </kv>
+
+    <line>
+        <up label="hostname">${HOSTNAME}</up> uptime is 
+        <duration style="long" label="uptime">${UPTIME}</duration>
+    </line>
+    <line indent="2">
+        <group sep=" | ">
+            <span>sparse <duration style="sparse">${UPTIME}</duration></span>
+            <span>uptime <duration style="uptime">${UPTIME}</duration></span>
+            <span>hms <duration style="hms">${LAST_RELOAD}</duration></span>
+            <span>short <duration style="short">${LAST_RELOAD}</duration></span>
+            <span>raw <duration style="uptime">${LAST_RELOAD}</duration></span>
+        </group>
+    </line>
+    <line>Software "${VERSION}" version <span label="version">${RELEASE}</span> (build <x digits="8" prefix="false" upper="true">${BUILD}</x>)</line>
+    <line>Router ID <span label="router-id">${ROUTER_ID}</span> local AS <asn label="local-as">${LOCAL_AS}</asn></line>
+    <line>Management ${MGMT_ADDRESS} on ${MGMT_NETWORK} configuration register is <x digits="4">${CONF_REG}</x></line>
+    <sep width="48">-</sep>
+
+    <line if="${UNFULL_NEIGHBORS}" color="YELLOW">warning: some OSPF adjacencies are not FULL</line>
+    <line unless="${UNFULL_NEIGHBORS}">all OSPF adjacencies are FULL</line>
+
+    <section label="system" blank-before="true">
+        <title color="CYAN">System resources</title>
+        <kv sep=":" sep-first="true" value-col="22">
+            <e key="CPU 5s/1m/5m" label="cpu-5s-1m-5m"><pct precision="1" label="cpu-5s">${CPU_5S}</pct> / <pct precision="1">${CPU_1M}</pct> / <pct>${CPU_5M}</pct></e>
+            <e key="Memory" label="memory"><fixed precision="2" label="memory-used-mb">${MEM_USED_MB}</fixed> MB used of ${MEM_TOTAL_MB} MB</e>
+            <e key="Temperature" label="temperature"><fixed precision="1">${TEMP_C}</fixed> C</e>
+            <e key="Serial" label="serial">VR<zpad width="10">${SERIAL}</zpad></e>
+            <e key="Clock offset" label="clock-offset">${CLOCK_OFFSET_MS} ms</e>
+            <e key="Location" label="location">${LOCATION}</e>
+            <line>
+                <bt color="BLACK">(sampled every ${SAMPLE_SECS}s)</bt>
+            </line>
+            <e key="Load average" label="load-average">${LOAD_AVG}</e>
+            <e key="IP routing" label="ip-routing">
+                <span if="${IP_ROUTING}">enabled</span>
+                <span unless="${IP_ROUTING}">disabled</span>
+            </e>
+            <e key="Boot variable" label="boot-variable">
+                <span if="${BOOT_VAR_SET}">set</span>
+                <span unless="${BOOT_VAR_SET}">not set</span>
+            </e>
+            <e key="Redundancy" label="redundancy">
+                <span if="${REDUNDANT}">yes (hot standby)</span>
+                <span unless="${REDUNDANT}">no (simplex)</span>
+            </e>
+            <e key="Flags" label="flags">
+                <group sep=" | ">
+                    <span if="${IPV6_ENABLED}">ipv6</span>
+                    <span if="${MPLS_ENABLED}">mpls</span>
+                    <span if="${NAT_ENABLED}">nat</span>
+                </group>
+            </e>
+        </kv>
+        <kv sep=" = " key-width="20" gap="2">
+            <e key="Features" label="features">
+                <join in="${FEATURES}" sep=", ">
+                    <span if="${ON}" color="GREEN">${NAME}</span>
+                    <bt unless="${ON}" color="BLACK">${NAME}(off)</bt>
+                </join>
+            </e>
+            <e key="Communities" label="communities">
+                <join in="${COMMUNITIES}" sep=" " per-line="4"><community>${ITEM}</community></join>
+            </e>
+        </kv>
+    </section>
+
+    <section label="modules" blank-before="true" indent="4">
+        <title><b>Modules</b></title>
+        <line><pad width="12">Slot</pad><rjust width="8">Temp</rjust><tab col="24"/><center width="10">Status</center></line>
+        <list in="${MODULES}" label="slots">
+            <pad width="12">${SLOT}</pad>
+            <rjust width="8"><fixed precision="1">${TEMP}</fixed></rjust>
+            <tab col="24"/>
+            <center width="10">
+                <span if="${STATUS == 'ok'}" color="GREEN">${STATUS}</span>
+                <span unless="${STATUS == 'ok'}" color="YELLOW">${STATUS}</span>
+            </center>
+        </list>
+    </section>
+
+    <blank/>
+    <legend heading="Codes: " inline="true" trailing-joiner="true">
+        <e code="L">local</e>
+        <e code="C">connected</e>
+        <e code="S">static</e>
+        <e code="R">RIP</e>
+        <e code="B">BGP</e>
+        <break/>
+        <e code="O">OSPF</e>
+        <e code="IA">OSPF inter area</e>
+        <e code="N1">OSPF NSSA external type 1</e>
+        <e code="N2">OSPF NSSA external type 2</e>
+        <e code="*"><span color="YELLOW">candidate default</span></e>
+    </legend>
+    <blank/>
+    <line>Gateway of last resort is 
+        <span if="${GATEWAY}">${GATEWAY} to network 0.0.0.0</span>
+        <span unless="${GATEWAY}">not set</span>
+    </line>
+    <blank/>
+
+    <table label="routes" no-header="true">
+        <thead>
+            <bt color="BLACK"><pad width="5">Code</pad><pad width="16">Prefix</pad><pad width="9">[AD/M]</pad>Next hops, age, interface</bt>
+        </thead>
+        <col label="code" w="4"/>
+        <col label="prefix"/>
+        <col label="distance-metric"/>
+        <col label="via" wrap="true" max="46" cont="2"/>
+        <rows in="${ROUTES}">
+            <skip unless="${CODE == 'C' || CODE == 'L'}"/>
+            <cell>${CODE}<span if="${BEST}">*</span><span if="${SUBTYPE}"> ${SUBTYPE}</span></cell>
+            <cell>${PREFIX}</cell>
+            <cell unless="${CODE == 'C' || CODE == 'L'}">[${AD}/${METRIC}]</cell>
+            <cell>
+                <span if="${NEXT_HOPS}">via <join in="${NEXT_HOPS}" sep=", ">${ITEM}</join></span>
+                <span unless="${NEXT_HOPS}">is directly connected</span>, 
+                <duration style="hms">${AGE}</duration>, ${IFACE}
+            </cell>
+        </rows>
+    </table>
+
+    <blank/>
+    <line><b>OSPF neighbors</b></line>
+    <table label="neighbors" sep="dash" prefix="2" header-over-prefix="true">
+        <tgroup title="Neighbor" align="center">
+            <col label="router-id" title="Router ID" min="12" h-align="bottom"/>
+            <col label="pri" title="Pri" align="right" h-align="bottom"/>
+        </tgroup>
+        <col label="state" title="State" h-align="bottom"/>
+        <col label="dead-time" title="Dead&#10;Time" align="right"/>
+        <tgroup title="Adjacency" align="center">
+            <col label="up" title="Up" align="right" h-align="bottom"/>
+            <col label="retx" title="Retx" align="right" w="5" h-align="bottom"/>
+        </tgroup>
+        <col label="address" title="Address" h-align="bottom"/>
+        <col label="interface" title="Interface" ellipsis="true" max="14" h-align="bottom"/>
+        <rows in="${NEIGHBORS}">
+            <prefix>
+                <span if="${IS_DR}" color="YELLOW">*</span>
+                <span unless="${IS_DR}"> </span>
+            </prefix>
+            <cell>${ROUTER_ID}</cell>
+            <cell>${PRIORITY}</cell>
+            <cell>
+                <span color="${STATE == 'FULL' ? 'GREEN' : STATE == 'DOWN' ? 'RED' : 'YELLOW'}">${STATE}/
+                    <span if="${ROLE}">${ROLE}</span>
+                    <span unless="${ROLE}">-</span>
+                </span>
+            </cell>
+            <cell><duration style="short">${DEAD_IN}</duration></cell>
+            <cell><duration style="uptime">${UPTIME}</duration></cell>
+            <cell if="${RETRANSMITS > 0}">${RETRANSMITS}</cell>
+            <cell unless="${RETRANSMITS > 0}"/>
+            <cell>${ADDRESS}</cell>
+            <cell>${IFACE}</cell>
+            <suffix if="${LAST}"><bt color="BLACK">&lt;- newest</bt></suffix>
+            <detail indent="4">#${INDEX}: DR 
+                <span if="${DR}">${DR}</span>
+                <span unless="${DR}">none</span>, BDR 
+                <span if="${BDR}">${BDR}</span>
+                <span unless="${BDR}">none</span>, options 
+                <x digits="2">${OPTIONS}</x>
+            </detail>
+        </rows>
+        <empty>
+            <line>  no OSPF neighbors</line>
+        </empty>
+    </table>
+
+    <blank/>
+    <indent abs="2">
+        <line>BGP router identifier ${ROUTER_ID}, local AS number <asn dot="true">${LOCAL_AS}</asn></line>
+        <table label="bgp" sep="plus" fill="=" gap="3" suffix-gap="2">
+            <col label="neighbor" title="Neighbor"/>
+            <col label="as" title="AS" align="right"/>
+            <tgroup title="Messages" align="center">
+                <col label="rcvd" title="Rcvd" align="right"/>
+                <col label="sent" title="Sent" align="right"/>
+            </tgroup>
+            <col label="up-down" title="Up/Down" align="right"/>
+            <col label="state-pfxrcd" title="State/PfxRcd" align="center"/>
+            <col label="load" title="Load" align="right" gap="1"/>
+            <rows in="${PEERS}">
+                <cell>${ADDRESS}</cell>
+                <cell><asn dot="true">${REMOTE_AS}</asn></cell>
+                <cell>${MSG_RCVD}</cell>
+                <cell>${MSG_SENT}</cell>
+                <cell>
+                    <duration if="${ESTABLISHED}" style="hms">${UP_FOR}</duration>
+                    <span unless="${ESTABLISHED}">never</span>
+                </cell>
+                <cell>
+                    <span if="${ESTABLISHED}">${PREFIXES}</span>
+                    <span unless="${ESTABLISHED}" color="RED"><up>${STATE}</up></span>
+                </cell>
+                <cell><pct precision="1">${LOAD}</pct></cell>
+                <suffix if="${FLAPPED}"><span color="YELLOW">(flapped)</span></suffix>
+            </rows>
+            <row label="total">
+                <cell><b>total</b></cell>
+                <cell/>
+                <cell>${TOTAL_RCVD}</cell>
+                <cell>${TOTAL_SENT}</cell>
+            </row>
+        </table>
+        <sep width="$TABLE">=</sep>
+    </indent>
+
+    <section label="interface-summary" blank-before="true" indent="0">
+        <title><b>Interface summary</b></title>
+        <table label="interface-summary" gap="2">
+            <col label="interface" title="Interface"/>
+            <col label="ip-address" title="IP-Address"/>
+            <col label="ok" title="OK?" align="center"/>
+            <col label="status" title="Status"/>
+            <col label="protocol" title="Protocol"/>
+            <col label="description" title="Description" w="16" truncate="true"/>
+            <rows in="${INTERFACES}">
+                <cell>${KEY}</cell>
+                <cell>
+                    <span if="${IPV4_ADDRESS}">${IPV4_ADDRESS}</span>
+                    <span unless="${IPV4_ADDRESS}">unassigned</span>
+                </cell>
+                <cell>
+                    <span if="${IPV4_ADDRESS}">YES</span>
+                    <span unless="${IPV4_ADDRESS}">NO</span>
+                </cell>
+                <cell>
+                    <span if="${ADMIN_UP}">
+                        <span if="${LINE_UP}">up</span>
+                        <span unless="${LINE_UP}">down</span>
+                    </span>
+                    <span unless="${ADMIN_UP}">admin down</span>
+                </cell>
+                <cell>
+                    <span if="${ADMIN_UP}">
+                        <span if="${LINE_UP}">up</span>
+                        <span unless="${LINE_UP}">down</span>
+                    </span>
+                    <span unless="${ADMIN_UP}">down</span>
+                </cell>
+                <cell>${DESCRIPTION}</cell>
+            </rows>
+        </table>
+    </section>
+
+    <section label="interfaces" blank-before="true" indent="0">
+        <title><b>Interfaces</b> (${INTERFACES.size} configured)</title>
+        <repeat in="${INTERFACES}" label="interfaces">
+            <blank unless="${FIRST}"/>
+            <fragment name="interface"/>
+            <empty>
+                <line>no interfaces</line>
+            </empty>
+        </repeat>
+    </section>
+
+    <section label="alarms" blank-before="true">
+        <title>Recent alarms:</title>
+        <repeat in="${ALARMS}" label="alarms">
+            <line>[${INDEX + 1}] <span label="text">${ITEM}</span></line>
+            <empty>
+                <line><bt color="BLACK">(no alarms since boot)</bt></line>
+            </empty>
+        </repeat>
+    </section>
+    <section label="pending-reloads" on-empty="drop" blank-before="true">
+        <title>Pending reloads:</title>
+        <list in="${PENDING_RELOADS}" label="reloads">reload at ${ITEM}</list>
+    </section>
+    <section label="static-routes" empty-text="(no static routes configured)" blank-before="true">
+        <title>Static routes:</title>
+        <list in="${STATIC_ROUTES}" label="routes">${ITEM}</list>
+    </section>
+    <section label="isis-adjacencies" on-empty="keep" blank-before="true">
+        <title>IS-IS adjacencies:</title>
+        <table label="isis" header-when-empty="false" fit="false" sep="custom" fill="~" joint=" " gap-fill=" ">
+            <col label="system-id" title="System Id"/>
+            <rows in="${ISIS_ADJACENCIES}">
+                <cell>${ITEM}</cell>
+            </rows>
+            <empty>
+                <line>IS-IS is not running</line>
+            </empty>
+        </table>
+    </section>
+
+    <blank/>
+    <legend heading="Neighbor flags:" vertical="true" heading-alone="true" wrap-open="[" wrap-close="]" align-codes="true" sep=" = " cont="4">
+        <e code="*">designated router (row prefix)</e>
+        <e code="Retx">retransmission queue length, blank when zero</e>
+        <e code="Pri">router priority</e>
+    </legend>
+    <legend heading="Active alarms:" inline=" " keep-heading-if-empty="true">
+        <e code="MAJ" if="${ALARM_MAJOR}">major alarm raised</e>
+    </legend>
+    <legend heading="Keys: " inline=" | " per-line="3" sep="=" cont="6">
+        <e code="d">detail</e>
+        <e code="b">brief</e>
+        <e code="w">wide</e>
+        <e code="n">numbered</e>
+        <e code="q">quit</e>
+    </legend>
+
+    <section label="config-excerpt" blank-before="true">
+        <title>Startup config excerpt:</title>
+        <raw indented="true" lineno="startup-config-linenum show-demo" lineno-width="3" label="config">${CONFIG_EXCERPT}</raw>
+    </section>
+    <raw>! RAW ignores the current indent</raw>
+
+    <blank/>
+    <prose><b>Note: </b><hang/>this report is a demonstration of the show builder. PROSE paragraphs 
+        are word-wrapped to the terminal width, and every continuation line hangs under the column marked by 
+        hang, which here is just after the word Note.</prose>
+    <line>Communities: <hang/>
+        <join in="${COMMUNITIES}" sep="  " per-line="3"><community>${ITEM}</community></join>
+    </line>
+    <blank count="2"/>
+    <fragment name="footer" HOST="${HOSTNAME}" GENERATED="${GENERATED_BY}"/>
+</show>

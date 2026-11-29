@@ -505,3 +505,61 @@ TEST_F(Internal_JsonTest, ParsesCommandGrammarShape)
 
     EXPECT_FALSE(mode.at(1).contains("description"));
 }
+
+// BUILDER / WRITER
+
+TEST_F(Internal_JsonTest, BuildsObjectWithChainedSet)
+{
+    JsonNode n = JsonNode::object()
+        .set("name", "Gi1")
+        .set("mtu", 1500)
+        .set("up", true)
+        .set("desc", nullptr);
+    EXPECT_EQ(n.dump(), R"({"name":"Gi1","mtu":1500,"up":true,"desc":null})");
+    EXPECT_EQ(n["mtu"].asNumber(), 1500);
+}
+
+TEST_F(Internal_JsonTest, SetReplacesExistingMemberInPlace)
+{
+    JsonNode n = JsonNode::object().set("a", 1).set("b", 2);
+    n.set("a", "x");
+    EXPECT_EQ(n.dump(), R"({"a":"x","b":2})");
+}
+
+TEST_F(Internal_JsonTest, BuildsNestedContainers)
+{
+    JsonNode arr = JsonNode::array().push(1).push(2.5).push(std::string("s"));
+    JsonNode n = JsonNode::object().set("list", arr).set("empty", JsonNode::object());
+    EXPECT_EQ(n.dump(), R"({"list":[1,2.5,"s"],"empty":{}})");
+}
+
+TEST_F(Internal_JsonTest, PrettyPrintsWithIndent)
+{
+    JsonNode n = JsonNode::object().set("a", JsonNode::array().push(1)).set("b", JsonNode::array());
+    EXPECT_EQ(n.dump(2), "{\n  \"a\": [\n    1\n  ],\n  \"b\": []\n}");
+}
+
+TEST_F(Internal_JsonTest, EscapesStringsOnWrite)
+{
+    JsonNode n = JsonNode::string("q\"b\\n\n\x01");
+    EXPECT_EQ(n.dump(), R"("q\"b\\n\n\u0001")");
+}
+
+TEST_F(Internal_JsonTest, WritesNonFiniteNumberAsNull)
+{
+    EXPECT_EQ(JsonNode::number(1.0 / 0.0).dump(), "null");
+}
+
+TEST_F(Internal_JsonTest, SetOnNonObjectThrows)
+{
+    JsonNode n = JsonNode::array();
+    EXPECT_THROW(n.set("a", 1), std::runtime_error);
+    EXPECT_THROW(JsonNode::object().push(1), std::runtime_error);
+}
+
+TEST_F(Internal_JsonTest, DumpRoundTripsThroughParse)
+{
+    std::string text = R"({"a":[1,-2.25,"éx",{"b":false}],"c":null})";
+    EXPECT_EQ(parse(text).dump(), parse(parse(text).dump()).dump());
+    EXPECT_EQ(parse(parse(text).dump(4)).dump(), parse(text).dump());
+}

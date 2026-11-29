@@ -12,9 +12,13 @@
 #ifndef OSPF_H
 #define OSPF_H
 
+#include "ospf/database/LsdbRow.hpp"
 #include <array>
 #include <memory>
 #include <vector>
+
+#include "registry/show/Statistic.hpp"
+#include "registry/show/global/OspfShow.h"
 
 #include <ControlScheduler.h>
 
@@ -28,6 +32,7 @@
 #include "ospf/asbr/ExternalRouteManager.h"
 
 namespace core { class VirtualRouter; }
+namespace show::ospf { struct Ospf; }
 namespace config { struct OspfRegistry; }
 
 /**
@@ -35,7 +40,7 @@ namespace config { struct OspfRegistry; }
  * @brief OSPFv2/v3 protocol implementation: processes, areas, interfaces, neighbors, LSDB, and SPF.
  *
  * The top-level entry point is @ref OspfProcess.  OSPFv3 dual-stack operation
- * is coordinated through @ref OspfV3Instance, which owns one OspfProcess per
+ * is coordinated through @ref Ospfv3Instance, which owns one OspfProcess per
  * address family.  All SPF and LSA work is serialized through each process's
  * internal scheduler (@ref core::ProcessQueue).
  */
@@ -200,6 +205,9 @@ public:
     bool isABR() const;  ///< Returns true if this process is currently acting as an ABR.
     uint32_t getRouterId() const;
 
+    /// @brief Copies the header of every LSA of every area, on this process's scheduler; blocks until it has.
+    std::vector<LsdbRow> snapshotLsdb();
+
     InterfaceManager& getIfaceMgr() { return ifaceMgr; } ///< Accessor for config appliers (e.g. InterfaceRegistry) that live outside routing::ospf.
 
     /**
@@ -238,6 +246,7 @@ public:
     const bool afCapable = false;
     const uint16_t procId; ///< Process identifier; immutable after construction.
     const types::AddressFamily af; ///< Address family this process services.
+    [[= ::show::Statistic{}]] ::show::ospf::Ospf stat; ///< What `show ip ospf` reads; built with the object, ahead of anything that publishes into it.
     core::VirtualRouter& routingInstance; ///< Owning VRF; used to query interface and RIB state.
 
 private:
@@ -266,6 +275,9 @@ private:
      * has started advertising Hello packets.
      */
     bool calculateRID();
+
+    /// @brief Republishes the router id and ABR/ASBR roles to @ref stat; a no-op before the constructor has built it.
+    void publishStat();
 
     // AREAS
 
@@ -425,7 +437,7 @@ inline Ospfv3Instance::~Ospfv3Instance()
     if (ipv4) delete ipv4;
     if (ipv6) delete ipv6;
 }
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // OSPF_H
 

@@ -9,12 +9,13 @@
 
 #include <cstdint>
 #include <string_view>
-#include "cli/tree/nodes/Command.h"
+#include "command/tree/nodes/Command.h"
 
 namespace cli
 {
 namespace utils
 {
+    /// @brief Whether @p text is a numeric range placeholder such as `<0-255>`.
     bool isNumericRange(std::string_view);
 }
 
@@ -31,7 +32,7 @@ enum Pattern : uint8_t
 {
     P_WORD,          ///< Matches the `WORD` placeholder (hostname, name, identifier).
     P_LINE,          ///< Matches the `LINE` placeholder; value contains the full remainder of the input.
-    P_HEX,           ///< Matches the 'Hex-String' placehodler; value must be hex.
+    P_HEX,           ///< Matches the 'Hex-String' placeholder; value must be hex.
     P_IPV4,          ///< Matches the `A.B.C.D` placeholder.
     P_IPV6,          ///< Matches the `X:X:X:X::X` placeholder.
     P_IPV6PFX,       ///< Matches the `X:X:X:X::X/<0-128>` placeholder.
@@ -71,28 +72,17 @@ inline Pattern matchVolatilePattern(std::string_view p)
  * @brief A single resolved token produced by @ref CliSession::parseInput.
  * @ingroup CLI_RUNTIME
  *
- * `value` holds the canonical form: for keyword tokens it is the exact name
- * from the command tree (always lower-case); for pattern tokens it is the raw
- * user input preserved as typed (e.g. an IP address or free-form text).
+ * `value` is the exact lower-case tree name for a keyword token and the raw user input for a pattern token. `node`
+ * is the tree node the word resolved to: for a pattern token the placeholder node, so the config binding is reachable
+ * from the token carrying the argument. Words the parser could not resolve (unknown command, ambiguous prefix, the
+ * synthesized end-of-command marker) carry @ref NO_NODE, so check @ref hasNode first. Only the index is kept, since
+ * every token on a line resolves against the same tree.
  *
- * `node` is the index of the command-tree node the word resolved to, which is
- * how a token says *which* command it is rather than merely what it spelled.
- * For a pattern token that is the placeholder node the value matched, not the
- * value itself, so the config binding is reachable from the token that carries
- * the argument. Words the parser could not resolve -- an unknown command, an
- * ambiguous prefix, the synthesized end-of-command marker -- carry
- * @ref NO_NODE, so anything reading it must check @ref hasNode first.
- *
- * Only the index is kept, not a whole @ref tree::Command: every token on a line
- * is resolved against the same tree, so the tree pointer is the caller's to
- * supply and storing it once per token would be dead weight.
- *
- * LINE tokens are collapsed — all words that follow the LINE placeholder are
- * joined into the same token's `value` with spaces, so command handlers receive
- * the entire free-text argument as a single string.
+ * A LINE token holds the rest of the input in its `value`, so handlers receive the free-text argument as one string.
  */
 struct Token
 {
+    /// @brief A word resolved to node @p n; the placeholder pattern, enum index and node index are read from it once.
     Token(std::string_view token, tree::Command& n)
         : value(token), node(n), pattern(matchVolatilePattern(n.name())),
           enumIdx(n.enumIdx()), nodeIdx(n.nodeIndex())
@@ -110,19 +100,42 @@ struct Token
     std::string_view value;
     tree::Command node;
     Pattern pattern = P_NONE;
-    uint32_t enumIdx;
-    uint32_t nodeIdx;
-    uint32_t resolvedRegId = tree::CommandNode::REGISTRY_NONE;
-    bool deferredWrite = false;
+    uint32_t enumIdx;  ///< Copy of node.node().enumIdx(), or REGISTRY_EXT_NONE when @ref node carries no enum change.
+    uint32_t nodeIdx;  ///< Copy of node.node().nodeIndex(); kept alongside @ref node for fast equality/ordering checks.
+    uint32_t resolvedRegId = tree::CommandNode::REGISTRY_NONE; ///< Override regId for an ambiguous tuple write; see @ref effectiveRegId.
+    bool deferredWrite = false; ///< Set by pairDeferredTokens() (ExecutorUtils.hpp) when this deferred token is paired with a resolver that itself binds no field, so this token's own write must still run.
 
+    /// @brief True when this token is the collapsed LINE argument (see the class doc).
     bool isLine()     const { return pattern == P_LINE; }
+
+    /// @brief True when @ref node is valid and has a field bound to write into.
     bool hasNode()    const { return node.valid() && node.node().hasConfig(); }
+
+    /// @brief True when @ref node is valid and triggers an action rather than (or in addition to) a config write.
     bool isAction()   const { return node.valid() && node.node().hasAction(); }
+
+    /// @brief True when @ref node is valid and rescopes the rest of the line into a container, writing nothing itself.
+    bool isTraverse() const { return node.valid() && node.node().hasTraverse(); }
+
+    /// @brief True when @ref node is valid and renders a show format, writing nothing itself.
+    bool isShow()     const { return node.valid() && node.node().hasShow(); }
+
+    /// @brief True when @ref node is valid and enters a CLI mode with a bound field (see @ref modeFlagged for the unconditional flag).
     bool modeChange() const { return node.valid() && node.node().hasModeChange(); }
+
+    /// @brief True when @ref node is valid and writes into one member of a tuple-typed field.
     bool tupChange()  const { return node.valid() && node.node().hasTuple(); }
+
+    /// @brief True when @ref node is valid and its write should be deferred rather than applied immediately.
     bool deferred()   const { return node.valid() && node.node().hasDeferred(); }
+
+    /// @brief True when @ref node is valid and needs a runtime resolver to pick its actual target field.
     bool resolver()   const { return node.valid() && node.node().hasResolver(); }
+
+    /// @brief True when this token selected an enum value, keyed by @ref enumIdx rather than a parsed value.
     bool enumChange() const { return node.valid() && enumIdx != tree::CommandNode::REGISTRY_EXT_NONE; }
+
+    /// @brief True when @ref node is valid and its tuple member assignment is ambiguous without @ref resolvedRegId.
     bool ambiguousTuple() const { return node.valid() && node.node().hasAmbiguousTuple(); }
 
     /// @brief regId to write into: the resolved override for an ambiguous tuple write, else the node's own.
@@ -137,22 +150,21 @@ struct Token
     /// @brief An enum member that sets one bit of a bitmap field, not a value.
     bool bitMapFlag() const { return enumChange() && node.node().hasEnumBitMap(); }
 
-    /** @brief The REGISTRY_CHANGE flag, without requiring a bound field.
+    /**
+     * @brief The REGISTRY_CHANGE flag, without requiring a bound field.
      *
-     * Grouped like modeFlagged() and for the same reason: a rescope takes a
-     * key -- `ip dhcp pool LAN` -- and the key token carries no config of its
-     * own, so the group must claim it before any binding is resolved.
+     * Grouped like modeFlagged() and for the same reason: a rescope key (`ip dhcp pool LAN`) carries no config.
      */
     bool registryFlagged() const
     {
         return node.valid() && node.node().has(tree::CommandNode::REGISTRY_CHANGE);
     }
 
-    /** @brief The MODE_CHANGE flag alone, without requiring a bound field.
-     * 
-     * Grouping asks this rather than modeChange(): a line entering a mode is
-     * one command, and its key tokens carry no config of their own, so the
-     * group has to be able to claim them before any binding is looked at.
+    /**
+     * @brief The MODE_CHANGE flag alone, without requiring a bound field.
+     *
+     * Grouping asks this rather than modeChange(): a mode-entering line is one command and its key tokens carry no
+     * config, so the group must claim them before any binding is resolved.
      */
     bool modeFlagged() const
     {
@@ -161,9 +173,8 @@ struct Token
 
     /**
      * @brief True for `exit` and `end`, which leave a mode rather than enter one.
-    
-     * Unlike modeChange() this does not want a bound field: an exit returns to
-     * whatever the navigation stack held, so it names no registry.
+     *
+     * Unlike modeChange() it wants no bound field: an exit returns to whatever the navigation stack held.
      */
     bool modeExit() const { return node.valid() && node.node().hasModeExit(); }
 

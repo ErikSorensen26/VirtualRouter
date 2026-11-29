@@ -231,7 +231,7 @@ private:
      */
     std::optional<LsaBody> buildLsaBody(uint8_t type, const uint8_t* buf, uint16_t len, uint32_t lsId = 0);
 };
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // V2_PACKET_DISPATCHER_H
 

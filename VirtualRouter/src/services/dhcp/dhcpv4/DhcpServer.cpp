@@ -15,6 +15,8 @@
 namespace services::dhcp
 {
 
+DhcpServer::~DhcpServer() = default;
+
 void DhcpServer::handlePacket(const packet::DhcpHeader& dhcp, const uint8_t* sourceMac, interface::Interface& iface)
 {
     if (dhcp.getMagicCookie() != DHCP_MAGIC_COOKIE)
@@ -1613,7 +1615,10 @@ DhcpNetwork* DhcpServer::addPool(const std::string& poolName)
 {
     std::lock_guard<std::mutex> lock(serverMutex);
     // Create a new pool and lease for the dhcp network.
-    networks.emplace(poolName, new dhcp::DhcpNetwork(timeManager, configs));
+    auto it = networks.find(poolName);
+    if (it == networks.end())
+        it = networks.emplace(poolName, new dhcp::DhcpNetwork(timeManager, configs)).first;
+    return it->second;
 }
 
 void DhcpServer::removePool(std::string& poolName)

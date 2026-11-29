@@ -7,7 +7,7 @@
 #include "EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
 #include "registry/config/router/EigrpInterfaceRegistry.h"
-#include "eigrp/EigrpTypes.hpp"
+#include "eigrp/EigrpTypes.h"
 
 namespace routing::eigrp
 {
@@ -26,11 +26,11 @@ std::unordered_map<types::IPPrefix, TopologyEntry>& TopologyController::getTopol
 std::vector<const RouteInfo*> TopologyController::getAdvertisableRoutes()
 {
     std::vector<const RouteInfo*> routes;
-    if (iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load())
+    if (iface.configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().load())
         return routes;
 
     auto stubCfg = getStubConfig(iface.getConfigs());
-    const bool splitHorizon = iface.configs.get<config::EigrpInterface::SPLIT_HORIZON>().load();
+    const bool splitHorizon = iface.configs.get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().load();
 
     for (const auto& [_, entry] : dual.topologyTable.entries())
     {
@@ -69,10 +69,10 @@ std::vector<const RouteInfo*> TopologyController::getAdvertisableRoutes()
 std::vector<const RouteInfo*> TopologyController::filterAdvertisableRoutes(const std::vector<const RouteInfo*>& routes)
 {
     std::vector<const RouteInfo*> filtered;
-    if (routes.empty() || iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load()) return filtered;
+    if (routes.empty() || iface.configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().load()) return filtered;
 
     auto stubCfg = getStubConfig(iface.getConfigs());
-    const bool splitHorizon = iface.configs.get<config::EigrpInterface::SPLIT_HORIZON>().load();
+    const bool splitHorizon = iface.configs.get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().load();
 
     for (const auto* route : routes)
     {
@@ -132,6 +132,7 @@ void TopologyController::onNeighborDown(Neighbor& neighbor)
     neighbor.srtt.store(1.0, std::memory_order_release);
     neighbor.rttvar.store(0.5, std::memory_order_release);
     neighbor.rto.store(1.5, std::memory_order_release);
+    neighbor.publish();
     neighbor.clearReliable();
 
     // Remove the neighbor routes from topology
@@ -179,4 +180,4 @@ TopologyEntry& TopologyController::ensure(const types::IPPrefix& prefix)
 {
     return dual.topologyTable.ensure(prefix);
 }
-} // namespace routing
+} // namespace routing::eigrp

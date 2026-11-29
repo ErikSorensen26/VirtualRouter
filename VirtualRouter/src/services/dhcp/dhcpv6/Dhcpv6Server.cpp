@@ -9,6 +9,8 @@
 namespace services::dhcp
 {
 
+Dhcpv6Server::~Dhcpv6Server() = default;
+
 /*
  * oro cannot have:
  * clientid
@@ -59,7 +61,7 @@ bool Dhcpv6Server::handleDhcpPacket(Dhcpv6PacketReceive& packet, types::IPv6Addr
     auto trail = dhcp.getTrail();
     if (!parseDhcpv6Options(trail.data(), trail.size(), options)) return false;
 
-    DhcpNetwork* network = matchAddressToPool( networkAddress, iface.configs.key.getId());
+    Dhcpv6Network* network = matchAddressToPool( networkAddress, iface.configs.key.getId());
 
     uint8_t dhcpType = dhcp.getType();
 
@@ -1724,7 +1726,7 @@ bool Dhcpv6Server::buildReconfigure(Dhcpv6PacketBuild& build, Dhcpv6PacketSend& 
     return true;
 }
 
-std::optional<IANABlock> Dhcpv6Server::extractIA_NA(const packet::TLV16Option& option, DhcpNetwork* network, Duid& clientID, bool isBinding)
+std::optional<IANABlock> Dhcpv6Server::extractIA_NA(const packet::TLV16Option& option, Dhcpv6Network* network, Duid& clientID, bool isBinding)
 {
     if (option.type == DHCPV6_OPTION_IA_NA && option.valueSize >= 12)
     {
@@ -1794,7 +1796,7 @@ std::optional<IANABlock> Dhcpv6Server::extractIA_NA(const packet::TLV16Option& o
     return std::nullopt;
 }
 
-std::optional<IATABlock> Dhcpv6Server::extractIA_TA(const packet::TLV16Option& option, DhcpNetwork* network, bool isBinding)
+std::optional<IATABlock> Dhcpv6Server::extractIA_TA(const packet::TLV16Option& option, Dhcpv6Network* network, bool isBinding)
 {
     if (option.type == DHCPV6_OPTION_IA_TA && option.valueSize >= 12)
     {
@@ -1856,7 +1858,7 @@ std::optional<IATABlock> Dhcpv6Server::extractIA_TA(const packet::TLV16Option& o
     return std::nullopt;
 }
 
-std::optional<IAPDBlock> Dhcpv6Server::extractIA_PD(const packet::TLV16Option& option, DhcpNetwork* network, Duid& clientID, bool isBinding)
+std::optional<IAPDBlock> Dhcpv6Server::extractIA_PD(const packet::TLV16Option& option, Dhcpv6Network* network, Duid& clientID, bool isBinding)
 {
     if (option.type == DHCPV6_OPTION_IA_PD && option.valueSize >= 12)
     {
@@ -1950,7 +1952,7 @@ bool Dhcpv6Server::addServerUnicast(packet::TLV16BufferManager& tlv, types::IPv6
     return false;
 }
 
-DhcpNetwork* Dhcpv6Server::matchAddressToPool(const types::IPv6Address& addr, uint32_t interfaceKey)
+Dhcpv6Network* Dhcpv6Server::matchAddressToPool(const types::IPv6Address& addr, uint32_t interfaceKey)
 {
     for (const auto& [prefix, pool] : prefixToPool)
     {
@@ -1969,7 +1971,7 @@ DhcpNetwork* Dhcpv6Server::matchAddressToPool(const types::IPv6Address& addr, ui
     return nullptr;
 }
 
-PrefixPoolConfig* Dhcpv6Server::selectPrefixPool(const DhcpNetwork* network, const types::IPv6Prefix* requestedPrefix)
+PrefixPoolConfig* Dhcpv6Server::selectPrefixPool(const Dhcpv6Network* network, const types::IPv6Prefix* requestedPrefix)
 {
     if (!network) return nullptr;
 

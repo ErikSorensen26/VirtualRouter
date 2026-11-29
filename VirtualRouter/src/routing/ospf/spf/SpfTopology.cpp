@@ -282,4 +282,4 @@ bool SpfTopology<Policy>::expandNetwork(uint64_t vertexId, std::vector<uint32_t>
 
 template class SpfTopology<PolicyV2>;
 template class SpfTopology<PolicyV3>;
-} // namespace routing
+} // namespace routing::ospf

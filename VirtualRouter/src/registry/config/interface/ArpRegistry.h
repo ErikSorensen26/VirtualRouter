@@ -4,23 +4,27 @@
  * @ingroup CONFIG_INTERFACE
  */
 
-#ifndef ARP_REGISTRY
-#define ARP_REGISTRY
+#ifndef ARP_REGISTRY_H
+#define ARP_REGISTRY_H
 
 #include "registry/config/ConfigBuilder.hpp"
 
-#define ARP_FIELD_LIST(X, Y) \
-    ATOMIC_FIELD(X, Y, AUTHORIZED, bool, false) \
-    ATOMIC_FIELD(X, Y, LOG_THRESHOLD_ENTRIES, uint32_t, 32) \
-    ATOMIC_FIELD(X, Y, PACKET_PRIORITY, bool, true) \
-    ATOMIC_FIELD(X, Y, PROBE_INTERVAL, uint8_t, 30) \
-    ATOMIC_FIELD(X, Y, PROBE_COUNT, uint8_t, 2) \
-    ATOMIC_FIELD(X, Y, TIMEOUT, uint32_t, 14400)
 
 /**
  * @brief Per-interface ARP configuration fields.
  * @ingroup CONFIG_INTERFACE
  */
-DEFINE_CONFIG_REGISTRY(Arp, ARP_FIELD_LIST)
+namespace config
+{
+struct ArpRegistry : public Registry<ArpRegistry>
+{
+    AtomicField<bool> AUTHORIZED{false};
+    AtomicField<uint32_t> LOG_THRESHOLD_ENTRIES{32};
+    AtomicField<bool> PACKET_PRIORITY{true};
+    AtomicField<uint8_t> PROBE_INTERVAL{30};
+    AtomicField<uint8_t> PROBE_COUNT{2};
+    AtomicField<uint32_t> TIMEOUT{14400};
+};
+}
 
-#endif // ARP_REGISTRY
+#endif // ARP_REGISTRY_H

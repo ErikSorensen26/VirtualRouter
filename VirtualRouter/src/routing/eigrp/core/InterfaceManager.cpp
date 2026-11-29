@@ -27,7 +27,7 @@ void InterfaceManager::tryCreateInterface(interface::Interface& interface)
     interface::InterfaceKey key = interface.configs.key;
     if (eigrpInterfaceList.find(key) != eigrpInterfaceList.end())
         return;
-    auto ifaces = process.getConfigs().get<config::Eigrp::AF_INTERFACE>();
+    auto ifaces = process.getConfigs().get<&config::EigrpRegistry::AF_INTERFACE>();
     auto reg = ifaces.find(interface.configs.key);
     if (reg != ifaces.end()) createInterface(interface.configs.key, *reg->second);
 }
@@ -53,13 +53,23 @@ EigrpInterface* InterfaceManager::createInterface(interface::InterfaceKey key, c
     return eigrpIfacePtr;
 }
 
+void InterfaceManager::releaseRegistry(interface::InterfaceKey key)
+{
+    // The registry outlives the interface when only the link went down, and a show walking the af-interface list must not reach a freed owner.
+    auto ifaces = process.getConfigs().get<&config::EigrpRegistry::AF_INTERFACE>();
+    if (auto reg = ifaces.find(key); reg != ifaces.end()) reg->second->context().reset();
+}
+
 bool InterfaceManager::destroyInterface(interface::InterfaceKey key)
 {
+    if (!eigrpInterfaceList.contains(key)) return false;
+    releaseRegistry(key);
     return eigrpInterfaceList.erase(key) != 0;
 }
 
 void InterfaceManager::deactivateAll()
 {
+    for (auto& [key, iface] : eigrpInterfaceList) releaseRegistry(key);
     eigrpInterfaceList.clear();
 }
-} // namespace routing
+} // namespace routing::eigrp

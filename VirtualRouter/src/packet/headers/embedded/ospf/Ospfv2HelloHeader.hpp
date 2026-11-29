@@ -1,5 +1,6 @@
 /**
  * @file Ospfv2HelloHeader.hpp
+ * @brief OSPFv2 Hello packet header parser/encoder.
  * @ingroup PACKET_HEADERS_OSPF
  */
 

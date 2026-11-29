@@ -80,6 +80,6 @@ public:
     template<typename Policy>
     void deriveInterAreaRoutes(const SpfResult& spf, std::vector<std::pair<types::IPPrefix, OspfPath>>& pathList, Area& area);
 };
-}
+} // namespace routing::ospf
 
 #endif // OSPF_INTER_ROUTE_MANAGER_H

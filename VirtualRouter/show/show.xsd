@@ -1,0 +1,762 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+    <!-- ===================================================================== -->
+    <!-- Value types                                                           -->
+    <!-- ===================================================================== -->
+
+    <!-- One ${...} expression, the whole attribute value -->
+    <xs:simpleType name="expr">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="$\{.+\}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- Show command names this element belongs to, space separated -->
+    <xs:simpleType name="showList">
+        <xs:list itemType="xs:NCName"/>
+    </xs:simpleType>
+
+    <!-- Command words after the show action's own, space separated, matched in order -->
+    <xs:simpleType name="cmdPath">
+        <xs:list itemType="xs:NCName"/>
+    </xs:simpleType>
+
+    <!-- A condition over the typed command words: paths joined by && || !, grouped with ( ), where ^ pins a path to the first word and $ to the last -->
+    <xs:simpleType name="cmdExpr">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[A-Za-z0-9_.:^$|&amp;!() -]+"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- JSON key -->
+    <xs:simpleType name="jsonKey">
+        <xs:restriction base="xs:string">
+            <xs:pattern value="[a-z0-9]+(-[a-z0-9]+)*"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="colorName">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="BLACK"/>
+            <xs:enumeration value="RED"/>
+            <xs:enumeration value="GREEN"/>
+            <xs:enumeration value="YELLOW"/>
+            <xs:enumeration value="BLUE"/>
+            <xs:enumeration value="MAGENTA"/>
+            <xs:enumeration value="CYAN"/>
+            <xs:enumeration value="WHITE"/>
+            <xs:enumeration value="BRIGHT_BLACK"/>
+            <xs:enumeration value="BRIGHT_RED"/>
+            <xs:enumeration value="BRIGHT_GREEN"/>
+            <xs:enumeration value="BRIGHT_YELLOW"/>
+            <xs:enumeration value="BRIGHT_BLUE"/>
+            <xs:enumeration value="BRIGHT_MAGENTA"/>
+            <xs:enumeration value="BRIGHT_CYAN"/>
+            <xs:enumeration value="BRIGHT_WHITE"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- bt brightens one of the eight base colours -->
+    <xs:simpleType name="baseColorName">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="BLACK"/>
+            <xs:enumeration value="RED"/>
+            <xs:enumeration value="GREEN"/>
+            <xs:enumeration value="YELLOW"/>
+            <xs:enumeration value="BLUE"/>
+            <xs:enumeration value="MAGENTA"/>
+            <xs:enumeration value="CYAN"/>
+            <xs:enumeration value="WHITE"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="color">
+        <xs:union memberTypes="colorName expr"/>
+    </xs:simpleType>
+
+    <xs:simpleType name="baseColor">
+        <xs:union memberTypes="baseColorName expr"/>
+    </xs:simpleType>
+
+    <!-- Align -->
+    <xs:simpleType name="align">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="left"/>
+            <xs:enumeration value="right"/>
+            <xs:enumeration value="center"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- ColSpec hleft/hright/hcenter and hbottom; one horizontal and one vertical at most -->
+    <xs:simpleType name="headAlignToken">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="left"/>
+            <xs:enumeration value="right"/>
+            <xs:enumeration value="center"/>
+            <xs:enumeration value="top"/>
+            <xs:enumeration value="bottom"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="headAlign">
+        <xs:restriction>
+            <xs:simpleType>
+                <xs:list itemType="headAlignToken"/>
+            </xs:simpleType>
+            <xs:minLength value="1"/>
+            <xs:maxLength value="2"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- DurationStyle: HMS, HMS_SHORT, UPTIME, LONG, LONG_SPARSE -->
+    <xs:simpleType name="durationStyle">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="hms"/>
+            <xs:enumeration value="short"/>
+            <xs:enumeration value="uptime"/>
+            <xs:enumeration value="long"/>
+            <xs:enumeration value="sparse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- Width: a column count, the terminal width, or the last table's width -->
+    <xs:simpleType name="widthKeyword">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="$TERM"/>
+            <xs:enumeration value="$TABLE"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="width">
+        <xs:union memberTypes="xs:nonNegativeInteger widthKeyword expr"/>
+    </xs:simpleType>
+
+    <xs:simpleType name="tableSep">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="dash"/>
+            <xs:enumeration value="plus"/>
+            <xs:enumeration value="custom"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="onEmpty">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="keep"/>
+            <xs:enumeration value="drop"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="char">
+        <xs:restriction base="xs:string">
+            <xs:length value="1"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <!-- ===================================================================== -->
+    <!-- Global attributes                                                     -->
+    <!-- ===================================================================== -->
+
+    <!-- Every element: its data condition, and whether command words were typed -->
+    <xs:attributeGroup name="cond">
+        <xs:attribute name="if" type="expr"/>
+        <xs:attribute name="unless" type="expr"/>
+        <xs:attribute name="if-cmd" type="cmdExpr"/>
+        <xs:attribute name="unless-cmd" type="cmdExpr"/>
+    </xs:attributeGroup>
+
+    <!-- Blocks and entries: the command words that select this element; see the interpreter -->
+    <xs:attributeGroup name="select">
+        <xs:attribute name="cmd" type="cmdPath"/>
+    </xs:attributeGroup>
+
+    <!-- Elements that produce text -->
+    <xs:attributeGroup name="style">
+        <xs:attribute name="color" type="color"/>
+    </xs:attributeGroup>
+
+    <!-- Elements whose value reaches the JSON -->
+    <xs:attributeGroup name="json">
+        <xs:attribute name="label" type="jsonKey"/>
+    </xs:attributeGroup>
+
+    <!-- Block elements: shift this element right by n columns -->
+    <xs:attributeGroup name="indent">
+        <xs:attribute name="indent" type="xs:nonNegativeInteger"/>
+    </xs:attributeGroup>
+
+    <!-- ===================================================================== -->
+    <!-- Inline content                                                        -->
+    <!-- ===================================================================== -->
+
+    <xs:group name="inline">
+        <xs:choice>
+            <xs:element name="span" type="inlineValue"/>
+            <xs:element name="b" type="inlineValue"/>
+            <xs:element name="up" type="inlineValue"/>
+            <xs:element name="bt" type="bright"/>
+            <xs:element name="quoted" type="inlineValue"/>
+            <xs:element name="paren" type="inlineValue"/>
+            <xs:element name="bracket" type="inlineValue"/>
+            <xs:element name="group" type="group"/>
+            <xs:element name="join" type="join"/>
+            <xs:element name="lines" type="lines"/>
+            <xs:element name="pad" type="aligned"/>
+            <xs:element name="rjust" type="aligned"/>
+            <xs:element name="center" type="aligned"/>
+            <xs:element name="tab" type="tab"/>
+            <xs:element name="duration" type="duration"/>
+            <xs:element name="x" type="hex"/>
+            <xs:element name="zpad" type="zpad"/>
+            <xs:element name="fixed" type="fixed"/>
+            <xs:element name="pct" type="pct"/>
+            <xs:element name="asn" type="asn"/>
+            <xs:element name="community" type="leaf"/>
+        </xs:choice>
+    </xs:group>
+
+    <!-- Mixed text plus inline elements; what lines, cells and entries hold -->
+    <xs:complexType name="inlineContent" mixed="true">
+        <xs:group ref="inline" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:complexType>
+
+    <!-- span, b, up, quoted, paren, bracket -->
+    <xs:complexType name="inlineValue" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="json"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- color names the base colour; bt="BLACK" is BRIGHT_BLACK -->
+    <xs:complexType name="bright" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="json"/>
+                <xs:attribute name="color" type="baseColor" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- group(sep, ...): children joined by sep, empty ones dropped -->
+    <xs:complexType name="group" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="json"/>
+                <xs:attribute name="sep" type="xs:string" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- join / joinWrap: content is rendered once per item, the item is the context -->
+    <xs:complexType name="join" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="json"/>
+                <xs:attribute name="in" type="expr" use="required"/>
+                <xs:attribute name="sep" type="xs:string" use="required"/>
+                <xs:attribute name="per-line" type="xs:positiveInteger"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- lines(range): one item per line; without in, the content's list value is split -->
+    <xs:complexType name="lines" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="json"/>
+                <xs:attribute name="in" type="expr"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- pad (left), rjust (right), center: fit the content into width columns, never truncated -->
+    <xs:complexType name="aligned" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="json"/>
+                <xs:attribute name="width" type="xs:nonNegativeInteger" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- toCol: pad the line out to col, not counting the indent; no-op when already past it -->
+    <xs:complexType name="tab">
+        <xs:attributeGroup ref="cond"/>
+        <xs:attribute name="col" type="xs:nonNegativeInteger" use="required"/>
+    </xs:complexType>
+
+    <!-- Leaf formatters: the text content is the value to format, usually one ${...} -->
+    <xs:complexType name="leaf">
+        <xs:simpleContent>
+            <xs:extension base="xs:string">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="json"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <xs:complexType name="duration">
+        <xs:simpleContent>
+            <xs:extension base="leaf">
+                <xs:attribute name="style" type="durationStyle" use="required"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <!-- hex / hexBare -->
+    <xs:complexType name="hex">
+        <xs:simpleContent>
+            <xs:extension base="leaf">
+                <xs:attribute name="digits" type="xs:nonNegativeInteger" default="0"/>
+                <xs:attribute name="prefix" type="xs:boolean" default="true"/>
+                <xs:attribute name="upper" type="xs:boolean" default="false"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <xs:complexType name="zpad">
+        <xs:simpleContent>
+            <xs:extension base="leaf">
+                <xs:attribute name="width" type="xs:nonNegativeInteger" use="required"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <xs:complexType name="fixed">
+        <xs:simpleContent>
+            <xs:extension base="leaf">
+                <xs:attribute name="precision" type="xs:nonNegativeInteger" use="required"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <xs:complexType name="pct">
+        <xs:simpleContent>
+            <xs:extension base="leaf">
+                <xs:attribute name="precision" type="xs:nonNegativeInteger" default="0"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <xs:complexType name="asn">
+        <xs:simpleContent>
+            <xs:extension base="leaf">
+                <xs:attribute name="dot" type="xs:boolean" default="false"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <!-- line and prose also accept hang -->
+    <xs:complexType name="hangContent" mixed="true">
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:group ref="inline"/>
+            <xs:element name="hang" type="empty"/>
+        </xs:choice>
+    </xs:complexType>
+
+    <xs:complexType name="empty"/>
+
+    <!-- ===================================================================== -->
+    <!-- Block content                                                         -->
+    <!-- ===================================================================== -->
+
+    <xs:group name="block">
+        <xs:choice>
+            <xs:element name="line" type="line"/>
+            <xs:element name="prose" type="prose"/>
+            <xs:element name="blank" type="blank"/>
+            <xs:element name="sep" type="sep"/>
+            <xs:element name="raw" type="raw"/>
+            <xs:element name="kv" type="kv"/>
+            <xs:element name="section" type="section"/>
+            <xs:element name="indent" type="indentBlock"/>
+            <xs:element name="table" type="table"/>
+            <xs:element name="legend" type="legend"/>
+            <xs:element name="repeat" type="repeat"/>
+            <xs:element name="list" type="list"/>
+            <xs:element name="define" type="define"/>
+            <xs:element name="use" type="use"/>
+        </xs:choice>
+    </xs:group>
+
+    <xs:complexType name="blocks">
+        <xs:group ref="block" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:complexType>
+
+    <xs:complexType name="line" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="hangContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="indent"/>
+                <xs:attribute name="center" type="xs:nonNegativeInteger"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- Word-wrapped to the terminal; continuation lines hang under hang -->
+    <xs:complexType name="prose" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="hangContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="indent"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <xs:complexType name="blank">
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attribute name="count" type="xs:positiveInteger" default="1"/>
+    </xs:complexType>
+
+    <!-- The text content is the repeating pattern -->
+    <xs:complexType name="sep">
+        <xs:simpleContent>
+            <xs:extension base="xs:string">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="indent"/>
+                <xs:attribute name="width" type="width" use="required"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <!-- Printed verbatim; ignores the current indent unless indented -->
+    <xs:complexType name="raw">
+        <xs:simpleContent>
+            <xs:extension base="xs:string">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="json"/>
+                <xs:attribute name="indented" type="xs:boolean" default="false"/>
+                <xs:attribute name="lineno" type="showList"/>
+                <xs:attribute name="lineno-width" type="xs:positiveInteger" default="3"/>
+            </xs:extension>
+        </xs:simpleContent>
+    </xs:complexType>
+
+    <!-- KV_BLOCK: values aligned to one column -->
+    <xs:complexType name="kv">
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element name="e" type="kvEntry"/>
+            <xs:element name="line" type="line"/>
+        </xs:choice>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attributeGroup ref="indent"/>
+        <xs:attribute name="sep" type="xs:string"/>
+        <xs:attribute name="sep-first" type="xs:boolean" default="false"/>
+        <xs:attribute name="value-col" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="key-width" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="gap" type="xs:nonNegativeInteger" default="1"/>
+    </xs:complexType>
+
+    <!-- KV entry; sep overrides the block's -->
+    <xs:complexType name="kvEntry" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attribute name="key" type="xs:string" use="required"/>
+                <xs:attribute name="label" type="jsonKey"/>
+                <xs:attribute name="sep" type="xs:string"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- indent is the body's indent (default 2); empty-text replaces on-empty with a message; several titles are for if-cmd/unless-cmd, the first one shown is used -->
+    <xs:complexType name="section">
+        <xs:sequence>
+            <xs:element name="title" type="title" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:group ref="block" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attributeGroup ref="json"/>
+        <xs:attribute name="indent" type="xs:nonNegativeInteger" default="2"/>
+        <xs:attribute name="blank-before" type="xs:boolean" default="false"/>
+        <xs:attribute name="blank-after" type="xs:boolean" default="false"/>
+        <xs:attribute name="on-empty" type="onEmpty" default="keep"/>
+        <xs:attribute name="empty-text" type="xs:string"/>
+    </xs:complexType>
+
+    <xs:complexType name="title" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- INDENT_BEGIN (by, relative) or INDENT_ABS_BEGIN (abs, a column) around several blocks -->
+    <xs:complexType name="indentBlock">
+        <xs:complexContent>
+            <xs:extension base="blocks">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
+                <xs:attribute name="by" type="xs:nonNegativeInteger"/>
+                <xs:attribute name="abs" type="xs:nonNegativeInteger"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- ===================================================================== -->
+    <!-- Tables                                                                -->
+    <!-- ===================================================================== -->
+
+    <xs:complexType name="table">
+        <xs:sequence>
+            <xs:element name="thead" type="thead" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:choice minOccurs="0" maxOccurs="unbounded">
+                <xs:element name="col" type="col"/>
+                <xs:element name="tgroup" type="tgroup"/>
+            </xs:choice>
+            <xs:choice minOccurs="0" maxOccurs="unbounded">
+                <xs:element name="rows" type="rows"/>
+                <xs:element name="row" type="row"/>
+            </xs:choice>
+            <xs:element name="empty" type="blocks" minOccurs="0"/>
+        </xs:sequence>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attributeGroup ref="indent"/>
+        <xs:attribute name="label" type="jsonKey"/>
+        <xs:attribute name="no-header" type="xs:boolean" default="false"/>
+        <xs:attribute name="header-when-empty" type="xs:boolean" default="true"/>
+        <xs:attribute name="header-over-prefix" type="xs:boolean" default="false"/>
+        <xs:attribute name="fit" type="xs:boolean" default="true"/>
+        <xs:attribute name="gap" type="xs:nonNegativeInteger" default="1"/>
+        <xs:attribute name="prefix" type="xs:nonNegativeInteger" default="0"/>
+        <xs:attribute name="suffix-gap" type="xs:nonNegativeInteger" default="1"/>
+        <xs:attribute name="sep" type="tableSep"/>
+        <xs:attribute name="fill" type="char" default="-"/>
+        <xs:attribute name="joint" type="xs:string"/>
+        <xs:attribute name="gap-fill" type="char"/>
+    </xs:complexType>
+
+    <!-- THEAD_RAW: printed above the generated header, even with no-header -->
+    <xs:complexType name="thead" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- wrap, truncate, ellipsis: at most one -->
+    <xs:complexType name="col">
+        <xs:attributeGroup ref="cond"/>
+        <xs:attribute name="label" type="jsonKey"/>
+        <xs:attribute name="title" type="xs:string"/>
+        <xs:attribute name="align" type="align" default="left"/>
+        <xs:attribute name="h-align" type="headAlign"/>
+        <xs:attribute name="w" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="min" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="max" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="gap" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="cont" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="wrap" type="xs:boolean" default="false"/>
+        <xs:attribute name="truncate" type="xs:boolean" default="false"/>
+        <xs:attribute name="ellipsis" type="xs:boolean" default="false"/>
+        <xs:attribute name="header-counts" type="xs:boolean" default="true"/>
+    </xs:complexType>
+
+    <xs:complexType name="tgroup">
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element name="col" type="col"/>
+            <xs:element name="tgroup" type="tgroup"/>
+        </xs:choice>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attribute name="title" type="xs:string" use="required"/>
+        <xs:attribute name="align" type="align" default="left"/>
+    </xs:complexType>
+
+    <!-- One row per item of in; the item is the context -->
+    <xs:complexType name="rows">
+        <xs:sequence>
+            <xs:element name="skip" type="skip" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:group ref="rowBody"/>
+        </xs:sequence>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attribute name="in" type="expr" use="required"/>
+    </xs:complexType>
+
+    <xs:complexType name="row">
+        <xs:group ref="rowBody"/>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="json"/>
+    </xs:complexType>
+
+    <xs:group name="rowBody">
+        <xs:sequence>
+            <xs:element name="prefix" type="rowText" minOccurs="0"/>
+            <xs:element name="cell" type="cell" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="suffix" type="rowText" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="detail" type="rowDetail" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+    </xs:group>
+
+    <!-- A cell whose condition fails is omitted; an empty cell keeps its slot blank -->
+    <xs:complexType name="cell" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <xs:complexType name="rowText" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- ROW_DETAIL: an extra line under the row -->
+    <xs:complexType name="rowDetail" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attributeGroup ref="indent"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- continue: drop the current item when show/if/unless all pass -->
+    <xs:complexType name="skip">
+        <xs:attributeGroup ref="cond"/>
+    </xs:complexType>
+
+    <!-- ===================================================================== -->
+    <!-- Legends                                                               -->
+    <!-- ===================================================================== -->
+
+    <!-- inline is "true" for the default ", " joiner or the joiner itself -->
+    <xs:complexType name="legend">
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:element name="e" type="legendEntry"/>
+            <xs:element name="break" type="legendBreak"/>
+        </xs:choice>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attributeGroup ref="indent"/>
+        <xs:attribute name="heading" type="xs:string" use="required"/>
+        <xs:attribute name="inline" type="xs:string"/>
+        <xs:attribute name="vertical" type="xs:boolean" default="false"/>
+        <xs:attribute name="sep" type="xs:string" default=" - "/>
+        <xs:attribute name="per-line" type="xs:nonNegativeInteger" default="0"/>
+        <xs:attribute name="cont" type="xs:nonNegativeInteger"/>
+        <xs:attribute name="heading-alone" type="xs:boolean" default="false"/>
+        <xs:attribute name="align-codes" type="xs:boolean" default="false"/>
+        <xs:attribute name="trailing-joiner" type="xs:boolean" default="false"/>
+        <xs:attribute name="keep-heading-if-empty" type="xs:boolean" default="false"/>
+        <xs:attribute name="wrap-open" type="xs:string"/>
+        <xs:attribute name="wrap-close" type="xs:string"/>
+    </xs:complexType>
+
+    <xs:complexType name="legendEntry" mixed="true">
+        <xs:complexContent>
+            <xs:extension base="inlineContent">
+                <xs:attributeGroup ref="cond"/>
+                <xs:attributeGroup ref="select"/>
+                <xs:attributeGroup ref="style"/>
+                <xs:attribute name="code" type="xs:string" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <xs:complexType name="legendBreak">
+        <xs:attributeGroup ref="cond"/>
+    </xs:complexType>
+
+    <!-- ===================================================================== -->
+    <!-- Repetition and reuse                                                  -->
+    <!-- ===================================================================== -->
+
+    <!-- REPEAT: the body once per item; FIRST, LAST and INDEX count only kept items -->
+    <xs:complexType name="repeat">
+        <xs:sequence>
+            <xs:element name="skip" type="skip" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:group ref="block" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="empty" type="blocks" minOccurs="0"/>
+        </xs:sequence>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attributeGroup ref="indent"/>
+        <xs:attribute name="in" type="expr" use="required"/>
+        <xs:attribute name="label" type="jsonKey"/>
+    </xs:complexType>
+
+    <!-- LIST: one line per item; the content is that line -->
+    <xs:complexType name="list" mixed="true">
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+            <xs:group ref="inline"/>
+            <xs:element name="skip" type="skip"/>
+        </xs:choice>
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attributeGroup ref="style"/>
+        <xs:attributeGroup ref="indent"/>
+        <xs:attribute name="in" type="expr" use="required"/>
+        <xs:attribute name="label" type="jsonKey"/>
+    </xs:complexType>
+
+    <!-- A named run of blocks, declared at the top level of a format file and placed by use; it is not shown where it stands. Any file's use can find it unless its own file has one of that name -->
+    <xs:complexType name="define">
+        <xs:complexContent>
+            <xs:extension base="blocks">
+                <xs:attribute name="name" type="xs:NCName" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <!-- Places the blocks of the define of this name here; a condition on it applies to all of them -->
+    <xs:complexType name="use">
+        <xs:attributeGroup ref="cond"/>
+        <xs:attributeGroup ref="select"/>
+        <xs:attribute name="name" type="xs:NCName" use="required"/>
+    </xs:complexType>
+
+    <!-- ===================================================================== -->
+    <!-- Document                                                              -->
+    <!-- ===================================================================== -->
+
+    <!-- The format's own identity: what a SHOW_ACTION's format argument and Formats::find() look it up by. Independent of the file's name. -->
+    <xs:complexType name="show">
+        <xs:complexContent>
+            <xs:extension base="blocks">
+                <xs:attribute name="name" type="xs:NCName" use="required"/>
+            </xs:extension>
+        </xs:complexContent>
+    </xs:complexType>
+
+    <xs:element name="show" type="show"/>
+
+</xs:schema>

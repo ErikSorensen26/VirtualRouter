@@ -33,10 +33,12 @@
 #include "interface/InterfaceManager.h"
 #include "Topology.h"
 #include "RouteManager.h"
+#include "registry/show/global/EigrpShow.h"
 
 namespace core { class VirtualRouter; }
 namespace interface { enum class InterfaceType : uint8_t; }
 namespace config { struct EigrpRegistry; }
+namespace packet { struct StaticHeader; }
 class Internal_EigrpTest;
 
 /**
@@ -124,10 +126,10 @@ struct EigrpNeighborContext
  * @ref ReliableTransport.
  *
  * ## Lifecycle & Ownership
- * Call `start()` after construction to subscribe to interface events and
- * begin sending hellos. Call `shutdown()` before destruction; it cancels all
- * timers, tears down neighbors, and unregisters event subscriptions. The
- * destructor assumes `shutdown()` has already been called.
+ * The constructor subscribes to interface events and calls `start()` itself, so a process
+ * begins sending hellos as soon as it exists. Call `shutdown()` before destruction; it
+ * cancels all timers, tears down neighbors, and deactivates every interface. The destructor
+ * assumes `shutdown()` has already been called.
  *
  * ## Concurrency Model
  * All topology and routing decisions are serialized through the internal
@@ -148,13 +150,14 @@ public:
     const uint32_t asNumber;                  ///< Autonomous System number. Immutable after construction.
     const types::AddressFamily addressFamily; ///< Address family (IPv4 or IPv6). Immutable after construction.
     const bool namedMode = false;             ///< True when running in named mode. Immutable after construction.
+    [[= ::show::Statistic{}]] ::show::eigrp::Eigrp stat; ///< What `show eigrp` reads; must stay public for show::statOf.
 
     /**
      * @brief Constructs an EIGRP process for the given AS number and address family.
      *
      * Initializes all subsystems (topology, interface manager, config, aggregator,
-     * route manager) but does not subscribe to interface events or start timers.
-     * Call @ref start() to activate the process.
+     * route manager), subscribes to interface lifecycle events, and calls @ref start()
+     * itself, so the process is already active once construction returns.
      *
      * @param reg   Process-level configuration registry; must outlive this object.
      * @param as    Autonomous System number.
@@ -247,28 +250,17 @@ public:
     /**
      * @brief Entry point for an EIGRP packet received on one of this process's interfaces.
      *
-     * Called from the hardware RX path, which sits outside the EIGRP subsystem
-     * tree and must not reach into `EigrpInterface`/`ReliableTransport` directly
-     * or touch neighbor/topology state itself. This posts the actual handling
-     * onto `scheduler` so that state is only ever touched from this process's
-     * own control thread, per the concurrency model documented on this class.
+     * Called from the hardware RX path, which must not touch neighbor or topology state, so this posts the handling onto
+     * `scheduler` and that state is only touched from this process's control thread.
      *
      * @param ifaceKey    Interface the packet arrived on.
-     * @param packetCopy  Owned copy of the packet region from the start of the
-     *                    IP payload through the end of the EIGRP TLV trailer.
-     *                    The original RX buffer is transient and reused as
-     *                    soon as the caller returns, so it cannot be deferred
-     *                    onto the scheduler by reference - the caller copies
-     *                    it up front instead.
-     * @param eigrpOffset Byte offset of the EIGRP header within `*packetCopy`.
-     * @param trailSize   Size of the TLV trailer following the EIGRP header.
+     * @param header      Owned copy of the packet from the start of the IP payload through the end of the EIGRP TLV trailer;
+     *                    the RX buffer is reused as soon as the caller returns, so it cannot be deferred by reference.
      * @param neighborIp  Source IP address the packet arrived from.
      * @param multicast   True if the packet was sent to the EIGRP multicast group.
      */
-    void handleIncomingPacket(interface::InterfaceKey ifaceKey,
-                               std::shared_ptr<std::vector<uint8_t>> packetCopy,
-                               size_t eigrpOffset, size_t trailSize,
-                               types::IPAddress neighborIp, bool multicast);
+    void handleIncomingPacket(interface::InterfaceKey ifaceKey, packet::StaticHeader& header,
+                                     types::IPAddress neighborIp, bool multicast);
 
 private:
     friend class ::Internal_EigrpTest;
@@ -413,6 +405,9 @@ private:
      */
     void enableStub(bool isStub, bool advertiseConnected = true, bool advertiseStatic = true, bool advertiseSummary = true, bool advertiseRedistributed = true);
 
+    /// @brief Copies the topology table and router id on this process's scheduler; blocks until it has (EigrpSnapshot.cpp).
+    ::show::eigrp::Topology snapshotTopology(); // snapshot
+
     GlobalAggregator& getAggregator() { return priv.aggregator; }
     EigrpTopology& getTopology() { return priv.topology; }
 
@@ -442,6 +437,7 @@ protected:
     InterfaceManager& getIfaceMgr() { return priv.ifaceMgr; }
 
 private:
+    /// @brief The process state only Eigrp itself may reach: topology, interface manager, aggregation and router id.
     struct Private
     {
     private:

@@ -201,7 +201,7 @@ inline OspfPath makePath(
 
 /// Per-vertex next-hop cache populated during SPF to avoid redundant next-hop resolution.
 using NhCache = std::unordered_map<Vertex, std::vector<OspfNextHop>, VertexHash>;
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // OSPF_TOPOLOGY_TYPES_HPP
 

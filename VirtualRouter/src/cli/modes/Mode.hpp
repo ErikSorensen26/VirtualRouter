@@ -142,13 +142,15 @@ constexpr bool isConfigurationMode(CliMode mode)
 }
 
 /**
- * @brief Gets the full navigation path for a CLI mode.
+ * @brief Gets the full entry for a CLI mode: its prompt followed by its breadcrumb component(s).
  *
- * The path represents the sequence of mode names from root to current.
- * Example: `router`, `eigrp`, `classic` for ClassicV4 mode.
+ * Element 0 is always the prompt string (the same value getPrompt() returns);
+ * any remaining elements are the mode's own breadcrumb name(s), as given to
+ * the X(name, prompt, ...) table entry -- e.g. for RouterEigrpClassicV4,
+ * `{"(config-router)#", "eigrp_classic"}`, not a multi-level ancestor chain.
  *
  * @param mode The CLI mode to query.
- * @return Span of mode path components (breadcrumb trail).
+ * @return Span of {prompt, breadcrumb...}.
  */
 constexpr cli::ModePath getPath(CliMode mode)
 {

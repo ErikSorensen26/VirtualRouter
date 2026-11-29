@@ -85,5 +85,9 @@ void PacketDispatcherV2::onDbdRetransmissionTimer(Neighbor& nbr)
     };
 
     infrastructure::ippacket::buildIpv4(build);
+
+    const Neighbor::State state = nbr.getState();
+    if (state == Neighbor::State::EXSTART || (state == Neighbor::State::EXCHANGE && nbr.getRole() == Neighbor::Role::MASTER))
+        getTmgr().startDbdRetransmissionTimer(nbr);
 }
-} // namespace routing
+} // namespace routing::ospf

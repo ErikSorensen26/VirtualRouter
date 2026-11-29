@@ -17,6 +17,25 @@
 
 namespace routing::ospf
 {
+std::vector<LsdbRow> Area::snapshotLsdb() const
+{
+    std::vector<LsdbRow> out;
+    lsdb.forEach([&](const LsaKey& key, const LsaRecord& record) {
+        LsdbRow row;
+        row.areaId = areaId;
+        row.lsaType = key.lsaType;
+        row.linkStateId = key.linkStateId;
+        row.advertisingRouter = key.advertisingRouter;
+        row.age = record.header.age;
+        row.options = record.header.options;
+        row.sequence = record.header.sequence;
+        row.checksum = record.header.checksum;
+        row.length = record.header.length;
+        out.push_back(row);
+    });
+    return out;
+}
+
 Area::Area(OspfProcess& base, uint32_t id)
     : process(base),
       areaId(id),
@@ -28,10 +47,10 @@ Area::Area(OspfProcess& base, uint32_t id)
       opaqueOriginator(base.isV3 ? std::nullopt : std::make_optional<OpaqueOriginatorV2>(originContext)),
       originator(IntraOriginator::create(originContext)),
       routeManager(*this),
-      configs(*base.configs.get<config::Ospf::AREA_CONFIGS>().emplaceBack(id)),
+      configs(*base.configs.get<&config::OspfRegistry::AREA_CONFIGS>().emplaceBack(id)),
       priv(*this)
 {
-    priv.type = configs.get<config::OspfArea::AREA_TYPE>().load();
+    priv.type = configs.get<&config::OspfAreaRegistry::AREA_TYPE>().load();
 
     bool isStub = priv.type == config::OspfAreaType::STUB;
     bool isNssa = priv.type == config::OspfAreaType::NSSA;
@@ -59,7 +78,7 @@ Area::~Area()
     scheduler.release();
     delete &originator;
     floodMgr.cancel();
-    process.configs.get<config::Ospf::AREA_CONFIGS>().erase(areaId);
+    process.configs.get<&config::OspfRegistry::AREA_CONFIGS>().erase(areaId);
 }
 
 void Area::enqueueReset()
@@ -85,7 +104,7 @@ void Area::enqueueSyncRanges()
 
 void Area::reloadType()
 {
-    reloadType(configs.get<config::OspfArea::AREA_TYPE>().load());
+    reloadType(configs.get<&config::OspfAreaRegistry::AREA_TYPE>().load());
 }
 
 void Area::reloadType(config::OspfAreaType newType)
@@ -178,10 +197,10 @@ void Area::runDCIntegrityScan()
 bool Area::isValidForwardAddress(const types::IPAddress& addr) const
 {
     if (priv.type == config::OspfAreaType::NSSA &&
-        configs.get<config::OspfArea::NSSA_SUPPRESS_FA>().load())
+        configs.get<&config::OspfAreaRegistry::NSSA_SUPPRESS_FA>().load())
         return false;
 
-    if (process.configs.get<config::Ospf::LRC_FORWARDING_ADDRESS>().load())
+    if (process.configs.get<&config::OspfRegistry::LRC_FORWARDING_ADDRESS>().load())
     {
         utils::RCU::Guard g;
         return addr.isIPv6()
@@ -196,17 +215,17 @@ bool Area::isValidForwardAddress(const types::IPAddress& addr) const
 
 void Area::syncRangeConfig()
 {
-    auto cfgRanges = configs.get<config::OspfArea::RANGE>();
+    auto cfgRanges = configs.get<&config::OspfAreaRegistry::RANGE>();
     std::unordered_set<types::IPPrefix> activeRanges;
     priv.rangePrefixes.clear();
 
     cfgRanges.readEach(
         [&](const config::OspfAreaRange& range)
         {
-            priv.rangePrefixes.insert(range.prefix());
-            auto& r = priv.ranges[range.prefix()];
-            r.notAdvertise = range.notAdvertise();
-            r.costOverride = range.cost();
+            priv.rangePrefixes.insert(range.prefix);
+            auto& r = priv.ranges[range.prefix];
+            r.notAdvertise = range.notAdvertise;
+            r.costOverride = range.cost;
         }
     );
 
@@ -360,13 +379,13 @@ void Area::syncRangeRuntime(const std::vector<std::pair<types::IPPrefix, OspfPat
             : getInterOriginator().originateSummary<PolicyV2>(originContext, a.lsid, a.pfx, a.metric, a.flush);
     }
 
-    if (process.configs.get<config::Ospf::DISCARD_INTERNAL>().load())
+    if (process.configs.get<&config::OspfRegistry::DISCARD_INTERNAL>().load())
     {
         for (const auto& d : discardActions)
         {
             if (d.install)
             {
-                const uint8_t ad = process.configs.get<config::Ospf::DISCARD_INTERNAL_DISTANCE>().load();
+                const uint8_t ad = process.configs.get<&config::OspfRegistry::DISCARD_INTERNAL_DISTANCE>().load();
                 process.rib.installDiscardRoute({ d.pfx, areaId }, d.metric, ad);
             }
             else
@@ -555,7 +574,7 @@ bool Area::Private::preProcess(IncomingLsaContext& ctx, const LsaBody& body)
     bool isNssa = type == config::OspfAreaType::NSSA;
     if (std::holds_alternative<typename Policy::InterNetworkLsa>(body) &&
         (type == config::OspfAreaType::STUB || isNssa) &&
-        area.configs.get<config::OspfArea::NO_SUMMARY>().load() &&
+        area.configs.get<&config::OspfAreaRegistry::NO_SUMMARY>().load() &&
         ctx.key.linkStateId != 0) // RFC 3101 §2.1: the default-route summary is still admitted
         return false;
     if (std::holds_alternative<typename Policy::InterRouterLsa>(body) && type != config::OspfAreaType::NORMAL)
@@ -734,11 +753,11 @@ void Area::Private::onAgingTick()
 
 bool Area::Private::onNewLsa()
 {
-    auto maxLsa = area.process.configs.get<config::Ospf::MAX_LSA>();
+    auto maxLsa = area.process.configs.get<&config::OspfRegistry::MAX_LSA>();
     if (!maxLsa.hasValue())
         return true;
 
-    float maxThresholdPercent = static_cast<float>(area.process.configs.get<config::Ospf::MAX_LSA_THRESHOLD>().load() / 100.0f) ;
+    float maxThresholdPercent = static_cast<float>(area.process.configs.get<&config::OspfRegistry::MAX_LSA_THRESHOLD>().load() / 100.0f) ;
     uint32_t maxThreshold = static_cast<uint32_t>(maxThresholdPercent * static_cast<float>(maxLsa.load()));
     if (maxThreshold <= area.lsdb.size())
     {
@@ -758,7 +777,7 @@ void Area::Private::ignoreLsa()
     ignoreSize++;
 
     // Ignore count
-    uint32_t maxSize = area.process.configs.get<config::Ospf::MAX_LSA_IGNORE_COUNT>().load();
+    uint32_t maxSize = area.process.configs.get<&config::OspfRegistry::MAX_LSA_IGNORE_COUNT>().load();
     if (ignoreSize >= maxSize)
         area.process.enqueueReset();
 
@@ -769,7 +788,7 @@ void Area::Private::ignoreLsa()
 void Area::Private::startIgnoreTimer()
 {
     if (ignoreTid != 0) return;
-    uint16_t timeout = area.process.configs.get<config::Ospf::MAX_LSA_IGNORE_TIME>().load();
+    uint16_t timeout = area.process.configs.get<&config::OspfRegistry::MAX_LSA_IGNORE_TIME>().load();
     auto expirationTime = std::chrono::steady_clock::now() + std::chrono::minutes(timeout);
     ignoreTid = area.scheduler.postAfter(expirationTime, [this](uint32_t)
     {
@@ -780,7 +799,7 @@ void Area::Private::startIgnoreTimer()
 void Area::Private::startResetTimer()
 {
     if (resetTid != 0) return;
-    uint16_t timeout = area.process.configs.get<config::Ospf::MAX_LSA_RESET_TIME>().load();
+    uint16_t timeout = area.process.configs.get<&config::OspfRegistry::MAX_LSA_RESET_TIME>().load();
     auto expirationTime = std::chrono::steady_clock::now() + std::chrono::minutes(timeout);
     resetTid = area.scheduler.postAfter(expirationTime, [this](uint32_t)
     {
@@ -853,7 +872,7 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
         case LsaCompareResult::NEWER:
         {
             // MinLSArrival check (RFC 2328 §13 step 5b) — rate-limit acceptance
-            auto minArrivalMs = area.process.configs.get<config::Ospf::LSA_ARRIVAL>().load();
+            auto minArrivalMs = area.process.configs.get<&config::OspfRegistry::LSA_ARRIVAL>().load();
             auto minArrival = existing->lastRefreshTime + std::chrono::milliseconds(minArrivalMs);
             if (std::chrono::steady_clock::now() < minArrival)
             {
@@ -956,4 +975,4 @@ template void Area::processSummaries<PolicyV3>(std::unordered_map<LsaKey, LsaBod
 
 template void Area::processExternalLsa<PolicyV2>(IncomingLsaContext&, const LsaBody&);
 template void Area::processExternalLsa<PolicyV3>(IncomingLsaContext&, const LsaBody&);
-} // namespace routing
+} // namespace routing::ospf

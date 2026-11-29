@@ -1,5 +1,8 @@
 // Eigrp.cpp
 
+#include <algorithm>
+#include <limits>
+#include "registry/show/Dotted.hpp"
 #include <AddressFamily.hpp>
 #include <VirtualRouter.h>
 #include <EnumBitMap.hpp>
@@ -10,7 +13,7 @@
 #include "eigrp/rtp/Neighbor.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "interface/Interface.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 #include "registry/config/router/EigrpRegistry.h"
 
 namespace routing::eigrp
@@ -18,6 +21,7 @@ namespace routing::eigrp
 Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, core::VirtualRouter* vrf)
     : asNumber(as),
       addressFamily(af),
+      stat(reg, af, vrf->getName(), as),
       scheduler(vrf->getControlScheduler().create()),
       configs(reg),
       routingInstance(vrf),
@@ -25,8 +29,9 @@ Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, c
       routeManager(*this)
 {
     configs.context().set(this);
-    if (!configs.get<config::Eigrp::WEIGHTS>().hasValue())
-        configs.get<config::Eigrp::WEIGHTS>().set(config::EigrpWeight{1, 0, 1, 0, 0, 0});
+    stat.setTopologyReader([this] { return snapshotTopology(); }); // snapshot
+    if (!configs.get<&config::EigrpRegistry::WEIGHTS>().hasValue())
+        configs.get<&config::EigrpRegistry::WEIGHTS>().set(config::EigrpWeight{1, 0, 1, 0, 0, 0});
     auto& ifMgr = vrf->getInterfaceManager();
 
     auto onIfUp = [](void* ctx, interface::Interface& iface) {
@@ -151,7 +156,7 @@ void Eigrp::enqueueSetPassive(const interface::InterfaceKey& key, bool passive)
         for (auto& [ifaceKey, iface] : priv.ifaceMgr.eigrpInterfaceList)
             if (ifaceKey == key)
             {
-                if (!iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().overridden())
+                if (!iface.configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().overridden())
                     iface.setPassive(passive);
                 return;
             }
@@ -202,25 +207,18 @@ void Eigrp::broadcastRouteChanges(const std::vector<const RouteInfo*>& changedRo
     }
 }
 
-void Eigrp::handleIncomingPacket(interface::InterfaceKey ifaceKey,
-                                  std::shared_ptr<std::vector<uint8_t>> packetCopy,
-                                  size_t eigrpOffset, size_t trailSize,
-                                  types::IPAddress neighborIp, bool multicast)
+void Eigrp::handleIncomingPacket(interface::InterfaceKey ifaceKey, packet::StaticHeader& header,
+                                 types::IPAddress neighborIp, bool multicast)
 {
-    scheduler.post([this, ifaceKey, packetCopy = std::move(packetCopy), eigrpOffset, trailSize, neighborIp, multicast]
+    scheduler.post([this, ifaceKey, header = std::move(header), neighborIp, multicast]
     {
         EigrpInterface* eigrpIface = priv.ifaceMgr.getInterface(ifaceKey);
-        if (!eigrpIface) return;
-
-        uint8_t* ipStart = packetCopy->data();
-        packet::EigrpHeader eigrpPacket;
-        eigrpPacket.setBuffer(ipStart + eigrpOffset);
-        if (trailSize != 0)
-            eigrpPacket.setTrail(ipStart + eigrpOffset + packet::EigrpHeader::fixedSize, trailSize);
-
-        eigrpIface->rtp.handleIncoming(ipStart, eigrpPacket, neighborIp, multicast);
+        if (!eigrpIface || !header.buffer) return;
+        eigrpIface->rtp.handleIncoming(header.get<packet::EigrpHeader>(), neighborIp, multicast);
     });
 }
+
+// Eigrp::snapshotTopology() lives in EigrpSnapshot.cpp with the rest of the topology snapshot.
 
 void Eigrp::start()
 {
@@ -262,16 +260,16 @@ bool Eigrp::calculateRID()
 
 bool Eigrp::isPassive(interface::InterfaceKey key) const
 {
-    return configs.get<config::Eigrp::PASSIVE_INTERFACES>().contains(key);
+    return configs.get<&config::EigrpRegistry::PASSIVE_INTERFACES>().contains(key);
 }
 
 std::unordered_set<types::IPAddress> Eigrp::getUnicastNeighbors(interface::InterfaceKey key) const
 {
     std::unordered_set<types::IPAddress> result;
-    auto nbrs = configs.get<config::Eigrp::NEIGHBOR>();
+    auto nbrs = configs.get<&config::EigrpRegistry::NEIGHBOR>();
     for (const auto& [addr, nbr] : nbrs)
     {
-        auto ifaceKey = nbr->get<config::EigrpNeighbor::INTERFACE>();
+        auto ifaceKey = nbr->get<&config::EigrpNeighborRegistry::INTERFACE>();
         if (ifaceKey.hasValue() && ifaceKey.load() == key)
             result.insert(addr);
     }
@@ -281,7 +279,7 @@ std::unordered_set<types::IPAddress> Eigrp::getUnicastNeighbors(interface::Inter
 void Eigrp::enableStub(bool isStub, bool advertiseConnected, bool advertiseStatic, bool advertiseSummary, bool advertiseRedistributed)
 {
     if (!isStub) {
-        configs.get<config::Eigrp::STUB>().unset();
+        configs.get<&config::EigrpRegistry::STUB>().unset();
         return;
     }
     types::EnumBitMap<config::EigrpStub> bm;
@@ -290,7 +288,7 @@ void Eigrp::enableStub(bool isStub, bool advertiseConnected, bool advertiseStati
     if (advertiseStatic)        bm.set(config::EigrpStub::STATIC);
     if (advertiseSummary)       bm.set(config::EigrpStub::SUMMARY);
     if (advertiseRedistributed) bm.set(config::EigrpStub::REDISTRIBUTED);
-    configs.get<config::Eigrp::STUB>().set(bm.raw());
+    configs.get<&config::EigrpRegistry::STUB>().set(bm.raw());
 }
 
 void Eigrp::addGlobalNeighbor(const types::IPAddress& neighborIp, Neighbor* neighbor)
@@ -302,4 +300,4 @@ void Eigrp::delGlobalNeighbor(const types::IPAddress& neighborIp)
 {
     allNeighbors.erase(neighborIp);
 }
-} // namespace routing
+} // namespace routing::eigrp

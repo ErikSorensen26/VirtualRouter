@@ -207,6 +207,6 @@ private:
 
     Session& session; ///< Owning session; provides message sending, timer, and TCP access.
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_FSM_H

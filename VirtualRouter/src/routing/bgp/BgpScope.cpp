@@ -1,5 +1,6 @@
 // BgpScope.cpp
 
+#include "registry/show/global/BgpShow.h"
 #include <chrono>
 #include <variant>
 #include <unordered_set>
@@ -9,20 +10,29 @@
 
 #include "BgpProcess.h"
 #include "BgpScope.h"
+#include "bgp/af/AddressFamily.hpp"
+#include "bgp/session/Session.h"
 #include "bgp/neighbor/Neighbor.h"
 #include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {
+::show::bgp::Bgp& BgpScope::processStat() const
+{
+    return process.stat;
+}
+
 BgpScope::BgpScope(BgpProcess& proc, core::VirtualRouter& vrf)
     : routingInstance(vrf),
       scheduler(vrf.getControlScheduler().create()),
       ntable(*this, proc.peerTemplates),
       process(proc)
 {
+    process.stat.add_vrf(vrf.getName());
+
     transport::tcp::ListenOptions opts;
-    opts.policy.pathMtuDiscovery = process.configs.get<config::Bgp::BGP_BASE>().get()
-        .get<config::BgpTransportBase::TRANSPORT_PATH_MTU_DISCOVERY>().load();
+    opts.policy.pathMtuDiscovery = process.configs.get<&config::BgpRegistry::BGP_BASE>().get()
+        .get<&config::BgpTransportBaseRegistry::TRANSPORT_PATH_MTU_DISCOVERY>().load();
     opts.onAccept = BgpScope::onAcceptCallback;
     opts.onAcceptUser = this;
     opts.recvCallback = BgpScope::onReceiveCallback;
@@ -41,6 +51,7 @@ BgpScope::BgpScope(BgpProcess& proc, core::VirtualRouter& vrf)
 
 BgpScope::~BgpScope()
 {
+    process.stat.remove_vrf(routingInstance.getName());
     process.configs.context().reset();
 
     scheduler.waitIdle();
@@ -48,6 +59,8 @@ BgpScope::~BgpScope()
 
     sessions.clear();
     ntable.clear();
+    for (auto& [afi, family] : addressFamilies)
+        delete family;
     addressFamilies.clear();
 }
 
@@ -87,7 +100,7 @@ void BgpScope::shutdownNeighbor(Neighbor& nbr)
 void BgpScope::unshutdownNeighbor(Neighbor& nbr)
 {
     auto& cfgs = nbr.getConfigs();
-    auto connMode = cfgs.get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
+    auto connMode = cfgs.get<&config::BgpNeighborSessionRegistry::TRANSPORT_CONNECTION_MODE>();
     bool passive = connMode.hasValue() && connMode.load() == config::BgpConnectionMode::PASSIVE;
 
     // If a session already exists (likely in IDLE after being shut down), restart it in place.
@@ -112,15 +125,15 @@ void BgpScope::onSessionEstablished(Session& session)
 
     auto doEstablish = [this](Session& s) {
         if (!s.established()) return;
-        for (auto& [afi, afVariant] : addressFamilies)
+        for (auto& [afi, fam] : addressFamilies)
         {
             if (!s.getNegotiated().activeFamilies.count(afi))
                 continue;
-            std::visit([&](auto& fam) { fam.onPeerEstablished(s); }, afVariant);
+            fam->onPeerEstablished(s);
         }
     };
 
-    auto delayField = process.configs.get<config::Bgp::BGP_UPDATE_DELAY>();
+    auto delayField = process.configs.get<&config::BgpRegistry::BGP_UPDATE_DELAY>();
     if (delayField.hasValue())
     {
         const uint16_t delaySecs = delayField.load();
@@ -143,42 +156,35 @@ void BgpScope::onSessionDown(Session& session)
     const uint32_t rid = session.getPeerRid();
     if (rid != 0)
     {
-        for (auto& [_, af] : addressFamilies)
-        {
-            std::visit([rid](auto& fam) {
-                fam.invalidatePeer(rid);
-            }, af);
-        }
+        for (auto& [_, fam] : addressFamilies)
+            fam->invalidatePeer(rid);
 
         ntable.deactivatePeer(session);
     }
 }
 
-AddressFamilyVariant* BgpScope::findAddressFamily(const AfiSafi& afi)
+AfInstanceBase* BgpScope::findAddressFamily(const AfiSafi& afi)
 {
     auto it = addressFamilies.find(afi);
     if (it == addressFamilies.end())
         return nullptr;
-    return &it->second;
+    return it->second;
 }
 
 void BgpScope::disableAddressFamily(const AfiSafi& afi)
 {
-    addressFamilies.erase(afi);
+    const auto it = addressFamilies.find(afi);
+    if (it == addressFamilies.end()) return;
+    delete it->second;
+    addressFamilies.erase(it);
 }
 
 void BgpScope::enableAddressFamily(const AfiSafi& af, config::BgpAddressFamilyRegistry& cfgs)
 {
-    [&]<typename... Ts>(std::variant<Ts...>*) {
-        (([&] {
-            if (af == Ts::afi && !addressFamilies.count(Ts::afi))
-            {
-                if (auto it = addressFamilies.find(af); it != addressFamilies.end())
-                    return;
-                addressFamilies.try_emplace(af, std::in_place_type<typename AddressFamily<Ts::afi>::type>, cfgs, *this, af);
-            }
-        }()), ...);
-    }((Nlri*)nullptr);
+    if (addressFamilies.count(af))
+        return;
+    if (auto* instance = makeAddressFamilyInstance(af, cfgs, *this))
+        addressFamilies.emplace(af, instance);
 }
 
 void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept
@@ -189,19 +195,19 @@ void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept
     const types::IPAddress& nbrIp = ctx.key.remote.address;
     Neighbor* nbr = bgp->ntable.lookup(nbrIp);
 
-    if (!nbr && bgp->process.configs.get<config::Bgp::BGP_LISTEN>().load() && nbrIp.isIPv4())
+    if (!nbr && bgp->process.configs.get<&config::BgpRegistry::BGP_LISTEN>().load() && nbrIp.isIPv4())
     {
         std::string matchedGroup;
         uint32_t remoteV4 = nbrIp.v4();
-        bgp->process.configs.get<config::Bgp::BGP_LISTEN_RANGE>().readEach(
+        bgp->process.configs.get<&config::BgpRegistry::BGP_LISTEN_RANGE>().readEach(
             [&](const config::BgpListenRange& range)
             {
-                const types::IPPrefix& prefix = range.prefix();
+                const types::IPPrefix& prefix = range.prefix;
                 if (prefix.prefixLength > 32) return false;
                 uint32_t mask = types::v4Mask(static_cast<uint8_t>(prefix.prefixLength));
                 if ((remoteV4 & mask) == (prefix.v4() & mask))
                 {
-                    matchedGroup = range.peerGroup();
+                    matchedGroup = range.peerGroup;
                     return true;
                 }
                 return false;
@@ -214,7 +220,7 @@ void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept
 
     // Check if accepting a connection is allowed
     auto allowPassive = [&]() {
-        auto connMode = nbr->getConfigs().get<config::BgpNeighborSession::TRANSPORT_CONNECTION_MODE>();
+        auto connMode = nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::TRANSPORT_CONNECTION_MODE>();
         return !(connMode.hasValue() && connMode.load() == config::BgpConnectionMode::ACTIVE);
     };
 
@@ -234,7 +240,7 @@ void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept
 
     // BGP_LISTEN_LIMIT caps the total number of concurrently accepted sessions.
     auto overLimit = [&]() {
-        auto limitField = bgp->process.configs.get<config::Bgp::BGP_LISTEN_LIMIT>();
+        auto limitField = bgp->process.configs.get<&config::BgpRegistry::BGP_LISTEN_LIMIT>();
         return limitField.hasValue() && bgp->sessions.size() >= limitField.load();
     };
 
@@ -307,12 +313,12 @@ void BgpScope::onReceiveCallback(transport::tcp::RecvCallbackCtx& ctx) noexcept
 
 void BgpScope::scheduleScan()
 {
-    uint8_t secs = process.configs.get<config::Bgp::BGP_SCAN_TIME>().load();
+    uint8_t secs = process.configs.get<&config::BgpRegistry::BGP_SCAN_TIME>().load();
     scheduler.postAfter(
         std::chrono::steady_clock::now() + std::chrono::seconds(secs),
         [this](uint32_t) {
-            for (auto& [afi, af] : addressFamilies)
-                std::visit([](auto& fam) { fam.scan(); }, af);
+            for (auto& [afi, fam] : addressFamilies)
+                fam->scan();
             scheduleScan();
         }
     );
@@ -327,4 +333,4 @@ AttributeManager& BgpScope::getAttrMgr()
 {
     return process.attrMgr;
 }
-} // namespace routing
+} // namespace routing::bgp

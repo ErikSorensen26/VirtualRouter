@@ -14,7 +14,7 @@ namespace routing::ospf
 template<typename Policy>
 std::pair<types::IPPrefix, std::optional<OspfPath>> InterRouteManager::deriveInterAreaNetwork(Area& area, const LsaKey& key, const LsaHeader& header, const LsaBody& body)
 {
-    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(area.process).get<config::Ospf::INTER_AREA_DISTANCE>().load();
+    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::INTER_AREA_DISTANCE>().load();
 
     const typename Policy::InterNetworkLsa& summary = std::get<typename Policy::InterNetworkLsa>(body);
     
@@ -29,7 +29,7 @@ std::pair<types::IPPrefix, std::optional<OspfPath>> InterRouteManager::deriveInt
     auto abrInfo = RouteManagerUtility::resolveToAbrs(area.process, key.advertisingRouter);
     if (!abrInfo.has_value()) return {prefix, std::nullopt}; // ABR not found
 
-    const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<config::Ospf::MAX_METRIC_SUMMARY_LSA>().load()
+    const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::MAX_METRIC_SUMMARY_LSA>().load()
         ? std::numeric_limits<uint64_t>::max() : abrInfo->cost + summary.metric;
 
     return {prefix, makePath(area.areaId, 0, adminDistance, distance, std::move(abrInfo->nextHops), OspfRouteType::INTER_AREA)};
@@ -44,7 +44,7 @@ void InterRouteManager::deriveInterAreaRouter(Area& area, const LsaKey& key, con
     if (!abrInfo.has_value()) return;
 
     const typename Policy::InterRouterLsa& asbr = std::get<typename Policy::InterRouterLsa>(body);
-    uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<config::Ospf::MAX_METRIC_SUMMARY_LSA>().load()
+    uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::MAX_METRIC_SUMMARY_LSA>().load()
         ? std::numeric_limits<uint64_t>::max() : abrInfo->cost + asbr.metric;
 
     RouteManagerUtility::getTopoTable(area.process).updateAreaAsbr(area.areaId, OspfRouter{key.linkStateId, distance, std::move(abrInfo->nextHops)}, remove);
@@ -54,7 +54,7 @@ template<typename Policy>
 void InterRouteManager::deriveInterAreaRoutes(const SpfResult& spf, std::vector<std::pair<types::IPPrefix, OspfPath>>& out, Area& area)
 {
     auto& lsdb = RouteManagerUtility::getLsdb(area);
-    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(area.process).get<config::Ospf::INTER_AREA_DISTANCE>().load();
+    const uint8_t adminDistance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::INTER_AREA_DISTANCE>().load();
 
     NhCache nhCache;
     out.reserve(out.size() + spf.confirmedOrder.size());
@@ -72,7 +72,7 @@ void InterRouteManager::deriveInterAreaRoutes(const SpfResult& spf, std::vector<
         if (!abrInfo.has_value()) return; // ABR not found
 
         const typename Policy::InterNetworkLsa& summary = std::get<typename Policy::InterNetworkLsa>(record.body);
-        const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<config::Ospf::MAX_METRIC_SUMMARY_LSA>().load()
+        const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::MAX_METRIC_SUMMARY_LSA>().load()
             ? std::numeric_limits<uint64_t>::max() : abrInfo->first + summary.metric;
 
         if constexpr (std::is_same_v<std::remove_cv_t<typename Policy::InterNetworkLsa>, SummaryNetworkLsa>)
@@ -92,7 +92,7 @@ void InterRouteManager::deriveInterAreaRoutes(const SpfResult& spf, std::vector<
         if (!abrInfo.has_value()) return;
 
         const typename Policy::InterRouterLsa& asbr = std::get<typename Policy::InterRouterLsa>(record.body);
-        const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<config::Ospf::MAX_METRIC_SUMMARY_LSA>().load()
+        const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::MAX_METRIC_SUMMARY_LSA>().load()
             ? std::numeric_limits<uint64_t>::max() : abrInfo->first + asbr.metric;
 
         asbrs.emplace_back(key.linkStateId, distance, abrInfo->second);
@@ -110,4 +110,4 @@ template void InterRouteManager::deriveInterAreaRouter<PolicyV3>(Area&, const Ls
 
 template void InterRouteManager::deriveInterAreaRoutes<PolicyV2>(const SpfResult&, std::vector<std::pair<types::IPPrefix, OspfPath>>&, Area&);
 template void InterRouteManager::deriveInterAreaRoutes<PolicyV3>(const SpfResult&, std::vector<std::pair<types::IPPrefix, OspfPath>>&, Area&);
-}
+} // namespace routing::ospf

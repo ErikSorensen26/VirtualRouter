@@ -16,6 +16,8 @@
 #include <unordered_map>
 #include <deque>
 #include <atomic>
+#include <memory>
+#include <set>
 #include <vector>
 
 #include "AuthHandler.h"
@@ -27,12 +29,15 @@
 #include "eigrp/rtp/NeighborTable.h"
 #include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/show/Statistic.hpp"
+#include "registry/show/global/EigrpInterfaceShow.h"
 
 namespace interface { class Interface; class InterfaceConfigs; }
 namespace config { class EigrpRegistry; }
 
 class Internal_EigrpTest;
+
 
 namespace routing::eigrp
 {
@@ -230,7 +235,7 @@ private:
      */
     bool isAuthEnabled() const
     {
-        return configs.get<config::EigrpInterface::AUTHENTICATION_MODE>().load() != config::EigrpAuthType::NONE;
+        return configs.get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().load() != config::EigrpAuthType::NONE;
     }
 
     /**
@@ -269,6 +274,14 @@ private:
 
     std::set<types::IPPrefix> connectedRoutes; ///< Directly connected prefixes on this interface.
 
+public:
+    [[= ::show::Statistic{}]] ::show::eigrp::Interface stat; ///< What `show eigrp interfaces` reads; reached through the process registry's af-interface list, so it must stay public.
+private:
+    std::set<Neighbor*> upNeighbors;                         ///< Adjacencies currently UP here, kept by Neighbor::setState.
+
+    /// @brief Republishes the UP-adjacency count and their mean SRTT to @ref stat.
+    void publishStat();
+
     types::IPAddress ifaceAddress; ///< Primary IP address of this interface.
 
     Eigrp& process; ///< Owning EIGRP process.
@@ -303,6 +316,6 @@ private:
         std::deque<std::chrono::steady_clock::time_point> routeChangeTimes; ///< Timestamps of recent route change events.
     } priv;
 };
-} // namespace routing
+} // namespace routing::eigrp
 
 #endif // EIGRP_INTERFACE_H

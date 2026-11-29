@@ -92,5 +92,11 @@ void PacketDispatcherV3::onDbdRetransmissionTimer(Neighbor& nbr)
     af == types::AddressFamily::IPv4
         ? infrastructure::ippacket::buildIpv4(build)
         : infrastructure::ippacket::buildIpv6(build);
+
+    // The initial DBD is resent every retransmit interval while the negotiation is open, since the peer may not have been
+    // ready for it yet, and the master keeps resending its DBD in flight until the slave answers it (RFC 2328 10.8).
+    const Neighbor::State state = nbr.getState();
+    if (state == Neighbor::State::EXSTART || (state == Neighbor::State::EXCHANGE && nbr.getRole() == Neighbor::Role::MASTER))
+        getTmgr().startDbdRetransmissionTimer(nbr);
 }
-} // namespace routing
+} // namespace routing::ospf

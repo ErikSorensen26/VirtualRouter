@@ -88,7 +88,7 @@ TEST_F(EgressTest, TxBenchmark)
 
     hardware::HwIfaceInfo hwInfo{ ifidx, std::string(kTestIface), mac, 1'000'000'000ULL };
 
-    cli::FileSystem fs;
+    utils::FileSystem fs;
     core::GlobalProperties props(fs);
     props.enableDummies = true;
     props.enableRouting = false;
@@ -98,7 +98,7 @@ TEST_F(EgressTest, TxBenchmark)
     core::Global global(props);
 
     interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, /*id=*/0.0f);
-    config::InterfaceRegistry* cfg = global.getConfigs().get<config::Global::INTERFACE>().emplaceBack(key);
+    config::InterfaceRegistry* cfg = global.getConfigs().get<&config::GlobalRegistry::INTERFACE>().emplaceBack(key);
     ASSERT_NE(cfg, nullptr) << "failed to create interface registry slot";
 
     interface::Interface* iface = new interface::Interface(

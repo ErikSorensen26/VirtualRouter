@@ -821,7 +821,14 @@ public:
             engine->waitIdle(id, gen);
     }
 
-    /** @brief Like waitIdle() but also waits (oldest-first) for every already-due postAfter task and the near-term chains they arm; future timers are excluded so periodic re-arms can't extend it, and it returns early on this queue's own drain thread. */
+    /**
+     * @brief Like waitIdle(), but also waits (oldest-first) for every
+     * already-due postAfter task and the near-term chains they arm.
+     *
+     * Future timers are excluded so a periodic re-arm can't extend the wait,
+     * and the call returns early when made from this queue's own drain
+     * thread.
+     */
     void waitScheduled() const noexcept
     {
         if (engine)

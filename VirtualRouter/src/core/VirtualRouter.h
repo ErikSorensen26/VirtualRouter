@@ -49,7 +49,7 @@ class ControlScheduler;
  * - Independent TCP socket/connection tables
  * - Its own interface namespace (only interfaces explicitly added belong to this VRF)
  * - Independent enablement of IPv4 and IPv6 address families
- * - Independent instances of routing protocols (EIGRP classic, wide metrics, named mode)
+ * - Independent instances of routing protocols (EIGRP, OSPFv2, OSPFv3)
  *
  * ## Architectural Role
  * VirtualRouter serves as the boundary between:
@@ -59,36 +59,24 @@ class ControlScheduler;
  * It isolates routing information so that multiple routing contexts can exist in parallel,
  * enabling realistic testing, protocol isolation, and multi-tenant logical topologies.
  *
- * The VRF owns all of its protocol instances (EIGRP classic and named mode). They
- * interact with `routingTable` for RIB insertion/removal, with attached interfaces
- * for neighbor discovery and hello processing, and with Global configuration for
- * timing and authentication policies. Interface and protocol lifecycle changes are
- * the slow path; route lookups and adjacency reads happen inside the protocol
- * modules themselves.
+ * The VRF owns all of its protocol process instances. They interact with `routingTable`
+ * for RIB insertion/removal, with attached interfaces for neighbor discovery and hello
+ * processing, and with Global configuration for timing and authentication policies.
  *
  * ## Lifecycle & Ownership
  * - Owned and created by the `Global` object.
- * - Interfaces are not owned by VirtualRouter; they are globally allocated, but *attached*
- *   to a VRF through this class.
- * - EIGRP Autonomous Systems and Named configurations **are owned** by the VirtualRouter
- *   and destroyed in the destructor.
- * - When destroyed, the VRF removes any attached interfaces from the global interface
- *   registry to ensure no stale forwarding references can occur.
+ * - Interfaces are not owned by VirtualRouter; they are globally allocated (by `Global`)
+ *   and merely *attached* to a VRF through `ifaceMgr`.
+ * - EIGRP autonomous systems (raw-pointer `eigrpList` entries) and OSPFv2/v3 process
+ *   instances (`ospfList`/`ospfv3List`, held by value) are owned by the VirtualRouter.
+ * - @ref stopRoutingProtocols tears down every owned protocol instance without touching
+ *   attached interfaces or `ifaceMgr`; the destructor calls it and does nothing else --
+ *   interface detachment from this VRF is the caller's responsibility beforehand
+ *   (see `Global::removeInterface`/`Global::~Global`).
  *
- * ## Concurrency Model
- * VirtualRouter is heavily multi-threaded and exposes fine-grained locking:
- *
- * - `interfaceMutex`
- *      Guards lookup, insertion, and deletion of interfaces for this VRF.
- *      Supports concurrent readers.
- *
- * - `eigrpAutonomousSystemMutex`
- *      Protects non-named EIGRP AS structures.
- *
- * - `eigrpNamedMutex`
- *      Protects EIGRP Named-mode configuration blocks.
- *
- * All public methods that access shared state acquire the appropriate locks.
+ * @note This class has no mutex of its own; `ifaceMgr` guards its own interface map
+ * internally, and every other member here is accessed only from the owning thread
+ * or through the scheduler each protocol process serializes its own work on.
  */
 class VirtualRouter
 {
@@ -96,12 +84,7 @@ public:
     friend class EigrpTest; ///< Test harness access for controlled protocol testing.
 
     /**
-     * @brief Constructs a VirtualRouter instance.
-     *
-     * Initializes an empty VRF with:
-     * - No attached interfaces
-     * - Empty routing table
-     * - No EIGRP instances
+     * @brief Constructs an empty VRF with no attached interfaces or protocol instances.
      *
      * IPv4 is enabled by default because it is the most common base AF.
      *
@@ -114,44 +97,27 @@ public:
     VirtualRouter(Global& global, const std::string& name, config::VrfRegistry& cfg);
 
     /**
-     * @brief Destructor for the VirtualRouter.
+     * @brief Calls @ref stopRoutingProtocols; does not touch attached interfaces.
      *
-     * Performs a full teardown of the VRF:
-     * - Detaches all interfaces and removes them from the global registry
-     * - Deletes all EIGRP autonomous systems (classic mode)
-     * - Deletes all EIGRP named instances
-     *
-     * Interfaces are removed via `global.removeInterface()` to ensure hardware
-     * resources, protocol references, and NDP/ARP caches also get cleaned up properly.
-     *
-     * All protocol teardown is performed under the appropriate locks to prevent races
-     * with active protocol threads or timer callbacks.
+     * Callers that also need interfaces removed from this VRF (`Global::reset()`,
+     * `~Global()`) must do so themselves before or after destroying this object.
      */
     ~VirtualRouter();
 
     /**
-     * @brief Returns if this VRF is empty and able to be deconstructed.
-     *
-     * If this VRF is not empty, meaning something is referencing it, then
-     * it cannot safely be deleted.
-     *
-     * @return true if empty, otherwise false.
+     * @brief True when nothing is still referencing this VRF, so it can safely be deleted.
      */
     bool empty();
 
     /**
-     * @brief Calculates a Router ID for a routing process.
+     * @brief Calculates a default Router ID from this VRF's interfaces: the highest loopback IPv4 address, else the highest Ethernet IPv4 address.
      *
-     * Performs a full router ID calculation covering all interfaces in the VRF
-     *  - First will look for the highest loopback IPv4 address.
-     *  - Second will look for the highest ethernet IPv4 address.
-     *  - If no IPv4 addresses exist then it will need to be manually defined for the routing process.
+     * @note Not reserved once calculated: if the address a Router ID was taken from still exists when another
+     * process calculates its own, the two can collide. Set the Router ID explicitly on a process to avoid this.
+     * A Router ID calculated this way does not change afterward even if the interfaces that fed it do.
      *
-     * @note Duplicate RIDs are possible, there is no claiming ips for RIDs, if the
-     * best RID address still exists when a new process calculates, then that could
-     * create duplicates. To prevent duplicates, manually define the Router ID for the routing process.
-     *
-     * Routing IDs DO NOT change as interfaces change.
+     * @param[out] rid Set to the calculated Router ID.
+     * @return False when no IPv4 address exists to calculate one from, leaving @p rid unset.
      */
     bool calculateRID(uint32_t& rid);
 
@@ -288,16 +254,16 @@ public:
     interface::InterfaceManager& getInterfaceManager() { return ifaceMgr; }
 
     /**
-     * @brief Returns the per-vrf configuation registry.
+     * @brief Returns the per-VRF configuration registry.
      *
      * The @ref config::VrfRegistry holds all configs belonging to this VRF.
      */
     config::VrfRegistry& getConfigs();
 
     /**
-     * @brief Returns the global configuation registry.
+     * @brief Returns the global configuration registry.
      *
-     * The @ref config::GlobalRegistry holds all configs belonging to the global scope..
+     * The @ref config::GlobalRegistry holds all configs belonging to the global scope.
      */
     config::GlobalRegistry& getGlobalConfigs();
 
@@ -314,7 +280,7 @@ public:
      */
     RoutingTable& getRib() { return routingTable; }
 
-    /** @brief Returns a const view of the per-VRF RIB for read-only consumers. */
+    /// @brief Returns a const view of the per-VRF RIB for read-only consumers.
     const RoutingTable& getRib() const { return routingTable; }
 
     /**

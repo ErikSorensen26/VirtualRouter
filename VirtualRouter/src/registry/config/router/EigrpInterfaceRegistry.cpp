@@ -1,27 +1,36 @@
 // EigrpInterfaceRegistry.cpp
 
 #include "EigrpInterfaceRegistry.h"
-#include "registry/serializer/ConfigSerializer.hpp"
-
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(EigrpInterface, EIGRP_INTERFACE_FIELD_LIST);
 
 #include "eigrp/interface/EigrpInterface.h"
 
-DEFINE_CONFIG_APPLIER(EigrpInterface, PASSIVE_INTERFACE, ctx, p)
+namespace config
 {
-    if (routing::eigrp::EigrpInterface* iface = Context::cast<routing::eigrp::EigrpInterface*>(ctx); iface)
-        iface->enqueueSetPassive(p);
-}
+consteval { config::defineHooks<config::EigrpInterfaceRegistry>(); }
 
-DEFINE_CONFIG_APPLIER(EigrpInterface, SHUTDOWN, ctx, shut)
+template <>
+const void* Registry<config::EigrpInterfaceRegistry>::callbacksBlob()
 {
-    if (routing::eigrp::EigrpInterface* iface = Context::cast<routing::eigrp::EigrpInterface*>(ctx); iface)
-        iface->enqueueSetShutdown(shut);
+    static const typename [: config::hooksOf<^^config::EigrpInterfaceRegistry>() :] cb = {
+        .PASSIVE_INTERFACE = withCb<
+            [](routing::eigrp::EigrpInterface& iface, bool& p)
+            {
+                iface.enqueueSetPassive(p);
+            }
+        >(),
+        .SHUTDOWN = withCb<
+            [](routing::eigrp::EigrpInterface& iface, bool& shut)
+            {
+                iface.enqueueSetShutdown(shut);
+            }
+        >(),
+        .SUMMARY_ADDRESS = withCb<
+            [](routing::eigrp::EigrpInterface& iface, EigrpSummaryAddress& sum, bool add)
+            {
+                iface.enqueueSetSummary(sum.prefix, sum.leakMap, add);
+            }
+        >(),
+    };
+    return &cb;
 }
-
-DEFINE_CONFIG_APPLIER(EigrpInterface, SUMMARY_ADDRESS, ctx, sum, add)
-{
-    if (routing::eigrp::EigrpInterface* iface = Context::cast<routing::eigrp::EigrpInterface*>(ctx); iface)
-        iface->enqueueSetSummary(sum.prefix(), sum.leakMap(), add);
 }
-

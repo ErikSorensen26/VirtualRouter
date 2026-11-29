@@ -1,0 +1,214 @@
+{
+    "DebugTcpPacket": [
+        {
+            "description": "Line number",
+            "name": "<0-6>",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "acl name/number",
+            "name": "acl",
+            "properties": [
+                "recurse_exclude_all",
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "Access list",
+                    "name": "<1-99>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Extended Access list",
+                    "name": "<100-199>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Access list (expanded range)",
+                    "name": "<1300-1999>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Extended Access list (expanded range)",
+                    "name": "<2000-2699>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IP Access-list name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "IP address (source or destination)",
+            "name": "address",
+            "subcommands": [
+                {
+                    "description": "IP address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Primary terminal line",
+            "name": "console",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "Line number",
+                    "name": "<0-0>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "TCP control block",
+            "name": "control-block",
+            "properties": [
+                "recurse_exclude_all",
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Dump the payload in hexadecimal and ASCII",
+            "name": "hex",
+            "properties": [
+                "recurse_exclude_all",
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "no. of hex bytes to be dumped",
+                    "name": "<1-65535>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Incoming segments",
+            "name": "in",
+            "recurse_exclude": "out",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Outgoing segments",
+            "name": "out",
+            "recurse_exclude": "in",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Port number (source or destination)",
+            "name": "port",
+            "subcommands": [
+                {
+                    "description": "Port number",
+                    "name": "<1-65535>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Virtual terminal",
+            "name": "vty",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "Line number",
+                    "name": "<0-1869>",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ]
+}

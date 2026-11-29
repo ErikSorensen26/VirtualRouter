@@ -1,5 +1,6 @@
 /**
  * @file Ospfv3LSAHeader.hpp
+ * @brief OSPFv3 Link State Advertisement (LSA) header parser/encoder and LS type constants.
  * @ingroup PACKET_HEADERS_OSPF
  */
 

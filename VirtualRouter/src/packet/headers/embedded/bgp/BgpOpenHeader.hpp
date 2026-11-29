@@ -81,5 +81,5 @@ inline bool parseBgpOpenParameters(const uint8_t* data, size_t size, std::vector
 
 } // namespace packet
 
-#endif // BGP_HEADER_HPP
+#endif // BGP_OPEN_HEADER_HPP
 

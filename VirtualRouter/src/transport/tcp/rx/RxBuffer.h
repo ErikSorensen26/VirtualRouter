@@ -82,10 +82,11 @@ public:
     /**
      * @brief Wraps the given kernel-filled span in an @ref RxConsumer for protocol processing.
      *
-     * Determines whether to operate in RAW or BUFFERED mode. In BUFFERED mode
-     * the bytes from @p data are appended to the internal vector before the
-     * consumer is created, so the protocol sees a contiguous view of all
-     * accumulated data.
+     * Uses whichever mode is currently active: in RAW mode, the consumer's
+     * span points directly at @p data; in BUFFERED mode, @p data is appended
+     * to the internal vector first, so the protocol sees a contiguous view
+     * of all accumulated data. The mode itself only changes in commit() (via
+     * the returned RxConsumer's destructor), when a consume leaves a tail.
      *
      * @param data Span pointing into the kernel receive buffer; valid only for
      *             the duration of the current @ref TcpEngine pump iteration.
@@ -107,9 +108,11 @@ private:
     /**
      * @brief Advances the buffer's internal state after the protocol has consumed @p consumed bytes.
      *
-     * Called by @ref RxConsumer's destructor. In BUFFERED mode this erases the
-     * consumed prefix from the internal vector, retaining any unprocessed tail
-     * for the next receive event.
+     * Called by @ref RxConsumer's destructor. In BUFFERED mode, erases the
+     * consumed prefix and switches back to RAW once the vector empties. In
+     * RAW mode, a short consume (@p consumed less than the span size) copies
+     * the unconsumed tail into the vector and switches to BUFFERED for the
+     * next receive.
      *
      * @param consumed Number of bytes the protocol confirmed it has processed.
      */

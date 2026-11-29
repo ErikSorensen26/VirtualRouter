@@ -273,7 +273,7 @@ struct SoftPreEntry
  *
  * Locally-originated routes (network command, redistribution) are represented
  * with `sourceNeighbor == nullptr`, which triggers a default weight of 32768
- * per Cisco convention.
+ * -- the conventional "local" BGP weight value.
  *
  * @see InboundRoute, RouteBase
  */
@@ -301,7 +301,7 @@ struct InboundRouteBase : RouteBase
         : RouteBase(mgr, id), sourceNeighbor(nbr), weigth(locallyOriginated() ? 32768 : 0) {}
 
     NeighborAf* sourceNeighbor = nullptr;  ///< Peer that advertised this route; nullptr = locally originated.
-    uint16_t weigth = 0;                   ///< Cisco-style weight; 32768 for locally-originated, 0 for received.
+    uint16_t weigth = 0;                   ///< BGP weight attribute (local to this router, never advertised); 32768 for locally-originated, 0 for received.
     uint32_t peerAs = 0;                   ///< Remote AS number of the originating peer.
     bool ebgp = true;                      ///< True if the route arrived over an eBGP session.
     bool confedEbgp = false;               ///< True if the session is a confederation eBGP peer.

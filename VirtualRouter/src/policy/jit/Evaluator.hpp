@@ -51,6 +51,6 @@ using InstructionSet = std::vector<Instruction>;
     {
     }
 }
-}
+} // namespace policy::compiler
 
 #endif // POLICY_EVALUATOR_HPP

@@ -1,6 +1,7 @@
 /**
  * @file IPAddress.h
  * @brief IPv4, IPv6, and dual-stack address and prefix types used throughout the router.
+ * @ingroup TYPES
  */
 
 #ifndef IPADDRESS_H
@@ -9,6 +10,8 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <string>
+#include <string_view>
 
 #include "NetworkSpan.hpp"
 #include "AddressFamily.hpp"
@@ -33,11 +36,6 @@ namespace types
 #define IP_CLASS_C_PREFIX 24 ///< Default prefix length for a classful Class C network.
 
 struct IPAddress;
-struct IPv4Address;
-struct IPv6Address;
-struct IPv4Prefix;
-struct IPv6Prefix;
-struct IPPrefix;
 struct IPv4Address;
 struct IPv6Address;
 struct IPv4Prefix;
@@ -74,12 +72,8 @@ static inline __uint128_t v6Mask(uint8_t len)
  * @ingroup TYPES
  *
  * IPv4 addresses are stored in IPv4-mapped form: the high 96 bits are
- * `0x0000FFFF`, and the low 32 bits hold the IPv4 address in host byte order.
- * IPv6 addresses occupy all 128 bits.
- *
- * ## Encoding
- * - IPv4: `raw = 0x0000FFFF_xxxxxxxx` where `xxxxxxxx` is the IPv4 address.
- * - IPv6: `raw` holds the full 128-bit address.
+ * `0x0000FFFF`, and the low 32 bits hold the IPv4 address in host byte order
+ * (`raw = 0x0000FFFF_xxxxxxxx`). IPv6 addresses occupy all 128 bits of @c raw.
  *
  * Use @ref isIPv4() to distinguish between the two forms before calling
  * @ref v4() or @ref v6().
@@ -108,14 +102,19 @@ struct IPAddress
      */
     IPAddress(const IPPrefix& prefix, uint8_t plen);
 
+    /// @brief An IPv4 address from a host-byte-order value; the second form also masks it to @p plen bits.
     IPAddress(uint32_t addr);
     IPAddress(uint32_t addr, uint8_t plen);
+
+    /// @brief A native IPv6 address from a host-byte-order value; the second form also masks it to @p plen bits.
     IPAddress(__uint128_t addr);
     IPAddress(__uint128_t addr, uint8_t plen);
-    
+
+    /// @brief An address of family @p af read from 4 or 16 big-endian bytes; the second form also masks it to @p plen bits.
     IPAddress(const uint8_t* bytes, AddressFamily af);
     IPAddress(const uint8_t* bytes, AddressFamily af, uint8_t plen);
 
+    /// @brief The classful prefix length of an IPv4 address (8, 16 or 24); 0 for class D/E and for IPv6.
     uint8_t getDefaultMask() const;
 
     /**
@@ -133,10 +132,30 @@ struct IPAddress
      */
     void addPrefixLen(uint8_t newPrefixLen);
 
+    /**
+     * @brief True when the raw bits are all zero.
+     *
+     * This is `::`, the IPv6 unspecified address. An IPv4-mapped `0.0.0.0` does not qualify: its own @c raw is
+     * `0x0000FFFF00000000`, not zero, since the high bits carry the IPv4-mapped marker (see the class description).
+     */
     bool isUnspecified() const noexcept { return raw == 0; }
+
+    /// @brief True for IPv4 addresses from 224.0.0.0 up, and IPv6 addresses in ff00::/8.
     bool isMulticast() const;
+
+    /// @brief True for IPv6 link-local addresses, fe80::/10.
     bool isLocalLink() const;
+
+    /**
+     * @brief True for IPv6 addresses in fd00::/8 (unique local).
+     * @note The name and the range disagree; callers get the range.
+     */
     bool isGlobalUnicast() const;
+
+    /**
+     * @brief True for IPv6 addresses in 2000::/3 (global unicast).
+     * @note The name and the range disagree; callers get the range.
+     */
     bool isLocalUnicast() const;
 
     bool isIPv4() const noexcept { return (raw >> 32) == 0xFFFF; } ///< True if stored as an IPv4-mapped address.
@@ -163,8 +182,29 @@ struct IPAddress
     NetworkSpan<__uint128_t>& v6raw();
     const NetworkSpan<__uint128_t>& v6raw() const;
 
-    operator uint32_t() const { return v4(); }
-    operator __uint128_t() const { return v6(); }
+    /**
+     * @brief Constructs from text, accepting either an IPv4 dotted-quad or an
+     * IPv6 colon-hex spelling.
+     *
+     * @warning Leaves the address unspecified when @p str does not parse; use
+     * IPAddress::tryParse() where a malformed value must be detected.
+     */
+    explicit IPAddress(std::string_view str);
+
+    /**
+     * @brief Reads either an IPv4 dotted-quad or an IPv6 colon-hex spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPAddress& out);
+
+    /// @brief True when @p str is a well-formed address of either family.
+    static bool isValid(std::string_view str);
+
+    /// @brief Canonical text form; IPv4-mapped values print as dotted-quad, others as RFC 5952 colon-hex.
+    std::string toString() const;
+
+    operator uint32_t() const { return v4(); } ///< Implicitly converts to the IPv4 value; see @ref v4() and @ref isIPv4().
+    operator __uint128_t() const { return v6(); } ///< Implicitly converts to the full 128-bit value; see @ref v6().
 
     bool operator==(const IPAddress& o) const;
     bool operator!=(const IPAddress& o) const;
@@ -241,6 +281,24 @@ struct IPv4Address
     void addPrefixLen(uint8_t newPrefixLen);
     bool isUnspecified() const noexcept { return addr == 0; }
     bool isMulticast() const;
+
+    /**
+     * @brief Constructs from a dotted-quad spelling.
+     * @warning Leaves the address zero when @p str does not parse.
+     */
+    explicit IPv4Address(std::string_view str);
+
+    /**
+     * @brief Reads a dotted-quad spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv4Address& out);
+
+    /// @brief True when @p str is a well-formed dotted-quad.
+    static bool isValid(std::string_view str);
+
+    /// @brief Dotted-quad text form ("192.168.1.1").
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator uint32_t() const { return addr; }
@@ -320,8 +378,36 @@ struct IPv6Address
     bool isUnspecified() const noexcept { return addr == 0; }
     bool isMulticast() const;
     bool isLocalLink() const;
+
+    /**
+     * @brief True for addresses in fd00::/8 (unique local).
+     * @note The name and the range disagree; callers get the range -- see @ref IPAddress::isGlobalUnicast.
+     */
     bool isGlobalUnicast() const;
+
+    /**
+     * @brief True for addresses in 2000::/3 (global unicast).
+     * @note The name and the range disagree; callers get the range -- see @ref IPAddress::isLocalUnicast.
+     */
     bool isLocalUnicast() const;
+
+    /**
+     * @brief Constructs from a colon-hex spelling, compressed or not.
+     * @warning Leaves the address zero when @p str does not parse.
+     */
+    explicit IPv6Address(std::string_view str);
+
+    /**
+     * @brief Reads a colon-hex spelling, compressed or not.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv6Address& out);
+
+    /// @brief True when @p str is a well-formed colon-hex address.
+    static bool isValid(std::string_view str);
+
+    /// @brief RFC 5952 colon-hex text form, longest zero run collapsed to "::".
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator __uint128_t() const { return addr; }
@@ -369,8 +455,8 @@ struct alignas(16) IPPrefix
 
     IPPrefix() = default;
     IPPrefix(const IPPrefix&) = default;
-    IPPrefix(const IPv4Prefix&);
-    IPPrefix(const IPv6Prefix&);
+    IPPrefix(const IPv4Prefix&); ///< Converts to IPv4-mapped form, copying address and prefixLength as-is.
+    IPPrefix(const IPv6Prefix&); ///< Copies the native IPv6 address and prefixLength as-is.
     IPPrefix& operator=(const IPPrefix&) = default;
     explicit IPPrefix(AddressFamily family);
 
@@ -380,13 +466,13 @@ struct alignas(16) IPPrefix
 
     IPPrefix(const uint8_t* ip, uint8_t prefix, AddressFamily family, bool maintainAddress = false);
 
-    bool isIPv4() const noexcept { return (addr >> 32) == 0xFFFF; }
-    uint32_t v4() const { return static_cast<uint32_t>(addr & 0xFFFFFFFF); }
-    void setV4(uint32_t ipv4) { addr = (static_cast<__uint128_t>(ipv4)) | (__uint128_t{0xFFFF} << 32); }
+    bool isIPv4() const noexcept { return (addr >> 32) == 0xFFFF; } ///< True if stored as an IPv4-mapped prefix.
+    uint32_t v4() const { return static_cast<uint32_t>(addr & 0xFFFFFFFF); } ///< Extracts the 32-bit IPv4 network address.
+    void setV4(uint32_t ipv4) { addr = (static_cast<__uint128_t>(ipv4)) | (__uint128_t{0xFFFF} << 32); } ///< Stores @p ipv4 in IPv4-mapped form, leaving prefixLength untouched.
 
-    bool isIPv6() const noexcept { return !isIPv4(); }
-    __uint128_t v6() const { return addr; }
-    void setV6(__uint128_t v) { addr = v; }
+    bool isIPv6() const noexcept { return !isIPv4(); } ///< True if stored as a native IPv6 prefix.
+    __uint128_t v6() const { return addr; } ///< Returns the full 128-bit IPv6 network address.
+    void setV6(__uint128_t v) { addr = v; } ///< Stores a native IPv6 network address, leaving prefixLength untouched.
 
     NetworkSpan<uint32_t>& v4raw();
     const NetworkSpan<uint32_t>& v4raw() const;
@@ -409,17 +495,52 @@ struct alignas(16) IPPrefix
     bool contains(const IPPrefix& ip) const;
     bool contains(const IPAddress& ip) const;
     void addPrefixLen(uint8_t newPrefixLen);
+
+    /**
+     * @brief True when the address bits are all zero.
+     *
+     * Same gap as @ref IPAddress::isUnspecified(): an IPv4-mapped network
+     * address of `0.0.0.0` has `addr = 0x0000FFFF00000000`, not zero, since
+     * the high bits carry the IPv4-mapped marker, so this never reports true
+     * for an IPv4 default-route prefix.
+     */
     bool isUnspecified() const noexcept { return addr == 0; }
+
     bool isMulticast() const;
     bool isLocalLink() const;
+
+    /**
+     * @brief True for IPv6 addresses in fd00::/8 (unique local); always false for IPv4.
+     * @note The name and the range disagree; callers get the range -- see @ref IPAddress::isGlobalUnicast.
+     */
     bool isGlobalUnicast() const;
+
+    /**
+     * @brief True for IPv6 addresses in 2000::/3 (global unicast); always false for IPv4.
+     * @note The name and the range disagree; callers get the range -- see @ref IPAddress::isLocalUnicast.
+     */
     bool isLocalUnicast() const;
 
-    operator IPAddress() const { return IPAddress(addr); };
-    operator IPv4Address() const { return IPv4Address(v4()); }
-    operator IPv6Address() const { return IPv6Address(v6()); }
-    operator uint32_t() const { return v4(); }
-    operator __uint128_t() const { return v6(); }
+    /**
+     * @brief Constructs from an "address/length" spelling, either family.
+     * @warning Leaves the prefix unspecified when @p str does not parse.
+     */
+    explicit IPPrefix(std::string_view str);
+
+    /**
+     * @brief Reads an "address/length" spelling of either family.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPPrefix& out);
+
+    /// @brief Canonical text form with prefix length; dispatches on isIPv4().
+    std::string toString() const;
+
+    operator IPAddress() const { return IPAddress(addr); }; ///< Converts to the dual-stack address, dropping prefixLength.
+    operator IPv4Address() const { return IPv4Address(v4()); } ///< Converts to the IPv4 network address, dropping prefixLength.
+    operator IPv6Address() const { return IPv6Address(v6()); } ///< Converts to the IPv6 network address, dropping prefixLength.
+    operator uint32_t() const { return v4(); } ///< Implicitly converts to the IPv4 network address; see @ref v4().
+    operator __uint128_t() const { return v6(); } ///< Implicitly converts to the full 128-bit network address; see @ref v6().
 
     bool operator==(const IPPrefix& o) const;
     bool operator!=(const IPPrefix& o) const; 
@@ -467,8 +588,12 @@ struct alignas(4) IPv4Prefix
 
     /**
      * @brief Constructs from a dual-stack @ref IPPrefix, extracting the IPv4 portion.
-     * @param prefix          Source dual-stack prefix.
-     * @param maintainAddress If true, host bits are preserved; otherwise the network address is masked.
+     *
+     * Copies @p prefix's address and prefixLength as-is; unlike the other
+     * constructors here, there is no `maintainAddress` to mask host bits --
+     * whatever @p prefix already held (masked or not) carries straight over.
+     *
+     * @param prefix Source dual-stack prefix.
      */
     explicit IPv4Prefix(const IPPrefix& prefix);
 
@@ -507,6 +632,24 @@ struct alignas(4) IPv4Prefix
     void addPrefixLen(uint8_t prefixLen);
     bool isUnspecified() const noexcept { return addr == 0; }
     bool isMulticast() const;
+
+    /**
+     * @brief Constructs from an "address/length" spelling.
+     * @warning Leaves the prefix zero when @p str does not parse.
+     */
+    explicit IPv4Prefix(std::string_view str);
+
+    /**
+     * @brief Reads an "address/length" spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv4Prefix& out);
+
+    /// @brief True when @p str is a well-formed "address/length".
+    static bool isValid(std::string_view str);
+
+    /// @brief Dotted-quad text form with prefix length ("10.0.0.0/8").
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator IPv4Address() const { return IPv4Address(addr); }
@@ -551,8 +694,12 @@ struct alignas(16) IPv6Prefix
 
     /**
      * @brief Constructs from a dual-stack @ref IPPrefix, extracting the IPv6 portion.
-     * @param prefix          Source dual-stack prefix.
-     * @param maintainAddress If true, host bits are preserved; otherwise the network address is masked.
+     *
+     * Copies @p prefix's address and prefixLength as-is; unlike the other
+     * constructors here, there is no `maintainAddress` to mask host bits --
+     * whatever @p prefix already held (masked or not) carries straight over.
+     *
+     * @param prefix Source dual-stack prefix.
      */
     explicit IPv6Prefix(const IPPrefix& prefix);
 
@@ -589,8 +736,36 @@ struct alignas(16) IPv6Prefix
     bool isUnspecified() const noexcept { return addr == 0; }
     bool isMulticast() const;
     bool isLocalLink() const;
+
+    /**
+     * @brief True for addresses in fd00::/8 (unique local).
+     * @note The name and the range disagree; callers get the range -- see @ref IPAddress::isGlobalUnicast.
+     */
     bool isGlobalUnicast() const;
+
+    /**
+     * @brief True for addresses in 2000::/3 (global unicast).
+     * @note The name and the range disagree; callers get the range -- see @ref IPAddress::isLocalUnicast.
+     */
     bool isLocalUnicast() const;
+
+    /**
+     * @brief Constructs from an "address/length" spelling.
+     * @warning Leaves the prefix zero when @p str does not parse.
+     */
+    explicit IPv6Prefix(std::string_view str);
+
+    /**
+     * @brief Reads an "address/length" spelling.
+     * @return False, leaving @p out untouched, when @p str does not parse.
+     */
+    static bool tryParse(std::string_view str, IPv6Prefix& out);
+
+    /// @brief True when @p str is a well-formed "address/length".
+    static bool isValid(std::string_view str);
+
+    /// @brief RFC 5952 colon-hex text form with prefix length ("2001:db8::/32").
+    std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator IPv6Address() const { return IPv6Address(addr); }

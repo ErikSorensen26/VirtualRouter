@@ -148,6 +148,7 @@ private:
 
     /**
      * @brief Places @p fd in non-blocking mode.
+     * @note Misspelled as "Nodeblock" rather than "Nonblock" (compare UnixApi::makeNonblock); kept as-is since it's used consistently under this name throughout WebApi.cpp.
      * @return False if fcntl fails.
      */
     bool makeNodeblock(int fd);
@@ -188,13 +189,13 @@ private:
     void drainWriteBuffer(int cfd);
 
     /**
-     * @brief Extracts the next newline-terminated line from @p buf into @p like.
+     * @brief Extracts the next newline-terminated line from @p buf into @p line.
      *
      * @param buf   Inbound buffer; consumed up to and including the newline.
-     * @param like  Populated with the extracted line (without the trailing newline).
+     * @param line  Populated with the extracted line (without the trailing newline).
      * @return      True if a complete line was found and extracted.
      */
-    static bool popLine(std::string& buf, std::string& like);
+    static bool popLine(std::string& buf, std::string& line);
 };
 
 } // namespace web

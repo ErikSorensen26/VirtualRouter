@@ -402,7 +402,7 @@ SpfResult SpfEngine::runIspfRepair(SpfTopology<Policy>& topo, const SpfDelta& de
 template <typename Policy>
 void SpfEngine::finalizeParents(SpfResult& res)
 {
-    uint8_t maxPaths = manager.getProcessConfigs().get<config::Ospf::MAXIMUM_PATHS>().load();
+    uint8_t maxPaths = manager.getProcessConfigs().get<&config::OspfRegistry::MAXIMUM_PATHS>().load();
 
     for (auto& kv : res.nodes)
     {
@@ -650,4 +650,4 @@ template void SpfEngine::relaxEdgeRepair<PQ>(const Vertex&, const Vertex&, uint6
 
 template void SpfEngine::expandAndRelax<PolicyV2, PQ>(SpfTopology<PolicyV2>&, const Vertex&, RelaxInfo<PQ>&);
 template void SpfEngine::expandAndRelax<PolicyV3, PQ>(SpfTopology<PolicyV3>&, const Vertex&, RelaxInfo<PQ>&);
-} // namespace routing
+} // namespace routing::ospf

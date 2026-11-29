@@ -62,8 +62,9 @@ struct SummaryRoute
  * ## Lifecycle & Ownership
  * Created and destroyed with the owning `EigrpInterface`.  All pointers stored
  * in `SummaryRoute` are invalidated when the topology table is cleared or the
- * process shuts down — the destructor withdraws all summaries to clean up those
- * entries before teardown.
+ * process shuts down. The destructor withdraws auto-generated summaries
+ * normally, but hands manual summary prefixes to `iface.pendingSummaryRoutes`
+ * for re-install rather than withdrawing them -- see the destructor's own doc.
  *
  * @warning Pointers inside `SummaryRoute` (e.g. `summaryEntry`) become
  *          dangling if the underlying topology entry is removed without going
@@ -85,10 +86,10 @@ public:
     RouteAggregator(EigrpInterface& iface);
 
     /**
-     * @brief Withdraws all auto-generated summaries and removes their topology entries.
+     * @brief Withdraws auto-generated summaries; defers manual ones for re-install.
      *
-     * Called when auto-summarization is disabled for the process so that
-     * classful summary prefixes no longer appear in advertisements.
+     * Manual summary prefixes are pushed to `iface.pendingSummaryRoutes`
+     * instead of being withdrawn here.
      */
     ~RouteAggregator();
 

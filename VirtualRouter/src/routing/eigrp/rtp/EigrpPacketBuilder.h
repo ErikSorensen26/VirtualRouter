@@ -83,8 +83,8 @@ public:
     /**
      * @brief Appends the software version TLV.
      *
-     * Encodes this implementation's IOS-compatible major/minor version numbers.
-     * Optional but expected by most EIGRP implementations.
+     * Encodes this implementation's major/minor version numbers, in the same
+     * format other EIGRP implementations use. Optional but expected by most.
      *
      * @param tlv TLV buffer to append into.
      * @return True if the TLV was written successfully.

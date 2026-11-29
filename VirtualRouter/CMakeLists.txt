@@ -48,6 +48,13 @@ if (NOT VR_ENABLE_WEB)
     list(FILTER VR_SRC_CPP EXCLUDE REGEX "/web/")
 endif()
 
+# core/Global.cpp deletes the two DHCP servers through Global.h's forward declarations, which GCC 16
+# reports as an error. The destructor cannot be given both class definitions: dhcpv4/DhcpServer.h and
+# dhcpv6/Dhcpv6Server.h each define services::dhcp::Configs, DhcpNetworkConfig and DhcpNetwork, so they
+# cannot share a translation unit. Neither member is ever assigned yet, so this is a build-level stand-in
+# until those structs are renamed apart and Global.cpp can include both headers.
+set_source_files_properties(src/core/Global.cpp PROPERTIES COMPILE_OPTIONS "-Wno-delete-incomplete")
+
 add_library(VirtualRouter STATIC
     ${VR_SRC_CPP}
     ${VR_COMMON_CPP}

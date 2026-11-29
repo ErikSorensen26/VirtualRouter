@@ -72,6 +72,6 @@ public:
 private:
     OspfProcess& process;
 };
-}
+} // namespace routing::ospf
 
 #endif // OSPF_EXTERNAL_ROUTE_MANAGER_H

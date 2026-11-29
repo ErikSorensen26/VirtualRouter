@@ -7,10 +7,9 @@
 #ifndef ROUTE_MAP_REGISTRY_H
 #define ROUTE_MAP_REGISTRY_H
 
-#include <routing/rib/RouteSource.hpp>
 #include <IPAddress.h>
 
-#include "routing/rib/RouteSource.hpp"
+#include "core/routing/rib/RouteSource.hpp"
 #include "registry/config/ConfigBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "interface/configs/InterfaceType.hpp"
@@ -83,129 +82,150 @@ enum class MetricOperation
  *        `set base` and `set default` route-map actions.
  * @ingroup CONFIG_POLICY
  */
-#define ROUTE_MAP_SEQUENCE_BASE_FIELD_LIST(X, Y) \
-    LIST_FIELD(X, Y, INTERFACE, ::interface::InterfaceKey) \
-    LIST_FIELD(X, Y, IP_GLOBAL_NEXTHOP, types::IPv4Address) \
-    LIST_FIELD(X, Y, IP_NEXTHOP, types::IPv4Address) \
-    VALUE_FIELD(X, Y, IP_VRF, std::string) \
-    LIST_FIELD(X, Y, IPV6_GLOBAL_NEXTHOP, types::IPv6Address) \
-    LIST_FIELD(X, Y, IPV6_NEXTHOP, types::IPv6Address) \
-    VALUE_FIELD(X, Y, IPV6_VRF, std::string)
 
-DEFINE_CONFIG_REGISTRY(RouteMapSequenceBase, ROUTE_MAP_SEQUENCE_BASE_FIELD_LIST)
+namespace config
+{
+struct RouteMapSequenceBaseRegistry : public Registry<RouteMapSequenceBaseRegistry>
+{
+    ListField<::interface::InterfaceKey> INTERFACE;
+    ListField<types::IPv4Address> IP_GLOBAL_NEXTHOP;
+    ListField<types::IPv4Address> IP_NEXTHOP;
+    ValueField<std::string> IP_VRF;
+    ListField<types::IPv6Address> IPV6_GLOBAL_NEXTHOP;
+    ListField<types::IPv6Address> IPV6_NEXTHOP;
+    ValueField<std::string> IPV6_VRF;
+};
+}
 
-#define ROUTE_MAP_APATHS_ADVERTISE_FIELDS(X) \
-    X(bool, all) \
-    X(bool, best) \
-    X((std::optional<std::tuple<uint8_t, uint8_t>>), bestRange)
+namespace config
+{
+struct [[= config::TupleSchema{}]] PolicyRouteMapApathsAdvertise
+{
+    bool all{};
+    bool best{};
+    std::optional<std::tuple<uint8_t, uint8_t>> bestRange{};
+    bool operator==(const PolicyRouteMapApathsAdvertise&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(PolicyRouteMapApathsAdvertise, ROUTE_MAP_APATHS_ADVERTISE_FIELDS);
-#undef ROUTE_MAP_APATHS_ADVERTISE_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] PolicyRouteMapMetricRange
+{
+    uint32_t metric{};
+    uint32_t deviation{};
+    bool operator==(const PolicyRouteMapMetricRange&) const = default;
+};
+}
 
-#define ROUTE_MAP_METRIC_RANGE_FIELDS(X) \
-    X(uint32_t, metric) \
-    X(uint32_t, deviation)
+namespace config
+{
+struct [[= config::TupleSchema{}]] PolicyRouteMapSourceProtocol
+{
+    core::RouteSource source{};
+    uint32_t protocol{};
+    bool operator==(const PolicyRouteMapSourceProtocol&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(PolicyRouteMapMetricRange, ROUTE_MAP_METRIC_RANGE_FIELDS);
-#undef ROUTE_MAP_METRIC_RANGE_FIELDS
 
-#define ROUTE_MAP_SOURCE_PROTOCOL_FIELDS(X) \
-    X(core::RouteSource, source) \
-    X(uint32_t, protocol) \
-
-DEFINE_CONFIG_TUPLE_SCHEMA(PolicyRouteMapSourceProtocol, ROUTE_MAP_SOURCE_PROTOCOL_FIELDS);
-#undef ROUTE_MAP_SOURCE_PROTOCOL_FIELDS
-
-#define ROUTE_MAP_SEQUENCE_FIELD_LIST(X, Y) \
-    ATOMIC_FIELD(X, Y, PERMIT, bool, true) \
-    VALUE_FIELD(X, Y, DESCRIPTION, std::string) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, CONTINUE, uint16_t) \
-    VALUE_FIELD(X, Y, MATCH_APATHS_ADVERTISE_SET, PolicyRouteMapApathsAdvertise) \
-    LIST_FIELD(X, Y, MATCH_AS_PATH, uint16_t) \
-    LIST_FIELD(X, Y, MATCH_COMMUNITY, std::string) \
-    LIST_FIELD(X, Y, MATCH_EXTCOMMUNITY, std::string) \
-    LIST_FIELD(X, Y, MATCH_INTERFACE, ::interface::InterfaceKey) \
-    LIST_FIELD(X, Y, MATCH_IP_ADDRESS_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_ADDRESS_PREFIX_LIST, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_NEXT_HOP_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_NEXT_HOP_PREFIX_LIST, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_REDISTRIBUTION_SOURCE_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_REDISTRIBUTION_SOURCE_PREFIX_LIST, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_ROUTE_SOURCE_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_ROUTE_SOURCE_PREFIX_LIST, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_ROUTE_REDISTRIBUTION_SOURCE_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IP_ROUTE_REDISTRIBUTION_SOURCE_PREFIX_LIST, std::string) \
-    LIST_FIELD(X, Y, MATCH_IPV6_ADDRESS_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IPV6_ADDRESS_PREFIX_LIST, std::string) \
-    LIST_FIELD(X, Y, MATCH_IPV6_NEXT_HOP_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IPV6_NEXT_HOP_PREFIX_LIST, std::string) \
-    LIST_FIELD(X, Y, MATCH_IPV6_ROUTE_SOURCE_ACL, std::string) \
-    LIST_FIELD(X, Y, MATCH_IPV6_ROUTE_SOURCE_PREFIX_LIST, std::string) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, MATCH_MIN_PACKET_LENGTH, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, MATCH_MAX_PACKET_LENGTH, uint32_t) \
-    LIST_FIELD(X, Y, MATCH_LOCAL_PREFERENCE, uint32_t) \
-    LIST_FIELD(X, Y, MATCH_MDT_GROUP, std::string) \
-    LIST_FIELD(X, Y, MATCH_METRIC, PolicyRouteMapMetricRange) \
-    LIST_FIELD(X, Y, MATCH_EXTERNAL_METRIC, PolicyRouteMapMetricRange) \
-    ATOMIC_FIELD(X, Y, MATCH_MPLS_LABEL, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_EXTERNAL_TYPE_1, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_EXTERNAL_TYPE_2, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_INTERNAL, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_LEVEL_1, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_LEVEL_2, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_LOCAL, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_NSSA_TYPE_1, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_ROUTE_TYPE_NSSA_TYPE_2, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_RKPI_INVALID, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_RKPI_NOT_FOUND, bool, false) \
-    ATOMIC_FIELD(X, Y, MATCH_RKPI_VALID, bool, false) \
-    LIST_FIELD(X, Y, MATCH_SOURCE_PROTOCOL, PolicyRouteMapSourceProtocol) \
-    LIST_FIELD(X, Y, MATCH_TAG, uint32_t) \
-    LIST_FIELD(X, Y, MATCH_TAG_LIST, std::string) \
-    LIST_FIELD(X, Y, SET_AS_PATH_PREPEND, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_AS_PATH_PREPEND_LAST_AS, uint8_t) \
-    ATOMIC_FIELD(X, Y, SET_AS_PATH_TAG, bool, false) \
-    ATOMIC_FIELD(X, Y, SET_AUTOMATIC_TAG, bool, false) \
-    VALUE_FIELD(X, Y, SET_COMM_LIST_DEL, std::string) \
-    LIST_FIELD(X, Y, SET_COMMUNITY, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_EXTCOM_LIST_DEL, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_EXTCOMMUNITY_COST, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_EXTCOMMUNITY_COST_ID, uint8_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_EXTCOMMUNITY_COST_ATTR, config::policy::ExtCommunityAttr) \
-    LIST_FIELD(X, Y, SET_EXTCOMMUNITY_RT, uint64_t) \
-    ATOMIC_FIELD(X, Y, SET_EXTCOMMUNITY_RT_ADDITIVE, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_EXTCOMMUNITY_SOO, uint64_t) \
-    ATOMIC_FIELD(X, Y, SET_GLOBAL, bool, false) \
-    VALUE_FIELD(X, Y, SET_IP_ADDRESS_PREFIX_LIST, std::string) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_IP_DF, uint8_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_IP_PRECEDENCE, uint8_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_IP_QOS_GROUP, uint8_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_IP_TOS, uint8_t) \
-    VALUE_FIELD(X, Y, SET_IPV6_ADDRESS_PREFIX_LIST, std::string) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_IPV6_PRECEDENCE, uint8_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_LEVEL, config::policy::Level) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_LOCAL_PREFERENCE, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_METRIC, uint32_t) \
-    ATOMIC_FIELD(X, Y, SET_METRIC_OPERATION, config::policy::MetricOperation, config::policy::MetricOperation::NONE) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_METRIC_TYPE, config::policy::MetricType) \
-    ATOMIC_FIELD(X, Y, SET_MPLS_LABEL, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_ORIGIN, config::policy::MetricOperation) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_TAG, uint32_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_TRAFFIC_INDEX, uint8_t) \
-    VALUE_FIELD(X, Y, SET_VRF, std::string) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SET_WEIGHT, uint16_t) \
-    REGISTRY_CONTAINER(X, Y, SET_BASE, config::RouteMapSequenceBaseRegistry) \
-    REGISTRY_CONTAINER(X, Y, SET_DEFAULT, config::RouteMapSequenceBaseRegistry)
-
-DEFINE_CONFIG_REGISTRY(RouteMapSequence, ROUTE_MAP_SEQUENCE_FIELD_LIST)
+namespace config
+{
+struct RouteMapSequenceRegistry : public Registry<RouteMapSequenceRegistry>
+{
+    AtomicField<bool> PERMIT{true};
+    ValueField<std::string> DESCRIPTION;
+    OptionalAtomicField<uint16_t> CONTINUE;
+    ValueField<PolicyRouteMapApathsAdvertise> MATCH_APATHS_ADVERTISE_SET;
+    ListField<uint16_t> MATCH_AS_PATH;
+    ListField<std::string> MATCH_COMMUNITY;
+    ListField<std::string> MATCH_EXTCOMMUNITY;
+    ListField<::interface::InterfaceKey> MATCH_INTERFACE;
+    ListField<std::string> MATCH_IP_ADDRESS_ACL;
+    ListField<std::string> MATCH_IP_ADDRESS_PREFIX_LIST;
+    ListField<std::string> MATCH_IP_NEXT_HOP_ACL;
+    ListField<std::string> MATCH_IP_NEXT_HOP_PREFIX_LIST;
+    ListField<std::string> MATCH_IP_REDISTRIBUTION_SOURCE_ACL;
+    ListField<std::string> MATCH_IP_REDISTRIBUTION_SOURCE_PREFIX_LIST;
+    ListField<std::string> MATCH_IP_ROUTE_SOURCE_ACL;
+    ListField<std::string> MATCH_IP_ROUTE_SOURCE_PREFIX_LIST;
+    ListField<std::string> MATCH_IP_ROUTE_REDISTRIBUTION_SOURCE_ACL;
+    ListField<std::string> MATCH_IP_ROUTE_REDISTRIBUTION_SOURCE_PREFIX_LIST;
+    ListField<std::string> MATCH_IPV6_ADDRESS_ACL;
+    ListField<std::string> MATCH_IPV6_ADDRESS_PREFIX_LIST;
+    ListField<std::string> MATCH_IPV6_NEXT_HOP_ACL;
+    ListField<std::string> MATCH_IPV6_NEXT_HOP_PREFIX_LIST;
+    ListField<std::string> MATCH_IPV6_ROUTE_SOURCE_ACL;
+    ListField<std::string> MATCH_IPV6_ROUTE_SOURCE_PREFIX_LIST;
+    OptionalAtomicField<uint32_t> MATCH_MIN_PACKET_LENGTH;
+    OptionalAtomicField<uint32_t> MATCH_MAX_PACKET_LENGTH;
+    ListField<uint32_t> MATCH_LOCAL_PREFERENCE;
+    ListField<std::string> MATCH_MDT_GROUP;
+    ListField<PolicyRouteMapMetricRange> MATCH_METRIC;
+    ListField<PolicyRouteMapMetricRange> MATCH_EXTERNAL_METRIC;
+    AtomicField<bool> MATCH_MPLS_LABEL{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_EXTERNAL_TYPE_1{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_EXTERNAL_TYPE_2{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_INTERNAL{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_LEVEL_1{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_LEVEL_2{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_LOCAL{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_NSSA_TYPE_1{false};
+    AtomicField<bool> MATCH_ROUTE_TYPE_NSSA_TYPE_2{false};
+    AtomicField<bool> MATCH_RKPI_INVALID{false};
+    AtomicField<bool> MATCH_RKPI_NOT_FOUND{false};
+    AtomicField<bool> MATCH_RKPI_VALID{false};
+    ListField<PolicyRouteMapSourceProtocol> MATCH_SOURCE_PROTOCOL;
+    ListField<uint32_t> MATCH_TAG;
+    ListField<std::string> MATCH_TAG_LIST;
+    ListField<uint32_t> SET_AS_PATH_PREPEND;
+    OptionalAtomicField<uint8_t> SET_AS_PATH_PREPEND_LAST_AS;
+    AtomicField<bool> SET_AS_PATH_TAG{false};
+    AtomicField<bool> SET_AUTOMATIC_TAG{false};
+    ValueField<std::string> SET_COMM_LIST_DEL;
+    ListField<uint32_t> SET_COMMUNITY;
+    OptionalAtomicField<uint32_t> SET_EXTCOM_LIST_DEL;
+    OptionalAtomicField<uint32_t> SET_EXTCOMMUNITY_COST;
+    OptionalAtomicField<uint8_t> SET_EXTCOMMUNITY_COST_ID;
+    OptionalAtomicField<config::policy::ExtCommunityAttr> SET_EXTCOMMUNITY_COST_ATTR;
+    ListField<uint64_t> SET_EXTCOMMUNITY_RT;
+    AtomicField<bool> SET_EXTCOMMUNITY_RT_ADDITIVE{false};
+    OptionalAtomicField<uint64_t> SET_EXTCOMMUNITY_SOO;
+    AtomicField<bool> SET_GLOBAL{false};
+    ValueField<std::string> SET_IP_ADDRESS_PREFIX_LIST;
+    OptionalAtomicField<uint8_t> SET_IP_DF;
+    OptionalAtomicField<uint8_t> SET_IP_PRECEDENCE;
+    OptionalAtomicField<uint8_t> SET_IP_QOS_GROUP;
+    OptionalAtomicField<uint8_t> SET_IP_TOS;
+    ValueField<std::string> SET_IPV6_ADDRESS_PREFIX_LIST;
+    OptionalAtomicField<uint8_t> SET_IPV6_PRECEDENCE;
+    OptionalAtomicField<config::policy::Level> SET_LEVEL;
+    OptionalAtomicField<uint32_t> SET_LOCAL_PREFERENCE;
+    OptionalAtomicField<uint32_t> SET_METRIC;
+    AtomicField<config::policy::MetricOperation> SET_METRIC_OPERATION{config::policy::MetricOperation::NONE};
+    OptionalAtomicField<config::policy::MetricType> SET_METRIC_TYPE;
+    AtomicField<bool> SET_MPLS_LABEL{false};
+    OptionalAtomicField<config::policy::Origin> SET_ORIGIN;
+    OptionalAtomicField<uint32_t> SET_TAG;
+    OptionalAtomicField<uint8_t> SET_TRAFFIC_INDEX;
+    ValueField<std::string> SET_VRF;
+    OptionalAtomicField<uint16_t> SET_WEIGHT;
+    RegistryContainer<config::RouteMapSequenceBaseRegistry> SET_BASE;
+    RegistryContainer<config::RouteMapSequenceBaseRegistry> SET_DEFAULT;
+};
+}
 
 /**
  * @brief Top-level fields for a named route-map (ordered sequence of RouteMapSequenceRegistry entries).
  * @ingroup CONFIG_POLICY
  */
-#define ROUTE_MAP_FIELD_LIST(X, Y) \
-    OWNED_LIST_FIELD(X, Y, SEQUENCES, config::RouteMapSequenceRegistry, uint16_t)
 
-DEFINE_CONFIG_REGISTRY(RouteMap, ROUTE_MAP_FIELD_LIST)
+namespace config
+{
+struct RouteMapRegistry : public Registry<RouteMapRegistry>
+{
+    OwnedListField<config::RouteMapSequenceRegistry, uint16_t> SEQUENCES;
+};
+}
 
 #endif // ROUTE_MAP_REGISTRY_H

@@ -2,15 +2,12 @@
  * @file ConsoleController.hpp
  * @brief Console control interface: terminal output, colors, and cursor manipulation.
  * @ingroup CLI_RUNTIME
- *
- * Provides an abstraction for console-level operations including text output,
- * color/styling, cursor positioning, and terminal feature detection.
- * Can be mocked for testing.
  */
 
 #ifndef CONSOLE_CONTROLLER_HPP
 #define CONSOLE_CONTROLLER_HPP
 
+#include <concepts>
 #include <string>
 #include <iostream>
 #include <termios.h>
@@ -18,48 +15,70 @@
 #include <sys/ioctl.h>
 #include <Mock.hpp>
 
+#include "types/EnumBitMap.hpp"
+#include "cli/terminal/Style.hpp"
+
 #ifndef ENABLE_CUSTOM_CONSOLE
 #define ENABLE_CUSTOM_CONSOLE 1
 #endif
 
-#if defined(ENABLE_MOCK) || ENABLE_CUSTOM_CONFIG
+#if defined(ENABLE_MOCK) || ENABLE_CUSTOM_CONSOLE
     #define CONSOLE_MOCK virtual
 #else
     #define CONSOLE_MOCK
 #endif
 
+namespace
+{
+inline constexpr struct LUT
+{
+    std::array<char, 3840> data{};
+    std::array<uint8_t, 256> lengths{};
+    constexpr LUT()
+    {
+        for (size_t m = 0; m < 256; ++m)
+        {
+            const size_t offset = m * 15;
+            size_t len = 0;
+            for (size_t i = 0; i < 8; ++i)
+            {
+                if ((m >> i) & 1)
+                {
+                    if (len != 0) data[offset + len++] = ';';
+                    const size_t pos = i + 1;
+                    data[offset + len++] = static_cast<char>('0' + (pos == 8 ? 9 : pos));
+                }
+            }
+            lengths[m] = static_cast<uint8_t>(len);
+        }
+    }
+    constexpr std::string_view operator[](size_t m) const
+    {
+        return {data.data() + m * 15, lengths[m]};
+    }
+} lut;
+}
+
 namespace cli
 {
-/**
- * @enum Color
- * @brief Represents all available terminal colors.
- */
-enum class Color
-{
-    BLACK,
-    RED,
-    GREEN,
-    YELLOW,
-    BLUE,
-    MAGENTA,
-    CYAN,
-    WHITE,
-    NONE,
-
-    // Secret prompt option
-    TERMINAL,
-    PROMPT
-};
 
 /**
  * @struct CursorPosition
- * @brief Represents the cursor's position in terms of row and comumn.
+ * @brief Represents the cursor's position in terms of row and column.
  */
 struct CursorPosition 
 {
     int row = 0; ///< The row position of the cursor.
     int col = 0; ///< The column position of the cursor.
 };
+
+/**
+ * @brief Writes to the terminal with ANSI escapes; the base for every console a session can run on.
+ * @ingroup CLI_RUNTIME
+ *
+ * Every operation is virtual when mocking is enabled, so tests and non-terminal front ends (see rest::RestConsole)
+ * replace the output without touching the CLI. The cursor query reads from stdin, so it is only for a real terminal.
+ */
 class ConsoleController
 {
 public:
@@ -108,40 +127,34 @@ public:
         }
     }
 
-    CONSOLE_MOCK void print(const std::string& str, Color color = Color::NONE)
+    template <std::same_as<Color> C>
+    void print(const std::string& str, C color)
     {
-        switch (color)
+        print(str, Style{.color = color, .fg = Color::NONE, .modifiers = {}});
+    }
+
+    CONSOLE_MOCK void print(const std::string& str, Style style = {})
+    {
+        // TERMINAL and PROMPT are the terminal's own default colour, not ANSI codes
+        const auto isPlain = [](Color c) { return c == Color::NONE || c == Color::TERMINAL || c == Color::PROMPT; };
+        std::string ansi = "\033[";
+        ansi += lut[style.modifiers.raw()];
+        bool hasModifiers = (style.modifiers.raw() != 0);
+        if (!isPlain(style.fg))
         {
-            case Color::BLACK:
-                std::cout << "\033[1;30m" << str << "\033[0m";
-                break;
-            case Color::RED:
-                std::cout << "\033[1;31m" << str << "\033[0m";
-                break;
-            case Color::GREEN:
-                std::cout << "\033[1;32m" << str << "\033[0m";
-                break;
-            case Color::YELLOW:
-                std::cout << "\033[1;33m" << str << "\033[0m";
-                break;
-            case Color::BLUE:
-                std::cout << "\033[1;34m" << str << "\033[0m";
-                break;
-            case Color::MAGENTA:
-                std::cout << "\033[1;35m" << str << "\033[0m";
-                break;
-            case Color::CYAN:
-                std::cout << "\033[1;36m" << str << "\033[0m";
-                break;
-            case Color::WHITE:
-                std::cout << "\033[1;37m" << str << "\033[0m";
-                break;
-            case Color::NONE:
-                std::cout << str;
-                break;
-            default:
-                std::cout << str;
+            if (hasModifiers) ansi += ";";
+            ansi += std::to_string(static_cast<uint8_t>(style.fg) + 10);
+            hasModifiers = true;
         }
+        if (!isPlain(style.color))
+        {
+            if (hasModifiers) ansi += ";";
+            ansi += std::to_string(static_cast<uint8_t>(style.color));
+        }
+        ansi += "m";
+        ansi += str;
+        ansi += "\033[m";
+        std::cout << ansi;
     }
 
     CONSOLE_MOCK void flush()
@@ -188,8 +201,8 @@ public:
     CONSOLE_MOCK size_t getTerminalWidth()
     {
         if (terminalWidthOverride > 0) return terminalWidthOverride;
-        struct winsize w;
-        ioctl(STDOUT_FILENO, TIOCGWINSZ, &w);
+        struct winsize w{};
+        if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &w) != 0) return 80;
         return w.ws_col > 0 ? w.ws_col : 80;
     }
 

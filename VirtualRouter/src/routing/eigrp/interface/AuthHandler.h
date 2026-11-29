@@ -13,6 +13,7 @@ namespace core { class Global; }
 namespace processing { class PacketBuilder; }
 namespace security { namespace authentication { class KeyChainManager; } }
 namespace packet { struct TLV16Option; }
+namespace types { struct IPAddress; }
 namespace config { struct EigrpInterfaceRegistry; }
 
 namespace routing::eigrp
@@ -52,32 +53,40 @@ public:
 
     /**
      * @brief Validates the authentication TLV in a received EIGRP packet.
-     * @param packetStart Pointer to the start of the raw EIGRP packet.
-     * @param size        Total length of the packet in bytes.
-     * @param authOpt     Pointer to the parsed auth TLV option, or @c nullptr
-     *                    if no auth TLV was present.
+     *
+     * The digest covers the EIGRP packet only (header and TLVs, no IP header), with the
+     * checksum and digest fields zeroed. For HMAC-SHA-256 the key is the shared secret
+     * followed by the IP source address. The received buffer is not modified.
+     *
+     * @param eigrpStart Pointer to the start of the EIGRP header.
+     * @param size       Total length of the EIGRP packet in bytes.
+     * @param authOpt    Pointer to the parsed auth TLV option, or @c nullptr
+     *                   if no auth TLV was present.
+     * @param source     IP source address of the received packet.
      * @return @c true if authentication passes (or is not required),
      *         @c false if validation fails.
      */
-    bool validateAuth(const uint8_t* packetStart, size_t size, const packet::TLV16Option* authOpt);
+    bool validateAuth(const uint8_t* eigrpStart, size_t size, const packet::TLV16Option* authOpt, const types::IPAddress& source);
 
     /**
-     * @brief Appends an HMAC authentication digest to an already-serialised
-     *        EIGRP packet.  Used for SHA-256 authentication where the digest
-     *        covers the full packet.
-     * @param global      Global context providing system-wide services.
-     * @param chainName   Name of the key chain to use for key lookup.
-     * @param packetStart Pointer to the start of the EIGRP packet buffer.
-     * @param size        Length of the packet in bytes.
-     * @return @c true on success, @c false if no active key is available.
+     * @brief Computes the digest of an outgoing EIGRP packet and writes it into its auth TLV.
+     *
+     * Call once the packet is complete (sequence, ack, flags and TLVs final) and before
+     * the checksum is calculated. For MD5 this also stamps the current send key id.
+     *
+     * @param eigrpStart Pointer to the start of the EIGRP header.
+     * @param size       Total length of the EIGRP packet in bytes.
+     * @param source     IP source address the packet will be sent with.
+     * @return @c true on success or when authentication is off, @c false if the packet
+     *         must not be sent (no auth TLV, or no usable key).
      */
-    static bool appendAuthHMAC(core::Global& global, const std::string& chainName, uint8_t* packetStart, size_t size);
+    bool signPacket(uint8_t* eigrpStart, size_t size, const types::IPAddress& source);
 
 private:
     config::EigrpInterfaceRegistry& configs; ///< Interface EIGRP configuration registry.
     security::authentication::KeyChainManager& keyMgr; ///< Key-chain manager for key retrieval.
 };
-} // namespace routing
+} // namespace routing::eigrp
 
 #endif // EIGRP_AUTH_HANDLER_H
 

@@ -46,9 +46,8 @@ class Session;
  * callbacks.
  *
  * ## Concurrency Model
- * Timer IDs are stored as `std::atomic<uint32_t>` so that cancellation from
- * the scheduler thread and reads from the BGP thread are race-free.  All other
- * members are accessed exclusively from the BGP scheduler thread.
+ * All members, including the timer IDs, are accessed exclusively from the
+ * BGP scheduler thread.
  *
  * @see Session
  * @see Fsm

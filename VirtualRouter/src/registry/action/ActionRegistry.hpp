@@ -2,21 +2,19 @@
  * @file ActionRegistry.hpp
  * @brief Base type for a group of action entries, indexed by an enum.
  * @ingroup ACTION
- *
- * The action counterpart of @ref cli::execution::Executor: given an entry (or
- * a token naming one), it walks the action's own command line -- the action
- * word plus whatever follows it -- extracting the entry's Arg as it goes, the
- * same way the Executor walks a config line and writes fields. The two differ
- * in that an action's Arg is resolved out of its whole token span rather than
- * out of a single run: an action command can spell several tuple members
- * across one line, so the dispatch collects them and fills the Arg from all
- * of them before the handler runs.
+ */
+
+/**
+ * @defgroup ACTION Action Registry
+ * @brief Commands that run code instead of writing a config field: show, write and other one-shot actions.
  */
 
 #ifndef ACTION_REGISTRY_HPP
 #define ACTION_REGISTRY_HPP
 
+#include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <tuple>
 #include <type_traits>
@@ -25,10 +23,10 @@
 
 #include "registry/action/ActionTypes.hpp"
 #include "registry/action/ActionTraits.hpp"
-#include "registry/RegistryHash.hpp"
+#include "utils/TokenHash.hpp"
 #include "registry/TupleSchema.hpp"
 #include "types/EnumBitMap.hpp"
-#include "cli/execution/ExecutorUtils.hpp"
+#include "cli/execution/TokenTranslation.hpp"
 
 namespace action
 {
@@ -41,6 +39,7 @@ namespace action
  */
 struct ActionRegistryFlag {};
 
+/// @brief True for any ActionRegistry specialization, detected through ActionRegistryFlag.
 template <typename T>
 concept IsActionRegistry =
     std::derived_from<T, ActionRegistryFlag>;
@@ -49,10 +48,9 @@ concept IsActionRegistry =
  * @brief Recovers an entry's Arg type from its function-pointer shape.
  *
  * EntryAt has the entry's function pointer but not its Arg -- that type
- * only exists as the second-to-last parameter of whichever signature the
- * entry turned out to be (ComplexActionFn or TraversalFn; a SimpleActionFn
- * has no Arg and never reaches this). The two partial specializations below
- * match each shape in turn and pull Arg back out.
+ * only exists as the second parameter of a ComplexActionFn; a SimpleActionFn
+ * has no Arg and never reaches this. The partial specialization below
+ * matches that shape and pulls Arg back out.
  *
  * @tparam Fn The entry's function-pointer type, as returned by EntryAt<i>.
  */
@@ -62,13 +60,6 @@ struct ActionEntryArg;
 /// @brief Matches a ComplexActionFn<T, Arg>.
 template <typename T, typename Arg>
 struct ActionEntryArg<void (*)(T&, Arg&)>
-{
-    using type = Arg;
-};
-
-/// @brief Matches a TraversalFn<T, Arg>.
-template <typename T, typename Arg>
-struct ActionEntryArg<void (*)(std::span<cli::Token*>&, T&, Arg&)>
 {
     using type = Arg;
 };
@@ -86,10 +77,6 @@ bool ctxNegate(const C& ctx)
     if constexpr (ctxHasNegateV<C>) return ctx.negate;
     else return false;
 }
-
-/// @brief The literal std::tuple behind an action Arg, schema or bare.
-template <typename Node>
-using ArgTupleBase = config::TupleBaseOf<Node>;
 
 /**
  * @brief Writes one tuple member into an action's Arg, by runtime index.
@@ -111,7 +98,7 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
         ([&]{
             if (bound.tupleMember() != Is) return;
 
-            auto& elem = std::get<Is>(staging);
+            auto& elem = config::tup::get<Is>(staging);
             using Elem = std::remove_cvref_t<decltype(elem)>;
 
             if (bound.hasTupleEnum())
@@ -124,7 +111,12 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
                 return;
             }
 
-            if constexpr (std::is_same_v<Elem, bool>)
+            if constexpr (std::is_same_v<Elem, std::span<const uint32_t>>)
+            {
+                // Filled from the line's keywords instead; see fillShowMembers.
+                return;
+            }
+            else if constexpr (std::is_same_v<Elem, bool>)
             {
                 elem = !ctxNegate(ctx);
                 done = true;
@@ -132,31 +124,19 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
             else if constexpr (cli::execution::utils::isOptional<Elem>::value)
             {
                 typename Elem::value_type v{};
-                if constexpr (cli::execution::utils::DoubleValued<typename Elem::value_type>)
-                {
-                    if (cli::execution::utils::setDoubleTupleElement(v, value, extra))
-                    {
-                        elem = v;
-                        done = true;
-                    }
-                }
-                else if (cli::execution::utils::setTupleElement(v, value))
+                if (cli::execution::utils::setTupleElement(v, value, extra))
                 {
                     elem = v;
                     done = true;
                 }
             }
-            else if constexpr (cli::execution::utils::DoubleValued<Elem>)
-            {
-                done = cli::execution::utils::setDoubleTupleElement(elem, value, extra);
-            }
             else
             {
-                done = cli::execution::utils::setTupleElement(elem, value);
+                done = cli::execution::utils::setTupleElement(elem, value, extra);
             }
         }(), ...);
         return done;
-    }(std::make_index_sequence<std::tuple_size_v<ArgTupleBase<Node>>>{});
+    }(std::make_index_sequence<config::tup::sizeV<Node>>{});
 }
 
 /**
@@ -190,13 +170,25 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
 }
 }
 
+/// @brief Appends the hash of every keyword in @p toks to @p out, in typed order, and every value with the keyword before it; the format's cmds pick among the hashes.
+inline void collectShowHashes(std::span<cli::Token*> toks, std::vector<uint32_t>& out)
+{
+    std::transform(toks.begin(), toks.end(), std::back_inserter(out),
+        [&](cli::Token* t) { return utils::tokenHash(t->value); });
+}
+
 /**
  * @brief A group of action entries sharing one enum.
+ * @ingroup ACTION
+ *
+ * Given an entry (or a token naming one), it walks the action's own command line, the action word plus whatever
+ * follows, extracting the entry's Arg. Unlike the Executor, an action's Arg is resolved out of the whole token span
+ * rather than a single run, since an action command can spell several tuple members across one line; dispatch collects
+ * them and fills the Arg before the handler runs.
+ *
  * @tparam ENUM    Enum naming this group's entries, COUNT-terminated.
  * @tparam T       The type every entry's handler runs against.
- * @tparam Entries One handler function pointer per enum value -- a
- *                 SimpleActionFn<T>, ComplexActionFn<T,Arg>, or
- *                 TraversalFn<T,Arg>.
+ * @tparam Entries One handler function pointer per enum value: a SimpleActionFn<T> or ComplexActionFn<T,Arg>.
  */
 template <typename ENUM, typename T, auto... Entries>
 class ActionRegistry : public ActionRegistryFlag
@@ -218,20 +210,17 @@ public:
     {
         constexpr auto fn = EntryAt<i>;
         static_assert(std::is_same_v<std::remove_const_t<decltype(fn)>, SimpleActionFn<T>>,
-            "dispatch() with no Arg runs a SimpleAction entry; this one takes an Arg or is a Traversal.");
+            "dispatch() with no Arg runs a SimpleAction entry; this one takes an Arg.");
         fn(ctx);
     }
 
     /**
-     * @brief Pops the next token off @p toks, looks it up in this registry's
-     * own hash table (see HashActionRegistry, ActionBuilder.hpp), and runs
-     * whichever entry matches, walking the rest of the line for its Arg.
+     * @brief Pops the next token off @p toks, looks it up in this registry's hash table (see HashActionRegistry,
+     * ActionBuilder.hpp), and runs the entry that matches, walking the rest of the line for its Arg.
      *
-     * Used by a Traversal chaining into this registry, which has a token
-     * naming the entry but not an index already resolved from the tree -- so
-     * this is the one path that still has to hash a word to find its entry.
-     * @p toks must already be paired (@ref cli::execution::utils::pairDeferredTokens)
-     * and advanced past whatever the traversal resolved for itself.
+     * Used by a Traversal chaining into this registry, which has a token naming the entry but no resolved index.
+     * @p toks must already be paired (@ref cli::execution::utils::pairDeferredTokens) and advanced past what the
+     * traversal resolved.
      *
      * @return False if @p toks is empty or names no entry in this registry.
      */
@@ -239,7 +228,7 @@ public:
     {
         if (toks.empty() || !toks.front()) return false;
 
-        const uint32_t nameHash = registry::tokenHash(toks.front()->value);
+        const uint32_t nameHash = utils::tokenHash(toks.front()->value);
         toks = toks.subspan(1);
 
         auto& hashes = HashActionRegistry<ENUM>::hashes;
@@ -254,15 +243,10 @@ public:
     }
 
     /**
-     * @brief Runs the entry @p entry names, given as a runtime index rather
-     * than a token to hash.
+     * @brief Runs the entry @p entry names, given as a runtime index rather than a token to hash.
      *
-     * The top-level entry point @ref cli::execution::runAction resolves its
-     * entry from the CommandNode's packed regId/enumIndex directly -- it
-     * already knows which entry this is, so unlike dispatch() above there is
-     * no word to pop and hash to rediscover it. The leading word is still
-     * skipped: @p toks starts at the action's own word, and the entry index
-     * already says which one that is.
+     * The entry point @ref cli::execution::runAction uses: it already knows the entry from the CommandNode's packed
+     * regId/enumIndex, so there is no word to hash. @p toks still starts at the action's own word, which is skipped.
      *
      * @return False if @p entry names no slot in this registry.
      */
@@ -283,18 +267,11 @@ public:
 
 private:
     /**
-     * @brief Runs the entry at @p i against whichever call shape it turns out
-     * to be, resolving its own Arg out of @p toks the same way
-     * @ref cli::execution::Executor::handleValueChange resolves a config
-     * field's value.
+     * @brief Runs the entry at @p i against whichever call shape it turns out to be, resolving its Arg out of @p toks.
      *
-     * A SimpleAction takes no Arg and runs directly. Anything else resolves
-     * its Arg from the whole of the action's remaining line -- a tuple Arg
-     * collects its members wherever they sit in the span (see @ref resolveTupleArg),
-     * a bitmap Arg its flag run, and every other shape from the value token
-     * or tokens that carry it -- before the handler is called. A Traversal
-     * receives whatever of @p toks the resolution did not consume, to
-     * dispatch onward itself.
+     * A SimpleAction takes no Arg and runs directly. A ComplexAction resolves its Arg from the whole remaining line
+     * (a tuple collects its members wherever they sit, see @ref resolveTupleArg; a bitmap takes its flag run; every other
+     * shape takes the value token or tokens) before the handler is called.
      */
     template <ENUM i>
     static void dispatchWalk(std::span<cli::Token*>& toks, T& ctx)
@@ -312,11 +289,7 @@ private:
 
             Arg args{};
             resolveArg<Arg>(toks, args, ctx);
-
-            if constexpr (std::is_same_v<Fn, ComplexActionFn<T, Arg>>)
-                fn(ctx, args);
-            else
-                fn(toks, ctx, args);
+            fn(ctx, args);
         }
     }
 
@@ -324,7 +297,9 @@ private:
     template <typename Arg>
     static void resolveArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
     {
-        if constexpr (cli::execution::utils::IsTuple<Arg>::value)
+        if constexpr (std::is_same_v<Arg, std::vector<uint32_t>>)
+            resolveShowArgs(toks, args);
+        else if constexpr (cli::execution::utils::IsTuple<Arg>::value)
             resolveTupleArg(toks, args, ctx);
         else if constexpr (types::isEnumBitMapV<Arg>)
             resolveBitMapArg(toks, args, ctx);
@@ -335,13 +310,9 @@ private:
     /**
      * @brief Fills a tuple-typed Arg from the tuple-member tokens on the line.
      *
-     * The dispatch is iterated over the action's whole token span rather than
-     * stopped at the first value: an action command may spell several members
-     * of its one tuple Arg -- `range A.B.C.D cost 100` names two -- and all
-     * of them land in the same Arg, the difference from a config field being
-     * that an action's members are not staged across a block and committed at
-     * its end but collected here and filled in one go. The whole span is
-     * consumed: everything left after the action word belongs to its Arg.
+     * The whole token span after the action word is consumed, because an action may spell several members of its one
+     * tuple Arg (`range A.B.C.D cost 100` names two). Unlike a config field, they are collected here and filled in one go
+     * rather than staged across a block and committed at its end.
      */
     template <typename Arg>
     static void resolveTupleArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
@@ -354,16 +325,36 @@ private:
         if (!members.empty())
             action::detail::fillActionTuple(ctx, args, members);
 
+        fillShowMembers(toks, args);
+
         toks = toks.subspan(toks.size());
+    }
+
+    /// @brief Fills a ShowHashes Arg from the keywords on the line; consumes the span like a tuple does.
+    static void resolveShowArgs(std::span<cli::Token*>& toks, std::vector<uint32_t>& args)
+    {
+        collectShowHashes(toks, args);
+        toks = toks.subspan(toks.size());
+    }
+
+    /// @brief Fills every ShowHashes member of a tuple Arg from the keywords on the line.
+    template <typename Arg>
+    static void fillShowMembers(std::span<cli::Token*> toks, Arg& args)
+    {
+        [&]<size_t... Is>(std::index_sequence<Is...>)
+        {
+            ([&]{
+                if constexpr (std::is_same_v<config::tup::ElementAt<Arg, Is>, std::vector<uint32_t>>)
+                    collectShowHashes(toks, config::tup::get<Is>(args));
+            }(), ...);
+        }(std::make_index_sequence<config::tup::sizeV<Arg>>{});
     }
 
     /**
      * @brief Builds an EnumBitMap Arg from the flag tokens that name its bits.
      *
-     * The flag run is the whole of the action's bitmap setting, mirroring
-     * @ref cli::execution::applyBitMapFlags: the flags are built from scratch
-     * rather than OR-ed into whatever the Arg held, and a negated line sets
-     * none of them.
+     * Mirrors @ref cli::execution::applyBitMapFlags: the flags are built from scratch rather than OR-ed into what the Arg
+     * held, and a negated line sets none of them.
      */
     template <typename Arg>
     static void resolveBitMapArg(std::span<cli::Token*>& toks, Arg& bits, T& ctx)
@@ -381,17 +372,12 @@ private:
     /**
      * @brief Resolves a non-tuple Arg out of the line's value tokens.
      *
-     * A bool Arg is set by being named, so it needs no value token: `no` is
-     * the whole of its spelling. Everything else scans for the token carrying
-     * the value -- the enum keyword that names the member, or the placeholder
-     * that supplies its text. The scan runs from the end because a
-     * double-valued Arg's type keyword (`GigabitEthernet`) is a bare P_NONE
-     * word: the placeholder behind it is the last pattern token, and the
-     * keyword is the one before it, so @ref setDoubleValue reads the two
-     * together the same way @ref cli::execution::utils::resolveKey does.
-     *
-     * @p toks is left advanced past whatever was read, so a Traversal sees
-     * only what belongs to the rest of the line.
+     * A bool Arg is set by being named, so `no` is the whole of its spelling. Everything else scans for the token
+     * carrying the value (the enum keyword naming the member, or the placeholder supplying its text). The scan runs from
+     * the end because a double-valued Arg's type keyword (`GigabitEthernet`) is a bare P_NONE word, so the placeholder
+     * behind it is the last pattern token and valueStart steps back to it, as
+     * @ref cli::execution::utils::resolveKey does. @p toks is left advanced past what was read, so a Traversal sees only
+     * the rest of the line.
      */
     template <typename Arg>
     static void resolveValueArg(std::span<cli::Token*>& toks, Arg& args, T& ctx)
@@ -421,19 +407,11 @@ private:
             if (value->node.node().hasEnumChange())
                 args = static_cast<Arg>(value->node.node().regExt);
             else
-                cli::execution::utils::setValue(args, value);
-        }
-        else if constexpr (cli::execution::utils::DoubleValued<Arg>)
-        {
-            cli::Token* prev = found > 0 ? toks[found - 1] : nullptr;
-            if (prev)
-                cli::execution::utils::setDoubleValue(args, prev, value);
-            else
-                cli::execution::utils::setValue(args, value);
+                cli::execution::utils::takeValue(args, toks.subspan(found));
         }
         else
         {
-            cli::execution::utils::setValue(args, value);
+            cli::execution::utils::takeValue(args, toks.subspan(cli::execution::utils::valueStart<Arg>(found)));
         }
 
         toks = toks.subspan(found + 1);

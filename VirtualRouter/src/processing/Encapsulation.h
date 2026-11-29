@@ -1,5 +1,6 @@
 /**
  * @file Encapsulation.h
+ * @brief Finalizes a builder's already-written headers: lengths and checksums, outermost first.
  * @ingroup PROCESSING
  */
 
@@ -17,17 +18,23 @@ class PacketBuilder;
 using HeaderType = packet::HeaderType;
 
 /**
- * @brief Serialises the builder's parsed headers into its wire-format frame.
+ * @brief Walks a builder's already-written headers and fills in their length/checksum fields.
  *
- * This function serializes various protocol headers from the `PacketInfo` structure,
- * recalculates necessary checksums, and appends the encapsulated payload to form a
- * complete packet. It handles multiple protocol layers, including Layer 2 (Ethernet, PPP),
- * Layer 2.5 (ARP, MPLS, VLAN, LLDP), Layer 3 (IPv4, IPv6, GRE, AH, ESP, ICMP, IGMP, EIGRP),
- * Layer 4 (TCP, UDP), and Layer 5 (DHCP).
+ * The headers themselves were written earlier by whatever built the packet; this pass
+ * fills in the fields that can only be computed once every header after them exists --
+ * total length, and a checksum covering the rest of the frame.
  *
- * @param packet Builder holding the parsed protocol headers; written in place.
- * @return True if the frame was fully encapsulated, false on an unsupported
- *         header combination or insufficient frame space.
+ * IPV4 and IPV6 get their length field set; IPV4, ICMP, TCP, UDP, EIGRP, and OSPFV3 get a
+ * checksum computed via @ref security::checksum::calculateChecksum (TCP/UDP/OSPFV3 build an
+ * IPv4 or IPv6 pseudo-header first, found by scanning back to the nearest enclosing
+ * IPV4/IPV6 header). ETHERNET, ARP, MPLS, AH, ESP, OSPFV2, DHCP, DHCPV6, DHCPV6_RELAY, and
+ * ENCAPSULATE are recognized but need no finishing step here and are skipped. Any other
+ * header type fails the call.
+ *
+ * @param packet Builder holding the already-written headers; finished in place.
+ * @return True once every header has been finished; false if a TCP/UDP/OSPFV3 header has
+ *         no enclosing IP header, a TCP header's length is not a multiple of 4, or an
+ *         unrecognized header type is encountered.
  */
 bool encapsulate(PacketBuilder& packet);
 

@@ -1,0 +1,374 @@
+{
+    "ClearLispEidTable": [
+        {
+            "description": "Specify EID table VRF",
+            "name": "eid-table",
+            "subcommands": [
+                {
+                    "description": "VRF name",
+                    "name": "vrf",
+                    "subcommands": [
+                        {
+                            "description": "VRF name",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "VLAN",
+                    "name": "vlan",
+                    "subcommands": [
+                        {
+                            "description": "vlan-id",
+                            "name": "<1-4094>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Default VRF",
+                    "name": "default",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ClearLispInstanceID": [
+        {
+            "description": "EID instance-ID",
+            "name": "instance-id",
+            "subcommands": [
+                {
+                    "description": "Instance-ID",
+                    "name": "<0-16777214>"
+                }
+            ]
+        }
+    ],
+    "ClearLispSite": [
+        {
+            "description": "Clear registration data for all sites",
+            "name": "*"
+        },
+        {
+            "description": "IPv4 EID prefix configured on any site.",
+            "name": "A.B.C.D/nn"
+        },
+        {
+            "description": "IPv6 EID prefix configured on any site.",
+            "name": "X:X:X:X::X/<0-128>"
+        }
+    ],
+    "ClearLispDynamicEid": [
+        {
+            "description": "MAC Dynamic-EID to clear",
+            "name": "H.H.H"
+        },
+        {
+            "description": "IPv4 Dynamic-EID to clear",
+            "name": "Hostname or A.B.C.D"
+        },
+        {
+            "description": "IPv6 Dynamic-EID to clear",
+            "name": "Hostname or X:X:X:X::X"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ClearLisp": [
+        {
+            "description": "Clear Delegated Database Tree (DDT) mapping system information",
+            "name": "ddt",
+            "subcommands": [
+                {
+                    "description": "Clear DDT referral cache contents",
+                    "name": "referral-cache",
+                    "subcommands": [
+                            {
+                                "description": "Clear entire DDT referral cache",
+                                "name": "*",
+                                "subcommands": [
+                                    {
+                                        "description": "Clear use statistics without deleting cache entries",
+                                        "name": "statistics",
+                                        "subcommands": [
+                                            {
+                                                "description": "",
+                                                "name": "<cr>"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "description": "",
+                                        "name": "<cr>"
+                                    }
+                                ]
+                            },
+                            {
+                                "description": "IPv4 EID prefix",
+                                "name": "A.B.C.D/nn",
+                                "subcommands": [
+                                    {
+                                        "description": "Also clear any more specific referral cache entries",
+                                        "name": "and-more-specifics",
+                                        "subcommands": [
+                                            {
+                                                "description": "",
+                                                "name": "<cr>"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "description": "",
+                                        "name": "<cr>"
+                                    }
+                                ]
+                            },
+                            {
+                                "description": "IPv6 EID prefix",
+                                "name": "X:X:X:X::X/<0-128>",
+                                "subcommands": [
+                                    {
+                                        "description": "Also clear any more specific referral cache entries",
+                                        "name": "and-more-specifics",
+                                        "subcommands": [
+                                            {
+                                                "description": "",
+                                                "name": "<cr>"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "description": "",
+                                        "name": "<cr>"
+                                    }
+                                ]
+                            },
+                            {
+                                "description": "EID instance-ID",
+                                "name": "instance-id",
+                                "subcommands": [
+                                    {
+                                        "description": "Entire instance-ID range",
+                                        "name": "*",
+                                        "subcommands": [
+                                            {
+                                                "description": "Also clear any more specific referral cache entries",
+                                                "name": "and-more-specifics",
+                                                "subcommands": [
+                                                    {
+                                                        "description": "",
+                                                        "name": "<cr>"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "description": "",
+                                                "name": "<cr>"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "description": "Instance-ID range start",
+                                        "name": "<0-16777200>",
+                                        "subcommands": [
+                                            {
+                                                "description": "hyphen",
+                                                "name": "-",
+                                                "subcommands": [
+                                                    {
+                                                        "description": "Instance-ID range end",
+                                                        "name": "<1-16777200>",
+                                                        "subcommands": [
+                                                            {
+                                                                "description": "Also clear any more specific referral cache entries",
+                                                                "name": "and-more-specifics",
+                                                                "subcommands": [
+                                                                    {
+                                                                        "description": "",
+                                                                        "name": "<cr>"
+                                                                    }
+                                                                ]
+                                                            },
+                                                            {
+                                                                "description": "",
+                                                                "name": "<cr>"
+                                                            }
+                                                        ]
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "description": "IPv4 EID prefix",
+                                                "name": "A.B.C.D/nn",
+                                                "subcommands": [
+                                                    {
+                                                        "description": "Also clear any more specific referral cache entries",
+                                                        "name": "and-more-specifics",
+                                                        "subcommands": [
+                                                            {
+                                                                "description": "",
+                                                                "name": "<cr>"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "description": "",
+                                                        "name": "<cr>"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "description": "IPv6 EID prefix",
+                                                "name": "X:X:X:X::X/<0-128>",
+                                                "subcommands": [
+                                                    {
+                                                        "description": "Also clear any more specific referral cache entries",
+                                                        "name": "and-more-specifics",
+                                                        "subcommands": [
+                                                            {
+                                                                "description": "",
+                                                                "name": "<cr>"
+                                                            }
+                                                        ]
+                                                    },
+                                                    {
+                                                        "description": "",
+                                                        "name": "<cr>"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "description": "Also clear any more specific referral cache entries",
+                                                "name": "and-more-specifics",
+                                                "subcommands": [
+                                                    {
+                                                        "description": "",
+                                                        "name": "<cr>"
+                                                    }
+                                                ]
+                                            },
+                                            {
+                                                "description": "",
+                                                "name": "<cr>"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "description": "start-end",
+                                        "name": "WORD"
+                                    }
+                                ]
+                            },
+                            {
+                                "description": "Clear use statistics without deleting cache entries",
+                                "name": "statistics",
+                                "subcommands": [
+                                    {
+                                        "description": "",
+                                        "name": "<cr>"
+                                    }
+                                ]
+                            },
+                            {
+                                "description": "",
+                                "name": "<cr>"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "description": "Clear map-server data",
+                "name": "server",
+                "subcommands": [
+                    {
+                        "description": "Clear map-server registration history",
+                        "name": "registration-history",
+                        "subcommands": [
+                            {
+                                "description": "",
+                                "name": "<cr>"
+                            }
+                        ]
+                    },
+                    {
+                        "description": "Clear map-server site statistics",
+                        "name": "Clear map-server site statistics",
+                        "subcommands": [
+                            {
+                                "description": "",
+                                "name": "<cr>"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "description": "Select service type",
+                "name": "service",
+                "subcommands": [
+                    {
+                        "description": "MAC family",
+                        "name": "ethernet",
+                        "subcommands": [
+                            {
+                                "description": "Clear LISP address family statistics",
+                                "name": "statistics",
+                                "subcommands": [
+                                    {
+                                        "description": "",
+                                        "name": "<cr>"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "description": "IPv4 address family",
+                        "name": "ipv4",
+                        "subcommands": [
+                            {
+                                "description": "Clear LISP address family statistics",
+                                "name": "statistics",
+                                "subcommands": [
+                                    {
+                                        "description": "",
+                                        "name": "<cr>"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "description": "IPv6 address family",
+                        "name": "ipv6",
+                        "subcommands": [
+                            {
+                                "description": "Clear LISP address family statistics",
+                                "name": "statistics",
+                                "subcommands": [
+                                    {
+                                        "description": "",
+                                        "name": "<cr>"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }

@@ -142,8 +142,20 @@ private:
 
 // ── Entry points ──────────────────────────────────────────────────────────────
 
+/**
+ * @brief JIT-compile @p policy into executable machine code for the host architecture.
+ *
+ * Picks the cheapest applicable strategy: a one-instruction return if
+ * @p policy has no sequences, an O(1) 256-entry jump table on x86-64 when
+ * every sequence is a single byte-sized EQ predicate on the same field, and
+ * otherwise a linear scan with predicate loads coalesced across sequences
+ * and a single shared PERMIT/DENY epilogue.
+ *
+ * @throws std::runtime_error if the executable memory mapping fails.
+ */
 [[nodiscard]] CompiledPolicy compilePolicy(const Policy& policy);
 
+/// @brief Convenience overload: wraps @p program/@p defaultAction into a Policy and compiles it.
 [[nodiscard]] CompiledPolicy compilePolicy(
     std::span<const Sequence> program,
     Action defaultAction = Action::DENY);

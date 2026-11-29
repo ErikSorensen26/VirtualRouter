@@ -125,10 +125,15 @@ public:
     std::unordered_map<interface::InterfaceKey, EigrpInterface> eigrpInterfaceList; ///< Active EIGRP interfaces keyed by interface identifier.
 
 private:
+    /**
+     * @brief Detaches the af-interface registry for @p key from the interface about to be destroyed.
+     * @param key Lookup key for the interface; nothing happens when its registry slot is already gone.
+     */
+    void releaseRegistry(interface::InterfaceKey key);
 
     Eigrp& process; ///< Owning EIGRP process.
 };
 } // namespace routing::eigrp
 
-#endif // INTERFACE_MANAGER_H
+#endif // EIGRP_INTERFACE_MANAGER_H
 

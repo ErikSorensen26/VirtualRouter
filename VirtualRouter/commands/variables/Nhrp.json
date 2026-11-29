@@ -1,0 +1,1367 @@
+{
+    "ClearNhrp": [
+        {
+            "description": "Destination network to delete",
+            "name": "A.B.C.D/nn",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "NHRP Counters",
+            "name": "counters",
+            "subcommands": [
+                {
+                    "description": "based on the interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface",
+                            "name": "Tunnel",
+                            "subcommands": [
+                                {
+                                    "description": "Tunnel interface number",
+                                    "name": "<0-2147483647>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "session based on the vrf",
+                    "name": "vrf",
+                    "subcommands": [
+                        {
+                            "description": "VRF name",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "NHRP shortcut entries",
+            "name": "shortcut",
+            "subcommands": [
+                {
+                    "description": "based on the interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface",
+                            "name": "Tunnel",
+                            "subcommands": [
+                                {
+                                    "description": "Tunnel interface number",
+                                    "name": "<0-2147483647>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clears all IPv4 Stats Information for all Interfaces",
+            "name": "stats",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "Tunnel interface",
+                    "name": "Tunnel",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface number",
+                            "name": "<0-2147483647>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "NHRP intra module interaction Stats Information across all Interfaces",
+                    "name": "internal",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Session based on the route distinguisher",
+                    "name": "rd",
+                    "subcommands": [
+                        {
+                            "description": "VPN Route Distinguisher",
+                            "name": "ASN:nn, 4BASN:nn or A.B.C.D:nn",
+                            "properties": [
+                                "recurse_exclude_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "NHRP VRF Stats Information across all Interfaces",
+                    "name": "vrf",
+                    "properties": [
+                        "recurse_exclude_all"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "VRF name",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Global vrf",
+                            "name": "global",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "ShowIpv6NhrpBriefDetail": [
+        {
+            "description": "NHRP brief cache information",
+            "name": "brief",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP shortcut entries information",
+            "name": "shortcut",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowIpv6NhrpDynamic": [
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        },
+        {
+            "description": "IPv6 address of the cache entry",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowIpv6NhrpBriefDetail>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP brief cache information",
+            "name": "brief",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP shortcut entries information",
+            "name": "shortcut",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6NhrpInternal": [
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP Detail Stats Information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display information for a route distinguisher",
+            "name": "rd",
+            "subcommands": [
+                {
+                    "description": "VPN Route Distinguisher",
+                    "name": "ASN:nn, IP-address:nn or 4BASN:nn"
+                }
+            ]
+        },
+        {
+            "description": "NHRP VRF Stats Information across all Interfaces",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "VRF name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowNhrpVrf>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Global vrf",
+                    "name": "global",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowNhrpVrf>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowIpv6NhrpLocal": [
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "IPv6 address of the cache entry",
+            "name": "X:X:X:X::X/<0-128>",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP dynamic cache information",
+            "name": "dynamic",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP incomplete cache information",
+            "name": "incomplete",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP shortcut entries information",
+            "name": "shortcut",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP static cache information",
+            "name": "static",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "summary of NHRP cache",
+            "name": "summary",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowIpv6NhrpVrf": [
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "IPv6 address of the cache entry",
+            "name": "X:X:X:X::X/<0-128>",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP brief cache information",
+            "name": "brief",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP dynamic cache information",
+            "name": "dynamic",
+            "recurse_exclude": "incomplete,static,summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP incomplete cache information",
+            "name": "incomplete",
+            "recurse_exclude": "dynamic,static,summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP local cache information",
+            "name": "local",
+            "properties": [
+                "recurse_hide"
+            ],
+            "recurse_exclude": "brief",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP redirect table",
+            "name": "redirect",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP remote cache information",
+            "name": "remote",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP shortcut entries information",
+            "name": "shortcut",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP static cache information",
+            "name": "static",
+            "recurse_exclude": "dynamic,incomplete,summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "summary of NHRP cache",
+            "name": "summary",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowNhrpBriefDetail": [
+        {
+            "description": "NHRP brief cache information",
+            "name": "brief",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowNhrpDynamic": [
+        {
+            "description": "ip address of the cache entry",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowNhrpBriefDetail>"
+                }
+            ]
+        },
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP brief cache information",
+            "name": "brief",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowNhrpInternal": [
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP Detail Stats Information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display information for a route distinguisher",
+            "name": "rd",
+            "subcommands": [
+                {
+                    "description": "VPN Route Distinguisher",
+                    "name": "ASN:nn, IP-address:nn or 4BASN:nn"
+                }
+            ]
+        },
+        {
+            "description": "NHRP VRF Stats Information",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "VRF name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowNhrpVrf>"
+                        }
+                    ]
+                },
+                {
+                    "description": "NHRP Global vrf Stats Information",
+                    "name": "global",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowNhrpVrf>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowNhrpLocal": [
+        {
+            "description": "ip address of the cache entry",
+            "name": "A.B.C.D",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP dynamic cache information",
+            "name": "dynamic",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP incomplete cache information",
+            "name": "incomplete",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP static cache information",
+            "name": "static",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "summary of NHRP cache",
+            "name": "summary",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowNhrpNhs": [
+        {
+            "description": "",
+            "name": "<interface>",
+            "subcommands": [
+                {
+                    "description": "NHRP detailed NHS information",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "NHS redundancy stacks information",
+                    "name": "redundancy",
+                    "subcommands": [
+                        {
+                            "description": "NHS redundancy cluster information",
+                            "name": "cluster",
+                            "subcommands": [
+                                {
+                                    "description": "NHS cluster number",
+                                    "name": "<0-10>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "NHSs failed to come up and preempted",
+                            "name": "preempted",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "NHSs that are currently in 'Responding' or 'Expecting replies' states",
+                            "name": "running",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "NHSs awaiting to be scheduled",
+                            "name": "waiting",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowNhrpRemote": [
+        {
+            "description": "ip address of the cache entry",
+            "name": "A.B.C.D",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP brief cache information",
+            "name": "brief",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP dynamic cache information",
+            "name": "dynamic",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP incomplete cache information",
+            "name": "incomplete",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP static cache information",
+            "name": "static",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "summary of NHRP cache",
+            "name": "summary",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowNhrpTraffic": [
+        {
+            "description": "NHRP detailed traffic information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "nhrp traffic information for a given the interface",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface",
+                    "name": "Tunnel",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface number",
+                            "name": "<0-2147483647>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "NHRP throttled traffic information",
+            "name": "throttled",
+            "subcommands": [
+                {
+                    "description": "NHRP detailed traffic information",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "nhrp traffic information for a given the interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "Tunnel interface",
+                            "name": "Tunnel",
+                            "subcommands": [
+                                {
+                                    "description": "Tunnel interface number",
+                                    "name": "<0-2147483647>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowNhrpVrf": [
+        {
+            "description": "NHRP Detail Stats Information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowNhrpVrfTunnel": [
+        {
+            "description": "ip address of the cache entry",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowNhrpBriefDetail>"
+                }
+            ]
+        },
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP brief cache information",
+            "name": "brief",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP detailed cache information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP dynamic cache information",
+            "name": "dynamic",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowNhrpDynamic>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP incomplete cache information",
+            "name": "incomplete",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowNhrpDynamic>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP local cache information",
+            "name": "local",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowNhrpLocal>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP redirect table",
+            "name": "redirect",
+            "subcommands": [
+                {
+                    "description": "NHRP Redirect Feature statistics",
+                    "name": "statistics",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP remote cache information",
+            "name": "remote",
+            "properties": [
+                "recursive"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowNhrpRemote>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP shortcut entries information",
+            "name": "shortcut",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "NHRP static cache information",
+            "name": "static",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowNhrpDynamic>"
+                }
+            ]
+        },
+        {
+            "description": "summary of NHRP cache",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "Detail34": [
+        {
+            "description": "NHRP Detail Stats Information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Global3": [
+        {
+            "description": "NHRP Global Stats Information",
+            "name": "global",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Detail34>"
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Performance1": [
+        {
+            "description": "NHRP Protocol Performance Indicators",
+            "name": "performance",
+            "subcommands": [
+                {
+                    "description": "NHRP performance distribution",
+                    "name": "distribution",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "NHRP performance timers",
+                    "name": "timers",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Tunnel1": [
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "subcommands": [
+                {
+                    "description": "Tunnel interface number",
+                    "name": "<0-2147483647>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail34>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

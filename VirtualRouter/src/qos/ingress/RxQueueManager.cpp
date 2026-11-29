@@ -282,4 +282,4 @@ void RxQueueManager::stop(interface::Interface* iface)
     }
 }
 
-} // namespace qos
+} // namespace qos::ingress

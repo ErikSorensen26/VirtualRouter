@@ -91,8 +91,8 @@ void DualEngine::updateSuccessors(std::vector<TopologyEntry*>& entries)
 bool DualEngine::recalculateSuccessors(TopologyEntry* entry)
 {
     if (entry->routesBySource.empty()) return false;
-    config::EigrpTrafficShareMode trafMode = process.getConfigs().get<config::Eigrp::TRAFFIC_SHARE>().load();
-    uint8_t variance = process.getConfigs().get<config::Eigrp::VARIANCE>().load();
+    config::EigrpTrafficShareMode trafMode = process.getConfigs().get<&config::EigrpRegistry::TRAFFIC_SHARE>().load();
+    uint8_t variance = process.getConfigs().get<&config::EigrpRegistry::VARIANCE>().load();
 
     uint64_t bestFD = std::numeric_limits<uint64_t>::max();
     uint8_t bestAD = std::numeric_limits<uint8_t>::max();
@@ -197,7 +197,7 @@ void DualEngine::processReceivedRoutes(std::vector<ReceivedRoute>& newRoutes, co
 {
     std::vector<TopologyEntry*> updates;
     std::vector<const RouteInfo*> reversePoisens;
-    uint8_t maxHops = process.getConfigs().get<config::Eigrp::MAX_HOPS>().load();
+    uint8_t maxHops = process.getConfigs().get<&config::EigrpRegistry::MAX_HOPS>().load();
     for (auto& newRoute : newRoutes)
     {
         if (newRoute.hopCount >= maxHops || newRoute.reportedDistance > newRoute.feasibleDistance) continue;
@@ -231,7 +231,7 @@ void DualEngine::processReceivedQueryRoutes(std::vector<ReceivedRoute>& queriedR
     std::vector<TopologyEntry*> toActivate;
     std::vector<const RouteInfo*> replies;
 
-    auto stubField = process.getConfigs().get<config::Eigrp::STUB>();
+    auto stubField = process.getConfigs().get<&config::EigrpRegistry::STUB>();
     bool isStub = stubField.hasValue() && stubField.load().any();
 
     for (auto& route : queriedRoutes)
@@ -463,4 +463,4 @@ void DualEngine::concludeActive(ActiveRoute& activeRoute)
     activeRoutes.erase(activeRoute.activePrefix);
     process.routeManager.synchronizeRoute(*entry);
 }
-} // namespace routing
+} // namespace routing::eigrp

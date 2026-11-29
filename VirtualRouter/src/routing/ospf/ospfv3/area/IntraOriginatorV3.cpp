@@ -292,12 +292,12 @@ void IntraOriginatorV3::addRouterPrefixLsaImpl(std::vector<std::pair<LsaKey, std
             if (!baseIface) continue;
             const OspfInterface* iface = static_cast<const OspfInterface*>(baseIface);
 
-            if (ifaceMgr.getGlobalInterfaceConfigs(*iface).get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load())
+            if (ifaceMgr.getGlobalInterfaceConfigs(*iface).get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load())
                 continue;
 
             auto& config = ifaceMgr.getGlobalInterfaceConfigs(*iface);
 
-            bool isP2MP = config.get<config::OspfGlobalInterface::BASE>().get().get<config::OspfInterface::NETWORK>().load() == config::OspfNetworkType::POINT_TO_MULTIPOINT;
+            bool isP2MP = config.get<&config::OspfGlobalInterfaceRegistry::BASE>().get().get<&config::OspfInterfaceRegistry::NETWORK>().load() == config::OspfNetworkType::POINT_TO_MULTIPOINT;
 
             uint16_t cost = iface->getCost();
 
@@ -472,7 +472,7 @@ void IntraOriginatorV3::addNetworkPrefixLsaImpl(const OspfInterface& iface, bool
 
     const auto& configs = context.getIfaceMgr().getGlobalInterfaceConfigs(iface);
 
-    bool prefixSuppression = configs.get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load();
+    bool prefixSuppression = configs.get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load();
 
     if (lastIt == lastNetworkPrefixes.end())
     {
@@ -481,7 +481,7 @@ void IntraOriginatorV3::addNetworkPrefixLsaImpl(const OspfInterface& iface, bool
         lastIt = std::prev(lastNetworkPrefixes.end());
     }
 
-    if (configs.get<config::OspfGlobalInterface::PREFIX_SUPPRESSION>().load())
+    if (configs.get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load())
     {
         for (auto& k : lastIt->second)
             expire(k);
@@ -631,8 +631,8 @@ void IntraOriginatorV3::addStubLink(LsaBody& router, const OspfInterfaceBase& ba
 {
     if (fullMask) return; // Full mask is only a v2 feature
     const OspfInterface& iface = static_cast<const OspfInterface&>(baseIface);
-    auto cost = context.getIfaceMgr().getGlobalInterfaceConfigs(iface).get<config::OspfGlobalInterface::BASE>().get().get<config::OspfInterface::COST>();
-    uint16_t metric = context.getProcessConfigs().get<config::Ospf::MAX_METRIC_INCLUDE_STUB>().load()
+    auto cost = context.getIfaceMgr().getGlobalInterfaceConfigs(iface).get<&config::OspfGlobalInterfaceRegistry::BASE>().get().get<&config::OspfInterfaceRegistry::COST>();
+    uint16_t metric = context.getProcessConfigs().get<&config::OspfRegistry::MAX_METRIC_INCLUDE_STUB>().load()
         ? 0xFFFF : cost.hasValue() ? cost.load() : iface.getCost();
     std::get<RouterLsaV3>(router).links.push_back(RouterLinkV3{
         .type = OSPFV3_LINK_STUB,
@@ -653,4 +653,4 @@ void IntraOriginatorV3::addVirtualLink(LsaBody& router, const OspfInterfaceBase&
         .neighborRouterId = vNbr.routerID
     });
 }    
-} // namespace routing
+} // namespace routing::ospf

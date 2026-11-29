@@ -8,12 +8,14 @@
 #include "EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
 #include "registry/config/router/EigrpRegistry.h"
+#include "registry/show/global/EigrpShow.h"
 
 namespace routing::eigrp
 {
 EigrpInterface::EigrpInterface(Eigrp& eigrpSystem, config::EigrpInterfaceRegistry& ifaceReg, interface::Interface& interface)
   : interfaceKey(interface.configs.key),
     configs(ifaceReg),
+    stat(interface.configs.key),
     process(eigrpSystem),
     currentInterface(&interface),
     currentInterfaceInfo(&interface.configs),
@@ -57,8 +59,8 @@ EigrpInterface::EigrpInterface(Eigrp& eigrpSystem, config::EigrpInterfaceRegistr
         load, reliability, delay * 1'000'000, bandwidth);
 
     std::set<types::IPPrefix> summaries;
-    configs.get<config::EigrpInterface::SUMMARY_ADDRESS>().readEach(
-        [&](const config::EigrpSummaryAddress& sum) { summaries.emplace(sum.prefix()); });
+    configs.get<&config::EigrpInterfaceRegistry::SUMMARY_ADDRESS>().readEach(
+        [&](const config::EigrpSummaryAddress& sum) { summaries.emplace(sum.prefix); });
     aggregator.installSummaries(summaries);
 
     // Handle unicast neighbors
@@ -77,6 +79,15 @@ EigrpInterface::EigrpInterface(Eigrp& eigrpSystem, config::EigrpInterfaceRegistr
 EigrpInterface::~EigrpInterface()
 {
     process.getTopology().clearConnected(*this);
+}
+
+void EigrpInterface::publishStat()
+{
+    uint64_t totalMs = 0;
+    for (Neighbor* nbr : upNeighbors)
+        totalMs += static_cast<uint64_t>(nbr->srtt.load(std::memory_order_relaxed) * 1000.0);
+    stat.if_peers.store(static_cast<uint32_t>(upNeighbors.size()), std::memory_order_relaxed);
+    stat.if_srtt.store(upNeighbors.empty() ? 0 : static_cast<uint32_t>(totalMs / upNeighbors.size()), std::memory_order_relaxed);
 }
 
 void EigrpInterface::addGlobalNeighbor(const types::IPAddress& neighborIp, Neighbor* neighbor)
@@ -213,19 +224,19 @@ const uint8_t* EigrpInterface::multicastEnabled()
 
 void EigrpInterface::startDampening()
 {
-    if (process.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_DAMPENING>().load())
+    if (process.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX_DAMPENING>().load())
         tmgr.startDampeningIntervalTimer();
 }
 
 bool EigrpInterface::recordDampeningEvent()
 {
-    if (!process.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_DAMPENING>().load()) return true;
+    if (!process.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX_DAMPENING>().load()) return true;
 
     auto now = std::chrono::steady_clock::now();
     priv.routeChangeTimes.push_back(now);
 
     // Drop old changes outside of interval
-    const auto intervalSec = std::chrono::seconds(configs.get<config::EigrpInterface::DAMPENING_INTERVAL_TIME>().load());
+    const auto intervalSec = std::chrono::seconds(configs.get<&config::EigrpInterfaceRegistry::DAMPENING_INTERVAL_TIME>().load());
     while (!priv.routeChangeTimes.empty() && now - priv.routeChangeTimes.front() > intervalSec)
         priv.routeChangeTimes.pop_front();
 
@@ -234,13 +245,13 @@ bool EigrpInterface::recordDampeningEvent()
 
 void EigrpInterface::triggerDampeningOnRouteChange()
 {
-    uint32_t maxPrefix = process.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX>().load();
+    uint32_t maxPrefix = process.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX>().load();
     if (maxPrefix == 0) return;
 
     priv.prefixCount.fetch_add(1, std::memory_order_relaxed);
 
     double changePercent = (static_cast<double>(priv.routeChangeTimes.size()) / maxPrefix) * 100.0;
-    double triggerPercent = configs.get<config::EigrpInterface::DAMPENING_CHANGE_PERCENT>().load();
+    double triggerPercent = configs.get<&config::EigrpInterfaceRegistry::DAMPENING_CHANGE_PERCENT>().load();
 
     if (changePercent >= triggerPercent && !priv.isSupressed.load(std::memory_order_relaxed))
     {
@@ -255,7 +266,7 @@ void EigrpInterface::checkDampeningStatus()
 {
     if (!priv.isSupressed.load(std::memory_order_relaxed)) return;
 
-    bool reachedLimit = priv.restartCounter >= process.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_RESTART_COUNT>().load();
+    bool reachedLimit = priv.restartCounter >= process.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX_RESTART_COUNT>().load();
 
     priv.isSupressed.store(false, std::memory_order_release);
     priv.routeChangeTimes.clear();
@@ -279,15 +290,15 @@ void EigrpInterface::onDampeningRestartExpire()
 
 void EigrpInterface::onDampeningIntervalExpire()
 {
-    if (!process.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_DAMPENING>().load()) return;
+    if (!process.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX_DAMPENING>().load()) return;
 
     tmgr.startDampeningIntervalTimer();
 
-    const uint32_t maxPrefixes = process.getConfigs().get<config::Eigrp::MAXIMUM_PREFIX>().load();
+    const uint32_t maxPrefixes = process.getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX>().load();
     if (maxPrefixes == 0) return;
 
     double changePercent = (static_cast<double>(priv.routeChangeTimes.size()) / maxPrefixes) * 100.0;
-    double triggerPercent = configs.get<config::EigrpInterface::DAMPENING_CHANGE_PERCENT>().load();
+    double triggerPercent = configs.get<&config::EigrpInterfaceRegistry::DAMPENING_CHANGE_PERCENT>().load();
 
     if (changePercent >= triggerPercent && !priv.isSupressed.load(std::memory_order_relaxed))
     {
@@ -297,4 +308,4 @@ void EigrpInterface::onDampeningIntervalExpire()
         tmgr.restartDampeningResetTimer();
     }
 }
-} // namespace routing
+} // namespace routing::eigrp

@@ -180,21 +180,31 @@ inline size_t getHeaderSize(HeaderType type)
     }
 }
 
+/// @brief One parsed header's type, byte offset, and size within the packet buffer.
 struct HeaderEntry
 {
-    HeaderType type;
-    size_t offset;
-    size_t size;
+    HeaderType type;   ///< Protocol type of this header.
+    size_t offset;     ///< Byte offset of this header's start within the packet buffer.
+    size_t size;       ///< Size of this header in bytes.
 };
 
+/**
+ * @brief The result of parsing one packet: its header chain and the current parse cursor.
+ *
+ * Filled layer by layer by @ref processing::inspect and @ref processing::decapsulate as they
+ * walk a raw frame; @ref headers holds up to @ref MaxHeaders entries in encounter order
+ * (outermost first), @ref count is how many are filled, and @ref offset is the byte position
+ * immediately after the last header parsed so far (where the next header, or the payload,
+ * begins).
+ */
 struct PacketInfo
 {
-    HeaderEntry headers[MaxHeaders];
-    uint8_t count = 0;
-    size_t offset = 0;
+    HeaderEntry headers[MaxHeaders]; ///< Parsed headers in encounter order; only the first @ref count entries are valid.
+    uint8_t count = 0;               ///< Number of valid entries in @ref headers.
+    size_t offset = 0;               ///< Byte offset of the next unparsed byte in the packet buffer.
 };
 
 } // namespace packet
 
-#endif // PACKET_STRUCTUrE_H
+#endif // PACKET_STRUCTURE_H
 

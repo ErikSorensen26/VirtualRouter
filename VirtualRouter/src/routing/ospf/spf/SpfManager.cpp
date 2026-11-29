@@ -114,9 +114,9 @@ const config::OspfRegistry& SpfManager::getProcessConfigs() const
 uint32_t SpfManager::computeNextDelay()
 {
     auto& cfgs = area.getProcessConfigs();
-    uint32_t initDelayMs = cfgs.get<config::Ospf::SPF_THROTTLE_DELAY>().load();
-    uint32_t holdTimeMs = cfgs.get<config::Ospf::SPF_THROTTLE_HOLD>().load();
-    uint32_t maxHoldTimeMs = cfgs.get<config::Ospf::SPF_THROTTLE_MAX>().load();
+    uint32_t initDelayMs = cfgs.get<&config::OspfRegistry::SPF_THROTTLE_DELAY>().load();
+    uint32_t holdTimeMs = cfgs.get<&config::OspfRegistry::SPF_THROTTLE_HOLD>().load();
+    uint32_t maxHoldTimeMs = cfgs.get<&config::OspfRegistry::SPF_THROTTLE_MAX>().load();
 
     uint32_t prev = currentDelayMs.load(std::memory_order_relaxed);
     uint32_t backoff;
@@ -145,4 +145,4 @@ uint32_t SpfManager::computeNextDelay()
 
 template void SpfManager::runSpf<PolicyV2>();
 template void SpfManager::runSpf<PolicyV3>();
-} // namespace routing
+} // namespace routing::ospf

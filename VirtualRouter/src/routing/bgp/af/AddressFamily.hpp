@@ -10,10 +10,14 @@
 
 #include "Nlri.hpp"
 
+namespace config { struct BgpAddressFamilyRegistry; }
+
 namespace routing::bgp
 {
 template <typename T>
 class AddressFamilyInstance;
+struct AfInstanceBase;
+class BgpScope;
 
 // DETAIL TRAITS
 
@@ -134,7 +138,26 @@ inline constexpr bool hasAddressFamily()
 {
     return detail::hasAddressFamily<AF>((AddressFamilyVariant*)nullptr);
 }
+
+/**
+ * @brief Creates the AddressFamilyInstance registered for @p af.
+ * @ingroup BGP_AF
+ *
+ * Defined in AddressFamilyFactory.cpp and not inline: instantiating
+ * `AddressFamilyInstance<N>` instantiates four RIB tables, the decision engine
+ * and the egress policy, which is the single most expensive template
+ * instantiation in the tree (~60s). Keeping it in one small translation unit
+ * means BgpScope.cpp — and every other caller — never pays for it.
+ *
+ * @param af    AFI/SAFI to instantiate.
+ * @param cfgs  Address-family configuration registry for the new instance.
+ * @param scope Owning BgpScope.
+ * @return The new instance, which the caller owns and must delete, or `nullptr` if @p af is not registered in @ref Nlri.
+ */
+AfInstanceBase* makeAddressFamilyInstance(const AfiSafi& af,
+                                          config::BgpAddressFamilyRegistry& cfgs,
+                                          BgpScope& scope);
 } // namespace routing::bgp
 
-#endif // BGP_ADDRESS_FAMILY_TYPES_HPP
+#endif // BGP_ADDRESS_FAMILY_HPP
 

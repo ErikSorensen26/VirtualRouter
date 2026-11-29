@@ -33,7 +33,7 @@ public:
                   core::VirtualRouter* vrf = nullptr,
                   bool debug = true)
         : Interface({interfaceType, interfaceId, vrf ? *vrf : *global.getRoutingInstance(), hwInfo,
-                     *global.getConfigs().get<config::Global::INTERFACE>().emplaceBack(InterfaceKey(interfaceType, interfaceId)),
+                     *global.getConfigs().get<&config::GlobalRegistry::INTERFACE>().emplaceBack(InterfaceKey(interfaceType, interfaceId)),
                      debug})
     {
         shutdownFlag = false;

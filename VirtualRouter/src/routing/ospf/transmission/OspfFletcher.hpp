@@ -128,7 +128,7 @@ public:
         return static_cast<uint16_t>((c1 << 8) | c0);
     }
 };
-} // namespace routing
+} // namespace routing::ospf
 
-#endif
+#endif // OSPF_FLETCHER_HPP
 

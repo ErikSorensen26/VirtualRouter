@@ -59,8 +59,9 @@ public:
     /**
      * @brief Destroys the Listener.
      *
-     * If `ok()` is true, calls `shutdown()` to close the listening socket and
-     * release all resources held by @ref TcpEngine for this listener.
+     * If `ok()` is true, closes the listening socket and releases all
+     * resources @ref TcpEngine holds for this listener (the same effect as
+     * `shutdown()`, without needing a valid object afterward to null out).
      */
     ~Listener();
 
@@ -122,4 +123,4 @@ private:
 };
 } // namespace transport::tcp
 
-#endif
+#endif // TCP_LISTENER_H

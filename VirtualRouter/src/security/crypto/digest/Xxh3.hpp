@@ -2,11 +2,6 @@
  * @file Xxh3.hpp
  * @brief XXH3-64 non-cryptographic hash, for content hashing and staleness checks.
  * @ingroup SECURITY
- *
- * Not an authentication primitive — XXH3 is fast and well-distributed but not
- * collision-resistant against an adversary. Use it for things like grammar
- * content hashing (see cli::tree::parser::hashDir), not for HMAC or packet
- * authentication; those stay on security::hmac.
  */
 
 #ifndef DIGEST_XXH3_HPP
@@ -281,10 +276,16 @@ inline uint64_t mergeAccs(const uint64_t* acc, const uint8_t* secret, uint64_t s
 
 /**
  * @brief XXH3-64 one-shot/streaming hash, RFC-free (this is xxHash's own design, not an RFC).
+ * @ingroup SECURITY
  *
  * Same init/update/final shape as the HMAC digests in @ref Hmac.hpp so it can
  * be driven the same way, but it is not itself suitable for HMAC — it is not
  * a cryptographic MAC construction target, just a fast, well-distributed hash.
+ * Use it for things like grammar content hashing (see command::hashDir), not for HMAC or packet authentication;
+ * those stay on security::hmac.
+ *
+ * @warning Not an authentication primitive. XXH3 is fast and well-distributed but not collision-resistant against
+ * an adversary who can choose the input.
  */
 struct Xxh3_64
 {

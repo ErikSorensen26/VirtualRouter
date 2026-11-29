@@ -5,7 +5,7 @@
 #include <chrono>
 #include <processing/PacketBuilder.hpp>
 #include <infrastructure/IPPacket.h>
-#include <registry/FieldAccessor.hpp>
+#include <registry/config/FieldAccessor.hpp>
 #include <registry/config/interface/NdpRegistry.h>
 #include <registry/config/interface/InterfaceRegistry.h>
 
@@ -51,7 +51,7 @@ protected:
         iface->configs.ipv6.globalAddresses[0]->valid = true;
         iface->configs.ipv6.globalAddresses[0]->tentative = false;
         ndp = &iface->ndp;
-        ndp->configs.get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>().set(10);
+        ndp->configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>().set(10);
     }
 
     void TearDown() override
@@ -120,7 +120,7 @@ TEST_F(Internal_NdpTest, SendNS_ReceiveNA_CreatesEntry)
 // Test: UnsolicitedNA_CreatesEntry
 TEST_F(Internal_NdpTest, UnsolicitedNA_CreatesEntry)
 {
-    iface->configs.getConfigs().get<config::Interface::IPV6_ND>().get().get<config::Ndp::NA_GLEAN>().set(true);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::IPV6_ND>().get().get<&config::NdpRegistry::NA_GLEAN>().set(true);
     uint8_t res[4] = { 0xA0, 0x00, 0x00, 0x00 };
     uint8_t trail[24];
     utils::write<__uint128_t>(trail, ip.addr);
@@ -145,8 +145,8 @@ TEST_F(Internal_NdpTest, UnsolicitedNA_CreatesEntry)
 // Test: CacheEntryExpiresAfterReachableTime
 TEST_F(Internal_NdpTest, CacheEntryExpiresAfterReachableTime)
 {
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::REACHABLE_TIME>().set(100);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::CACHE_EXPIRE>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::REACHABLE_TIME>().set(100);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::CACHE_EXPIRE>().set(1);
 
     addNdpEntry(ip, mac);
 
@@ -162,10 +162,10 @@ TEST_F(Internal_NdpTest, CacheEntryExpiresAfterReachableTime)
 TEST_F(Internal_NdpTest, NudTransitionsAndRemoval)
 {
     iface->blockEnqueues();
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::REACHABLE_TIME>().set(50);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::CACHE_EXPIRE>().set(1);
-    getConfigs().get<config::Ndp::NUD_RETRY_INTERVAL>().set(1);
-    getConfigs().get<config::Ndp::NUD_RETRY_ATTEMPTS>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::REACHABLE_TIME>().set(50);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::CACHE_EXPIRE>().set(1);
+    getConfigs().get<&config::NdpRegistry::NUD_RETRY_INTERVAL>().set(1);
+    getConfigs().get<&config::NdpRegistry::NUD_RETRY_ATTEMPTS>().set(1);
 
     ndp->addNdpEntry(ip, mac);
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
@@ -179,9 +179,9 @@ TEST_F(Internal_NdpTest, NudTransitionsAndRemoval)
 // Test: SLAAC_RSAndRA_CreatesAddress
 TEST_F(Internal_NdpTest, SLAAC_RSAndRA_CreatesAddress)
 {
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
     iface->configs.syncMac();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
 
     EXPECT_CALL(*iface, enqueuePacket(::testing::_)).Times(2);
     ndp->initiateSlaac(); // Would normally send RS
@@ -229,11 +229,11 @@ TEST_F(Internal_NdpTest, SLAAC_RSAndRA_CreatesAddress)
 TEST_F(Internal_NdpTest, SLAAC_DAD_Failure_MarksDuplicate) 
 {
     iface->blockEnqueues();
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
     iface->configs.syncMac();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
-    getConfigs().get<config::Ndp::DAD_ATTEMPTS>().set(4);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>().set(50);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::DAD_ATTEMPTS>().set(4);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>().set(50);
 
     uint8_t fullAddr[16];
     uint8_t euiAddress[16];
@@ -277,9 +277,9 @@ TEST_F(Internal_NdpTest, SLAAC_DAD_Failure_MarksDuplicate)
 TEST_F(Internal_NdpTest, SLAAC_ValidLifetimeExpires) 
 {
     iface->blockEnqueues();
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
     iface->configs.syncMac();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
 
     uint8_t fullAddr[16];
     uint8_t euiPrefix[16];
@@ -291,7 +291,7 @@ TEST_F(Internal_NdpTest, SLAAC_ValidLifetimeExpires)
     addr->tentative = false;
     addr->valid = true;
 
-    getConfigs().get<config::Ndp::RA_LIFETIME>().set(1);
+    getConfigs().get<&config::NdpRegistry::RA_LIFETIME>().set(1);
 
     ndp->duplicateAddressDetection(*addr);
 
@@ -305,9 +305,9 @@ TEST_F(Internal_NdpTest, SLAAC_ValidLifetimeExpires)
 TEST_F(Internal_NdpTest, SLAAC_PreferredLifetimeExpires) 
 {
     iface->blockEnqueues();
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
 	iface->configs.syncMac();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
 
     uint8_t trail[40] = {0};
 
@@ -340,9 +340,9 @@ TEST_F(Internal_NdpTest, SLAAC_Disabled_IgnoresPrefixes)
 {
     iface->blockEnqueues();
     clearIPv6s();
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
 	iface->configs.syncMac();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(false);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(false);
 
     uint8_t trail[48] = {0};
 
@@ -372,8 +372,8 @@ TEST_F(Internal_NdpTest, DAD_NoConflict_MarksValid)
     iface->blockEnqueues();
     auto* addr = iface->configs.ipv6.addAddress(ip, false);
     addr->tentative = true;
-    getConfigs().get<config::Ndp::DAD_ATTEMPTS>().set(1);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>().set(100);
+    getConfigs().get<&config::NdpRegistry::DAD_ATTEMPTS>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>().set(100);
 
     ndp->duplicateAddressDetection(*addr);
 
@@ -390,8 +390,8 @@ TEST_F(Internal_NdpTest, DAD_ConflictFromNA_MarksDuplicate)
     iface->blockEnqueues();
     auto* addr = iface->configs.ipv6.addAddress(ip, false);
     addr->tentative = true;
-    getConfigs().get<config::Ndp::DAD_ATTEMPTS>().set(1);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>().set(100);
+    getConfigs().get<&config::NdpRegistry::DAD_ATTEMPTS>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>().set(100);
 
     ndp->duplicateAddressDetection(*addr);
 
@@ -424,8 +424,8 @@ TEST_F(Internal_NdpTest, DAD_MultipleAttemptsRequired)
     iface->blockEnqueues();
     auto* addr = iface->configs.ipv6.addAddress(ip, false);
     addr->tentative = true;
-    getConfigs().get<config::Ndp::DAD_ATTEMPTS>().set(2);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>().set(50);
+    getConfigs().get<&config::NdpRegistry::DAD_ATTEMPTS>().set(2);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>().set(50);
 
     ndp->duplicateAddressDetection(*addr);
     std::this_thread::sleep_for(std::chrono::milliseconds(60));
@@ -447,8 +447,8 @@ TEST_F(Internal_NdpTest, DAD_Suppressed_NoDetectionOccurs)
 {
     auto* addr = iface->configs.ipv6.addAddress(ip, false);
     addr->tentative = true;
-    getConfigs().get<config::Ndp::DAD_ATTEMPTS>().set(0);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>().set(100);
+    getConfigs().get<&config::NdpRegistry::DAD_ATTEMPTS>().set(0);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>().set(100);
 
     ndp->duplicateAddressDetection(*addr);
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -603,8 +603,8 @@ TEST_F(Internal_NdpTest, DADProbe_TriggersProxyNA)
 // Test: RA_MOFlagsUpdateConfig
 TEST_F(Internal_NdpTest, RA_MOFlagsUpdateConfig)
 {
-    getConfigs().get<config::Ndp::MANAGED_CONFIG_FLAG>().set(true);
-    getConfigs().get<config::Ndp::OTHER_CONFIG_FLAG>().set(true);
+    getConfigs().get<&config::NdpRegistry::MANAGED_CONFIG_FLAG>().set(true);
+    getConfigs().get<&config::NdpRegistry::OTHER_CONFIG_FLAG>().set(true);
 
     processing::PacketBuilder ra(iface);
     routeAdvertisment(ra);
@@ -641,7 +641,7 @@ TEST_F(Internal_NdpTest, RA_MOFlagsUpdateConfig)
 // Test: RA_NonICMPv6HeaderIsDropped
 TEST_F(Internal_NdpTest, RA_NonICMPv6HeaderIsDropped)
 {
-    getConfigs().get<config::Ndp::RA_SUPPRESS>().set(false);
+    getConfigs().get<&config::NdpRegistry::RA_SUPPRESS>().set(false);
 
     uint8_t trail[8] = {0};
 
@@ -660,9 +660,9 @@ TEST_F(Internal_NdpTest, RA_NonICMPv6HeaderIsDropped)
 // Test: RA_ExcludedPrefixIgnored
 TEST_F(Internal_NdpTest, RA_ExcludedPrefixIgnored)
 {
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
     clearIPv6s();
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
     iface->configs.syncMac();
 
     ndp->addSlaacExclusionPrefix(prefix, false); // exclude
@@ -692,9 +692,9 @@ TEST_F(Internal_NdpTest, RA_ExcludedPrefixIgnored)
 // Test: RA_InvalidPrefixSizeIgnored
 TEST_F(Internal_NdpTest, RA_InvalidPrefixSizeIgnored)
 {
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
     clearIPv6s();
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
 	iface->configs.syncMac();
 
     uint8_t trail[28] = {0};
@@ -823,7 +823,7 @@ TEST_F(Internal_NdpTest, NA_UnsolicitedRateLimitEnforced)
 // Test: NS_RetriesStopAfterConfiguredAttempts
 TEST_F(Internal_NdpTest, NS_RetriesStopAfterConfiguredAttempts)
 {
-    getConfigs().get<config::Ndp::NS_INTERVAL>().set(50);
+    getConfigs().get<&config::NdpRegistry::NS_INTERVAL>().set(50);
 
     processing::PacketBuilder dummy(iface);
 
@@ -841,7 +841,7 @@ TEST_F(Internal_NdpTest, NS_RetriesStopAfterConfiguredAttempts)
 TEST_F(Internal_NdpTest, EntryLimitEnforced_DropsNewest)
 {
     iface->blockEnqueues();
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::CACHE_INTERFACE_LIMIT>().set(2);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::CACHE_INTERFACE_LIMIT>().set(2);
 
     uint8_t ip1[16];
     utils::write<__uint128_t>(ip1, ip);
@@ -884,9 +884,9 @@ TEST_F(Internal_NdpTest, ManualProxyEntryIsStoredCorrectly)
 TEST_F(Internal_NdpTest, RA_AddsPrefixWithCorrectTimers)
 {
     iface->blockEnqueues();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
     clearIPv6s();
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
 	iface->configs.syncMac();
 
     uint8_t trail[40];
@@ -973,8 +973,8 @@ TEST_F(Internal_NdpTest, NS_UnknownTargetIsIgnored)
 TEST_F(Internal_NdpTest, NA_DuringProbe_ResetsToReachable)
 {
     iface->blockEnqueues();
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::REACHABLE_TIME>().set(100);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::CACHE_EXPIRE>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::REACHABLE_TIME>().set(100);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::CACHE_EXPIRE>().set(1);
 
     addNdpEntry(ip, mac);
     processing::PacketBuilder pkt(iface);
@@ -1010,8 +1010,8 @@ TEST_F(Internal_NdpTest, DAD_And_NS_DoNotCorruptState)
     iface->blockEnqueues();
     auto* addr = iface->configs.ipv6.addAddress(ip, false);
     addr->tentative = true;
-    getConfigs().get<config::Ndp::DAD_ATTEMPTS>().set(1);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>();
+    getConfigs().get<&config::NdpRegistry::DAD_ATTEMPTS>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>();
 
     std::thread dadThread([&]() {
         ndp->duplicateAddressDetection(*addr);
@@ -1098,7 +1098,7 @@ TEST_F(Internal_NdpTest, RA_InconsistentLifetimesAreIgnored)
 {
     clearIPv6s();
     iface->blockEnqueues();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
 
     uint8_t trail[40] = {0};
     trail[8] = ICMPV6_OPTION_NDP_PREFIX;
@@ -1126,8 +1126,8 @@ TEST_F(Internal_NdpTest, RA_InconsistentLifetimesAreIgnored)
 TEST_F(Internal_NdpTest, SLAAC_ExclusionUpdate_AppliesImmediately)
 {
     clearIPv6s();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
 	iface->configs.syncMac();
 
     // Add exclusion
@@ -1157,8 +1157,8 @@ TEST_F(Internal_NdpTest, SLAAC_ExclusionUpdate_AppliesImmediately)
 // Test: Config_ReachableTimeAffectsNewEntries
 TEST_F(Internal_NdpTest, Config_ReachableTimeAffectsNewEntries)
 {
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::REACHABLE_TIME>().set(50);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::CACHE_EXPIRE>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::REACHABLE_TIME>().set(50);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::CACHE_EXPIRE>().set(1);
     addNdpEntry(ip, mac);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -1170,8 +1170,8 @@ TEST_F(Internal_NdpTest, Config_ReachableTimeAffectsNewEntries)
 TEST_F(Internal_NdpTest, Config_CacheExpireAffectsNewEntries)
 {
     iface->blockEnqueues();
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::REACHABLE_TIME>().set(10);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::CACHE_EXPIRE>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::REACHABLE_TIME>().set(10);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::CACHE_EXPIRE>().set(1);
     addNdpEntry(ip, mac);
 
     std::this_thread::sleep_for(std::chrono::seconds(2));
@@ -1187,8 +1187,8 @@ TEST_F(Internal_NdpTest, Config_DadAttemptsUpdateImmediately)
     auto* addr = iface->configs.ipv6.addAddress(ip, false);
     addr->tentative = true;
 
-    getConfigs().get<config::Ndp::DAD_ATTEMPTS>().set(1);
-    getConfigs().get<config::Ndp::BASE>().get().get<config::NdpBase::DAD_TIME>().set(100);
+    getConfigs().get<&config::NdpRegistry::DAD_ATTEMPTS>().set(1);
+    getConfigs().get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::DAD_TIME>().set(100);
     ndp->duplicateAddressDetection(*addr);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -1203,11 +1203,11 @@ TEST_F(Internal_NdpTest, Config_PreferredLifetimeUpdatesWithRA)
 {
     clearIPv6s();
     iface->blockEnqueues();
-    getConfigs().get<config::Ndp::AUTOCONFIG_PREFIX>().set(true);
-    iface->configs.getConfigs().get<config::Interface::MAC_ADDRESS>().set(mac);
+    getConfigs().get<&config::NdpRegistry::AUTOCONFIG_PREFIX>().set(true);
+    iface->configs.getConfigs().get<&config::InterfaceRegistry::MAC_ADDRESS>().set(mac);
     iface->configs.syncMac();
 
-    getConfigs().get<config::Ndp::RA_LIFETIME>().set(100);
+    getConfigs().get<&config::NdpRegistry::RA_LIFETIME>().set(100);
 
     uint8_t trail[40];
     trail[8] = ICMPV6_OPTION_NDP_PREFIX;

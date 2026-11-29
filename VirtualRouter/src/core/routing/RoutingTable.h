@@ -80,6 +80,12 @@ public:
         clearAll();
     }
 
+    /// @brief The best IPv4 route of every prefix; see Rib::snapshot.
+    std::vector<RibEntry<uint32_t>> snapshot4() { return rib4.snapshot(); }
+
+    /// @brief The best IPv6 route of every prefix; see Rib::snapshot.
+    std::vector<RibEntry<__uint128_t>> snapshot6() { return rib6.snapshot(); }
+
     // ROUTE INSTALLATION
 
     /**
@@ -301,7 +307,7 @@ public:
     }
 
     /**
-     * @brief Returns the amount of active routes within the selected RIB address family
+     * @brief Returns the number of active routes within the selected RIB address family.
      */
     template <typename AddrType>
     size_t size() const

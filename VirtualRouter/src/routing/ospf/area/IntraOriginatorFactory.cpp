@@ -11,4 +11,4 @@ namespace routing::ospf
             return *new IntraOriginatorV3(ctx);
         return *new IntraOriginatorV2(ctx);
     }
-}
+} // namespace routing::ospf

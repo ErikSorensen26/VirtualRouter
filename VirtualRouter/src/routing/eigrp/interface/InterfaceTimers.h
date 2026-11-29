@@ -193,5 +193,5 @@ private:
 };
 } // namespace routing::eigrp
 
-#endif // EIGRP_TIMER_MANAGER_H
+#endif // EIGRP_INTERFACE_TIMERS_H
 

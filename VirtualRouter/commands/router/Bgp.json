@@ -6,13 +6,13 @@
         {
             "description": "Enter Address Family command mode",
             "name": "address-family",
-            "config": "Bgp::AF_VRF",
+            "traverse": "Bgp::AF_VRF",
             "deferred": "VRF",
             "subcommands": [
                 {
                     "description": "Address family",
                     "name": "ipv4",
-                    "config": "BgpAfVrf::IPV4_UNICAST",
+                    "traverse": "BgpAfVrf::IPV4_UNICAST",
                     "mode": "(config-router-af)#/bgp-ipv4",
                     "subcommands": [
                         {
@@ -115,7 +115,7 @@
                 {
                     "description": "Address family",
                     "name": "ipv6",
-                    "config": "BgpAfVrf::IPV6_UNICAST",
+                    "traverse": "BgpAfVrf::IPV6_UNICAST",
                     "mode": "(config-router-af)#/bgp-ipv6",
                     "subcommands": [
                         {
@@ -1299,7 +1299,7 @@
                 {
                     "description": "global enable/disable transport session parameters",
                     "name": "transport",
-                    "config": "Bgp::BGP_BASE",
+                    "traverse": "Bgp::BGP_BASE",
                     "subcommands": [
                         {
                             "description": "transport path MTU discovery",
@@ -1353,7 +1353,7 @@
                 {
                     "description": "Neighbor address",
                     "name": "A.B.C.D",
-                    "config": "Bgp::NEIGHBOR",
+                    "traverse": "Bgp::NEIGHBOR",
                     "properties": [
                         "negate"
                     ],
@@ -1680,7 +1680,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
-                                                    "config": "BgpPathAttribute::inbound",
+                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_DISCARD::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1707,7 +1707,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
-                                                                    "config": "BgpPathAttribute::inbound",
+                                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_DISCARD::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -1735,7 +1735,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
-                                                    "config": "BgpPathAttribute::inbound",
+                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -1762,7 +1762,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
-                                                                    "config": "BgpPathAttribute::inbound",
+                                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -1934,7 +1934,7 @@
                         {
                             "description": "BGP per neighbor timers",
                             "name": "timers",
-                            "config": "BgpNeighborSession::BGP_BASE",
+                            "traverse": "BgpNeighborSession::BGP_BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -2018,7 +2018,7 @@
                                 {
                                     "description": "Use transport path MTU discovery",
                                     "name": "path-mtu-discovery",
-                                    "config": "BgpNeighborSession::BGP_BASE",
+                                    "traverse": "BgpNeighborSession::BGP_BASE",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -2071,7 +2071,7 @@
                 {
                     "description": "Neighbor IPv6 address",
                     "name": "X:X:X:X::X",
-                    "config": "Bgp::NEIGHBOR",
+                    "traverse": "Bgp::NEIGHBOR",
                     "properties": [
                         "negate"
                     ],
@@ -2398,7 +2398,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
-                                                    "config": "BgpPathAttribute::inbound",
+                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_DISCARD::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2425,7 +2425,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
-                                                                    "config": "BgpPathAttribute::inbound",
+                                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_DISCARD::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2453,7 +2453,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
-                                                    "config": "BgpPathAttribute::inbound",
+                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -2480,7 +2480,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
-                                                                    "config": "BgpPathAttribute::inbound",
+                                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -2652,7 +2652,7 @@
                         {
                             "description": "BGP per neighbor timers",
                             "name": "timers",
-                            "config": "BgpNeighborSession::BGP_BASE",
+                            "traverse": "BgpNeighborSession::BGP_BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -2736,7 +2736,7 @@
                                 {
                                     "description": "Use transport path MTU discovery",
                                     "name": "path-mtu-discovery",
-                                    "config": "BgpNeighborSession::BGP_BASE",
+                                    "traverse": "BgpNeighborSession::BGP_BASE",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -2799,7 +2799,7 @@
                 {
                     "description": "peer-group tag",
                     "name": "WORD",
-                    "config": "Bgp::PEER_GROUP",
+                    "traverse": "Bgp::PEER_GROUP",
                     "properties": [
                         "negate"
                     ],
@@ -3103,7 +3103,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
-                                                    "config": "BgpPathAttribute::inbound",
+                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_DISCARD::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3130,7 +3130,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
-                                                                    "config": "BgpPathAttribute::inbound",
+                                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_DISCARD::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -3158,7 +3158,7 @@
                                                 {
                                                     "description": "Perform inbound path-attribute filtering",
                                                     "name": "in",
-                                                    "config": "BgpPathAttribute::inbound",
+                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW::inbound",
                                                     "subcommands": [
                                                         {
                                                             "description": "",
@@ -3185,7 +3185,7 @@
                                                                 {
                                                                     "description": "Perform inbound path-attribute filtering",
                                                                     "name": "in",
-                                                                    "config": "BgpPathAttribute::inbound",
+                                                                    "config": "BgpNeighborSession::PATH_ATTRIBUTE_TREAT_AS_WITHDRAW::inbound",
                                                                     "subcommands": [
                                                                         {
                                                                             "description": "",
@@ -3340,7 +3340,7 @@
                         {
                             "description": "BGP per neighbor timers",
                             "name": "timers",
-                            "config": "BgpNeighborSession::BGP_BASE",
+                            "traverse": "BgpNeighborSession::BGP_BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -3424,7 +3424,7 @@
                                 {
                                     "description": "Use transport path MTU discovery",
                                     "name": "path-mtu-discovery",
-                                    "config": "BgpNeighborSession::BGP_BASE",
+                                    "traverse": "BgpNeighborSession::BGP_BASE",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -3514,7 +3514,7 @@
                         {
                             "description": "Name of peer-policy template",
                             "name": "WORD",
-                            "config": "Bgp::TEMPLATE_PEER_POLICY",
+                            "traverse": "Bgp::TEMPLATE_PEER_POLICY",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -3531,7 +3531,7 @@
                         {
                             "description": "Name of peer-session template",
                             "name": "WORD",
-                            "config": "Bgp::TEMPLATE_PEER_SESSION",
+                            "traverse": "Bgp::TEMPLATE_PEER_SESSION",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -3546,7 +3546,7 @@
         {
             "description": "Adjust routing timers",
             "name": "timers",
-            "config": "Bgp::BGP_BASE",
+            "traverse": "Bgp::BGP_BASE",
             "subcommands": [
                 {
                     "description": "Keepalive interval",

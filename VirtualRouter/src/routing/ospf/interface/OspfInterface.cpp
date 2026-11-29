@@ -1,5 +1,6 @@
 // OspfInterface.cpp
 
+#include <algorithm>
 #include <VirtualRouter.h>
 
 #include "OspfInterface.h"
@@ -37,18 +38,18 @@ OspfInterface::OspfInterface(OspfProcess& proc, interface::Interface& iface, con
           auto& ifCfgs = iface.configs.getConfigs();
           if (proc.isV3)
           {
-            auto& afReg = *ifCfgs.get<config::Interface::OSPFV3>().emplaceBack(proc.procId);
+            auto& afReg = *ifCfgs.get<&config::InterfaceRegistry::OSPFV3>().emplaceBack(proc.procId);
             if (proc.af == types::AddressFamily::IPv4)
-                return afReg.get<config::OspfInterfaceAf::IPV4>().get();
+                return afReg.get<&config::OspfInterfaceAfRegistry::IPV4>().get();
             else
-                return afReg.get<config::OspfInterfaceAf::IPV6>().get();
+                return afReg.get<&config::OspfInterfaceAfRegistry::IPV6>().get();
           }
           else
           {
               if (proc.af == types::AddressFamily::IPv4)
-                  return ifCfgs.get<config::Interface::IP_OSPF>().get();
+                  return ifCfgs.get<&config::InterfaceRegistry::IP_OSPF>().get();
               else
-                  return ifCfgs.get<config::Interface::IPV6_OSPF>().get();
+                  return ifCfgs.get<&config::InterfaceRegistry::IPV6_OSPF>().get();
           }
     }())
 {}
@@ -62,7 +63,7 @@ OspfInterface::OspfInterface(
       interfaceAddress(getIfaceAddr(iface, proc.af)),
       iface(iface),
       globalConfigs(cfgs),
-      configs(cfgs.get<config::OspfGlobalInterface::BASE>().get())
+      configs(cfgs.get<&config::OspfGlobalInterfaceRegistry::BASE>().get())
 {
     configs.context().set(static_cast<OspfInterfaceBase*>(this));
     globalConfigs.context().set(static_cast<OspfInterfaceBase*>(this));
@@ -103,6 +104,20 @@ void OspfInterface::enqueueSyncPassive(bool passive)
     });
 }
 
+void OspfInterface::enqueueSyncCost()
+{
+    getScheduler().post([this] {
+        calculateCost();
+    });
+}
+
+void OspfInterface::enqueueSyncPriority()
+{
+    getScheduler().post([this] {
+        publishStat();
+    });
+}
+
 void OspfInterface::enqueueSyncPrefixSuppression()
 {
     getScheduler().post([this] {
@@ -115,19 +130,21 @@ void OspfInterface::calculateCost()
     uint16_t oldCost = priv.cost.load(std::memory_order_relaxed);
     uint16_t newCost{0};
 
-    auto configuredCost = configs.get<config::OspfInterface::COST>();
+    auto configuredCost = configs.get<&config::OspfInterfaceRegistry::COST>();
     if (configuredCost.hasValue())
     {
         newCost = configuredCost.load();
     }
     else
     {
-        uint32_t referenceBw = getProcessConfigs().get<config::Ospf::REFERENCE_BANDWIDTH>().load();
+        uint32_t referenceBw = getProcessConfigs().get<&config::OspfRegistry::REFERENCE_BANDWIDTH>().load();
         uint32_t interfaceBw = iface.configs.getBandwidth();
-        newCost = static_cast<uint16_t>(referenceBw / interfaceBw);
+        // newCost = static_cast<uint16_t>(referenceBw / interfaceBw); // truncates to 0 on links faster than the reference bandwidth
+        newCost = static_cast<uint16_t>(std::max<uint32_t>(1, referenceBw / interfaceBw));
     }
 
     priv.cost.store(newCost, std::memory_order_relaxed);
+    publishStat();
 
     if (oldCost != newCost)
     {
@@ -188,7 +205,7 @@ void OspfInterface::election()
     // RFC 2328 §9.4 — two-pass DR/BDR election
 
     uint32_t selfRid  = process.getRouterId();
-    uint8_t  selfPrio = configs.get<config::OspfInterface::PRIORITY>().load();
+    uint8_t  selfPrio = configs.get<&config::OspfInterfaceRegistry::PRIORITY>().load();
 
     const uint32_t prevDr = dr.rid.load(std::memory_order_relaxed);
     const uint32_t prevBdr = bdr.rid.load(std::memory_order_relaxed);
@@ -316,6 +333,7 @@ void OspfInterface::election()
     const bool amBdr = (finalBdr == selfRid);
     priv.isDr.store(amDr, std::memory_order_release);
     priv.isBdr.store(amBdr, std::memory_order_release);
+    publishStat();
 
     // If DR/BDR changed, trigger neighbor transitions and router LSA rebuild
     if (drChanged || bdrChanged)
@@ -347,6 +365,7 @@ void OspfInterface::syncNetworkType(config::OspfNetworkType ntype)
         std::memory_order_release
     );
     ntable.syncUnicast();
+    publishStat();
 }
 
 void OspfInterface::syncPassive(bool passive)
@@ -360,14 +379,15 @@ void OspfInterface::syncPassive(bool passive)
     {
         tmgr.startHello();
     }
+    publishStat();
 }
 
 void OspfInterface::setFloodReduction()
 {
     const bool enableFloodReduction =
         area.isDcCompatible() && (
-            configs.get<config::OspfInterface::FLOOD_REDUCTION>().load() ||
-            configs.get<config::OspfInterface::DEMAND_CIRCUIT>().load()
+            configs.get<&config::OspfInterfaceRegistry::FLOOD_REDUCTION>().load() ||
+            configs.get<&config::OspfInterfaceRegistry::DEMAND_CIRCUIT>().load()
         );
 
     if (floodReduction != enableFloodReduction)
@@ -380,7 +400,7 @@ void OspfInterface::setFloodReduction()
 
 void OspfInterface::handleGraceLsaReceived(uint32_t advertisingRouter, const GraceLsaTlv& tlv)
 {
-    if (!configs.get<config::OspfInterface::GRACEFUL_RESTART_HELPER>().load())
+    if (!configs.get<&config::OspfInterfaceRegistry::GRACEFUL_RESTART_HELPER>().load())
         return;
 
     OspfInterfaceBase::handleGraceLsaReceived(advertisingRouter, tlv);

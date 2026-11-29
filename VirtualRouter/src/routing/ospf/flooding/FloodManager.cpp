@@ -38,7 +38,7 @@ void FloodManager::startFloodTimer()
 
     timerActive.store(true, std::memory_order_relaxed);
 
-    uint32_t pacingMs = area.getProcessConfigs().get<config::Ospf::FLOOD_PACING>().load();
+    uint32_t pacingMs = area.getProcessConfigs().get<&config::OspfRegistry::FLOOD_PACING>().load();
 
     auto fireTime = std::chrono::steady_clock::now() + std::chrono::milliseconds(pacingMs);
 
@@ -72,4 +72,4 @@ void FloodManager::cancel()
     }
     timerActive.store(false, std::memory_order_relaxed);
 }
-} // namespace routing
+} // namespace routing::ospf

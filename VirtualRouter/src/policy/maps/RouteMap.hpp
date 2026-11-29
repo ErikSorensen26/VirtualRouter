@@ -22,13 +22,13 @@ using Operator = bool (*)(uint8_t*, void*);
 template <auto F>
 struct FieldType
 {
-    using type = config::DefType<typename config::RouteMapSequence>
-}
+    using type = config::DefType<config::RouteMapSequenceRegistry>;
+};
 
-template <auto Operator Func>
+template <auto Func>
 struct RouteMapOperation
 {
-}
+};
 
 class RouteMap
 {

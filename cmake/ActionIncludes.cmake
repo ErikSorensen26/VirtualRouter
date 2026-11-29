@@ -31,7 +31,7 @@ function(generate_action_includes SOURCE_DIR OUTPUT_FILE)
     endforeach()
 
     file(APPEND "${OUTPUT_FILE}"
-        "\n#endif // ACTION_REGISTRY_INCLUDES_HPP\n"
+        "\n#endif // ACTION_INCLUDES_HPP\n"
     )
 endfunction()
 

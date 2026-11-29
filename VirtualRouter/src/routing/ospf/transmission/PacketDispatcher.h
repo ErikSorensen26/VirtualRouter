@@ -189,6 +189,20 @@ public:
      * @param nbr Target neighbor.
      */
     void onLsrPacingTimer(Neighbor& nbr);
+
+    /**
+     * @brief Records that an instance of @p key arrived from @p nbr, so it is no longer outstanding on the request list.
+     *
+     * RFC 2328 10.9: a request is answered by any valid instance of the LSA, not only the one that was asked for.
+     */
+    void onRequestedLsaReceived(Neighbor& nbr, const LsaKey& key);
+
+    /**
+     * @brief Finishes the database exchange with @p nbr once every request has been answered.
+     *
+     * The LoadingDone event of RFC 2328 10.3: a neighbor in LOADING whose request list is empty becomes FULL.
+     */
+    void completeLoadingIfDone(Neighbor& nbr);
     
     /**
      * @brief Enqueues a flood batch onto a reliable-delivery list and starts its paced burst.
@@ -386,7 +400,7 @@ protected:
     // GRACEFUL RESTART (RFC 3623)
     void handleGraceLsaReceived(uint32_t advertisingRouter, const GraceLsaTlv& tlv) { iface.handleGraceLsaReceived(advertisingRouter, tlv); }
 };
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // PACKET_DISPATCHER_H
 

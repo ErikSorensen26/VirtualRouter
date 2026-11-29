@@ -109,7 +109,7 @@ struct RouterLsaV2
 
             RouterLinkV2 link;
             link.linkId = utils::read<uint32_t>(buf + offset); offset += 4;
-            link.linkData = utils::read<uint16_t>(buf + offset); offset += 4;
+            link.linkData = utils::read<uint32_t>(buf + offset); offset += 4;
 
             link.type = buf[offset++];
             uint8_t tosCount = buf[offset++];
@@ -170,14 +170,14 @@ struct RouterLsaV2
     void appendChecksum(ChecksumFletcher& check) const
     {
         check.add(flags);
-        // Next byte is 0
+        check.add(0); // Reserved byte after the flags.
         check.addU16(static_cast<uint16_t>(links.size()));
         for (const auto& link : links)
         {
             check.addU32(link.linkId);
             check.addU32(link.linkData);
             check.add(link.type);
-            // Next byte is 0
+            check.add(0); // Number of TOS metrics, always zero.
             check.addU16(link.metric);
         }
     }

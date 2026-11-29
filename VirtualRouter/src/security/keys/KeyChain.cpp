@@ -7,8 +7,8 @@ namespace security::authentication
 {
 bool KeyChain::validate(const uint8_t* hmac, uint8_t* computed, uint32_t keyId, const uint8_t* data, size_t size, const HmacType type) const
 {
-    auto key = getCurrentSendKey();
-    if (!key.has_value() || keyId != key.value().keyId)
+    auto key = findKey(keyId);
+    if (!key.has_value() || !key->lifetime.acceptsNow(std::chrono::steady_clock::now()))
         return false;
 
     generateHMAC(

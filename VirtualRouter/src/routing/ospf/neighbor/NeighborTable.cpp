@@ -31,21 +31,21 @@ void NeighborTable::syncUnicast()
 
         auto neighborUpdate = [&](const config::OspfNeighbor& nbr)
         {
-            if (!concreteIface.interfaceAddress.contains(nbr.address()))
+            if (!concreteIface.interfaceAddress.contains(nbr.address))
                 return;
-            unicastNbrs.erase(nbr.address());
+            unicastNbrs.erase(nbr.address);
             unicast.try_emplace(
-                nbr.address(),
-                nbr.cost(),
-                nbr.databaseFilter(),
-                nbr.pollInterval().value.value_or(120),
-                nbr.priority().value.value_or(0)
+                nbr.address,
+                nbr.cost,
+                nbr.databaseFilter,
+                nbr.pollInterval.value.value_or(120),
+                nbr.priority.value.value_or(0)
             );
         };
 
         // Update configs of all unicast neighbors (OspfInterface::NEIGHBOR has IgnoreCompare wrappers)
-        concreteIface.configs.get<config::OspfInterface::NEIGHBOR>().readEach(neighborUpdate);
-        iface.getProcessConfigs().get<config::Ospf::NEIGHBORS>().readEach(neighborUpdate);
+        concreteIface.configs.get<&config::OspfInterfaceRegistry::NEIGHBOR>().readEach(neighborUpdate);
+        iface.getProcessConfigs().get<&config::OspfRegistry::NEIGHBORS>().readEach(neighborUpdate);
 
         // Erase left over neighbors
         for (const auto& ip : unicastNbrs)
@@ -117,6 +117,7 @@ Neighbor* NeighborTable::createNeighbor(uint32_t rid, const types::IPAddress& ip
     // Neighbor constructor takes types::IPAddress& (non-const), so make a mutable copy
     types::IPAddress ip = ipAddress;
     auto [ins, ok] = neighbors.try_emplace(rid, iface, tmgr, rid, ip, isUnicast);
+    iface.publishStat();
     return &ins->second;
 }
 
@@ -128,6 +129,7 @@ void NeighborTable::deleteNeighbor(uint32_t rid, bool /*unicast*/)
     // Formally tear down adjacency: flushes LSAs and clears retransmission lists
     it->second.setState(Neighbor::State::DOWN);
     neighbors.erase(it);
+    iface.publishStat();
 }
 
 void NeighborTable::cancelAllInactiveTimers()
@@ -177,4 +179,4 @@ std::vector<uint32_t> NeighborTable::getNeighborRIDs() const
         rids.push_back(rid);
     return rids;
 }
-} // namespace routing
+} // namespace routing::ospf

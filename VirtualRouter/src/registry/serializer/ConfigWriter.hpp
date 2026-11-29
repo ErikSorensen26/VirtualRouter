@@ -2,23 +2,30 @@
  * @file ConfigWriter.hpp
  * @brief Line-oriented output sink for the config serializer, with indent tracking.
  * @ingroup CONFIG_SERIALIZER
- *
- * Cisco-style running-config nests by indentation rather than by repeating an
- * `exit` for every mode entered -- `router ospf 1` / `\narea 1 range ...` reads
- * top to bottom with no closing line. @c ConfigWriter is exactly that: a depth
- * counter and a string sink, kept apart from the walker in ConfigSerializer.hpp
- * so the output format (indent width, line terminator) is a property of the
- * writer alone.
  */
 
 #ifndef CONFIG_SERIALIZER_CONFIG_WRITER_HPP
 #define CONFIG_SERIALIZER_CONFIG_WRITER_HPP
 
+#include <cstddef>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace config::serializer
 {
+/**
+ * @brief The text sink the serializer writes a running-config into, one indented line at a time.
+ * @ingroup CONFIG_SERIALIZER
+ *
+ * This router's running-config nests by indentation rather than by repeating an `exit` for every mode entered —
+ * `router ospf 1` / `\narea 1 range ...` reads top to bottom with no closing line. ConfigWriter is exactly that: a
+ * depth counter and a string sink, kept apart from the walker in ConfigSerializer.hpp so the output format (indent
+ * width, line terminator) is a property of the writer alone.
+ *
+ * Holds the output and the current depth; Scope pushes and pops the depth around a nested block. Not thread-safe.
+ */
 class ConfigWriter
 {
 public:

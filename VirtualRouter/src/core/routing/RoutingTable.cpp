@@ -26,9 +26,9 @@ RoutingTable::RoutingTable(ControlScheduler& cs, interface::InterfaceManager& if
     ipv4SecondaryDelId = ifaceMgr.subscribe(interface::IPEvent::IPV4_DEL, this, delIpv4);
 
     ipv6ReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV6_READY, this, applyIpv6);
-    ipv6LlReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV6_READY, this, applyIpv6);
+    ipv6LlReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV6_LL_READY, this, applyIpv6);
     ipv6DelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_DEL, this, delIpv6);
-    ipv6LlDelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_DEL, this, delIpv6);
+    ipv6LlDelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_LL_DEL, this, delIpv6);
 }
 
 template <typename Prefix>

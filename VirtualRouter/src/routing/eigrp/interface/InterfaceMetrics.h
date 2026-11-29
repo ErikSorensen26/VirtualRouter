@@ -80,7 +80,7 @@ public:
 private:
     EigrpInterface& iface; ///< The interface whose K-values and link parameters are used.
 };
-} // namespace routing
+} // namespace routing::eigrp
 
 #endif // EIGRP_INTERFACE_METRICS_H
 

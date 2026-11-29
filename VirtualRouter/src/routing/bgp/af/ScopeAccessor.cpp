@@ -40,4 +40,4 @@ core::ProcessQueue& ScopeAccessor::getScheduler(BgpScope& scope)
 {
     return scope.scheduler;
 }
-} // namespace routing
+} // namespace routing::bgp

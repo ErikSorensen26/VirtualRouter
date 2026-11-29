@@ -37,7 +37,7 @@ void PacketDispatcherV2::finalizeHeader(packet::Ospfv2Header& hdr, OspfBuilder& 
     bool restart = iface.getGracefulRestartInProgress();
     bool resync = nbr && nbr->resyncRequested.exchange(false, std::memory_order_relaxed);
 
-    auto authField = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_TYPE>();
+    auto authField = getIfaceGlobalBaseConfigs().get<&config::OspfGlobalInterfaceBaseRegistry::AUTHENTICATION_TYPE>();
     config::OspfAuthType auth = authField.hasValue()
         ? authField.load() : config::OspfAuthType::NULL_AUTH;
 
@@ -77,7 +77,7 @@ void PacketDispatcherV2::finalizeHeader(packet::Ospfv2Header& hdr, OspfBuilder& 
 
         if (auth == config::OspfAuthType::SIMPLE)
         {
-            auto key = getIfaceGlobalBaseConfigs().get<config::OspfGlobalInterfaceBase::AUTHENTICATION_KEY>();
+            auto key = getIfaceGlobalBaseConfigs().get<&config::OspfGlobalInterfaceBaseRegistry::AUTHENTICATION_KEY>();
             if (key.hasValue()) buildOspfSimpleAuthentication(hdr, key.load());
         }
 
@@ -165,9 +165,9 @@ void PacketDispatcherV2::sendInitDbd(Neighbor& nbr)
     dbd->setFlagMS(true);
 
     builder.offset = packet::Ospfv2DBDHeader::fixedSize;
-    setupDbd(nbr, ospfHeader.value());
-
     finalizeHeader(*ospfHeader, builder, lls);
+    // The retransmission copy is taken once the header carries its length and checksum.
+    setupDbd(nbr, ospfHeader.value());
     transmit(pkt, &nbr.ipAddress);
 }
 
@@ -195,10 +195,11 @@ bool PacketDispatcherV2::sendDbd(Neighbor& nbr)
     buildDescriptions(builder, nbr);
     if (nbr.currentDbd)
         db->setFlagM(true); // More to process
-
-    setupDbd(nbr, ospfHeader.value());
+    db->setFlagMS(nbr.getRole() == Neighbor::Role::MASTER);
 
     finalizeHeader(*ospfHeader, builder, lls);
+    // The retransmission copy is taken once the header carries its length and checksum.
+    setupDbd(nbr, ospfHeader.value());
     transmit(pkt, &nbr.ipAddress);
 
     return true;
@@ -316,12 +317,12 @@ std::optional<processing::PacketBuilder> PacketDispatcherV2::buildLSUpdate(Neigh
     uint16_t maxSize = static_cast<uint16_t>(pkt.getMaxHeaderSize(getMtu()));
     uint8_t* trail = ospfHeader->getTrailData();
 
-    // Reserve 2 bytes for LSA count
+    // Reserve 4 bytes for the LSA count (RFC 2328 A.3.5)
     OspfBuilder builder{pkt, trail, 0, maxSize};
-    builder.offset += 2;
+    builder.offset += 4;
 
     auto updSent = addLSUpdates(builder, nbr);
-    utils::write<uint16_t>(trail, static_cast<uint16_t>(updSent));
+    utils::write<uint32_t>(trail, static_cast<uint32_t>(updSent));
     if (updSent == 0)
         return std::nullopt;
 
@@ -401,6 +402,12 @@ std::optional<packet::Ospfv2DBDHeader> PacketDispatcherV2::buildDBD(OspfBuilder&
 
     dbd.setMtu(iface.getTransmitInterface()->configs.ipv4.mtu.load(std::memory_order_relaxed));
     dbd.setSequence(nbr.currentSeq.load(std::memory_order_relaxed));
+
+    // Frames are pooled and reused, so the flag byte starts as whatever the last packet in this buffer left in it.
+    dbd.setFlagI(false);
+    dbd.setFlagM(false);
+    dbd.setFlagMS(false);
+    dbd.setFlagR(false);
 
     return dbd;
 }
@@ -623,4 +630,4 @@ bool PacketDispatcherV2::buildLSABody(OspfBuilder& builder, const LsaRecord& rec
     }
     return false;
 }
-} // namespace routing
+} // namespace routing::ospf

@@ -15,8 +15,8 @@
 #include "cli/session/Token.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/modes/Context.hpp"
-#include "cli/tree/nodes/Command.h"
-#include "cli/tree/nodes/ModeEntry.h"
+#include "command/tree/nodes/Command.h"
+#include "command/tree/nodes/ModeEntry.h"
 #include "cli/execution/Executor.hpp"
 #include "TreeNavigator.hpp"
 
@@ -30,6 +30,7 @@ namespace core { class VirtualRouter; }
 namespace interface { class Interface; }
 
 namespace types { enum class AddressFamily : uint8_t; }
+namespace show { class JsonBuilder; }
 namespace routing { namespace eigrp { class Eigrp; class EigrpNamed; class EigrpInterface; } }
 namespace services { namespace protocol { namespace dhcp { struct DhcpNetworkConfig; } } }
 
@@ -45,7 +46,7 @@ class ConfigLoader;
  *
  * One `CliSession` exists per connected user. It owns the full pipeline from
  * raw terminal input to mode-specific command execution:
- * - Tokenizing and resolving user input against the JSON command tree
+ * - Tokenizing and resolving user input against the compiled command tree
  * - Driving tab-completion and inline help (`?`)
  * - Tracking the active CLI mode and navigating the mode stack
  * - Dispatching resolved token lists to the active mode parser
@@ -101,6 +102,17 @@ public:
     CliSession(CliSession&&) = delete;
     CliSession& operator=(CliSession&&) = delete;
 
+    show::JsonBuilder* showJson = nullptr; ///< When set, a show command renders its structure into this document instead of printing text.
+    bool showUnavailable = false;          ///< Set by a show for a feature this router lacks, so an API front end can answer with a status instead of the printed text.
+
+    /**
+     * @brief Executes one command line as typed, without reading the terminal.
+     *
+     * @param line The command line.
+     * @return False when the line was refused.
+     */
+    bool run(std::string line) { return executeCommand(line); }
+
     /**
      * @brief Prints the prompt and pre-fills any pending nextLine input.
      *
@@ -120,21 +132,33 @@ public:
 
     // MODE MANAGEMENT (forwards to the navigation stack; called by command handlers)
 
-    /// Enters a sub-mode, pushing the current one so `popMode` can return here.
+    /// @brief Enters a sub-mode, pushing the current one so `popMode` can return here.
     template <typename S>
     requires config::IsConfigRegistryWrapper<S>
     bool changeMode(CliMode mode, S& configs) { return nav.changeMode(mode, configs); }
 
-    /// Jumps to a fixed mode and clears the nav stack (`end`, Ctrl-Z).
+    /// @brief Jumps to a fixed mode and clears the nav stack (`end`, Ctrl-Z).
     template <typename S>
     requires config::IsConfigRegistryWrapper<S>
     bool resetAndChangeMode(CliMode mode, S& configs) { return nav.resetAndChangeMode(mode, configs); }
 
-    /// Returns to the previous mode; false if already at the bottom.
+    /// @brief Returns to the previous mode; false if already at the bottom.
     bool popMode() { return nav.popMode(); }
 
     // PUBLIC STATE (read by command handlers after execution)
 
+    /// @brief A `| include|exclude|begin <regex>` suffix the line being run carried; the suffix is cut off the line before it is parsed.
+    struct OutputFilter
+    {
+        enum class Mode { NONE, INCLUDE, EXCLUDE, BEGIN };
+        Mode mode = Mode::NONE;
+        std::string pattern;
+    };
+
+    OutputFilter outputFilter;              ///< The line being run's output filter; Mode::NONE when it has none.
+    std::vector<std::string> typedWords;    ///< The words of the line being run, minus any output filter.
+
+    bool  showNamedArgument  = false; ///< Set by a show whose line carried a two-word value (an interface, a prefix).
     bool  textLine           = false; ///< Set when the last command contained a LINE-pattern token.
     bool  isModeChanged      = false; ///< Set when the last command caused a mode transition.
 
@@ -145,9 +169,12 @@ public:
     CliEngine& engine;
 
 private:
-    /// Outcome of one @ref parseInput call, carrying everything @ref executeCommand needs.
+    int runDepth = 0; ///< How many executeCommand calls are active; a `do` re-enters it.
+
+    /// @brief Outcome of one @ref parseInput call, carrying everything @ref executeCommand needs.
     struct ParseResult
     {
+        /// @brief What parseInput decided should happen to the line.
         enum class Status
         {
             EMPTY,      ///< Nothing to process (blank input).
@@ -210,36 +237,66 @@ private:
 
     // PARSING
 
-    /// Parse rawInput against the current command tree.
+    /**
+     * @brief Parses `rawInput` against the current command tree.
+     *
+     * @param rawInput The line as typed; may be rewritten in place (e.g. by tab completion).
+     * @return What to do with the line, plus everything @ref executeCommand needs to do it.
+     */
     ParseResult parseInput(std::string& rawInput);
 
     /**
-     * @brief Normalise, parse, and execute one command string.
-     * 
-     * @param quiet Suppress the invalid-input marker. Set by the
-     *        @ref tryGlobalCommand retry, which is an internal probe: the line
-     *        is only really invalid once both modes have refused it, so the
-     *        attempt must not report on its own behalf.
+     * @brief Normalises, parses, and executes one command string.
+     *
+     * @param command The line as typed.
+     * @param quiet   Suppresses the invalid-input marker. Set by the @ref tryGlobalCommand retry, an internal probe:
+     *                the line is only invalid once both modes have refused it.
+     * @return True if the command executed.
      */
     bool executeCommand(std::string& command, bool quiet = false);
 
-    /// Dispatch a token vector to the active mode parser.
-
     // SPECIAL COMMAND FLOWS
 
-    /// Execute remainder in privileged mode, then restore previous mode.
+    /**
+     * @brief Executes `remainder` in privileged mode for `do`, then restores the previous mode.
+     *
+     * @param remainder The command text after `do`.
+     * @return True if the command executed.
+     */
     bool tryDoCommand(const std::string& remainder);
 
-    /// Re-attempt a failed command in GlobalConfiguration, then restore.
+    /**
+     * @brief Re-attempts a failed command in GlobalConfiguration, then restores the previous mode.
+     *
+     * @param rawInput The line that failed in the current mode.
+     * @return True if GlobalConfiguration accepted it.
+     */
     bool tryGlobalCommand(const std::string& rawInput);
 
     // MODE MANAGEMENT
 
+    /// @brief Returns the CLI mode for the navigation stack's current entry.
     CliMode getMode();
 
     // DISPLAY
 
+    /**
+     * @brief Begins paginating @p list, printing as many entries fit before the first page break.
+     *
+     * Takes ownership of @p list into @ref paginationList; @ref handlePagination
+     * advances through the remainder on each subsequent keypress.
+     */
     void displayCommands(std::vector<tree::Command>& list);
+
+    /**
+     * @brief Prints the next page of @ref paginationList, or ends pagination.
+     *
+     * Called with `'\0'` right after @ref displayCommands queues the list (no
+     * key pressed yet, nothing to print), and again on each subsequent
+     * keypress to advance; space pages forward, any other key ends it.
+     *
+     * @param ch Key that triggered the call, or '\0' for the initial call.
+     */
     bool handlePagination(char ch = '\0');
 
     Context context; ///< Carries the active mode's config pointer.
@@ -247,7 +304,7 @@ private:
     // CONFIG-TREE TRACKING
 
     tree::Command prevConfig; ///< Command-tree root before the last tryGlobalCommand detour.
-    tree::CommandTree& commandTree; ///< Root node of the engine's full command tree.
+    tree::CommandTree& commandTree; ///< The engine's compiled command tree.
     TreeNavigator nav;
 
     // EXECUTION
@@ -262,7 +319,6 @@ private:
 
     std::vector<std::string> executionHistory; ///< Resolved command strings for commands that mutate list-type config.
 
-    
 };
 } // namespace cli
 

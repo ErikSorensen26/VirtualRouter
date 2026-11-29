@@ -117,6 +117,7 @@ struct ExternalLsaV3
         if (len < 8) return false;
 
         uint8_t& exOpts = buf[0];
+        exOpts = 0;
         if (isType2) exOpts |= 0x04;
         utils::write<uint32_t, 3>(buf + 1, metric);
 
@@ -151,6 +152,7 @@ struct ExternalLsaV3
         {
             if (off + 4 > len || !referencedLsId.has_value()) return false;
             utils::write<uint32_t>(buf + off, referencedLsId.value());
+            off += 4;
         }
 
         return true;

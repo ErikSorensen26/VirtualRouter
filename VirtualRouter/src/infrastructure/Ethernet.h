@@ -24,16 +24,19 @@ namespace processing { class PacketBuilder; }
 namespace infrastructure::ethernet
 {
     /**
-     * @brief Construct a complete Ethernet header and enqueue the frame for TX.
+     * @brief Fill the previously reserved Ethernet header and enqueue the frame for TX.
      *
-     * Fills the Ethernet destination/source MAC fields and EtherType, then
-     * writes the result into @p packetInfo's current build slot.
+     * Writes the source MAC (read from @p iface), destination MAC, and
+     * EtherType into the header slot most recently reserved on @p packetInfo
+     * (by @ref reserve() or an earlier nextBuildHeader() consumer), then hands
+     * the finished frame to @p iface->enqueuePacket() -- this call both
+     * builds the header and sends the frame.
      *
-     * @param iface     Interface supplying the source MAC address.
-     * @param packetInfo PacketBuilder that holds the frame buffer.
+     * @param iface     Interface supplying the source MAC address and the send path.
+     * @param packetInfo PacketBuilder holding the frame buffer, with an Ethernet header already reserved.
      * @param destMac   Destination MAC address (48-bit packed into 64 bits, network order).
      * @param type      EtherType value (e.g. 0x0800 for IPv4, 0x86DD for IPv6).
-     * @return True if the header was written successfully; false on buffer overflow.
+     * @return True on success; false if @p packetInfo has no unconsumed reserved header to write into (e.g. reserve() was never called or was already consumed).
      */
     bool build(interface::Interface* iface, processing::PacketBuilder& packetInfo, uint64_t destMac, uint16_t type);
 

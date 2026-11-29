@@ -9,7 +9,10 @@
 #include "ospf/area/Area.h"
 #include "ospf/area/IntraOriginator.h"
 #include "ospf/OspfTypes.hpp"
+#include "ospf/interface/OspfInterface.h"
+#include "interface/Interface.h"
 #include "registry/config/router/OspfRegistry.h"
+#include "registry/show/global/OspfShow.h"
 
 namespace routing::ospf
 {
@@ -29,15 +32,15 @@ OspfInterfaceBase::OspfInterfaceBase(OspfProcess& proc, const OspfInterfaceId& i
       lsaFlags(area.flags),
       globalConfigsBase([&cfgs]() -> config::OspfGlobalInterfaceBaseRegistry& {
           if constexpr (std::is_same_v<T, config::OspfVirtualLinkRegistry>)
-              return cfgs.template get<config::OspfVirtualLink::GLOBAL_BASE>().get();
+              return cfgs.template get<&config::OspfVirtualLinkRegistry::GLOBAL_BASE>().get();
           else if constexpr (std::is_same_v<T, config::OspfGlobalInterfaceRegistry>)
-              return cfgs.template get<config::OspfGlobalInterface::GLOBAL_BASE>().get();
+              return cfgs.template get<&config::OspfGlobalInterfaceRegistry::GLOBAL_BASE>().get();
       }()),
       configsBase([&cfgs]() -> config::OspfInterfaceBaseRegistry& {
           if constexpr (std::is_same_v<T, config::OspfVirtualLinkRegistry>)
-              return cfgs.template get<config::OspfVirtualLink::BASE>().get();
+              return cfgs.template get<&config::OspfVirtualLinkRegistry::BASE>().get();
           else if constexpr (std::is_same_v<T, config::OspfGlobalInterfaceRegistry>)
-              return cfgs.template get<config::OspfGlobalInterface::BASE>().get().template get<config::OspfInterface::BASE>().get();
+              return cfgs.template get<&config::OspfGlobalInterfaceRegistry::BASE>().get().template get<&config::OspfInterfaceRegistry::BASE>().get();
       }())
 {}
 
@@ -53,7 +56,35 @@ OspfInterfaceBase::~OspfInterfaceBase()
 
     updateOriginations();
 
+    if (statRow) process.stat.interfaces.remove(statRow);
+
     delete &dispatcher;
+}
+
+void OspfInterfaceBase::createStatRow()
+{
+    auto* tx = getTransmitInterface();
+    statRow = std::make_shared<::show::ospf::Interface>(tx ? tx->configs.key.toString() : std::string("virtual-link"),
+                                                       getTransmitAddress().toString(), id.area);
+    process.stat.interfaces.push_front(statRow);
+    publishStat();
+}
+
+void OspfInterfaceBase::publishStat()
+{
+    if (!statRow) return;
+
+    const config::OspfNetworkType net = getNetworkType();
+    uint8_t state = ::show::ospf::names::IF_DROTHER;
+    if (net == config::OspfNetworkType::POINT_TO_POINT || net == config::OspfNetworkType::POINT_TO_MULTIPOINT ||
+        net == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST)
+        state = ::show::ospf::names::IF_P2P;
+    else if (auto* real = dynamic_cast<const OspfInterface*>(this))
+        state = real->getIsDr() ? ::show::ospf::names::IF_DR
+              : real->getIsBdr() ? ::show::ospf::names::IF_BDR
+              : ::show::ospf::names::IF_DROTHER;
+
+    statRow->publish(static_cast<uint8_t>(net), state, getCost(), getPriority(), static_cast<uint32_t>(ntable.size()));
 }
 
 void OspfInterfaceBase::enqueueSyncTimers()
@@ -72,14 +103,14 @@ void OspfInterfaceBase::enqueueSyncDigestKey()
 
 void OspfInterfaceBase::syncDigestKey()
 {
-    std::optional<config::OspfMessageDigestKey> digest = globalConfigsBase.get<config::OspfGlobalInterfaceBase::MESSAGE_DIGEST_KEYS>().back();
+    std::optional<config::OspfMessageDigestKey> digest = globalConfigsBase.get<&config::OspfGlobalInterfaceBaseRegistry::MESSAGE_DIGEST_KEYS>().back();
     if (digest.has_value())
     {
         priv.authKey = utils::read<__uint128_t>(
-            reinterpret_cast<const uint8_t*>(digest.value().digest().value.data()),
-            digest.value().digest().value.size()
+            reinterpret_cast<const uint8_t*>(digest.value().digest.value.data()),
+            digest.value().digest.value.size()
         );
-        priv.authKeyId = digest.value().keyId();
+        priv.authKeyId = digest.value().keyId;
     }
     else
     {
@@ -92,13 +123,14 @@ void OspfInterfaceBase::syncConfigs()
 {
     opaqueEnabled.store(true, std::memory_order_release);
     syncTimers();
+    publishStat();
 }
 
 void OspfInterfaceBase::syncTimers()
 {
-    auto helloTimer = configsBase.get<config::OspfInterfaceBase::HELLO_INTERVAL>();
-    auto helloMultiplier = configsBase.get<config::OspfInterfaceBase::HELLO_MULTIPLIER>();
-    auto deadTimer = configsBase.get<config::OspfInterfaceBase::DEAD_INTERVAL>();
+    auto helloTimer = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_INTERVAL>();
+    auto helloMultiplier = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_MULTIPLIER>();
+    auto deadTimer = configsBase.get<&config::OspfInterfaceBaseRegistry::DEAD_INTERVAL>();
 
     if (helloMultiplier.hasValue())
     {
@@ -215,4 +247,4 @@ core::ProcessQueue& OspfInterfaceBase::getScheduler() const
 
 template OspfInterfaceBase::OspfInterfaceBase(OspfProcess& proc, const OspfInterfaceId& id, const config::OspfVirtualLinkRegistry& cfgs);
 template OspfInterfaceBase::OspfInterfaceBase(OspfProcess& proc, const OspfInterfaceId& id, const config::OspfGlobalInterfaceRegistry& cfgs);
-}
+} // namespace routing::ospf

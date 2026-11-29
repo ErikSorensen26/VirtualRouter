@@ -1,10 +1,6 @@
 /**
  * @file Context.hpp
  * @brief Execution context for a CLI mode.
- *
- * Carries the minimum state shared by every mode: a reference to the owning
- * `CliSession`, the type-erased pointer to the mode's config registry, and
- * the negation flag set when the user prefixes a command with `no`.
  */
 
 /**
@@ -30,20 +26,10 @@ class CliSession;
  * @brief Execution context for a CLI mode.
  * @ingroup CLI_MODE_CONTEXTS
  *
- * Carries the minimum state every mode needs: a reference to the owning
- * `CliSession`, the type-erased pointer to the mode's config registry, and
- * the flags that control whether the current command is a `no`-form
- * negation or a `default`-form reset.
- *
- * ## Architectural Role
- * Stored in `Executor`'s ping-pong buffer as a type-erased `Context*` so
- * that the `Executor` can operate without knowing which registry the
- * pointer actually refers to. Command dispatch recovers the concrete type
- * via the `executeThunk` stored alongside it.
- *
- * ## Lifecycle & Ownership
- * Owned exclusively by the `Executor` that created it; destroyed on the
- * next `changeMode` or when the session ends.
+ * Carries the owning `CliSession`, the type-erased pointer to the mode's config registry, and the flags saying
+ * whether the current command is a `no` negation or a `default` reset. The pointer is erased on the way in and
+ * cast back to whatever registry a command's regId names, so it travels with a tag (ctxRegistry): a node bound to
+ * the wrong registry would otherwise read a field at an offset that means nothing in the object there.
  *
  * @see Executor
  */
@@ -58,32 +44,22 @@ public:
     {}
 
     CliSession& terminal;    ///< Reference to the owning CLI session.
-    void* ctx = nullptr; ///< Opaque pointer to the mode-specific config registry (for use in executeThunks).
+    void* ctx = nullptr; ///< Opaque pointer to the mode-specific config registry.
 
-    /**
-     * @brief Which registry @ref ctx points at, as a `config::registryIdV`.
-     *
-     * The pointer is erased on the way in and recovered by casting it back to
-     * whatever registry a command's regId names. Nothing in that round trip
-     * checks the two agree, so a node bound to the wrong registry -- a grammar
-     * typo, a stale Commands.bin -- reads a field at an offset that means
-     * nothing in the object actually there.
-     *
-     * Kept beside the pointer rather than derived, because a void* is exactly
-     * the thing that cannot say what it points to. `NO_REGISTRY` means untagged:
-     * checks pass, for contexts built before this was threaded through.
-     */
-    uint16_t ctxRegistry = NO_REGISTRY;
+    uint16_t ctxRegistry = NO_REGISTRY; ///< Registry id ctx points at; `NO_REGISTRY` means untagged.
+    uint8_t pendingCtxField = NO_FIELD;
 
-    /// @brief An untagged context, which the registry check waves through.
-    static constexpr uint16_t NO_REGISTRY = 0xFFFF;
+    static constexpr uint16_t NO_REGISTRY = 0xFFFF; ///< An untagged context, which the registry check waves through.
+
+    static constexpr uint8_t NO_FIELD = 0xFF; ///< An untagged field context, which the pending field check waves through.
 
     /**
      * @brief Points the context at a registry and records which one it is.
      *
-     * The two always move together -- a pointer set without its tag is exactly
-     * the untagged state the tag exists to remove -- so they are set together
-     * rather than left to each call site to remember.
+     * The pointer and its tag always move together, so a pointer is never left untagged by a call site that forgot.
+     *
+     * @param cfg      The registry to write to.
+     * @param registry Its `config::registryIdV`.
      */
     void rescope(void* cfg, uint16_t registry) noexcept
     {

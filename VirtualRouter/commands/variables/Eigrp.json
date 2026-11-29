@@ -1,0 +1,381 @@
+{
+    "ClearEigrp": [
+        {
+            "description": "Events",
+            "name": "events",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear neighbors",
+            "name": "neighbors",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<interface>",
+                    "subcommands": [
+                        {
+                            "description": "Resync with peer without adjacency reset",
+                            "name": "soft",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Resync with peer without adjacency reset",
+                    "name": "soft",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Clear EIGRP ipv4 performance statistics",
+            "name": "perf-stats",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugEigrpAf": [
+        {
+            "description": "Autonomous System",
+            "name": "<1-65535>",
+            "subcommands": []
+        }
+    ],
+    "DebugEigrpIPv4": [
+        {
+            "description": "IPv4 Prefix",
+            "name": "A.B.C.D/n",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Neighbor debugging",
+            "name": "neighbor",
+            "subcommands": [
+                {
+                    "description": "Neighbor Address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Event notifications",
+            "name": "notifications",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Summary Route Processing",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "DebugEigrpIPv6": [
+        {
+            "description": "IPv6 prefix",
+            "name": "X:X:X:X::X/<0-128>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Neighbor debugging",
+            "name": "neighbor",
+            "subcommands": [
+                {
+                    "description": "Neighbor Address",
+                    "name": "X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Event notifications",
+            "name": "notifications",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Summary Route Processing",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        }
+    ],
+    "ShowEigrp": [
+        {
+            "description": "Topology table",
+            "name": "topology",
+            "show": "eigrp-topology",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Prefix Accounting",
+            "name": "accounting",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ],
+            "show": "eigrp-ipv4-accounting"
+        },
+        {
+            "description": "Events logged",
+            "name": "events",
+            "subcommands": [
+                {
+                    "description": "Starting event number",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpEvents>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Events being logged",
+                    "name": "errmsg",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpErrmsg>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show most recent event last",
+                    "name": "reverse",
+                    "subcommands": [
+                        {
+                            "description": "Starting event number",
+                            "name": "<1-4294967295>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<ShowEigrpEvents>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Events being logged",
+                    "name": "sia",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpErrmsg>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show Events being logged",
+                    "name": "type",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ],
+            "show": "eigrp-ipv4-events"
+        },
+        {
+            "description": "interfaces",
+            "name": "interfaces",
+            "show": "eigrp-interfaces",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                },
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Neighbors",
+            "name": "neighbors",
+            "show": "eigrp-neighbors",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                },
+                {
+                    "description": "",
+                    "name": "<ShowOspfInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Performance statistics",
+            "name": "perf-stats",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ],
+            "show": "eigrp-ipv4-perf-stats"
+        },
+        {
+            "description": "Timers",
+            "name": "timers",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ],
+            "show": "eigrp-ipv4-timers"
+        },
+        {
+            "description": "Traffic Statistics",
+            "name": "traffic",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ],
+            "show": "eigrp-ipv4-traffic"
+        }
+    ],
+    "ShowEigrpErrmsg": [
+        {
+            "description": "Starting event number",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowEigrpEvents>"
+                }
+            ]
+        },
+        {
+            "description": "Show most recent event last",
+            "name": "reverse",
+            "subcommands": [
+                {
+                    "description": "Starting event number",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEigrpEvents>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEigrpEvents": [
+        {
+            "description": "Ending event number",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ]
+}

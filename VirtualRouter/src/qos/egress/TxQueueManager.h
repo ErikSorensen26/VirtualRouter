@@ -145,32 +145,54 @@ public:
     void setQdiscBypass(bool enable);
 
     /**
-     * @brief Starts TX queues for an interface.
+     * @brief Starts every already-allocated TX queue for an interface.
      *
-     * Allocates queues according to policy, pins to CPUs, and initializes egress backends.
-     * Called when interface is brought up.
+     * No-op if @p iface was never added via @ref addInterface. Does not allocate queues
+     * or initialize egress backends; that happens in @ref addInterface and @ref reoptimize.
      *
      * @param iface Interface to start TX queues for.
      */
     void start(interface::Interface* iface);
 
     /**
-     * @brief Stops TX queues for an interface.
+     * @brief Stops every TX queue for an interface without deallocating them.
      *
-     * Stops packet transmission, deallocates queues, and releases resources.
-     * Called when interface is brought down.
+     * No-op if @p iface was never added via @ref addInterface. The queue objects and
+     * egress backends remain allocated; use @ref removeInterface to release them.
      *
      * @param iface Interface to stop TX queues for.
      */
     void stop(interface::Interface* iface);
 
+    /**
+     * @brief Adds an interface to the queue manager, allocates its TX queues, and installs a @ref TxDistributor.
+     *
+     * No-op if @p iface is already added. On failure, rolls back any queues created and
+     * leaves @p iface untouched before rethrowing.
+     *
+     * @param iface  Interface to add.
+     * @param ifname Kernel interface name (e.g. "eth0"), used for hardware queue-count queries.
+     * @param policy Queue allocation and configuration policy.
+     */
     void addInterface(interface::Interface& iface,
                       const std::string& ifname,
                       const TxIfacePolicy& policy);
+
+    /**
+     * @brief Removes an interface and deallocates all of its TX queues and egress backends.
+     * @param iface Interface to remove.
+     */
     void removeInterface(interface::Interface& iface);
+
+    /**
+     * @brief Updates the policy for an already-added interface and re-runs @ref reoptimize.
+     * @param iface  Interface to update.
+     * @param policy New policy.
+     */
     void updateInterfacePolicy(interface::Interface& iface,
                                const TxIfacePolicy& policy);
 
+    /// @brief Stops and deallocates every queue on every interface, then clears the interface map.
     void shutdown();
 
 private:

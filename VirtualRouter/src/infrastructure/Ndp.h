@@ -12,7 +12,7 @@
 #include <unordered_set>
 #include <chrono>
 #include <IPAddress.h>
-#include <Mac.hpp>
+#include <Mac.h>
 #include <ControlScheduler.h>
 #include <AtomicHashMap.hpp>
 
@@ -37,7 +37,7 @@ uint8_t* calculateEui64(uint8_t* out, const uint8_t* prefix, const uint8_t* mac)
  * @ingroup INFRASTRUCTURE
  *
  * Implements RFC 4861/4862 NDP including:
- * - Neighbor cache with NUD state machine (ACTIVE → REACHABLE → STALE → PROBE → UNREACHABLE)
+ * - Neighbor cache with NUD state machine (INCOMPLETE → REACHABLE → STALE → PROBE, then evicted once probing is exhausted)
  * - Duplicate Address Detection (DAD) for IPv6 autoconfiguration
  * - SLAAC (Stateless Address Autoconfiguration) via RA processing
  * - Neighbor Unreachability Detection (NUD) probing
@@ -60,7 +60,7 @@ public:
      */
     enum class NudState
     {
-        INCOMPLETE,   ///< Neighbor actively reachable via recent Tx or Rx.
+        INCOMPLETE,   ///< Address resolution in progress; no MAC confirmed yet.
         REACHABLE,    ///< Neighbor confirmed reachable; timer running.
         STALE,        ///< Reachable timeout expired; no probing yet.
         PROBE,        ///< Actively probing with NS; retry count running.
@@ -450,7 +450,9 @@ protected:
      * @brief Sends one NS and schedules the next retry for a neighbor.
      *
      * For initial resolution the retry interval is NS_INTERVAL. For NUD probes it is
-     * NUD_RETRY_INTERVAL. Removes the entry or transitions to UNREACHABLE on exhaustion.
+     * NUD_RETRY_INTERVAL. On exhaustion, an initial-resolution entry is removed immediately;
+     * a NUD-probe entry instead gets one more NUD_FINAL_WAIT delay before removal (there is no
+     * separate "unreachable" state stored -- this is just a last-chance timer before eviction).
      *
      * @param targetIp Neighbor to solicit.
      * @param entry NDP cache entry.

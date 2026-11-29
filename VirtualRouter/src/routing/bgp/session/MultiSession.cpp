@@ -37,4 +37,4 @@ void MultiSession::close(transport::tcp::ConnId id)
     std::get<transport::tcp::Connection>(it->second).disconnect();
     connections.erase(it);
 }
-} // namespace routing
+} // namespace routing::bgp

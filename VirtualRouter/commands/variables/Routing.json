@@ -1,0 +1,1192 @@
+{
+    "cef_indirection": [
+        {
+            "description": "shared indirection object for IPv4 labeled prefixes",
+            "name": "IPv4-to-MPLS"
+        },
+        {
+            "description": "shared indirection object for IPv6 labeled prefixes",
+            "name": "IPv6-to-MPLS"
+        },
+        {
+            "description": "shared indirection object for MPLS disposition",
+            "name": "MPLS-end-of-stack"
+        },
+        {
+            "description": "shared indirection object for MPLS label switch",
+            "name": "MPLS-non-end-of-stack"
+        },
+        {
+            "description": "non-recursive prefixes",
+            "name": "non-recursive-prefixes"
+        },
+        {
+            "description": "recursive prefixes",
+            "name": "recursive-prefixes"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "distribute_list": [
+        {
+            "description": "",
+            "name": "<access_list>",
+            "args": {
+                "CONFIG": "$CONFIG",
+                "IN_INTERFACE": "$IN_INTERFACE",
+                "OUT_INTERFACE": "$OUT_INTERFACE",
+                "ENUM": "PolicyDistributeListType::ACL",
+                "IN": "$IN",
+                "OUT": "$OUT"
+            }
+        },
+        {
+            "description": "",
+            "name": "<access_list_extended>",
+            "args": {
+                "CONFIG": "$CONFIG",
+                "IN_INTERFACE": "$IN_INTERFACE",
+                "OUT_INTERFACE": "$OUT_INTERFACE",
+                "ENUM": "PolicyDistributeListType::ACL",
+                "IN": "$IN",
+                "OUT": "$OUT"
+            }
+        },
+        {
+            "description": "",
+            "name": "<access_list_named>",
+            "args": {
+                "CONFIG": "$CONFIG",
+                "IN_INTERFACE": "$IN_INTERFACE",
+                "OUT_INTERFACE": "$OUT_INTERFACE",
+                "ENUM": "PolicyDistributeListType::ACL",
+                "IN": "$IN",
+                "OUT": "$OUT"
+            }
+        },
+        {
+            "description": "Filtering incoming updates based on gateway",
+            "name": "gateway",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<prefix_list>",
+                    "args": {
+                        "CONFIG": "$CONFIG",
+                        "IN_INTERFACE": "$IN_INTERFACE",
+                        "OUT_INTERFACE": "$OUT_INTERFACE",
+                        "ENUM": "PolicyDistributeListType::GATEWAY",
+                        "IN": "$IN",
+                        "OUT": "$OUT"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Filter prefixes in routing updates",
+            "name": "prefix",
+            "subcommands": [
+                {
+                    "description": "Name of an IP prefix-list",
+                    "name": "WORD",
+                    "config": "PolicyDistributeList::prefixList",
+                    "subcommands": [
+                        {
+                            "description": "Filtering incoming updates based on gateway",
+                            "name": "gateway",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<prefix_list>",
+                                    "args": {
+                                        "CONFIG": "$CONFIG",
+                                        "IN_INTERFACE": "$IN_INTERFACE",
+                                        "OUT_INTERFACE": "$OUT_INTERFACE",
+                                        "ENUM": "PolicyDistributeListType::PREFIX_GATEWAY",
+                                        "IN": "$IN",
+                                        "OUT": "$OUT"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Filter incoming routing updates",
+                            "name": "in",
+                            "config": "$IN",
+                            "enum": "PolicyDistributeListType::PREFIX",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<interface>",
+                                    "args": {
+                                        "CONFIG": "$IN_INTERFACE"
+                                    },
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Filter outgoing routing updates",
+                            "name": "out",
+                            "config": "$OUT",
+                            "enum": "PolicyDistributeListType::PREFIX",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<interface>",
+                                    "args": {
+                                        "CONFIG": "$OUT_INTERFACE"
+                                    },
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "access_list": [
+        {
+            "description": "IP access list number",
+            "name": "<1-199>",
+            "config": "$CONFIG",
+            "subcommands": [
+                {
+                    "description": "Filter incoming routing updates",
+                    "name": "in",
+                    "config": "$IN",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$IN_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Filter outgoing routing updates",
+                    "name": "out",
+                    "config": "$OUT",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$OUT_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "access_list_extended": [
+        {
+            "description": "IP expanded access list number",
+            "name": "<1300-2699>",
+            "config": "$CONFIG",
+            "subcommands": [
+                {
+                    "description": "Filter incoming routing updates",
+                    "name": "in",
+                    "config": "$IN",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$IN_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Filter outgoing routing updates",
+                    "name": "out",
+                    "config": "$OUT",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$OUT_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "access_list_named": [
+        {
+            "description": "Access-list name",
+            "name": "WORD",
+            "config": "$CONFIG",
+            "subcommands": [
+                {
+                    "description": "Filter incoming routing updates",
+                    "name": "in",
+                    "config": "$IN",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$IN_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Filter outgoing routing updates",
+                    "name": "out",
+                    "config": "$OUT",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$OUT_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "prefix_list": [
+        {
+            "description": "Prefix-list name",
+            "name": "WORD",
+            "config": "$CONFIG",
+            "subcommands": [
+                {
+                    "description": "Filter incoming routing updates",
+                    "name": "in",
+                    "config": "$IN",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$IN_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Filter outgoing routing updates",
+                    "name": "out",
+                    "config": "$OUT",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$OUT_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "route_map": [
+        {
+            "description": "route-map name",
+            "name": "WORD",
+            "config": "$CONFIG",
+            "subcommands": [
+                {
+                    "description": "Filter incoming service updates",
+                    "name": "in",
+                    "config": "$IN",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$IN_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Filter outgoing service updates",
+                    "name": "out",
+                    "config": "$OUT",
+                    "enum": "$ENUM",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "args": {
+                                "CONFIG": "$OUT_INTERFACE"
+                            },
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "redistribute_opts": [
+        {
+            "description": "Metric for redistributed routes",
+            "name": "metric",
+            "subcommands": [
+                {
+                    "description": "Default metric",
+                    "name": "<0-16777214>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "OSPF exterior metric type for redistributed routes",
+            "name": "metric-type",
+            "subcommands": [
+                {
+                    "description": "Set OSPF External Type 1 metrics",
+                    "name": "1",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Set OSPF External Type 2 metrics",
+                    "name": "2",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Use route map to filter/modify redistributed routes",
+            "name": "route-map",
+            "subcommands": [
+                {
+                    "description": "Name of route-map",
+                    "name": "<route_map>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Consider subnets for redistribution into classful protocol",
+            "name": "subnets",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Tag value for redistributed routes",
+            "name": "tag",
+            "subcommands": [
+                {
+                    "description": "Tag value",
+                    "name": "<0-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6RouteUpdated": [
+        {
+            "description": "Since day of the month",
+            "name": "<1-31>",
+            "subcommands": [
+                {
+                    "description": "Month of the year",
+                    "name": "MONTH",
+                    "subcommands": [
+                        {
+                            "description": "Until day of the month",
+                            "name": "<1-31>"
+                        },
+                        {
+                            "description": "Enter time (optional)",
+                            "name": "hh:mm",
+                            "subcommands": [
+                                {
+                                    "description": "Until day of the month",
+                                    "name": "<1-31>"
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Since boot-up",
+            "name": "boot-up",
+            "subcommands": [
+                {
+                    "description": "Until day of the month",
+                    "name": "<1-31>",
+                    "subcommands": [
+                        {
+                            "description": "Month of the year",
+                            "name": "MONTH",
+                            "subcommands": [
+                                {
+                                    "description": "Enter time (optional)",
+                                    "name": "hh:mm",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Since some time today",
+            "name": "hh:mm",
+            "subcommands": [
+                {
+                    "description": "Enter time (upper limit)",
+                    "name": "hh:mm",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowIpv6StaticInterface": [
+        {
+            "description": "Detailed display",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowPrefixListDetail": [
+        {
+            "description": "Name of a prefix list",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowRibDatabase": [
+        {
+            "description": "RIB database detailed information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRibNhrp": [
+        {
+            "description": "Process ID",
+            "name": "<1-65535>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowRibRoute": [
+        {
+            "description": "Border Gateway Protocol (BGP)",
+            "name": "bgp",
+            "subcommands": [
+                {
+                    "description": "Autonomous system number",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Autonomous system number",
+                    "name": "<1.0-XX.YY>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Connected",
+            "name": "connected",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Enhanced Interior Gateway Routing Protocol (EIGRP)",
+            "name": "eigrp",
+            "subcommands": [
+                {
+                    "description": "Autonomous system number",
+                    "name": "<1-65535>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "ISO IS-IS",
+            "name": "isis",
+            "subcommands": [
+                {
+                    "description": "ISO routing area tag",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Locator ID Separation Protocol (LISP)",
+            "name": "lisp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Mobile routes",
+            "name": "mobile",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Network Address Translation (NAT) Route",
+            "name": "nat-route",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Next Hop Resolution Protocol (NHRP)",
+            "name": "nhrp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRibNhrp>"
+                }
+            ]
+        },
+        {
+            "description": "On Demand stub Routes",
+            "name": "odr",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Overlay Management Protocol",
+            "name": "omp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Open Shortest Path First (OSPF)",
+            "name": "ospf",
+            "subcommands": [
+                {
+                    "description": "Process ID",
+                    "name": "<1-65535>",
+                    "subcommands": [
+                        {
+                            "description": "VPN Routing/Forwarding Instance",
+                            "name": "vrf",
+                            "subcommands": [
+                                {
+                                    "description": "VPN Routing/Forwarding Instance (VRF) name",
+                                    "name": "WORD",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "OSPFv3",
+            "name": "ospfv3",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRibNhrp>"
+                }
+            ]
+        },
+        {
+            "description": "Routing Information Protocol (RIP)",
+            "name": "rip",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Static routes",
+            "name": "static",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRibTopology": [
+        {
+            "description": "RIB database",
+            "name": "database",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRibDatabase>"
+                }
+            ]
+        },
+        {
+            "description": "Routing table",
+            "name": "route",
+            "subcommands": [
+                {
+                    "description": "Border Gateway Protocol (BGP)",
+                    "name": "bgp",
+                    "subcommands": [
+                        {
+                            "description": "Autonomous system number",
+                            "name": "<1-4294967295>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Autonomous system number",
+                            "name": "<1.0-XX.YY>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Connected",
+                    "name": "connected",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Enhanced Interior Gateway Routing Protocol (EIGRP)",
+                    "name": "eigrp",
+                    "subcommands": [
+                        {
+                            "description": "Autonomous system number",
+                            "name": "<1-65535>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "ISO IS-IS",
+                    "name": "isis",
+                    "subcommands": [
+                        {
+                            "description": "ISO routing area tag",
+                            "name": "WORD",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Locator ID Separation Protocol (LISP)",
+                    "name": "lisp",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Mobile routes",
+                    "name": "mobile",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Network Address Translation (NAT) Route",
+                    "name": "nat-route",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Next Hop Resolution Protocol (NHRP)",
+                    "name": "nhrp",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRibNhrp>"
+                        }
+                    ]
+                },
+                {
+                    "description": "On Demand stub Routes",
+                    "name": "odr",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Overlay Management Protocol",
+                    "name": "omp",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Open Shortest Path First (OSPF)",
+                    "name": "ospf",
+                    "subcommands": [
+                        {
+                            "description": "Process ID",
+                            "name": "<1-65535>",
+                            "subcommands": [
+                                {
+                                    "description": "VPN Routing/Forwarding Instance",
+                                    "name": "vrf",
+                                    "subcommands": [
+                                        {
+                                            "description": "VPN Routing/Forwarding Instance (VRF) name",
+                                            "name": "WORD"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "OSPFv3",
+                    "name": "ospfv3",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRibNhrp>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Routing Information Protocol (RIP)",
+                    "name": "rip",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Static routes",
+                    "name": "static",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowVrfDetail": [
+        {
+            "description": "VRF name",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ]
+}

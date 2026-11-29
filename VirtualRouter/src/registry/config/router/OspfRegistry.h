@@ -2,10 +2,6 @@
  * @file OspfRegistry.h
  * @brief OSPF configuration registry: process, area, virtual-link, and OSPFv3 AF settings.
  * @ingroup OSPF
- *
- * Defines the configuration schema for OSPF including process parameters,
- * area configuration (types, authentication), router timers, default routes,
- * and virtual link settings.
  */
 
 #ifndef OSPF_REGISTRY_H
@@ -24,178 +20,202 @@
 namespace routing::ospf { class OspfProcess; class Area; }
 namespace config { struct OspfRegistry; }
 
-#define OSPF_AREA_TYPE_MEMBERS(X) \
-    X(NORMAL) \
-    X(STUB) \
-    X(NSSA)
+namespace config
+{
+enum class OspfAreaType { NORMAL, STUB, NSSA, COUNT };
+}
 
-DEFINE_CONFIG_ENUM(OspfAreaType, OSPF_AREA_TYPE_MEMBERS);
-#undef OSPF_AREA_TYPE_MEMBERS
+namespace config
+{
+struct [[= config::TupleSchema{}]] OspfAreaRange
+{
+    types::IPPrefix prefix{};
+    bool notAdvertise{};
+    std::optional<uint32_t> cost{};
+    bool operator==(const OspfAreaRange&) const = default;
+};
+}
 
-#define OSPF_AREA_RANGE_FIELDS(X) \
-    X(types::IPPrefix,          prefix) \
-    X(bool,                     notAdvertise) \
-    X(std::optional<uint32_t>,  cost)
-
-DEFINE_CONFIG_TUPLE_SCHEMA(OspfAreaRange, OSPF_AREA_RANGE_FIELDS);
-#undef OSPF_AREA_RANGE_FIELDS
-
-#define OSPF_AREA_FIELD_LIST(X, Y) \
-    VALUE_FIELD(X, Y, IPSEC, config::OspfIPsec) \
-    ATOMIC_FIELD(X, Y, AUTHENTICATION_TYPE, config::OspfAuthType, config::OspfAuthType::NULL_AUTH) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, DEFAULT_COST, uint32_t) \
-    VALUE_FIELD(X, Y, FILTER_LIST_IN, std::string) TODO \
-    VALUE_FIELD(X, Y, FILTER_LIST_OUT, std::string) TODO \
-    ATOMIC_FIELD_CB(X, Y, AREA_TYPE, config::OspfAreaType, config::OspfAreaType::NORMAL) \
-    ATOMIC_FIELD(X, Y, NSSA_DEFAULT_ORIGINATE, bool, false) \
-    ATOMIC_FIELD(X, Y, NSSA_DEFAULT_METRIC, uint32_t, 1) \
-    ATOMIC_FIELD(X, Y, NSSA_DEFAULT_METRIC_TYPE, uint8_t, 2) \
-    ATOMIC_FIELD(X, Y, NSSA_DEFAULT_ONLY, bool, false) \
-    ATOMIC_FIELD(X, Y, NSSA_NO_REDISTRIBUTION, bool, false) \
-    ATOMIC_FIELD(X, Y, NSSA_ALWAYS_TRANSLATE, bool, false) \
-    ATOMIC_FIELD(X, Y, NSSA_SUPPRESS_FA, bool, false) \
-    ATOMIC_FIELD(X, Y, NO_EXT, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, NO_SUMMARY, bool, false) \
-    ATOMIC_FIELD(X, Y, NO_TRANSIT, bool, false) TODO \
-    LIST_FIELD_CB(X, Y, RANGE, OspfAreaRange) \
-    OWNED_LIST_FIELD(X, Y, VIRTUAL_LINKS, config::OspfVirtualLinkRegistry, uint32_t) TODO
 
 /**
  * @brief Per-area OSPF configuration fields (type, authentication, stub cost, NSSA).
  * @ingroup OSPF
  */
-DEFINE_CONFIG_REGISTRY(OspfArea, OSPF_AREA_FIELD_LIST)
+namespace config
+{
+struct OspfAreaRegistry : public Registry<OspfAreaRegistry>
+{
+    ValueField<config::OspfIPsec> IPSEC;
+    AtomicField<config::OspfAuthType> AUTHENTICATION_TYPE{config::OspfAuthType::NULL_AUTH};
+    OptionalAtomicField<uint32_t> DEFAULT_COST;
+    ValueField<std::string> FILTER_LIST_IN;
+    ValueField<std::string> FILTER_LIST_OUT;
+    [[= config::CB{}]] AtomicField<config::OspfAreaType> AREA_TYPE{config::OspfAreaType::NORMAL};
+    AtomicField<bool> NSSA_DEFAULT_ORIGINATE{false};
+    AtomicField<uint32_t> NSSA_DEFAULT_METRIC{1};
+    AtomicField<uint8_t> NSSA_DEFAULT_METRIC_TYPE{2};
+    AtomicField<bool> NSSA_DEFAULT_ONLY{false};
+    AtomicField<bool> NSSA_NO_REDISTRIBUTION{false};
+    AtomicField<bool> NSSA_ALWAYS_TRANSLATE{false};
+    AtomicField<bool> NSSA_SUPPRESS_FA{false};
+    AtomicField<bool> NO_EXT{false};
+    AtomicField<bool> NO_SUMMARY{false};
+    AtomicField<bool> NO_TRANSIT{false};
+    [[= config::CB{}]] ListField<OspfAreaRange> RANGE;
+    OwnedListField<config::OspfVirtualLinkRegistry, uint32_t> VIRTUAL_LINKS;
+};
+}
 
-#define OSPF_TRAF_ENG_INTERFACE_FIELDS(X) \
-    X(uint32_t, interfaceId) \
-    X(uint32_t, area)
+namespace config
+{
+struct [[= config::TupleSchema{}]] OspfTrafEngInterface
+{
+    uint32_t interfaceId{};
+    uint32_t area{};
+    bool operator==(const OspfTrafEngInterface&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(OspfTrafEngInterface, OSPF_TRAF_ENG_INTERFACE_FIELDS);
-#undef OSPF_TRAF_ENG_INTERFACE_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] OspfTrafEngMeshGroup
+{
+    uint32_t groupId{};
+    uint32_t interfaceId{};
+    uint32_t area{};
+    bool operator==(const OspfTrafEngMeshGroup&) const = default;
+};
+}
 
-#define OSPF_TRAF_ENG_MESH_GROUP_FIELDS(X) \
-    X(uint32_t, groupId) \
-    X(uint32_t, interfaceId) \
-    X(uint32_t, area)
+namespace config
+{
+struct [[= config::TupleSchema{}]] OspfNetwork
+{
+    types::IPPrefix prefix{};
+    uint32_t area{};
+    bool operator==(const OspfNetwork&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(OspfTrafEngMeshGroup, OSPF_TRAF_ENG_MESH_GROUP_FIELDS);
-#undef OSPF_TRAF_ENG_MESH_GROUP_FIELDS
+namespace config
+{
+struct [[= config::TupleSchema{}]] OspfSummaryAddress
+{
+    types::IPPrefix prefix{};
+    bool notAdvertise{};
+    bool nssaOnly{};
+    std::optional<uint32_t> tag{};
+    bool operator==(const OspfSummaryAddress&) const = default;
+};
+}
 
-#define OSPF_NETWORK_FIELDS(X) \
-    X(types::IPPrefix, prefix) \
-    X(uint32_t,        area)
+namespace config
+{
+struct [[= config::TupleSchema{}]] OspfQueueDepth
+{
+    bool unlimited{};
+    uint32_t depth{};
+    bool operator==(const OspfQueueDepth&) const = default;
+};
+}
 
-DEFINE_CONFIG_TUPLE_SCHEMA(OspfNetwork, OSPF_NETWORK_FIELDS);
-#undef OSPF_NETWORK_FIELDS
-
-#define OSPF_SUMMARY_ADDRESS_FIELDS(X) \
-    X(types::IPPrefix,          prefix) \
-    X(bool,                     notAdvertise) \
-    X(bool,                     nssaOnly) \
-    X(std::optional<uint32_t>,  tag)
-
-DEFINE_CONFIG_TUPLE_SCHEMA(OspfSummaryAddress, OSPF_SUMMARY_ADDRESS_FIELDS);
-#undef OSPF_SUMMARY_ADDRESS_FIELDS
-
-#define OSPF_QUEUE_DEPTH_FIELDS(X) \
-    X(bool, unlimited) \
-    X(uint32_t, depth)
-
-DEFINE_CONFIG_TUPLE_SCHEMA(OspfQueueDepth, OSPF_QUEUE_DEPTH_FIELDS);
-#undef OSPF_QUEUE_DEPTH_FIELDS
-
-#define OSPF_FIELD_LIST(X, Y) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, PROCESS_ID, uint16_t) \
-    OWNED_LIST_FIELD_CB_VA(X, Y, IPV4_INSTANCES, config::OspfRegistry, std::string) \
-    OWNED_LIST_FIELD_CB_VA(X, Y, IPV6_INSTANCES, config::OspfRegistry, std::string) \
-    OWNED_LIST_FIELD(X, Y, AREA_CONFIGS, config::OspfAreaRegistry, uint32_t) \
-    ATOMIC_FIELD(X, Y, REFERENCE_BANDWIDTH, uint32_t, 100) \
-    ATOMIC_FIELD(X, Y, BFD, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, LLS, bool, true) \
-    ATOMIC_FIELD(X, Y, OPAQUE, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, NORMAL, bool, true) TODO \
-    ATOMIC_FIELD(X, Y, TRANSIT, bool, false) TODO /* virtual link */ \
-    ATOMIC_FIELD(X, Y, NO_TRANSIT, bool, false) TODO /* virtual link */ \
-    ATOMIC_FIELD(X, Y, DEFAULT_ORIGINATE_ALWAYS, bool, false) \
-    ATOMIC_FIELD(X, Y, DEFAULT_ORIGINATE_METRIC, uint32_t, 1) \
-    ATOMIC_FIELD(X, Y, DEFAULT_ORIGINATE_METRIC_TYPE, uint8_t, 2) \
-    LIST_FIELD(X, Y, DEFAULT_ORIGINATE_ROUTE_MAP, std::string) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y, DEFAULT_METRIC, uint32_t) \
-    ATOMIC_FIELD(X, Y, DISCARD_INTERNAL, bool, true) \
-    ATOMIC_FIELD(X, Y, DISCARD_INTERNAL_DISTANCE, uint8_t, 110) \
-    ATOMIC_FIELD(X, Y, DISCARD_EXTERNAL, bool, true) \
-    ATOMIC_FIELD(X, Y, DISCARD_EXTERNAL_DISTANCE, uint8_t, 110) \
-    ATOMIC_FIELD(X, Y, EXTERNAL_DISTANCE, uint8_t, 110) \
-    ATOMIC_FIELD(X, Y, INTER_AREA_DISTANCE, uint8_t, 110) \
-    ATOMIC_FIELD(X, Y, INTRA_AREA_DISTANCE, uint8_t, 110) \
-    VALUE_FIELD(X, Y, DISTRIBUTE_LIST_IN, config::PolicyDistributeList) TODO \
-    VALUE_FIELD(X, Y, DISTRIBUTE_LIST_OUT, config::PolicyDistributeList) TODO \
-    ATOMIC_FIELD(X, Y, EVENT_LOG_ONE_SHOT, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, EVENT_LOG_PAUSE, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, EVENT_LOG_SIZE, uint64_t, 0) TODO \
-    ATOMIC_FIELD(X, Y, GRACEFUL_HELPER, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, GRACEFUL_STRICT_CHECKING, bool, false) TODO \
-    ATOMIC_FIELD(X, Y, IGNORE_MOSPF, bool, true) TODO \
-    ATOMIC_FIELD(X, Y, SNMP_IFINDEX, bool, false) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y, RETRANSMISSION_DC_LIMIT, uint8_t) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, RETRANSMISSION_NON_DC_LIMIT, uint8_t) \
-    ATOMIC_FIELD(X, Y, RETRANSMISSION_DC_LIMIT_DISABLED, bool, false) \
-    ATOMIC_FIELD(X, Y, RETRANSMISSION_NON_DC_LIMIT_DISABLED, bool, false) \
-    ATOMIC_FIELD(X, Y, LOG_ADJACENCY_CHANGES, bool, false) \
-    ATOMIC_FIELD(X, Y, LOG_ADJACENCY_DETAILS, bool, false) \
-    ATOMIC_FIELD(X, Y, LRC_FORWARDING_ADDRESS, bool, true) \
-    ATOMIC_FIELD(X, Y, LRC_INTER_AREA_SUMMARY, bool, true) \
-    ATOMIC_FIELD(X, Y, LRC_NSSA_TRANSLATION, bool, false) \
-    ATOMIC_FIELD(X, Y, MAX_METRIC_EXTERNAL, bool, false) \
-    ATOMIC_FIELD(X, Y, MAX_METRIC_EXTERNAL_OVERRIDE, uint32_t, 16711680) \
-    ATOMIC_FIELD(X, Y, MAX_METRIC_INCLUDE_STUB, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, MAX_METRIC_ON_STARTUP_TIME, uint16_t) \
-    ATOMIC_FIELD(X, Y, MAX_METRIC_ON_STARTUP_WAIT_FOR_BGP, bool, false) \
-    ATOMIC_FIELD(X, Y, MAX_METRIC_SUMMARY_LSA, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, MAX_LSA, uint32_t) \
-    ATOMIC_FIELD(X, Y, MAX_LSA_THRESHOLD, uint8_t, 75) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, MAX_LSA_IGNORE_COUNT, uint16_t) \
-    ATOMIC_FIELD(X, Y, MAX_LSA_IGNORE_TIME, uint16_t, 5) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, MAX_LSA_RESET_TIME, uint16_t) \
-    ATOMIC_FIELD(X, Y, MAX_LSA_WARNING_ONLY, bool, false) \
-    ATOMIC_FIELD(X, Y, MAXIMUM_PATHS, uint8_t, 4) \
-    LIST_FIELD(X, Y, MPLS_LDP_AREAS, uint32_t) TODO \
-    LIST_FIELD(X, Y, MPLS_TRAF_ENG_AREAS, uint32_t) TODO \
-    LIST_FIELD(X, Y, MPLS_TRAF_ENG_INTERFACES, OspfTrafEngInterface) TODO \
-    LIST_FIELD(X, Y, MPLS_TRAF_ENG_MESH_GROUP, OspfTrafEngMeshGroup) TODO \
-    ATOMIC_FIELD(X, Y, MPLS_TRAF_ENG_MULTICAST_INACT, bool, false) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y, MPLS_TRAF_ENG_ROUTER_ID, uint32_t) TODO \
-    LIST_FIELD_CB(X, Y, NETWORKS, OspfNetwork) \
-    LIST_FIELD_CB(X, Y, NEIGHBORS, config::OspfNeighbor) \
-    LIST_FIELD(X, Y, PASSIVE_INTERFACES, ::interface::InterfaceKey) TODO \
-    LIST_FIELD(X, Y, PREFIX_PRIORITY_ROUTE_MAP, std::string) TODO \
-    ATOMIC_FIELD(X, Y, PREFIX_SUPPRESSION, bool, false) TODO \
-    VALUE_FIELD(X, Y, HELLO_QUEUE_DEPTH, OspfQueueDepth) \
-    VALUE_FIELD(X, Y, UPDATE_QUEUE_DEPTH, OspfQueueDepth) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, ROUTER_ID, uint32_t) \
-    ATOMIC_FIELD(X, Y, SHUTDOWN, bool, false) \
-    OPTIONAL_ATOMIC_FIELD(X, Y, REDISTRIBUTE, std::nullptr_t) TODO \
-    OPTIONAL_ATOMIC_FIELD(X, Y, SNMP, std::nullptr_t) TODO \
-    LIST_FIELD_CB(X, Y, SUMMARY_ADDRESS, OspfSummaryAddress) \
-    ATOMIC_FIELD(X, Y, LSA_ARRIVAL, uint32_t, 1000) \
-    ATOMIC_FIELD(X, Y, FLOOD_PACING, uint8_t, 33) \
-    ATOMIC_FIELD(X, Y, LSA_GROUP_PACING, uint16_t, 240) \
-    ATOMIC_FIELD(X, Y, RETRANSMISSION_PACING, uint8_t, 66) \
-    ATOMIC_FIELD(X, Y, LSA_THROTTLE_DELAY, uint32_t, 0) \
-    ATOMIC_FIELD(X, Y, LSA_THROTTLE_HOLD, uint32_t, 5000) \
-    ATOMIC_FIELD(X, Y, LSA_THROTTLE_MAX, uint32_t, 5000) \
-    ATOMIC_FIELD(X, Y, SPF_THROTTLE_DELAY, uint32_t, 5000) \
-    ATOMIC_FIELD(X, Y, SPF_THROTTLE_HOLD, uint32_t, 10000) \
-    ATOMIC_FIELD(X, Y, SPF_THROTTLE_MAX, uint32_t, 10000) \
-    LIST_FIELD(X, Y, TABLE_MAP, config::PolicyTableMap) TODO \
-    ATOMIC_FIELD(X, Y, TRAFFIC_SHARE_MIN, bool, false) \
-    ATOMIC_FIELD(X, Y, TTL_SEC, bool, false) \
-    ATOMIC_FIELD(X, Y, TTL_SEC_HOPS, uint8_t, 1)
 
 /**
  * @brief OSPF process-level configuration fields (areas, timers, redistribution, SPF tuning).
  * @ingroup OSPF
  */
-DEFINE_CONFIG_REGISTRY(Ospf, OSPF_FIELD_LIST);
+namespace config
+{
+struct OspfRegistry : public Registry<OspfRegistry>
+{
+    using ContextType = routing::ospf::OspfProcess;
+    OptionalAtomicField<uint16_t> PROCESS_ID;
+    [[= config::CB{}]] [[= config::VB{}]] OwnedListField<config::OspfRegistry, std::string> IPV4_INSTANCES;
+    [[= config::CB{}]] [[= config::VB{}]] OwnedListField<config::OspfRegistry, std::string> IPV6_INSTANCES;
+    OwnedListField<config::OspfAreaRegistry, uint32_t> AREA_CONFIGS;
+    AtomicField<uint32_t> REFERENCE_BANDWIDTH{100};
+    AtomicField<bool> BFD{false};
+    AtomicField<bool> LLS{true};
+    AtomicField<bool> OPAQUE{false};
+    AtomicField<bool> NORMAL{true};
+    AtomicField<bool> TRANSIT{false};
+    AtomicField<bool> NO_TRANSIT{false};
+    AtomicField<bool> DEFAULT_ORIGINATE_ALWAYS{false};
+    AtomicField<uint32_t> DEFAULT_ORIGINATE_METRIC{1};
+    AtomicField<uint8_t> DEFAULT_ORIGINATE_METRIC_TYPE{2};
+    ListField<std::string> DEFAULT_ORIGINATE_ROUTE_MAP;
+    OptionalAtomicField<uint32_t> DEFAULT_METRIC;
+    AtomicField<bool> DISCARD_INTERNAL{true};
+    AtomicField<uint8_t> DISCARD_INTERNAL_DISTANCE{110};
+    AtomicField<bool> DISCARD_EXTERNAL{true};
+    AtomicField<uint8_t> DISCARD_EXTERNAL_DISTANCE{110};
+    AtomicField<uint8_t> EXTERNAL_DISTANCE{110};
+    AtomicField<uint8_t> INTER_AREA_DISTANCE{110};
+    AtomicField<uint8_t> INTRA_AREA_DISTANCE{110};
+    ValueField<config::PolicyDistributeList> DISTRIBUTE_LIST_IN;
+    ValueField<config::PolicyDistributeList> DISTRIBUTE_LIST_OUT;
+    AtomicField<bool> EVENT_LOG_ONE_SHOT{false};
+    AtomicField<bool> EVENT_LOG_PAUSE{false};
+    AtomicField<uint64_t> EVENT_LOG_SIZE{0};
+    AtomicField<bool> GRACEFUL_HELPER{false};
+    AtomicField<bool> GRACEFUL_STRICT_CHECKING{false};
+    AtomicField<bool> IGNORE_MOSPF{true};
+    AtomicField<bool> SNMP_IFINDEX{false};
+    OptionalAtomicField<uint8_t> RETRANSMISSION_DC_LIMIT;
+    OptionalAtomicField<uint8_t> RETRANSMISSION_NON_DC_LIMIT;
+    AtomicField<bool> RETRANSMISSION_DC_LIMIT_DISABLED{false};
+    AtomicField<bool> RETRANSMISSION_NON_DC_LIMIT_DISABLED{false};
+    AtomicField<bool> LOG_ADJACENCY_CHANGES{false};
+    AtomicField<bool> LOG_ADJACENCY_DETAILS{false};
+    AtomicField<bool> LRC_FORWARDING_ADDRESS{true};
+    AtomicField<bool> LRC_INTER_AREA_SUMMARY{true};
+    AtomicField<bool> LRC_NSSA_TRANSLATION{false};
+    AtomicField<bool> MAX_METRIC_EXTERNAL{false};
+    AtomicField<uint32_t> MAX_METRIC_EXTERNAL_OVERRIDE{16711680};
+    AtomicField<bool> MAX_METRIC_INCLUDE_STUB{false};
+    OptionalAtomicField<uint16_t> MAX_METRIC_ON_STARTUP_TIME;
+    AtomicField<bool> MAX_METRIC_ON_STARTUP_WAIT_FOR_BGP{false};
+    AtomicField<bool> MAX_METRIC_SUMMARY_LSA{false};
+    OptionalAtomicField<uint32_t> MAX_LSA;
+    AtomicField<uint8_t> MAX_LSA_THRESHOLD{75};
+    OptionalAtomicField<uint16_t> MAX_LSA_IGNORE_COUNT;
+    AtomicField<uint16_t> MAX_LSA_IGNORE_TIME{5};
+    OptionalAtomicField<uint16_t> MAX_LSA_RESET_TIME;
+    AtomicField<bool> MAX_LSA_WARNING_ONLY{false};
+    AtomicField<uint8_t> MAXIMUM_PATHS{4};
+    ListField<uint32_t> MPLS_LDP_AREAS;
+    ListField<uint32_t> MPLS_TRAF_ENG_AREAS;
+    ListField<OspfTrafEngInterface> MPLS_TRAF_ENG_INTERFACES;
+    ListField<OspfTrafEngMeshGroup> MPLS_TRAF_ENG_MESH_GROUP;
+    AtomicField<bool> MPLS_TRAF_ENG_MULTICAST_INACT{false};
+    OptionalAtomicField<uint32_t> MPLS_TRAF_ENG_ROUTER_ID;
+    [[= config::CB{}]] ListField<OspfNetwork> NETWORKS;
+    [[= config::CB{}]] ListField<config::OspfNeighbor> NEIGHBORS;
+    ListField<::interface::InterfaceKey> PASSIVE_INTERFACES;
+    ListField<std::string> PREFIX_PRIORITY_ROUTE_MAP;
+    AtomicField<bool> PREFIX_SUPPRESSION{false};
+    ValueField<OspfQueueDepth> HELLO_QUEUE_DEPTH;
+    ValueField<OspfQueueDepth> UPDATE_QUEUE_DEPTH;
+    OptionalAtomicField<uint32_t> ROUTER_ID;
+    AtomicField<bool> SHUTDOWN{false};
+    OptionalAtomicField<std::nullptr_t> REDISTRIBUTE;
+    OptionalAtomicField<std::nullptr_t> SNMP;
+    [[= config::CB{}]] ListField<OspfSummaryAddress> SUMMARY_ADDRESS;
+    AtomicField<uint32_t> LSA_ARRIVAL{1000};
+    AtomicField<uint8_t> FLOOD_PACING{33};
+    AtomicField<uint16_t> LSA_GROUP_PACING{240};
+    AtomicField<uint8_t> RETRANSMISSION_PACING{66};
+    AtomicField<uint32_t> LSA_THROTTLE_DELAY{0};
+    AtomicField<uint32_t> LSA_THROTTLE_HOLD{5000};
+    AtomicField<uint32_t> LSA_THROTTLE_MAX{5000};
+    AtomicField<uint32_t> SPF_THROTTLE_DELAY{5000};
+    AtomicField<uint32_t> SPF_THROTTLE_HOLD{10000};
+    AtomicField<uint32_t> SPF_THROTTLE_MAX{10000};
+    ListField<config::PolicyTableMap> TABLE_MAP;
+    AtomicField<bool> TRAFFIC_SHARE_MIN{false};
+    AtomicField<bool> TTL_SEC{false};
+    AtomicField<uint8_t> TTL_SEC_HOPS{1};
+};
+}
 
 #endif // OSPF_REGISTRY_H

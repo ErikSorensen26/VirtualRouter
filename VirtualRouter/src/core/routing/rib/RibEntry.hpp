@@ -167,11 +167,11 @@ struct RibEntry
         return true;
     }
 
-    /** 
+    /**
      * @brief Iterates through all available next hop addresses and
      * sees if the specified one already exists.
      *
-     * @param ifaceId  Interface Key
+     * @param ifaceId  Pre-encoded interface key; converts implicitly to InterfaceKey (see InterfaceKey(uint32_t)).
      * @return `true` if the interface is included, otherwise `false`.
      */
     bool hasNextHopInterface(uint32_t ifaceId)

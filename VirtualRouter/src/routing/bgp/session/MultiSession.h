@@ -22,7 +22,7 @@ class BgpScope;
  * @brief Holds the per-AFI/SAFI sessions and pending connections for a multi-session-capable peer.
  * @ingroup BGP_SESSION
  *
- * RFC 8277-style multi-session BGP maintains a separate TCP connection and
+ * Multi-session BGP maintains a separate TCP connection and
  * BGP session for each negotiated AFI/SAFI.  `MultiSession` collects these
  * child `Session` objects and maps inbound TCP connection IDs to either an
  * already-activated `Session*` or a raw `Connection` awaiting the

@@ -18,9 +18,11 @@ class EgressPacket;
 /**
  * @brief Creates the best available egress backend for @p iface.
  *
- * Probes the interface for TPACKET_V2 mmap ring support and returns an
- * @ref EgressPacket if available, falling back to @ref EgressSend (plain
- * sendto) otherwise.
+ * Always attempts @ref EgressPacket (TPACKET_V2 mmap ring) first; if its
+ * constructor throws (socket/ring setup failure), falls back to
+ * @ref NullEgress, which silently discards every frame it is asked to send.
+ * @ref EgressSend exists as an alternate backend but is not wired into this
+ * factory.
  *
  * @param iface  Interface to transmit on; must remain valid for the lifetime
  *               of the returned object.

@@ -173,6 +173,20 @@ public:
     void enqueueSyncPassive(bool passive);
 
     /**
+     * @brief Schedules recalculation of the interface cost after its `COST` changes.
+     *
+     * The cost is the configured value when there is one, else derived from the bandwidth; a change is re-originated.
+     */
+    void enqueueSyncCost();
+
+    /**
+     * @brief Schedules republishing of the interface after its `PRIORITY` changes.
+     *
+     * The priority is read live wherever the interface sends or elects, so the only state to refresh is what a show reads.
+     */
+    void enqueueSyncPriority();
+
+    /**
      * @brief Schedules an LSA re-origination for this interface on the process queue.
      *
      * Config-change entry point for `prefix-suppression`.  Recomputes this
@@ -196,13 +210,13 @@ public:
 
     // OspfInterfaceBase overrides
 
-    config::OspfNetworkType getNetworkType() const override { return configs.get<config::OspfInterface::NETWORK>().load(); }
-    bool getPassive() const override { return configs.get<config::OspfInterface::PASSIVE>().load(); }
-    uint8_t getPriority() const override { return configs.get<config::OspfInterface::PRIORITY>().load(); }
-    bool getMtuIgnore() const override { return configs.get<config::OspfInterface::MTU_IGNORE>().load(); }
-    bool getDatabaseFilter() const override { return configs.get<config::OspfInterface::DATABASE_FILTER>().load(); }
-    bool getDemandCircuitIgnore() const override { return configs.get<config::OspfInterface::DEMAND_CIRCUIT_IGNORE>().load(); }
-    bool getLls() const override { auto lls = globalConfigs.get<config::OspfGlobalInterface::LLS>(); return lls.hasValue() ? lls.load() : getProcessConfigs().get<config::Ospf::LLS>().load(); };
+    config::OspfNetworkType getNetworkType() const override { return configs.get<&config::OspfInterfaceRegistry::NETWORK>().load(); }
+    bool getPassive() const override { return configs.get<&config::OspfInterfaceRegistry::PASSIVE>().load(); }
+    uint8_t getPriority() const override { return configs.get<&config::OspfInterfaceRegistry::PRIORITY>().load(); }
+    bool getMtuIgnore() const override { return configs.get<&config::OspfInterfaceRegistry::MTU_IGNORE>().load(); }
+    bool getDatabaseFilter() const override { return configs.get<&config::OspfInterfaceRegistry::DATABASE_FILTER>().load(); }
+    bool getDemandCircuitIgnore() const override { return configs.get<&config::OspfInterfaceRegistry::DEMAND_CIRCUIT_IGNORE>().load(); }
+    bool getLls() const override { auto lls = globalConfigs.get<&config::OspfGlobalInterfaceRegistry::LLS>(); return lls.hasValue() ? lls.load() : getProcessConfigs().get<&config::OspfRegistry::LLS>().load(); };
     interface::Interface* getTransmitInterface() const override { return &iface; }
     const types::IPPrefix& getTransmitAddress() const override { return interfaceAddress; }
     bool getIsMulticast() const override { return isMulticast.load(std::memory_order_relaxed); }

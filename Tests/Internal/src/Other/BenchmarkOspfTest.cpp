@@ -23,7 +23,7 @@
 #include <ospf/topology/RoutingTable.h>
 #include <ByteUtils.hpp>
 #include <VirtualRouter.h>
-#include <registry/FieldAccessor.hpp>
+#include <registry/config/FieldAccessor.hpp>
 #include <types/IPAddress.h>
 #include <mutex>
 
@@ -67,12 +67,12 @@ protected:
 
         EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(::testing::AnyNumber());
 
-        config::OspfRegistry* ospfReg = vrf->getConfigs().get<config::Vrf::ROUTER_OSPF>().emplaceBack(1);
+        config::OspfRegistry* ospfReg = vrf->getConfigs().get<&config::VrfRegistry::ROUTER_OSPF>().emplaceBack(1);
         ASSERT_NE(ospfReg, nullptr);
         ospfInstance = &vrf->addOspf(*ospfReg, 1);
-        ospfInstance->configs.get<config::Ospf::LSA_THROTTLE_HOLD>().set(0);
-        ospfInstance->configs.get<config::Ospf::LSA_THROTTLE_MAX>().set(0);
-        ospfInstance->configs.get<config::Ospf::LSA_ARRIVAL>().set(0);
+        ospfInstance->configs.get<&config::OspfRegistry::LSA_THROTTLE_HOLD>().set(0);
+        ospfInstance->configs.get<&config::OspfRegistry::LSA_THROTTLE_MAX>().set(0);
+        ospfInstance->configs.get<&config::OspfRegistry::LSA_ARRIVAL>().set(0);
         ospfInstance->calculateRID();
         {
             std::lock_guard lock(ospfInstance->scheduler.getLock());
@@ -261,7 +261,7 @@ static void runSpfRingBenchmark(uint32_t kNumRouters,
 
 TEST_F(OspfBenchmarkTest, Benchmark_SpfRecompute_50Router_Ring)
 {
-    getConfigs().get<config::Ospf::LSA_ARRIVAL>().set(0);
+    getConfigs().get<&config::OspfRegistry::LSA_ARRIVAL>().set(0);
     uint32_t selfRid = ospfInstance->getRouterId();
 
     runSpfRingBenchmark(
@@ -273,12 +273,12 @@ TEST_F(OspfBenchmarkTest, Benchmark_SpfRecompute_50Router_Ring)
         [this]() -> SpfManager& { return getSpfManager(); },
         selfRid, 0x0B000000u + 1);
 
-    getConfigs().get<config::Ospf::LSA_ARRIVAL>().set(1000);
+    getConfigs().get<&config::OspfRegistry::LSA_ARRIVAL>().set(1000);
 }
 
 TEST_F(OspfBenchmarkTest, Benchmark_SpfRecompute_500Router_Ring)
 {
-    getConfigs().get<config::Ospf::LSA_ARRIVAL>().set(0);
+    getConfigs().get<&config::OspfRegistry::LSA_ARRIVAL>().set(0);
     uint32_t selfRid = ospfInstance->getRouterId();
 
     runSpfRingBenchmark(
@@ -290,5 +290,5 @@ TEST_F(OspfBenchmarkTest, Benchmark_SpfRecompute_500Router_Ring)
         [this]() -> SpfManager& { return getSpfManager(); },
         selfRid, 0x0B000000u + 1);
 
-    getConfigs().get<config::Ospf::LSA_ARRIVAL>().set(1000);
+    getConfigs().get<&config::OspfRegistry::LSA_ARRIVAL>().set(1000);
 }

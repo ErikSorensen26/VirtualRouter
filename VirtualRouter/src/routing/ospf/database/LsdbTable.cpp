@@ -247,4 +247,4 @@ bool LsdbTable::runDCIntegrityScan()
     });
     return enabled;
 }
-} // namespace routing
+} // namespace routing::ospf

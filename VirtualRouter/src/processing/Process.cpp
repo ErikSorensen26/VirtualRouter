@@ -37,6 +37,7 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
     uint8_t* mac = nullptr;
     uint8_t* address = nullptr;
     types::IPAddress typedAddress;
+    bool destMulticast = false;
 
     const uint8_t* ipStart = nullptr;
     types::AddressFamily addressFamily = types::AddressFamily::NONE;
@@ -73,6 +74,7 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
                 GET_HEADER_EXTENDED(ipv4, packet::IPv4Header)
                 address = ipv4.getSourceAddress();
                 typedAddress = types::IPAddress(utils::read<uint32_t>(address));
+                destMulticast = types::IPAddress(utils::read<uint32_t>(ipv4.getDestinationAddress())).isMulticast();
                 addressFamily = types::AddressFamily::IPv4;
                 break;
             }
@@ -82,6 +84,7 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
                 GET_HEADER(ipv6, packet::IPv6Header);
                 address = ipv6.getSourceAddress();
                 typedAddress = types::IPAddress(utils::read<__uint128_t>(address));
+                destMulticast = types::IPAddress(utils::read<__uint128_t>(ipv6.getDestinationAddress())).isMulticast();
                 addressFamily = types::AddressFamily::IPv6;
                 break;
             }
@@ -164,13 +167,8 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
                 auto* proc = vrf->getEigrpAutonomousSystem(as, addressFamily);
                 if (proc)
                 {
-                    size_t span = static_cast<size_t>((eigrp.buffer + packet::EigrpHeader::fixedSize + eigrp.getTrail().size()) - ipStart);
-                    auto packetCopy = std::make_shared<std::vector<uint8_t>>(ipStart, ipStart + span);
-                    size_t eigrpOffset = static_cast<size_t>(eigrp.buffer - ipStart);
-
-                    proc->handleIncomingPacket(interface->configs.key, std::move(packetCopy),
-                                                eigrpOffset, eigrp.getTrail().size(),
-                                                typedAddress, typedAddress.isMulticast());
+                    packet::StaticHeader header{eigrp.buffer, packet::EigrpHeader::fixedSize + eigrp.getTrail().size()};
+                    proc->handleIncomingPacket(interface->configs.key, header, typedAddress, destMulticast); // was typedAddress.isMulticast(), which tests the source and is never true
                 }
                 break;
             }
@@ -214,13 +212,13 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
                 if (isV3)
                 {
                     vrf->forEachOspfv3([&](routing::ospf::OspfProcess& proc) {
-                        proc.handleIncomingPacket(ospfIfaceId, areaId, packetCopy, ospfOffset, trailSize, neighborBytes, typedAddress.isMulticast());
+                        proc.handleIncomingPacket(ospfIfaceId, areaId, packetCopy, ospfOffset, trailSize, neighborBytes, destMulticast);
                     });
                 }
                 else
                 {
                     vrf->forEachOspf([&](routing::ospf::OspfProcess& proc) {
-                        proc.handleIncomingPacket(ospfIfaceId, areaId, packetCopy, ospfOffset, trailSize, neighborBytes, typedAddress.isMulticast());
+                        proc.handleIncomingPacket(ospfIfaceId, areaId, packetCopy, ospfOffset, trailSize, neighborBytes, destMulticast);
                     });
                 }
                 break;
@@ -234,7 +232,8 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
                 }
                 else if (sourcePort == UDP_DHCP_CLIENT && destinationPort == UDP_DHCP_SERVER)
                 {
-                    interface->getVRF()->getGlobal().getDhcpServer()->handlePacket(dhcp, mac, *interface);
+                    if (auto* server = interface->getVRF()->getGlobal().getDhcpServer())
+                        server->handlePacket(dhcp, mac, *interface);
                 }
                 break;
             }

@@ -12,7 +12,7 @@
 #include "bgp/BgpTypes.hpp"
 #include "bgp/rib/RibTypes.hpp"
 #include "NeighborAfConfigs.hpp"
-#include "bgp/af/AddressFamily.hpp"
+#include "bgp/af/AfInstanceBase.h"
 #include "bgp/af/DirtyState.hpp"
 
 class Internal_BgpTest;
@@ -50,10 +50,10 @@ public:
      * @brief Construct for the given AFI/SAFI and owning Neighbor.
      * @param cfgs   Per-neighbor AF config registry for this family.
      * @param family The address family this object tracks.
-     * @param af     Scope-wide AddressFamilyVariant this neighbor is activated against.
+     * @param af     Scope-wide address-family instance this neighbor is activated against.
      * @param parent The Neighbor that owns this NeighborAf.
      */
-    NeighborAf(config::BgpNeighborRegistry& cfgs, const AfiSafi& family, AddressFamilyVariant& af, Neighbor& parent);
+    NeighborAf(config::BgpNeighborRegistry& cfgs, const AfiSafi& family, AfInstanceBase& af, Neighbor& parent);
 
     /**
      * @brief Destructor. Cancels any pending maximum-prefix restart timer.
@@ -158,7 +158,7 @@ private:
 
     Neighbor& parent;
     NeighborAfConfigs configs;
-    AddressFamilyVariant& af;
+    AfInstanceBase& af;
 
     struct Private
     {
@@ -167,7 +167,7 @@ private:
         uint32_t maxPfxRestartTimerId = 0; ///< Scheduler timer ID for the max-prefix restart delay.
     } priv;
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_AF_H
 

@@ -16,14 +16,14 @@ namespace web
 {
 
 /**
- * @brief Non-blocking Unix domain socket server that frames messages as newline-delimited JSON.
+ * @brief Non-blocking Unix domain socket server that frames messages as NUL-delimited JSON.
  * @ingroup WEB
  *
  * Listens on a SOCK_STREAM Unix domain socket and manages multiple concurrent
  * client connections via a single epoll instance. Each connection maintains
  * independent read and write buffers. Inbound data is accumulated until a
- * newline delimiter is found, at which point the complete JSON object is
- * parsed and forwarded to the registered @ref Handler.
+ * '\0' delimiter is found (see popLine()), at which point the complete JSON
+ * object is parsed and forwarded to the registered @ref Handler.
  *
  * Callers drive the I/O loop by calling pollOnce() on their own thread.
  * All callbacks (Handler, onOpen, onClose) are invoked synchronously within
@@ -100,7 +100,7 @@ public:
     void pollOnce(int timeoutMs);
 
     /**
-     * @brief Serializes @p j to JSON, appends a newline, and queues it for delivery to @p clientFd.
+     * @brief Serializes @p j to JSON, appends a '\0' delimiter, and queues it for delivery to @p clientFd.
      *
      * Data is written non-blocking. If the socket is not immediately writable
      * the data is buffered and flushed on the next writable epoll event.
@@ -198,10 +198,10 @@ private:
     void drainWriteBuffer(int cfd);
 
     /**
-     * @brief Extracts the next newline-terminated line from @p buf into @p line.
+     * @brief Extracts the next '\0'-terminated line from @p buf into @p line.
      *
-     * @param buf   Inbound buffer; consumed up to and including the newline.
-     * @param line  Populated with the extracted line (without the trailing newline).
+     * @param buf   Inbound buffer; consumed up to and including the '\0'.
+     * @param line  Populated with the extracted line (without the trailing '\0').
      * @return      True if a complete line was found and extracted.
      */
     static bool popLine(std::string& buf, std::string& line);

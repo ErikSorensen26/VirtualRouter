@@ -20,7 +20,8 @@ public:
     MOCK_METHOD(void, moveCursorToStart, (), (override));
     MOCK_METHOD(void, moveCursorLeft, (size_t count), (override));
     MOCK_METHOD(void, moveCursorRight, (size_t count), (override));
-    MOCK_METHOD(void, print, (const std::string& str, Color color), (override));
+    using ConsoleController::print;
+    MOCK_METHOD(void, print, (const std::string& str, Style style), (override));
     MOCK_METHOD(CursorPosition, getCursorPosition, (), (override));
     MOCK_METHOD(void, beep, (), (override)); // Remove or comment out if not used
     MOCK_METHOD(void, flush, (), (override));
@@ -41,7 +42,7 @@ public:
     {
         // Set the default behavior of the 'print' method to append to 'capturedOutput'
         ON_CALL(*this, print(::testing::_, ::testing::_))
-            .WillByDefault([this](const std::string& str, Color) {
+            .WillByDefault([this](const std::string& str, Style) {
                 capturedOutput += str; // Append the string to 'capturedOutput'
             });
     }
@@ -71,7 +72,8 @@ private:
 class ReducedMockConsole : public ConsoleController
 {
 public:
-    MOCK_METHOD(void, print, (const std::string&, Color), (override));
+    using ConsoleController::print;
+    MOCK_METHOD(void, print, (const std::string&, Style), (override));
     void clearScreen() override {}
     void enableLineWrapping() override {}
     void clearLineAfterCursor() override {}
@@ -99,7 +101,7 @@ public:
     {
         // Set the default behavior of the 'print' method to append to 'capturedOutput'
         ON_CALL(*this, print(::testing::_, ::testing::_))
-            .WillByDefault([this](std::string str, Color) {
+            .WillByDefault([this](std::string str, Style) {
                 capturedOutput += str; // Append the string to 'capturedOutput'
             });
     }

@@ -7,12 +7,13 @@
 #define ARP_H
 
 #include <chrono>
+#include <vector>
 #include <unordered_map>
 #include <AtomicHashMap.hpp>
 #include <StableHashMap.hpp>
 #include <queue>
 #include <IPAddress.h>
-#include <Mac.hpp>
+#include <Mac.h>
 #include <ControlScheduler.h>
 
 namespace core { class Global; }
@@ -47,30 +48,42 @@ public:
     friend class interface::Interface; ///< Needs clear() for teardown ordering.
 
     /**
-    * @ingroup INFRASTRUCTURE
-    * @enum ArpCacheStatus
-    * @brief Represents different ARP cache states
-    */
+     * @enum ArpCacheStatus
+     * @brief Resolution state of an ARP cache entry.
+     */
     enum class ArpCacheStatus
     {
-        INCOMPLETE, COMPLETE
+        INCOMPLETE, ///< Request sent, no reply yet; queued packets wait on this entry.
+        COMPLETE,   ///< MAC resolved; entry is live in the data-plane table and subject to renewal.
     };
 
     /**
-    * @struct ArpCacheEntry
-    * @brief Represents a single ARP cache entry, including the MAC address and expiration time.
-    */
-    struct ArpCacheEntry 
+     * @struct ArpCacheEntry
+     * @brief Control-plane ARP cache entry: resolution state, timers, and packets queued on it.
+     */
+    struct ArpCacheEntry
     {
-        std::queue<processing::PacketBuilder> queue;
-        ArpCacheStatus status = ArpCacheStatus::INCOMPLETE;
+        std::queue<processing::PacketBuilder> queue;         ///< Packets queued while waiting on resolution.
+        ArpCacheStatus status = ArpCacheStatus::INCOMPLETE;  ///< Current resolution state.
         uint32_t expireTimerId = 0; ///< Timer id for the lifespan of the arp entry.
         uint32_t requestTimerId = 0; ///< Timer id for arp requests.
         types::Mac macAddress; ///< MAC address associated with the IP.
-        uint32_t retries = 0;
+        uint32_t retries = 0; ///< Request or renewal-probe attempts sent so far.
         std::chrono::steady_clock::time_point expiryTime; ///< Expiration time for this cache entry.
         std::chrono::steady_clock::time_point renewalTime; ///< Renewal time for this cache entry.
     };
+
+    /// @brief One ARP entry as a show reads it.
+    struct EntryView
+    {
+        types::IPv4Address ip;
+        types::Mac mac;
+        bool incomplete = false;
+        int64_t ageSeconds = -1; ///< Seconds since the entry was learned; -1 for a static one.
+    };
+
+    /// @brief Copies the cache out on the scheduler that owns it, so a show can read it from any other thread.
+    std::vector<EntryView> snapshot();
 
     /**
      * @brief Constructs the ARP instance for one interface.
@@ -78,10 +91,7 @@ public:
      */
     explicit Arp(interface::Interface& interface);
 
-    /**
-     * @brief Destructor for the ARP class.
-     * Ensures a clean shutdown of threads and resources.
-     */
+    /// @brief Releases the control-plane scheduler and clears the ARP cache and data-plane table.
     ~Arp();
 
     /**
@@ -99,7 +109,11 @@ public:
     void refresh();
 
     /**
-     * @brief Adds an arp entry to the arp cache table
+     * @brief Adds or overwrites a dynamic ARP cache entry.
+     *
+     * Creates a COMPLETE entry with no timers armed and updates the data-plane
+     * table directly. Unlike @ref completeArpEntry, this does not schedule
+     * expiry/renewal timers or drain any packets queued for the address.
      *
      * @param targetIp Target IPv4 address.
      * @param targetMac Target MAC address.
@@ -125,21 +139,43 @@ public:
     void removeStaticArpEntry(types::IPv4Address ip, bool proxy = false);
 
     /**
-     * @brief Resolves an IP address and enqueues a packet to send once resolved.
-     * 
+     * @brief Resolves an IP address and sends a packet once resolved, queueing it if not.
+     *
+     * Sends immediately if the entry is already COMPLETE. Otherwise queues the
+     * packet (dropped silently if the per-target queue is already at the
+     * configured limit) and issues an ARP request, creating an INCOMPLETE entry
+     * first if needed. A new entry is refused outright once the configured
+     * incomplete-entry limit is reached. No-op if incomplete-ARP resolution is
+     * disabled in config.
+     *
      * @param targetIp The target IP address to resolve.
      * @param packetToSend The packet to be sent once the IP is resolved.
      */
     void resolveAndSend(types::IPv4Address targetIp, processing::PacketBuilder& packetToSend);
 
     /**
-     * @brief Processes a received ARP reply and updates the cache.
+     * @brief Processes a received ARP reply and completes the matching cache entry.
+     *
+     * A gratuitous reply (sender == target) is ignored unless gratuitous ARP is
+     * enabled, the service is running, routing is on, and the sender's MAC is
+     * not the Ethernet broadcast address; it then creates a new entry if none
+     * exists. A non-gratuitous reply for an unknown sender is dropped. An
+     * existing COMPLETE entry is left untouched when sticky ARP is enabled, so
+     * a later reply cannot override it.
+     *
      * @param receivedReply The ARP reply header received from a peer.
      */
     void receiveReply(const packet::ArpHeader& receivedReply);
 
     /**
-     * @brief Processes a received ARP request and updated the cache.
+     * @brief Processes a received ARP request and replies if this router owns the target.
+     *
+     * Drops the request if ARP is configured AUTHORIZED-only and the sender has
+     * no existing cache entry, or if the target/sender addresses are degenerate
+     * (0.0.0.0 or identical). Otherwise answers when the target is this
+     * interface's own address, a configured static proxy entry, or an address
+     * this router has a route to but no next hop through the requesting
+     * interface (proxy ARP, if enabled); any other target is ignored.
      *
      * @param request The arp header containing the request.
      * @param sourceMac The source mac of the router.
@@ -159,9 +195,7 @@ public:
      */
     void shutdown();
 
-    /**
-     * @brief return if this instance of ARP is shutdown.
-     */
+    /// @brief True once @ref shutdown has run.
     bool isShutdown();
 
 private:
@@ -225,7 +259,7 @@ protected:
     /**
      * @brief Sends an ARP request for a given IP.
      * @param targetIp The target IP address to resolve.
-     * @param cache The cahced ARP entry for this address.
+     * @param cache The cached ARP entry for this address.
      */
     void sendRequest(types::IPv4Address targetIp, ArpCacheEntry& cache);
 

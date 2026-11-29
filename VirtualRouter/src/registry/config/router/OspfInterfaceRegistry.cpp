@@ -1,82 +1,126 @@
 // OspfInterfaceRegistry.cpp
 
 #include "OspfInterfaceRegistry.h"
-#include "registry/serializer/ConfigSerializer.hpp"
-
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfInterfaceBase, OSPF_INTERFACE_BASE_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfInterface, OSPF_INTERFACE_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfInterfaceAddressFamily, OSPF_INTERFACE_ADDRESS_FAMILY);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfGlobalInterfaceBase, OSPF_GLOBAL_INTERFACE_BASE_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfGlobalInterface, OSPF_GLOBAL_INTERFACE_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfInterfaceAf, OSPF_INTERFACE_AF_FIELD_LIST);
-DEFINE_CONFIG_REGISTRY_INSTANTIATE(OspfVirtualLink, OSPF_VIRTUAL_LINK_FIELD_LIST);
 
 #include "ospf/interface/OspfInterface.h"
 #include "ospf/area/Area.h"
 #include "ospf/OspfProcess.h"
 
-DEFINE_CONFIG_APPLIER(OspfInterfaceBase, DEAD_INTERVAL, ctx, dead)
+namespace config
 {
-    if (routing::ospf::OspfInterfaceBase* iface = Context::cast<routing::ospf::OspfInterfaceBase*>(ctx); iface)
-        iface->enqueueSyncTimers();
+consteval { config::defineHooks<config::OspfInterfaceBaseRegistry>(); }
+consteval { config::defineHooks<config::OspfInterfaceRegistry>(); }
+consteval { config::defineHooks<config::OspfGlobalInterfaceBaseRegistry>(); }
+consteval { config::defineHooks<config::OspfGlobalInterfaceRegistry>(); }
+
+template <>
+const void* Registry<config::OspfInterfaceBaseRegistry>::callbacksBlob()
+{
+    static const typename [: config::hooksOf<^^config::OspfInterfaceBaseRegistry>() :] cb = {
+        .DEAD_INTERVAL = withCb<
+            [](routing::ospf::OspfInterfaceBase& iface, uint16_t* dead)
+            {
+                iface.enqueueSyncTimers();
+            }
+        >(),
+        .HELLO_INTERVAL = withCb<
+            [](routing::ospf::OspfInterfaceBase& iface, uint16_t* hello)
+            {
+                iface.enqueueSyncTimers();
+            }
+        >(),
+        .HELLO_MULTIPLIER = withCb<
+            [](routing::ospf::OspfInterfaceBase& iface, uint8_t* multiplier)
+            {
+                iface.enqueueSyncTimers();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(OspfInterfaceBase, HELLO_INTERVAL, ctx, hello)
+template <>
+const void* Registry<config::OspfInterfaceRegistry>::callbacksBlob()
 {
-    if (routing::ospf::OspfInterfaceBase* iface = Context::cast<routing::ospf::OspfInterfaceBase*>(ctx); iface)
-        iface->enqueueSyncTimers();
+    static const typename [: config::hooksOf<^^config::OspfInterfaceRegistry>() :] cb = {
+        .COST = withCb<
+            [](routing::ospf::OspfInterface& iface, uint16_t* cost)
+            {
+                iface.enqueueSyncCost();
+            }
+        >(),
+        .DEMAND_CIRCUIT = withCb<
+            [](routing::ospf::OspfInterface& iface, bool& demand)
+            {
+                iface.enqueueSyncDemandCircuit();
+            }
+        >(),
+        .DEMAND_CIRCUIT_IGNORE = withCb<
+            [](routing::ospf::OspfInterface& iface, bool& ignore)
+            {
+                iface.enqueueSyncDemandCircuit();
+            }
+        >(),
+        .FLOOD_REDUCTION = withCb<
+            [](routing::ospf::OspfInterface& iface, bool& reduce)
+            {
+                iface.enqueueSyncDemandCircuit();
+            }
+        >(),
+        .NEIGHBOR = withCb<
+            [](routing::ospf::OspfInterface& iface, OspfNeighbor& nbr, bool add)
+            {
+                iface.enqueueSyncUnicastNeighbors();
+            }
+        >(),
+        .NETWORK = withCb<
+            [](routing::ospf::OspfInterface& iface, OspfNetworkType& ntype)
+            {
+                iface.enqueueSyncNetworkType(ntype);
+            }
+        >(),
+        .PRIORITY = withCb<
+            [](routing::ospf::OspfInterface& iface, uint8_t& priority)
+            {
+                iface.enqueueSyncPriority();
+            }
+        >(),
+        .PASSIVE = withCb<
+            [](routing::ospf::OspfInterface& iface, bool& passive)
+            {
+                iface.enqueueSyncPassive(passive);
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(OspfInterfaceBase, HELLO_MULTIPLIER, ctx, multiplier)
+template <>
+const void* Registry<config::OspfGlobalInterfaceBaseRegistry>::callbacksBlob()
 {
-    if (routing::ospf::OspfInterfaceBase* iface = Context::cast<routing::ospf::OspfInterfaceBase*>(ctx); iface)
-        iface->enqueueSyncTimers();
+    static const typename [: config::hooksOf<^^config::OspfGlobalInterfaceBaseRegistry>() :] cb = {
+        .MESSAGE_DIGEST_KEYS = withCb<
+            [](routing::ospf::OspfInterfaceBase& iface, OspfMessageDigestKey&, bool)
+            {
+                iface.enqueueSyncDigestKey();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(OspfInterface, NEIGHBOR, ctx, nbr, add)
+template <>
+const void* Registry<config::OspfGlobalInterfaceRegistry>::callbacksBlob()
 {
-    if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
-        iface->enqueueSyncUnicastNeighbors();
+    static const typename [: config::hooksOf<^^config::OspfGlobalInterfaceRegistry>() :] cb = {
+        .PREFIX_SUPPRESSION = withCb<
+            [](routing::ospf::OspfInterface& iface, bool& suppress)
+            {
+                iface.enqueueSyncPrefixSuppression();
+            }
+        >(),
+    };
+    return &cb;
 }
 
-DEFINE_CONFIG_APPLIER(OspfInterface, NETWORK, ctx, ntype)
-{
-    if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
-        iface->enqueueSyncNetworkType(ntype);
-}
-
-DEFINE_CONFIG_APPLIER(OspfInterface, DEMAND_CIRCUIT, ctx, demand)
-{
-    if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
-        iface->enqueueSyncDemandCircuit();
-}
-
-DEFINE_CONFIG_APPLIER(OspfInterface, DEMAND_CIRCUIT_IGNORE, ctx, ignore)
-{
-    if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
-        iface->enqueueSyncDemandCircuit();
-}
-
-DEFINE_CONFIG_APPLIER(OspfInterface, FLOOD_REDUCTION, ctx, reduce)
-{
-    if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
-        iface->enqueueSyncDemandCircuit();
-}
-
-DEFINE_CONFIG_APPLIER(OspfInterface, PASSIVE, ctx, passive)
-{
-    if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
-        iface->enqueueSyncPassive(passive);
-}
-
-DEFINE_CONFIG_APPLIER(OspfGlobalInterfaceBase, MESSAGE_DIGEST_KEYS, ctx,,)
-{
-    if (routing::ospf::OspfInterfaceBase* iface = Context::cast<routing::ospf::OspfInterfaceBase*>(ctx); iface)
-        iface->enqueueSyncDigestKey();
-}
-
-DEFINE_CONFIG_APPLIER(OspfGlobalInterface, PREFIX_SUPPRESSION, ctx, suppress)
-{
-    if (routing::ospf::OspfInterface* iface = Context::cast<routing::ospf::OspfInterface*>(ctx); iface)
-        iface->enqueueSyncPrefixSuppression();
 }

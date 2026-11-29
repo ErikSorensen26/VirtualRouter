@@ -277,7 +277,7 @@ inline const char* fsmEventName(FsmEvent e) noexcept
         default:                                          return "Unknown";
     }
 }
-} // namespace routing
+} // namespace routing::bgp
 
 namespace std
 {

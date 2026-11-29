@@ -256,10 +256,10 @@ public:
     void clear();
 
     /**
-     * @brief Looks up the scope-wide AddressFamilyVariant for @p afi;
+     * @brief Looks up the scope-wide address-family instance for @p afi;
      *        delegates to @ref BgpScope::findAddressFamily.
      */
-    AddressFamilyVariant* findAddressFamily(const AfiSafi& afi);
+    AfInstanceBase* findAddressFamily(const AfiSafi& afi);
 
     bool disableConnectionCheck = false; ///< Whether any configured neighbor has DISABLE_CONNECTION_CHECK enabled.
 
@@ -340,6 +340,6 @@ void NeighborTable::forEachSession(F&& fn) const
         if (nbr->session)
             fn(*nbr->session);
 }
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_TABLE_H

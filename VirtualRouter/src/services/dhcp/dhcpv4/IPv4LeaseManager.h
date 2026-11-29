@@ -8,6 +8,8 @@
 #ifndef IPV4_LEASE_MANAGER_H
 #define IPV4_LEASE_MANAGER_H
 
+#include <vector>
+#include <string>
 #include <unordered_map>
 #include <mutex>
 #include <chrono>
@@ -47,6 +49,17 @@ public:
     };
 
     std::optional<Lease> getLease(const ClientID& clientId, uint32_t ip) const;
+
+    /// @brief One lease as a show reads it.
+    struct LeaseView
+    {
+        uint32_t ip = 0;
+        std::string clientId;       ///< The client identifier as hex bytes.
+        int64_t secondsLeft = 0;    ///< Until the lease expires; zero once it has.
+    };
+
+    /// @brief Copies the leases out under the lease lock.
+    std::vector<LeaseView> snapshot() const;
 
 private:
 

@@ -1,5 +1,7 @@
 // IPv4Leasemanager.cpp
 
+#include <cstdio>
+#include <algorithm>
 #include <TimeManager.h>
 #include "IPv4LeaseManager.h"
 #include "DhcpServer.h"
@@ -160,4 +162,24 @@ std::optional<IPv4LeaseManager::Lease> IPv4LeaseManager::getLease(const ClientID
     return it->second;
 }
 
-} // namespace services
+std::vector<IPv4LeaseManager::LeaseView> IPv4LeaseManager::snapshot() const
+{
+    std::vector<LeaseView> out;
+    std::lock_guard<std::mutex> lock(leaseMutex);
+    const auto now = std::chrono::steady_clock::now();
+    for (const auto& [client, lease] : leases)
+    {
+        LeaseView view;
+        view.ip = lease.ip;
+        char hex[3];
+        for (uint8_t i = 0; i < client.size; ++i)
+        {
+            std::snprintf(hex, sizeof(hex), "%02x", client.data[i]);
+            view.clientId += hex;
+        }
+        view.secondsLeft = std::max<int64_t>(0, std::chrono::duration_cast<std::chrono::seconds>(lease.expiry - now).count());
+        out.push_back(std::move(view));
+    }
+    return out;
+}
+}

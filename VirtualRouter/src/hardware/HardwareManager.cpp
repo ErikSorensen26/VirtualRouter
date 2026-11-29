@@ -23,7 +23,7 @@
 
 namespace hardware
 {
-void HardwareManager::addHardware(const std::string& hwConfigFile, cli::FileSystem& fileSystem, bool enableDummies)
+void HardwareManager::addHardware(const std::string& hwConfigFile, utils::FileSystem& fileSystem, bool enableDummies)
 {
     allowDummies = enableDummies;
     // Load JSON data

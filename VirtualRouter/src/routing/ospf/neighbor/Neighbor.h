@@ -12,6 +12,7 @@
 #ifndef OSPF_NEIGHBOR_H
 #define OSPF_NEIGHBOR_H
 
+#include <memory>
 #include <atomic>
 #include <chrono>
 #include <optional>
@@ -20,6 +21,8 @@
 #include "ospf/transmission/OspfPacket.hpp"
 #include "ospf/database/LsaKey.hpp"
 #include "ospf/neighbor/Retransmission.hpp"
+
+namespace show::ospf { struct Neighbor; }
 
 namespace routing::ospf
 {
@@ -157,7 +160,7 @@ public:
     // ROLE
 
     Role getRole() { return role; }
-    void setRole(Role r) { role = r; }
+    void setRole(Role r) { role = r; publish(); }
     bool isMaster() { return getRole() == Role::MASTER; }
 
     /**
@@ -170,6 +173,9 @@ public:
     void resetDbExchange();
 
     OspfInterfaceBase& getIface() const { return iface; }
+
+    /// @brief Copies this neighbor's state, role, priority and declared DR/BDR into its published show row.
+    void publish();
 
     std::atomic<uint32_t> dr{0};  ///< DR router ID declared in the neighbor's last Hello.
     std::atomic<uint32_t> bdr{0}; ///< BDR router ID declared in the neighbor's last Hello.
@@ -213,8 +219,10 @@ public:
     std::chrono::steady_clock::time_point helperDeadline{}; ///< Wall-clock time the current helper-mode grace period ends.
 
 private:
-    State state;
+    State state = State::DOWN;
     Role role = Role::NONE;
+
+    std::shared_ptr<::show::ospf::Neighbor> row; ///< This neighbor's row in the process stat; lives as long as the neighbor.
 
     Retransmission rtr;       ///< Holds LSU and LSR retransmission lists for this neighbor.
     OspfInterfaceBase& iface;

@@ -1,0 +1,129 @@
+{
+    "snmp_auth": [
+        {
+            "description": "MD5 authentication",
+            "name": "md5",
+            "subcommands": [
+                {
+                    "description": "Authentication password",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "Data Encryption Standard (DES-56)",
+                            "name": "priv",
+                            "properties": [
+                                "recursive"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "DES56 Privacy algorithm",
+                                    "name": "des56",
+                                    "subcommands": [
+                                        {
+                                            "description": "Privacy password",
+                                            "name": "WORD",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "AES Privacy algorithm",
+                                    "name": "aes",
+                                    "subcommands": [
+                                        {
+                                            "description": "AES-128",
+                                            "name": "128",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Privacy password",
+                                                    "name": "WORD",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "AES-192",
+                                            "name": "192",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Privacy password",
+                                                    "name": "WORD",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "AES-256",
+                                            "name": "256",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Privacy password",
+                                                    "name": "WORD",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "SHA authentication",
+            "name": "sha",
+            "subcommands": [
+                {
+                    "description": "Authentication password",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "Privacy",
+                            "name": "priv",
+                            "subcommands": [
+                                {
+                                    "description": "Privacy options",
+                                    "name": "<snmp_auth>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

@@ -3,7 +3,7 @@
 #include "TLVBuilder.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/topology/TopologyTable.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 #include "registry/config/router/EigrpInterfaceRegistry.h"
 
 namespace routing::eigrp
@@ -35,7 +35,7 @@ uint8_t TLVBuilder::encodeRouteOption(EigrpInterface& iface, uint8_t* out, size_
 
     if (!wide)
     {
-        if (iface.configs.get<config::EigrpInterface::NEXT_HOP_SELF>().load())
+        if (iface.configs.get<&config::EigrpInterfaceRegistry::NEXT_HOP_SELF>().load())
             writeIpAddr(out + data.offset, iface.ifaceAddress);
         else
             writeIpAddr(out + data.offset, route->routeInfo.nextHop);
@@ -56,7 +56,7 @@ uint8_t TLVBuilder::encodeRouteOption(EigrpInterface& iface, uint8_t* out, size_
         }
         if (!encodeWideMetric(data, delay, bw)) return 0;
 
-        if (iface.configs.get<config::EigrpInterface::NEXT_HOP_SELF>().load())
+        if (iface.configs.get<&config::EigrpInterfaceRegistry::NEXT_HOP_SELF>().load())
             writeIpAddr(out + data.offset, iface.ifaceAddress);
         else
             writeIpAddr(out + data.offset, route->routeInfo.nextHop);
@@ -285,4 +285,4 @@ uint8_t* TLVBuilder::calculateParameters(uint8_t* out, const eigrp::KValue& kval
 
     return out;
 }
-} // namespace routing
+} // namespace routing::eigrp

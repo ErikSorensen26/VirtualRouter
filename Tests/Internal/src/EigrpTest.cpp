@@ -20,8 +20,18 @@
 #include <registry/config/router/EigrpRegistry.h>
 #include <registry/config/interface/ArpRegistry.h>
 #include <registry/config/interface/NdpRegistry.h>
-#include <registry/FieldAccessor.hpp>
+#include <registry/config/FieldAccessor.hpp>
 #include <registry/config/global/GlobalRegistry.h>
+#include <cli/session/CliEngine.h>
+#include <command/Compiler.h>
+#include <command/show/Formats.h>
+#include <registry/show/ShowInterpreter.h>
+#include <registry/show/ShowEngine.h>
+#include <registry/show/global/EigrpShow.h>
+#include <utils/TokenHash.hpp>
+#include <filesystem>
+#include <fstream>
+#include <unistd.h>
 
 #include "mocks/MockInterface.hpp"
 #include "mocks/MockFileSystem.hpp"
@@ -67,8 +77,8 @@ protected:
         vrf = global->getRoutingInstance(DEFAULT_VRF, types::AddressFamily::IPv4);
         vrf->getInterfaceManager().add(mockInterface, mKey);
         vrf->enabledAddressFamilies.insert(types::AddressFamily::IPv6);
-        auto* namedReg = global->getConfigs().get<config::Global::ROUTER_EIGRP>().emplaceBack(asNumber);
-        namedReg->get<config::EigrpNamed::V4_INSTANCES>().emplaceBack(DEFAULT_VRF);
+        auto* namedReg = global->getConfigs().get<&config::GlobalRegistry::ROUTER_EIGRP>().emplaceBack(asNumber);
+        namedReg->get<&config::EigrpNamedRegistry::V4_INSTANCES>().emplaceBack(DEFAULT_VRF);
         eigrpInstance = vrf->getEigrpAutonomousSystem(asNumber, addressFamily);
         ASSERT_TRUE(eigrpInstance);
 
@@ -150,7 +160,7 @@ protected:
     void clearNetworks(routing::eigrp::Eigrp* instance = nullptr)
     {
         routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
-        e->configs.get<config::Eigrp::AF_INTERFACE>().clear();
+        e->configs.get<&config::EigrpRegistry::AF_INTERFACE>().clear();
     }
     
     // Helper: add a neighbor via the real routing::eigrp::EigrpInterface.
@@ -278,6 +288,25 @@ protected:
     {
         routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
         return iface->rtp.createHello(builder);
+    }
+
+    bool signPacket(processing::PacketBuilder& pkt, const types::IPAddress& source, routing::eigrp::EigrpInterface* interface = nullptr)
+    {
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
+        auto h = pkt.getHeader(packet::HeaderType::EIGRP);
+        return h && iface->auth.signPacket(h->buffer, h->length, source);
+    }
+
+    bool validateAuth(processing::PacketBuilder& pkt, const types::IPAddress& source, routing::eigrp::EigrpInterface* interface = nullptr)
+    {
+        routing::eigrp::EigrpInterface* iface = interface ? interface : eigrpInterface;
+        auto h = pkt.getHeader(packet::HeaderType::EIGRP);
+        if (!h) return false;
+        std::vector<packet::TLV16Option> opts = extractEigrpOptions(pkt);
+        auto it = std::find_if(opts.begin(), opts.end(), [](const packet::TLV16Option& opt) {
+            return opt.type == EIGRP_OPTION_AUTHENTICATION;
+        });
+        return it != opts.end() && iface->auth.validateAuth(h->buffer, h->length, &*it, source);
     }
 
     std::optional<packet::EigrpHeader> createUnicastHello(processing::PacketBuilder& builder, routing::eigrp::EigrpInterface* interface = nullptr)
@@ -410,7 +439,7 @@ protected:
     {
         routing::eigrp::Eigrp* e = instance ? instance : eigrpInstance;
         e->routingInstance->getInterfaceManager().add(iface, iface->configs.key);
-        auto* cfg = e->configs.get<config::Eigrp::AF_INTERFACE>().emplaceBack(iface->configs.key);
+        auto* cfg = e->configs.get<&config::EigrpRegistry::AF_INTERFACE>().emplaceBack(iface->configs.key);
         if (!cfg) return nullptr;
         e->waitIdle();
         return e->getIfaceMgr().getInterface(iface->configs.key);
@@ -433,7 +462,7 @@ protected:
             types::IPv4Address primary = iface->configs.ipv4.getPrimaryAddress();
             if (primary.isUnspecified()) continue;
             if (!net.contains(primary)) continue;
-            e->configs.get<config::Eigrp::AF_INTERFACE>().emplaceBack(key);
+            e->configs.get<&config::EigrpRegistry::AF_INTERFACE>().emplaceBack(key);
         }
         e->waitIdle();
     }
@@ -569,7 +598,7 @@ protected:
     void syncPassive(routing::eigrp::EigrpInterface* intf = nullptr)
     {
         routing::eigrp::EigrpInterface* i = intf ? intf : eigrpInterface;
-        i->enqueueSetPassive(i->configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load());
+        i->enqueueSetPassive(i->configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().load());
         i->process.waitIdle();
     }
 
@@ -602,8 +631,8 @@ TEST_F(Internal_EigrpTest, AuthTLV_MD5_Correct)
     auto* kc = global->keyChainManager.create("key");
     kc->addKey(key);
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set(kc->name);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().set(kc->name);
 
     // Block enqueues
     mockInterface->blockEnqueues();
@@ -633,8 +662,8 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA1_Correct)
     auto optNeighbor = getNeighbor(neighborIp);
     ASSERT_TRUE(optNeighbor);
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set("PASSWORD");
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().set("PASSWORD");
 
     // Block enqueues
     mockInterface->blockEnqueues();
@@ -655,7 +684,7 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA1_Correct)
 // Test: AuthTLV_Disabled_NoTLV
 TEST_F(Internal_EigrpTest, AuthTLV_Disabled_NoTLV) 
 {
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::NONE);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().set(config::EigrpAuthType::NONE);
 
     // Block enqueues
     mockInterface->blockEnqueues();
@@ -686,7 +715,7 @@ TEST_F(Internal_EigrpTest, Neighbor_Down_To_PENDING)
     ASSERT_TRUE(hdr.has_value());
     addEigrpSize(hello, hdr.value());
 
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, true);
+    getRtp().handleIncoming(hdr.value(), n, true);
 
     auto nbr = getNeighbor(n);
     ASSERT_TRUE(nbr);
@@ -737,12 +766,12 @@ TEST_F(Internal_EigrpTest, Neighbor_TWOWAY_To_LOADING)
     processing::PacketBuilder peerInit(mockInterface);
     auto peerInitHdr = createNullUpdate(peerInit);
     ASSERT_TRUE(peerInitHdr.has_value());
-    getRtp().handleIncoming(nullptr, peerInitHdr.value(), n.raw, false);
+    getRtp().handleIncoming(peerInitHdr.value(), n, false);
 
     // Peer ACKs our null update (seq 5): both sides of INIT are now satisfied.
     processing::PacketBuilder ack(mockInterface);
     auto hdr = createAck(ack, 5);
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
+    getRtp().handleIncoming(hdr.value(), n, false);
 
     EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
     EXPECT_TRUE(fullUpdateFound);
@@ -768,7 +797,7 @@ TEST_F(Internal_EigrpTest, Neighbor_LOADING_To_ESTABLISHED)
     info.version = routing::eigrp::TLVType::LEGACY_V4;
     auto hdr = createUpdate(update, info, nbr, {});
 
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
+    getRtp().handleIncoming(hdr.value(), n, false);
     EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
 }
 
@@ -785,8 +814,8 @@ TEST_F(Internal_EigrpTest, Duplicate_Hello_Ignored)
     auto hdr = createUnicastHello(hello);
     ASSERT_TRUE(hdr.has_value());
 
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
+    getRtp().handleIncoming(hdr.value(), n, false);
+    getRtp().handleIncoming(hdr.value(), n, false);
 
     EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::PENDING);
 }
@@ -824,7 +853,7 @@ TEST_F(Internal_EigrpTest, OutOfOrderUpdateIgnored)
     ASSERT_TRUE(hdr.has_value());
     hdr->setSequence(9);
 
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
+    getRtp().handleIncoming(hdr.value(), n, false);
 
     EXPECT_EQ(nbr->lastSeqRecv, 10);
 }
@@ -848,8 +877,8 @@ TEST_F(Internal_EigrpTest, DuplicateUpdateIgnored)
     ASSERT_TRUE(hdr.has_value());
     hdr->setSequence(11);
 
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, false);
+    getRtp().handleIncoming(hdr.value(), n, false);
+    getRtp().handleIncoming(hdr.value(), n, false);
 
     EXPECT_EQ(nbr->lastSeqRecv, 11);
 }
@@ -971,7 +1000,7 @@ TEST_F(Internal_EigrpTest, Missing_Update_Packet_Buffering)
     ASSERT_TRUE(eigrp.has_value());
     eigrp->setSequence(12);
 
-    getRtp().handleIncoming(nullptr, *eigrp, neighborIp.raw, true);
+    getRtp().handleIncoming(*eigrp, neighborIp, true);
     ASSERT_GE(neighbor->lastSeqRecv.load(), 12);
 }
 
@@ -1030,7 +1059,7 @@ TEST_F(Internal_EigrpTest, ActiveRoute_SIA_When_Stub_Enabled)
 {
     // Enable stub mode: router will NOT forward queries
     enableStub(true, true, false, false, false);
-    getConfigs().get<config::Eigrp::ACTIVE_TIME>().set(1);
+    getConfigs().get<&config::EigrpRegistry::ACTIVE_TIME>().set(1);
 
     types::IPAddress queryNeighborIp = uint32_t{0xC0A80750};
     types::IPAddress neighborIp = uint32_t{0xC0A80751};
@@ -1272,7 +1301,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_Receive_CR) //TODO
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
 
-    getRtp().handleIncoming(nullptr, update, n1.raw, true);
+    getRtp().handleIncoming(update, n1, true);
 }
 
 // Test: ConditionalReceive_Lost_CR_Hello
@@ -1291,7 +1320,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_Lost_CR_Hello)
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_)).Times(0);
 
-    getRtp().handleIncoming(nullptr, update, n1.raw, true);
+    getRtp().handleIncoming(update, n1, true);
 }
 
 // Test: ConditionalReceive_Neighbor_Restarts_While_In_CR_Mode
@@ -1389,8 +1418,8 @@ TEST_F(Internal_EigrpTest, Authentication_TLV_Insertion_Correct)
     types::IPAddress neighborIp = uint32_t{0xC0A8011E};
     addNeighbor(neighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set("1");
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().set("1");
     
     processing::PacketBuilder helloPacket(mockInterface);
     createPacket(helloPacket);
@@ -1413,7 +1442,7 @@ TEST_F(Internal_EigrpTest, External_Route_TLV_Format)
     route.routeType = routing::eigrp::RouteType::EXTERNAL;
     routing::eigrp::RouteInfo routeInfo = {route};
     packet::TLV16BufferManager opts(testPacket, sizeof(testPacket));
-    size_t tlvValueSize = routing::eigrp::TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<config::Interface::DELAY>().load(), routing::eigrp::TLVBuilder::RouteType::LEGACY_EXTERNAL);
+    size_t tlvValueSize = routing::eigrp::TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<&config::InterfaceRegistry::DELAY>().load(), routing::eigrp::TLVBuilder::RouteType::LEGACY_EXTERNAL);
     ASSERT_GT(tlvValueSize, 0);
 }
 
@@ -1427,7 +1456,7 @@ TEST_F(Internal_EigrpTest, Internal_Route_TLV_Format)
     route.routeType = routing::eigrp::RouteType::EXTERNAL;
     routing::eigrp::RouteInfo routeInfo = {route};
     packet::TLV16BufferManager opts(testPacket, sizeof(testPacket));
-    size_t tlvValueSize = routing::eigrp::TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<config::Interface::DELAY>().load(), routing::eigrp::TLVBuilder::RouteType::LEGACY_INTERNAL);
+    size_t tlvValueSize = routing::eigrp::TLVBuilder::encodeRouteOption(*eigrpInterface, testPacket, sizeof(testPacket), &routeInfo, mockInterface->configs.getBandwidth(), mockInterface->configs.getConfigs().get<&config::InterfaceRegistry::DELAY>().load(), routing::eigrp::TLVBuilder::RouteType::LEGACY_INTERNAL);
     ASSERT_GT(tlvValueSize, 0);
 }
 
@@ -1621,7 +1650,7 @@ TEST_F(Internal_EigrpTest, RoutingTable_Duplicate_Route_Prevention)
     types::IPv4Prefix net{ uint32_t{0xC0A80100}, 24 };
     addNetwork(net);
     addNetwork(net);
-    size_t networkSize = getConfigs().get<config::Eigrp::AF_INTERFACE>().get().size();
+    size_t networkSize = getConfigs().get<&config::EigrpRegistry::AF_INTERFACE>().get().size();
     EXPECT_EQ(networkSize, 1);
 }
 
@@ -1783,7 +1812,7 @@ TEST_F(Internal_EigrpTest, WideMetrics_Successor_Selection)
 // Test: WideMetrics_FeasibleSuccessor_WithVariance
 TEST_F(Internal_EigrpTest, WideMetrics_FeasibleSuccessor_WithVariance)
 {
-    getConfigs().get<config::Eigrp::VARIANCE>().set(5);
+    getConfigs().get<&config::EigrpRegistry::VARIANCE>().set(5);
 
     types::IPAddress n1 = uint32_t{0xC0A80280};
     types::IPAddress n2 = uint32_t{0xC0A80281};
@@ -1858,7 +1887,7 @@ TEST_F(Internal_EigrpTest, RoutingTable_All_Connected_Routes_Count)
 TEST_F(Internal_EigrpTest, StubMode_Enabled_Allows_Only_Permitted_Routes) 
 {
     // When stub mode is enabled (allowing only connected routes), external routes should be filtered.
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, true, false, false, false);
@@ -1875,7 +1904,7 @@ TEST_F(Internal_EigrpTest, StubMode_Enabled_Allows_Only_Permitted_Routes)
 TEST_F(Internal_EigrpTest, StubMode_Disabled_Advertises_All_Routes) 
 {
     // When stub mode is off, all routes should be advertised.
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(false, false, false, false, false);
@@ -1892,7 +1921,7 @@ TEST_F(Internal_EigrpTest, StubMode_Disabled_Advertises_All_Routes)
 TEST_F(Internal_EigrpTest, StubMode_Advertise_Connected_Only) 
 {
     // If stub mode allows only connected routes, static routes should be filtered out.
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, true, false, false, false);
@@ -1909,7 +1938,7 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Connected_Only)
 TEST_F(Internal_EigrpTest, StubMode_Advertise_Static_Only) 
 {
     // Test configuration where only static routes are allowed.
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, false, true, false, false);
@@ -1926,7 +1955,7 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Static_Only)
 TEST_F(Internal_EigrpTest, StubMode_Advertise_Summary_Only) 
 {
     // Test configuration where only summary routes are allowed.
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, false, false, true, false);
@@ -1943,7 +1972,7 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Summary_Only)
 TEST_F(Internal_EigrpTest, StubMode_Advertise_Redistributed_Only) 
 {
     // Test configuration where only redistributed (external) routes are allowed.
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
     types::IPAddress neighborIp = uint32_t{0xC0A80002};
     addNeighbor(neighborIp);
     enableStub(true, false, false, false, true);
@@ -1960,7 +1989,7 @@ TEST_F(Internal_EigrpTest, StubMode_Advertise_Redistributed_Only)
 TEST_F(Internal_EigrpTest, StubMode_Route_Filtering_Drops_NonPermitted_Routes) 
 {
     // Verify that routes not allowed in stub mode are not advertised.
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
     enableStub(true, true, false, false, false);
     routing::eigrp::ReceivedRoute externalRoute = getRoute(getIfaceKey());
     externalRoute.prefix = { uint32_t{0xC0A80600}, 24 };
@@ -2023,7 +2052,7 @@ TEST_F(Internal_EigrpTest, ActiveQuery_Clear_After_Neighbor_Response)
     std::vector<routing::eigrp::ReceivedRoute> rs = {testRoute};
     getDual().processReceivedRoutes(rs, *getNeighbor(queryNeighborIp));
     ASSERT_TRUE(hdr.has_value());
-    getRtp().handleIncoming(nullptr, hdr.value(), neighborIp.raw, false);
+    getRtp().handleIncoming(hdr.value(), neighborIp, false);
     EXPECT_TRUE(getActiveRoutes().empty()); // Active should be resolved
 }
 
@@ -2111,7 +2140,7 @@ TEST_F(Internal_EigrpTest, Reply_Returned_After_Full_Query_Sequence)
     std::vector<routing::eigrp::ReceivedRoute> rs = {testRoute};
     getDual().processReceivedQueryRoutes(rs, *queryNeighbor, querySeq);
     ASSERT_TRUE(hdr.has_value());
-    getRtp(extraEigrpIface).handleIncoming(nullptr, hdr.value(), neighborIp.raw, false);
+    getRtp(extraEigrpIface).handleIncoming(hdr.value(), neighborIp, false);
     EXPECT_TRUE(replyFound);
     EXPECT_TRUE(updateFound);
     EXPECT_TRUE(getActiveRoutes().empty()); // Active should be resolved
@@ -2123,7 +2152,7 @@ TEST_F(Internal_EigrpTest, Reply_Returned_After_Full_Query_Sequence)
 TEST_F(Internal_EigrpTest, ActiveQuery_Timeout_Leads_To_Neighbor_Down) 
 {
     // Verify that if a neighbor fails to respond to repeated queries, it is declared down.
-    getConfigs().get<config::Eigrp::ACTIVE_TIME>().set(1);
+    getConfigs().get<&config::EigrpRegistry::ACTIVE_TIME>().set(1);
     types::IPAddress queryNeighborIp = uint32_t{0xC0A8011F};
     addNeighbor(queryNeighborIp, routing::eigrp::Neighbor::Version::LEGACY, eigrpInterface);
     types::IPAddress neighborIp = uint32_t{0xC0A8021F};
@@ -2275,7 +2304,7 @@ TEST_F(Internal_EigrpTest, Query_Unicast_Sent_To_All_Eligible_Neighbors)
 // Test: PassiveInterface_Disables_Hello_Transmission
 TEST_F(Internal_EigrpTest, PassiveInterface_Disables_Hello_Transmission)
 {
-    getIfaceConfigs().get<config::EigrpInterface::PASSIVE_INTERFACE>().set(true);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().set(true);
     syncPassive();
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
@@ -2287,7 +2316,7 @@ TEST_F(Internal_EigrpTest, PassiveInterface_Disables_Hello_Transmission)
 // Test: PassiveInterface_Blocks_UpdateTransmission
 TEST_F(Internal_EigrpTest, PassiveInterface_Blocks_UpdateTransmission)
 {
-    getIfaceConfigs().get<config::EigrpInterface::PASSIVE_INTERFACE>().set(true);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().set(true);
     syncPassive();
 
     types::IPAddress neighborIp = uint32_t{0xC0A80102};
@@ -2387,7 +2416,7 @@ TEST_F(Internal_EigrpTest, IPv6_Full_Adjacency_Establishment)
         }));
 
     // Process incoming hello from neighbor (starts adjacency formation)
-    getRtp(intf).handleIncoming(nullptr, hdr.value(), nbrIp, true);
+    getRtp(intf).handleIncoming(hdr.value(), nbrIp, true);
 
     // Verify neighbor is created and in PENDING state
     auto nbr = getNTable(intf).lookup(nbrIp);
@@ -2407,7 +2436,7 @@ TEST_F(Internal_EigrpTest, IPv6_Full_Adjacency_Establishment)
     hdr2.value().setAck(initSeq);
 
     // Process ACK from neighbor side
-    getRtp(intf).handleIncoming(nullptr, hdr2.value(), nbr6, false);
+    getRtp(intf).handleIncoming(hdr2.value(), nbr6, false);
 
     // routing::eigrp::Neighbor should now transition to UP state
     EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
@@ -2466,7 +2495,7 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing) //TODO
     ASSERT_TRUE(upd.has_value());
     addEigrpSize(pb, upd.value());
     
-    getRtp(intf).handleIncoming(nullptr, upd.value(), nbr6, false);
+    getRtp(intf).handleIncoming(upd.value(), nbr6, false);
     
     auto entry = getTopologyTable(&ipv6Eigrp).find(r.prefix);
     ASSERT_TRUE(entry != nullptr);
@@ -2543,7 +2572,7 @@ TEST_F(Internal_EigrpTest, IPv6_Query_Reply_SIA) //TODO
         createPacket(pb, intf);
         auto sia = createSIAQuery(pb, info, {});
         nbr1->lastSeqRecv = sia->getSequence();
-        getRtp(intf).handleIncoming(nullptr, sia.value(), nbrIp1, false);
+        getRtp(intf).handleIncoming(sia.value(), nbrIp1, false);
     }
 
     deactivateAllInterfaces(&ipv6Eigrp);
@@ -3047,7 +3076,7 @@ TEST_F(Internal_EigrpTest, Unequal_Cost_Path_Added_As_Feasible_Successor)
     auto neighbor1 = getNeighbor(neighborIp1);
     auto neighbor2 = getNeighbor(neighborIp2);
 
-    getConfigs().get<config::Eigrp::VARIANCE>().set(4);
+    getConfigs().get<&config::EigrpRegistry::VARIANCE>().set(4);
 
     routing::eigrp::ReceivedRoute primary = getRoute(getIfaceKey());
     primary.prefix = { uint32_t{0x0A080000}, 16 };
@@ -3245,7 +3274,7 @@ TEST_F(Internal_EigrpTest, Unicast_Neighbor_Forms_Correctly)
 // Test: Dampening_Suppresses_Updates
 TEST_F(Internal_EigrpTest, Dampening_Suppresses_Updates)
 {
-    getConfigs().get<config::Eigrp::MAXIMUM_PREFIX_DAMPENING>().set(true);
+    getConfigs().get<&config::EigrpRegistry::MAXIMUM_PREFIX_DAMPENING>().set(true);
     routing::eigrp::ReceivedRoute route = getRoute(getIfaceKey());
     route.prefix = { uint32_t{0xC0A80135}, 24 };
     route.routeType = routing::eigrp::RouteType::INTERNAL;
@@ -3266,7 +3295,7 @@ TEST_F(Internal_EigrpTest, Split_Horizon_Prevents_Route_Propagation_Back)
     route.prefix = { uint32_t{0x0A020000}, 16 };
 
     // Enforce split horizon
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(true);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(true);
 
     EXPECT_CALL(*mockInterface, enqueuePacket(::testing::_))
         .Times(1).WillOnce(::testing::Invoke([&]( processing::PacketBuilder& pkt){
@@ -3285,7 +3314,7 @@ TEST_F(Internal_EigrpTest, Split_Horizon_Prevents_Route_Propagation_Back)
 // Test: Split_Horizon_Disabled_Allows_Advertisement
 TEST_F(Internal_EigrpTest, Split_Horizon_Disabled_Allows_Advertisement)
 {
-    getIfaceConfigs().get<config::EigrpInterface::SPLIT_HORIZON>().set(false);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::SPLIT_HORIZON>().set(false);
 
     types::IPAddress n1 = uint32_t{0xC0A80631};
     addNeighbor(n1);
@@ -3502,12 +3531,13 @@ TEST_F(Internal_EigrpTest, ReliableRX_CheckInit_SetsInitCompleteAndSendsFullTopo
     EXPECT_EQ(nbr->getState(), routing::eigrp::Neighbor::State::UP);
 }
 
-TEST_F(Internal_EigrpTest, AuthTLV_SHA256_HmacUsesConfiguredKeyNotZeroed)
+TEST_F(Internal_EigrpTest, AuthTLV_SHA256_DigestIsZeroUntilSignedAndNeverCarriesThePassword)
 {
     const std::string password = "PASSWORD";
+    const types::IPAddress source = uint32_t{0xC0A80101};
 
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set(password);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().set(password);
 
     mockInterface->blockEnqueues();
 
@@ -3521,15 +3551,24 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA256_HmacUsesConfiguredKeyNotZeroed)
     });
     ASSERT_NE(it, opts.end());
 
-    const uint8_t* keyField = it->value + 20;
-    EXPECT_NE(keyField[0], 0x00);
-    EXPECT_EQ(std::memcmp(keyField, password.data(), password.size()), 0);
+    // The packet is built unsigned: the secret stays in the config and keys the HMAC at transmit time, so it is never in the TLV.
+    const uint8_t* digest = it->value + 20;
+    EXPECT_TRUE(std::all_of(digest, digest + 32, [](uint8_t b) { return b == 0; }));
+    EXPECT_EQ(std::search(it->value, it->value + it->valueSize, password.begin(), password.end()), it->value + it->valueSize);
+
+    // Signing fills the digest, and the receiving side accepts it for the same source address.
+    ASSERT_TRUE(signPacket(helloPacket, source));
+    EXPECT_FALSE(std::all_of(digest, digest + 32, [](uint8_t b) { return b == 0; }));
+    EXPECT_TRUE(validateAuth(helloPacket, source));
+
+    // The source address is part of the key, so a different one must not validate.
+    EXPECT_FALSE(validateAuth(helloPacket, types::IPAddress{uint32_t{0xC0A80199}}));
 }
 
 TEST_F(Internal_EigrpTest, AuthTLV_SHA256_EncodedWith52ByteValue)
 {
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set("PASSWORD");
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().set(config::EigrpAuthType::SHA256);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().set("PASSWORD");
 
     mockInterface->blockEnqueues();
 
@@ -3552,8 +3591,8 @@ TEST_F(Internal_EigrpTest, AuthTLV_SHA256_EncodedWith52ByteValue)
     security::authentication::KeyChain::Key key{1, "PASSWORD", {}};
     auto* kc = global->keyChainManager.create("md5chain");
     kc->addKey(key);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
-    getIfaceConfigs().get<config::EigrpInterface::AUTHENTICATION_KEYCHAIN>().set(kc->name);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_MODE>().set(config::EigrpAuthType::MD5);
+    getIfaceConfigs().get<&config::EigrpInterfaceRegistry::AUTHENTICATION_KEYCHAIN>().set(kc->name);
 
     processing::PacketBuilder md5(mockInterface);
     createPacket(md5);
@@ -3604,7 +3643,7 @@ TEST_F(Internal_EigrpTest, ParameterTLV_PeerTermination_EncodedWithZeroedKValues
 
     // Hold time still rides along after the zeroed K-values
     EXPECT_EQ(utils::read<uint16_t>(termIt->value + 6),
-              getIfaceConfigs().get<config::EigrpInterface::HOLD_TIME>().load());
+              getIfaceConfigs().get<&config::EigrpInterfaceRegistry::HOLD_TIME>().load());
 
     // The flag is consumed, so the next hello is a normal one again
     EXPECT_FALSE(getRtp().pendingPeerTermination.load(std::memory_order_relaxed));
@@ -3685,11 +3724,11 @@ TEST_F(Internal_EigrpTest, RouteAggregator_AutoSummary_AtClassfulBoundary)
     // The /8 aggregate now exists and the components are still present
     EXPECT_TRUE(getTopologyTable().entries().contains(classful));
     EXPECT_TRUE(getTopologyTable().entries().contains(types::IPPrefix{ types::IPAddress{uint32_t{0x0A010100}}, 24 }));
-    EXPECT_TRUE(getConfigs().get<config::Eigrp::AUTO_SUMMARIZATION>().load());
+    EXPECT_TRUE(getConfigs().get<&config::EigrpRegistry::AUTO_SUMMARIZATION>().load());
 
     // Disabling clears the summaries back out
     getGlobalAggregator().enableAutoSummary(false);
-    EXPECT_FALSE(getConfigs().get<config::Eigrp::AUTO_SUMMARIZATION>().load());
+    EXPECT_FALSE(getConfigs().get<&config::EigrpRegistry::AUTO_SUMMARIZATION>().load());
 }
 
 TEST_F(Internal_EigrpTest, TLVParsing_DuplicateTlvsInPacket_Handled)
@@ -3778,7 +3817,7 @@ TEST_F(Internal_EigrpTest, MalformedTlvPacket_DroppedByHandleIncoming)
     // Overrun the first TLV's length past the end of the trail
     utils::write<uint16_t>(const_cast<uint8_t*>(trail.data()) + 2, static_cast<uint16_t>(trail.size() + 8));
 
-    getRtp().handleIncoming(nullptr, hdr.value(), n.raw, true);
+    getRtp().handleIncoming(hdr.value(), n, true);
 
     // The corrupt Hello must not have created a neighbor
     EXPECT_FALSE(getNeighbor(n));
@@ -3818,9 +3857,9 @@ TEST_F(Internal_EigrpTest, WideMetrics_OverflowValues_ClampedOrRejected)
     auto& metrics = getMetrics();
 
     {
-        auto weightsAccessor = getConfigs().get<config::Eigrp::WEIGHTS>();
+        auto weightsAccessor = getConfigs().get<&config::EigrpRegistry::WEIGHTS>();
         config::EigrpWeight weights = weightsAccessor.load();
-        weights.w3() = 255;
+        weights.w3 = 255;
         weightsAccessor.set(weights);
     }
 
@@ -4116,7 +4155,7 @@ TEST_F(Internal_EigrpTest, IPv6_Update_Processing_InstallsRouteWithCorrectNextHo
     ASSERT_TRUE(upd.has_value());
     addEigrpSize(pb, upd.value());
 
-    getRtp(intf).handleIncoming(nullptr, upd.value(), nbr6, false);
+    getRtp(intf).handleIncoming(upd.value(), nbr6, false);
 
     auto* entry = getTopologyTable(&ipv6Eigrp).find(r.prefix);
     ASSERT_TRUE(entry);
@@ -4232,7 +4271,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_ListedRouterIsExempt_UnlistedProce
     ASSERT_TRUE(crHello.has_value());
     addEigrpSize(pb, crHello.value());
 
-    getRtp().handleIncoming(nullptr, crHello.value(), nbrIp, true);
+    getRtp().handleIncoming(crHello.value(), nbrIp, true);
 
     auto cit = nbr->receivedConditions.find(crSeq);
     ASSERT_TRUE(cit != nbr->receivedConditions.end());
@@ -4253,7 +4292,7 @@ TEST_F(Internal_EigrpTest, ConditionalReceive_ListedRouterIsExempt_UnlistedProce
     ASSERT_TRUE(crHello2.has_value());
     addEigrpSize(pb2, crHello2.value());
 
-    getRtp().handleIncoming(nullptr, crHello2.value(), nbrIp, true);
+    getRtp().handleIncoming(crHello2.value(), nbrIp, true);
 
     auto cit2 = nbr->receivedConditions.find(otherSeq);
     ASSERT_TRUE(cit2 != nbr->receivedConditions.end());
@@ -4346,7 +4385,7 @@ TEST_F(Internal_EigrpTest, PeerTermination_TlvReceived_NeighborGracefullyRemoved
     ASSERT_EQ(std::memcmp(it->value, zeroed, 6), 0);
 
     addEigrpSize(term, hdr.value());
-    getRtp().handleIncoming(nullptr, hdr.value(), nbrIp.raw, false);
+    getRtp().handleIncoming(hdr.value(), nbrIp, false);
 
     // The neighbor is torn down rather than left to age out via the hold timer
     EXPECT_FALSE(getNeighbor(nbrIp));
@@ -4393,3 +4432,275 @@ TEST_F(Internal_EigrpTest, PoisonedRoute_LoopPrevention_InfiniteMetricNotInstall
     utils::RCU::Guard guard;
     EXPECT_FALSE(vrf->getRib().lookup<uint32_t>(prefix.addr, guard));
 }
+
+#pragma region Show
+#if 0 // disabled alongside EigrpShow.h (abandoned action::ShowHashes/ShowValue design, 2026-11-02);
+      // Erik is rewriting this block himself against the new withShowStat-based show path.
+
+namespace
+{
+// One real format file compiled on its own, so a show renders the way the router would.
+std::string renderEigrpFormat(core::Global& global, const std::string& format,
+                              const std::vector<const char*>& typed,
+                              const std::vector<std::pair<const char*, const char*>>& values = {})
+{
+    namespace fs = std::filesystem;
+    static unsigned counter = 0;
+    const fs::path root = fs::temp_directory_path() / ("eigrp-show-test-" + std::to_string(::getpid()) + "-" + std::to_string(counter++));
+    fs::create_directories(root / "grammar");
+    fs::create_directories(root / "show");
+    std::ofstream(root / "grammar" / "Mode0.json") << R"({ "prompt": "(config)#", "commands": [
+        { "name": "show", "description": "", "subcommands": [ { "name": "<cr>", "description": "" } ] } ] })";
+    fs::copy_file(fs::path(SHOW_FORMATS) / (format + ".xml"), root / "show" / (format + ".xml"));
+
+    std::string out;
+    {
+        command::Image image(command::Storage(command::compile({ (root / "grammar").string(), (root / "show").string() })));
+        show::Formats formats(image);
+
+        action::ShowHashes words;
+        for (const char* w : typed) words.push_back(utils::tokenHash(w));
+        for (const auto& [after, text] : values)
+            words.values.push_back(action::ShowValue{utils::tokenHash(after), text});
+
+        show::ShowContext context = show::ShowContext::owning<show::eigrp::Tree>(show::EigrpView::make(global, words));
+        show::formatter::Builder builder;
+        show::Interpreter(builder, context).render(show::Node(formats, *formats.find(format)), words);
+        out = builder.finish().str();
+    }
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    return out;
+}
+
+bool contains(const std::string& text, const std::string& piece)
+{
+    return text.find(piece) != std::string::npos;
+}
+}
+
+TEST_F(Internal_EigrpTest, Snapshot_ListsOnlyAdjacenciesThatAreUp)
+{
+    types::IPAddress up = uint32_t{0xC0A80102};
+    types::IPAddress pending = uint32_t{0xC0A80103};
+    addNeighbor(up);
+    getNTable().createNeighbor(pending, routing::eigrp::Neighbor::Version::LEGACY); // Stays DOWN.
+
+    const routing::eigrp::EigrpSnapshot snap = eigrpInstance->takeSnapshot();
+    ASSERT_EQ(snap.neighbors.size(), 1u);
+    EXPECT_EQ(snap.neighbors[0].address, up.toString());
+    EXPECT_EQ(snap.asNumber, asNumber);
+    EXPECT_EQ(snap.family, types::AddressFamily::IPv4);
+    ASSERT_EQ(snap.interfaces.size(), 1u);
+    EXPECT_EQ(snap.interfaces[0].peers, 1u);
+}
+
+TEST_F(Internal_EigrpTest, Snapshot_NumbersAdjacenciesInTheOrderTheyCameUpAndListsTheNewestFirst)
+{
+    types::IPAddress first = uint32_t{0xC0A80102};
+    types::IPAddress second = uint32_t{0xC0A80103};
+    addNeighbor(first);
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    addNeighbor(second);
+
+    const routing::eigrp::EigrpSnapshot snap = eigrpInstance->takeSnapshot();
+    ASSERT_EQ(snap.neighbors.size(), 2u);
+    EXPECT_EQ(snap.neighbors[0].address, second.toString());
+    EXPECT_EQ(snap.neighbors[0].handle, 1u);
+    EXPECT_EQ(snap.neighbors[1].address, first.toString());
+    EXPECT_EQ(snap.neighbors[1].handle, 0u);
+}
+
+TEST_F(Internal_EigrpTest, Show_NeighborsRendersTheRealFormatWithTheLiveAdjacency)
+{
+    types::IPAddress neighbor = uint32_t{0xC0A80102};
+    addNeighbor(neighbor);
+
+    const std::string out = renderEigrpFormat(*global, "eigrp", {"ipv4", "neighbors"});
+    EXPECT_TRUE(contains(out, "EIGRP-IPv4 VR(default) Address-Family Neighbors for AS(1)")) << out;
+    EXPECT_TRUE(contains(out, neighbor.toString())) << out;
+    EXPECT_TRUE(contains(out, "GigabitEthernet")) << out;
+}
+
+TEST_F(Internal_EigrpTest, Show_NeighborsAreNarrowedByFamilyAndAsNumber)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv6", "neighbors"}), "EIGRP is not running"));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "neighbors"}, {{"ipv4", "2"}}), "EIGRP is not running"));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "neighbors"}, {{"ipv4", "1"}}), "for AS(1)"));
+}
+
+TEST_F(Internal_EigrpTest, Show_NeighborsOfAnotherVrfOrMulticastFindNoProcess)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "vrf", "neighbors"}, {{"vrf", "BLUE"}}), "EIGRP is not running"));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "multicast", "neighbors"}), "EIGRP is not running"));
+}
+
+TEST_F(Internal_EigrpTest, Show_InterfacesListsTheInterfaceWithItsPeerCount)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    const std::string out = renderEigrpFormat(*global, "eigrp", {"ipv4", "interfaces"});
+    EXPECT_TRUE(contains(out, "Address-Family Interfaces for AS(1)")) << out;
+    EXPECT_TRUE(contains(out, "GigabitEthernet")) << out;
+}
+
+TEST_F(Internal_EigrpTest, Show_KindsWithoutCollectedDataSayWhatTheyLack)
+{
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "traffic"}), "Traffic counters are not collected."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "timers"}), "Timer expirations are not collected."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "events"}), "Event log is empty."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "perf-stats"}), "Performance statistics are not collected."));
+    EXPECT_TRUE(contains(renderEigrpFormat(*global, "eigrp", {"ipv4", "accounting"}), "Accounting for AS(1)"));
+}
+
+#endif // 0
+#pragma endregion
+
+
+#pragma region StatPublishing
+
+namespace
+{
+// Reads one prop of a stat row the way a format's ${name} does.
+template <typename Row>
+std::string fetchProp(Row& row, std::string_view name)
+{
+    return row.fetch(name);
+}
+}
+
+TEST_F(Internal_EigrpTest, Stat_CarriesTheProcessIdentity)
+{
+    EXPECT_EQ(eigrpInstance->stat.family, types::AddressFamily::IPv4);
+    EXPECT_EQ(eigrpInstance->stat.as_number, asNumber);
+    EXPECT_EQ(fetchProp(eigrpInstance->stat, "family"), "IPv4");
+}
+
+TEST_F(Internal_EigrpTest, Stat_InterfaceRowExistsWithNoPeersBeforeAnyNeighbor)
+{
+    auto interfaces = eigrpInstance->stat.interfaces.entries(eigrpInstance->stat.registry());
+    ASSERT_EQ(interfaces.size(), 1u);
+    EXPECT_EQ(interfaces.front()->if_name.toString(), mKey.toString());
+    EXPECT_EQ(interfaces.front()->if_peers.load(), 0u);
+    EXPECT_TRUE(eigrpInstance->stat.neighbors.items().size() == 0);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborComingUpPublishesARow)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    auto rows = eigrpInstance->stat.neighbors.items();
+    ASSERT_EQ(rows.size(), 1u);
+    const auto& row = **rows.begin();
+    EXPECT_EQ(row.neighbor_address.toString(), "192.168.1.2");
+    EXPECT_EQ(row.neighbor_interface.toString(), mKey.toString());
+    EXPECT_EQ(row.neighbor_handle.load(), 0u);
+    // Defaults: SRTT 1.0s and RTO 1.5s, published in milliseconds.
+    EXPECT_EQ(row.neighbor_srtt.load(), 1000u);
+    EXPECT_EQ(row.neighbor_rto.load(), 1500u);
+    EXPECT_EQ(row.neighbor_queue_count.load(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborRowsReadThroughAFormatsLookup)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+
+    auto rows = eigrpInstance->stat.neighbors.items();
+    ASSERT_EQ(rows.size(), 1u);
+    auto& row = **rows.begin();
+    EXPECT_EQ(fetchProp(row, "neighbor_address"), "192.168.1.2");
+    EXPECT_EQ(fetchProp(row, "neighbor_srtt"), "1000");
+    EXPECT_EQ(fetchProp(row, "neighbor_uptime"), "0");
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborsComeUpNewestFirstWithRisingHandles)
+{
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80102}});
+    addNeighbor(types::IPAddress{uint32_t{0xC0A80103}});
+
+    auto rows = eigrpInstance->stat.neighbors.items();
+    ASSERT_EQ(rows.size(), 2u);
+    EXPECT_EQ((*rows.begin())->neighbor_address.toString(), "192.168.1.3");
+    EXPECT_EQ((*rows.begin())->neighbor_handle.load(), 1u);
+    EXPECT_EQ((*(rows.begin() + 1))->neighbor_address.toString(), "192.168.1.2");
+    EXPECT_EQ((*(rows.begin() + 1))->neighbor_handle.load(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborGoingDownWithdrawsItsRow)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    ASSERT_EQ(eigrpInstance->stat.neighbors.items().size(), 1u);
+
+    getNeighbor(ip)->setState(routing::eigrp::Neighbor::State::DOWN);
+
+    EXPECT_EQ(eigrpInstance->stat.neighbors.items().size(), 0u);
+    EXPECT_EQ(eigrpInstance->stat.interfaces.entries(eigrpInstance->stat.registry()).front()->if_peers.load(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_NeighborFallingBackToPendingWithdrawsItsRow)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    ASSERT_EQ(eigrpInstance->stat.neighbors.items().size(), 1u);
+
+    getNeighbor(ip)->setState(routing::eigrp::Neighbor::State::PENDING);
+
+    EXPECT_EQ(eigrpInstance->stat.neighbors.items().size(), 0u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_PublishFollowsHoldTimeSequenceAndQueue)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    routing::eigrp::Neighbor* nbr = getNeighbor(ip);
+    ASSERT_NE(nbr, nullptr);
+
+    nbr->holdTime.store(15);
+    nbr->lastSeqRecv.store(42);
+    nbr->srtt.store(0.25);
+    nbr->rto.store(2.0);
+    nbr->reliableQueue.push_back({7, false});
+    nbr->publish();
+
+    const auto& row = **eigrpInstance->stat.neighbors.items().begin();
+    EXPECT_EQ(row.neighbor_hold.load(), 15u);
+    EXPECT_EQ(row.neighbor_sequence.load(), 42u);
+    EXPECT_EQ(row.neighbor_srtt.load(), 250u);
+    EXPECT_EQ(row.neighbor_rto.load(), 2000u);
+    EXPECT_EQ(row.neighbor_queue_count.load(), 1u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_InterfaceRowCountsPeersAndAveragesTheirSrtt)
+{
+    const types::IPAddress a{uint32_t{0xC0A80102}};
+    const types::IPAddress b{uint32_t{0xC0A80103}};
+    addNeighbor(a);
+    addNeighbor(b);
+
+    getNeighbor(a)->srtt.store(0.1);
+    getNeighbor(a)->publish();
+    getNeighbor(b)->srtt.store(0.3);
+    getNeighbor(b)->publish();
+
+    const auto& row = *eigrpInstance->stat.interfaces.entries(eigrpInstance->stat.registry()).front();
+    EXPECT_EQ(row.if_peers.load(), 2u);
+    EXPECT_EQ(row.if_srtt.load(), 200u);
+}
+
+TEST_F(Internal_EigrpTest, Stat_ClearingAnUpNeighborWithdrawsItsRow)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    ASSERT_EQ(eigrpInstance->stat.neighbors.items().size(), 1u);
+
+    getNeighbor(ip)->clear();
+
+    EXPECT_EQ(eigrpInstance->stat.neighbors.items().size(), 0u);
+}
+
+#pragma endregion

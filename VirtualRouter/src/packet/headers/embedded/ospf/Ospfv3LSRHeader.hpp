@@ -1,5 +1,6 @@
 /**
  * @file Ospfv3LSRHeader.hpp
+ * @brief OSPFv3 Link State Request (LSR) entry parser/encoder.
  * @ingroup PACKET_HEADERS_OSPF
  */
 

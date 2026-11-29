@@ -7,12 +7,12 @@ class Internal_GeneratedCommandTest;
 #include <cli/session/CliSession.h>
 #include <cli/session/CliUtils.h>
 #include <cli/session/ConfigLoader.h>
-#include <cli/session/StartupFiles.hpp>
+#include <core/StartupFiles.hpp>
 #include <cli/session/Token.hpp>
 #include <cli/modes/Mode.hpp>
-#include <cli/tree/CommandTree.h>
-#include <cli/tree/nodes/Command.h>
-#include <cli/tree/nodes/ModeEntry.h>
+#include <command/tree/CommandTree.h>
+#include <command/tree/nodes/Command.h>
+#include <command/tree/nodes/ModeEntry.h>
 #include <core/Global.h>
 #include <registry/config/ConfigFieldResolver.hpp>
 #include <registry/serializer/ConfigSerializer.hpp>
@@ -192,7 +192,7 @@ uint64_t hashRegistry(void* ptr)
     if (!ptr) return 0;
 
     uint64_t h = 0xcbf29ce484222325ull;
-    auto& reg = *static_cast<config::ConfigRegistryOfT<ENUM>*>(ptr);
+    auto& reg = *static_cast<ENUM*>(ptr);
 
     for (size_t i = 0; i < config::registrySlotsV<ENUM>; ++i)
     {
@@ -305,7 +305,7 @@ uint64_t hashContext(const cli::Context& ctx)
     config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()
     {
         using ENUM = typename Entry::type;
-        if constexpr (config::hasConfigRegistryV<ENUM>)
+        if constexpr (config::hasFieldsV<ENUM>)
             if (config::registryIdV<ENUM> == ctx.ctxRegistry)
                 h = hashRegistry<ENUM>(ctx.ctx);
     });
@@ -324,7 +324,7 @@ private:
 public:
     testing::NiceMock<cli::ReducedMockConsole>* mockConsole = nullptr;
     static cli::MockFileSystem* mockFileSystem;
-    static cli::FileSystem* realFileSystem;
+    static utils::FileSystem* realFileSystem;
     static cli::CliEngine* engine;
     static cli::tree::CommandTree* commandTree;
 
@@ -336,7 +336,7 @@ protected:
 
     static void SetUpTestSuite()
     {
-        realFileSystem = new cli::FileSystem();
+        realFileSystem = new utils::FileSystem();
         mockFileSystem = new testing::NiceMock<cli::MockFileSystem>();
 
         if (realFileSystem->fileExists("./" + std::string(COMMAND_TREE)))
@@ -357,7 +357,7 @@ protected:
         props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
-        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
+        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_BIN);
         props.tree = commandTree;
 
         global = new core::Global(props);
@@ -602,9 +602,9 @@ public:
         config::forEachRegistryId(config::RegistryEntries{}, [&]<typename Entry>()
         {
             using ENUM = typename Entry::type;
-            if constexpr (config::hasConfigRegistryV<ENUM>)
+            if constexpr (config::hasFieldsV<ENUM>)
             {
-                using Reg = config::ConfigRegistryOfT<ENUM>;
+                using Reg = ENUM;
                 if (config::registryIdV<ENUM> != ml.registryId || ok) return;
 
                 if constexpr (std::is_default_constructible_v<Reg>)
@@ -645,7 +645,7 @@ public:
     {
         isolatedSession.reset();
         isolatedConsole.reset();
-        isolatedConfigs = std::make_unique<config::ConfigRegistryOfT<config::Global>>();
+        isolatedConfigs = std::make_unique<config::GlobalRegistry>();
 
         isolatedConsole = std::make_unique<testing::NiceMock<cli::ReducedMockConsole>>();
         isolatedSession = std::make_unique<cli::CliSession>(*engine, *isolatedConsole);
@@ -658,17 +658,17 @@ public:
         return isolatedSession->handleInput(command + "\n");
     }
 
-    config::ConfigRegistryOfT<config::Global>& isolatedGlobalConfigs() { return *isolatedConfigs; }
+    config::GlobalRegistry& isolatedGlobalConfigs() { return *isolatedConfigs; }
 
 private:
     std::vector<std::shared_ptr<void>> scratchRegistries;
-    std::unique_ptr<config::ConfigRegistryOfT<config::Global>> isolatedConfigs;
+    std::unique_ptr<config::GlobalRegistry> isolatedConfigs;
     std::unique_ptr<testing::NiceMock<cli::ReducedMockConsole>> isolatedConsole;
     std::unique_ptr<cli::CliSession> isolatedSession;
 };
 
 cli::CliEngine*      Internal_GeneratedCommandTest::engine         = nullptr;
-cli::FileSystem*     Internal_GeneratedCommandTest::realFileSystem = nullptr;
+utils::FileSystem*     Internal_GeneratedCommandTest::realFileSystem = nullptr;
 cli::MockFileSystem* Internal_GeneratedCommandTest::mockFileSystem = nullptr;
 core::Global*         Internal_GeneratedCommandTest::global         = nullptr;
 cli::tree::CommandTree* Internal_GeneratedCommandTest::commandTree = nullptr;

@@ -13,12 +13,23 @@
 #ifndef BGP_SCOPE_H
 #define BGP_SCOPE_H
 
-#include "bgp/af/AddressFamilyInstance.h" // IWYU pragma: keep
+#include <memory>
+#include <unordered_map>
+
+#include <IPAddress.h>
+
+#include "ControlScheduler.h"
+#include "bgp/BgpTypes.hpp"
+#include "bgp/af/AfInstanceBase.h"
+#include "bgp/neighbor/NeighborTable.h"
+#include "transport/tcp/Listener.h"
 
 namespace core { class VirtualRouter; }
-namespace config { struct BgpTransportBaseRegistry; struct BgpRegistry; }
+namespace config { struct BgpTransportBaseRegistry; struct BgpRegistry; struct BgpAddressFamilyRegistry; }
 
 class Internal_BgpTest;
+
+namespace show::bgp { struct Bgp; }
 
 /**
  * @namespace routing::bgp
@@ -36,6 +47,7 @@ class BgpNeighbor;
 class Session;
 class BgpRx;
 class BgpTx;
+class AttributeManager;
 
 /**
  * @brief BGP scope object for one AS number / VRF pair.
@@ -45,7 +57,7 @@ class BgpTx;
  * worth of BGP state. It contains:
  * - A @ref NeighborTable of all configured and dynamic neighbors.
  * - One @ref AddressFamilyInstance per enabled AFI/SAFI, stored in
- *   `addressFamilies` as an `AddressFamilyVariant`.
+ *   `addressFamilies` behind an @ref AfInstanceBase pointer.
  * - One @ref Session per established or connecting peer (keyed by peer address).
  * - A shared @ref AttributeManager (flyweight path-attribute store).
  * - A `ProcessQueue` (`scheduler`) that serialises all FSM and RIB work.
@@ -94,6 +106,9 @@ public:
      */
     BgpScope(BgpProcess& proc, core::VirtualRouter& vrf);
 
+    /// @brief The process stat this scope's peers publish their rows into.
+    ::show::bgp::Bgp& processStat() const;
+
     /**
      * @brief Destroys the BGP scope.
      *
@@ -106,6 +121,9 @@ public:
      *   the neighbor table).
      */
     ~BgpScope();
+
+    BgpScope(const BgpScope&) = delete;
+    BgpScope& operator=(const BgpScope&) = delete;
 
     core::VirtualRouter& routingInstance; ///< Owning VRF; set at construction.
 
@@ -178,13 +196,16 @@ public:
     void unshutdownNeighbor(Neighbor& nbr);
 
     // ADDRESS FAMILIES
-/**
+
+    /**
      * @brief Looks up an address-family instance by AFI/SAFI at runtime.
      *
-     * @return Pointer to the variant wrapper, or `nullptr` if the AF has not
-     *         been enabled.
+     * @return Pointer to the instance, or `nullptr` if the AF has not been
+     *         enabled. The concrete `AddressFamilyInstance<N>` is only
+     *         constructible from BgpScope.cpp, which keeps the templates out of
+     *         every other translation unit.
      */
-    AddressFamilyVariant* findAddressFamily(const AfiSafi& afi);
+    AfInstanceBase* findAddressFamily(const AfiSafi& afi);
 
     /**
      * @brief Invokes `fn(afi)` for every enabled address family.
@@ -203,23 +224,14 @@ public:
     void disableAddressFamily(const AfiSafi& af);
 
     /**
-     * @brief Looks up a compile-time-known address family instance.
+     * @brief Enables an address-family instance, creating it if needed.
      *
-     * @tparam AF  AFI/SAFI constant.  Must satisfy `hasAddressFamily<AF>()`.
-     * @return Pointer to the `AddressFamily<AF>` instance, or `nullptr` if not
-     *         yet enabled.
-     */
-    template <AfiSafi AF>
-    const typename AddressFamily<AF>::type* findAddressFamily();
-
-    /**
-     * @brief Enables and returns an address-family instance, creating it if needed.
+     * Idempotent: a no-op if `af` is already enabled. The new instance
+     * subscribes to the appropriate network-command RIB watches inside its
+     * constructor.
      *
-     * Idempotent: if the AF is already enabled the existing instance is
-     * returned.  The new instance subscribes to the appropriate network-command
-     * RIB watches inside its constructor.
-     *
-     * @tparam AF  AFI/SAFI constant.  Must satisfy `hasAddressFamily<AF>()`.
+     * @param af    AFI/SAFI to enable.
+     * @param cfgs  Address-family configuration registry for the new instance.
      */
     void enableAddressFamily(const AfiSafi& af, config::BgpAddressFamilyRegistry& cfgs);
 
@@ -254,7 +266,7 @@ private:
     core::ProcessQueue scheduler; ///< Single-threaded event queue; all BGP FSM work runs here.
     NeighborTable ntable;         ///< Configured and dynamic neighbor registry.
 
-    std::unordered_map<AfiSafi, AddressFamilyVariant> addressFamilies;   ///< Enabled AFI/SAFI instances.
+    std::unordered_map<AfiSafi, AfInstanceBase*> addressFamilies; ///< Enabled AFI/SAFI instances, owned by the scope.
 
     std::unordered_map<types::IPAddress, Session> sessions;              ///< Live sessions, keyed by peer IP.
 
@@ -268,14 +280,6 @@ void BgpScope::forEachAf(Fn&& fn) const
         fn(afi);
 }
 
-template <AfiSafi AF>
-const typename AddressFamily<AF>::type* BgpScope::findAddressFamily()
-{
-    static_assert(hasAddressFamily<AF>(), "types::AddressFamily not supported");
-    if (auto it = addressFamilies.find(AF); it != addressFamilies.end())
-        return &std::get<typename AddressFamily<AF>::type>(it->second);
-    return nullptr;
-}
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_SCOPE_H

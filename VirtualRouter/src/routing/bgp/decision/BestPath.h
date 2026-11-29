@@ -34,13 +34,16 @@ struct BestPathConfig
  *
  * Implements the tie-breaking rules for selecting the best route when multiple
  * paths to the same destination are available:
- * 1. Highest local preference
- * 2. Shortest AS path
- * 3. Lowest origin
- * 4. Lowest MED (if comparable)
- * 5. eBGP over iBGP
- * 6. Lowest IGP metric to next-hop
- * 7. Oldest route (lowest router ID or peer IP)
+ * 1. Highest weight
+ * 2. Highest local preference
+ * 3. Locally originated over peer-learned
+ * 4. Shortest AS path
+ * 5. Lowest origin
+ * 6. Lowest MED (if comparable)
+ * 7. eBGP over iBGP
+ * 8. Lowest IGP metric to next-hop
+ * 9. Oldest route, or lowest router ID if `compare-routerid` is set
+ * 10. Lowest peer address
  *
  * Thread-safe only if BgpScope is not modified concurrently; intended for
  * use from the BgpScope scheduler thread only.

@@ -147,11 +147,7 @@ public:
      */
     std::optional<TcpSocketKey> socketKey() const noexcept;
 
-    /**
-     * @brief returns the amount of pending tx bytes to be sent to the remote addr/port.
-     *
-     * @return size_t amount of bytes remaining to send.
-     */
+    /// @brief Bytes still buffered in the TX pool, not yet sent to the remote endpoint.
     size_t pendingTxBytes() const noexcept { return bufferTx.size(); }
 
 private:

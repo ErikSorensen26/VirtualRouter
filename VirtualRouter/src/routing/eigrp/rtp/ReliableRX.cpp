@@ -5,16 +5,16 @@
 #include "TLVBuilder.h"
 #include "eigrp/interface/EigrpInterface.h"
 #include "eigrp/core/Eigrp.h"
-#include "eigrp/EigrpTypes.hpp"
+#include "eigrp/EigrpTypes.h"
 #include "registry/config/router/EigrpInterfaceRegistry.h"
 #include "interface/Interface.h"
 
 namespace routing::eigrp
 {
-void ReliableTransport::handleIncoming(const uint8_t* ipStart, const packet::EigrpHeader& eigrpPacket, const types::IPAddress& neighborIp, bool multicast)
+void ReliableTransport::handleIncoming(const packet::EigrpHeader& eigrpPacket, const types::IPAddress& neighborIp, bool multicast)
 {
     // Check if passive
-    if (iface.configs.get<config::EigrpInterface::PASSIVE_INTERFACE>().load())
+    if (iface.configs.get<&config::EigrpInterfaceRegistry::PASSIVE_INTERFACE>().load())
         return;
 
     // Validate packet version
@@ -35,8 +35,8 @@ void ReliableTransport::handleIncoming(const uint8_t* ipStart, const packet::Eig
         }
     }
 
-    size_t size = (eigrpPacket.buffer + packet::EigrpHeader::fixedSize + eigrpPacket.getTrail().size()) - ipStart;
-    if (!iface.auth.validateAuth(ipStart, size, authOpt))
+    size_t size = packet::EigrpHeader::fixedSize + eigrpPacket.getTrail().size();
+    if (!iface.auth.validateAuth(eigrpPacket.buffer, size, authOpt, neighborIp))
         return;
 
     // Check for valid neighbor
@@ -162,7 +162,10 @@ void ReliableTransport::processHello(RTPInfo& info, bool unicast)
             }
 
             if (opt.length >= 8)
+            {
                 info.neighbor->holdTime.store(utils::read<uint16_t>(opt.value + 6), std::memory_order_relaxed);
+                info.neighbor->publish();
+            }
 
             parametersFound = true;
         }
@@ -225,6 +228,7 @@ bool ReliableTransport::validateSeqNum(RTPInfo& info, uint32_t recvSeq)
     }
 
     info.neighbor->lastSeqRecv.store(recvSeq, std::memory_order_relaxed);
+    info.neighbor->publish();
     return true;
 }
 
@@ -358,6 +362,7 @@ void ReliableTransport::processAck(Neighbor& neighbor, const uint32_t seq)
         {
             auto [nseq, multicast] = neighbor.reliableQueue.front();
             neighbor.reliableQueue.pop_front();
+            neighbor.publish();
 
             if (multicast)
             {
@@ -471,4 +476,4 @@ void ReliableTransport::processSIAReply(RTPInfo& info)
     iface.topology.processSIAReply(*info.neighbor, seq);
     attemptSendAck(*info.neighbor, seq);
 }
-} // namespace routing
+} // namespace routing::eigrp

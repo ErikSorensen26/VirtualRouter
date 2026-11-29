@@ -1,0 +1,273 @@
+{
+    "GigabitEthernet": [
+        {
+            "description": "GigabitEthernet interface number",
+            "name": "<0>",
+            "config": "$CONFIG"
+        }
+    ],
+    "FastEthernet": [
+        {
+            "description": "FastEthernet interface number",
+            "name": "<0>",
+            "config": "$CONFIG"
+        }
+    ],
+    "Ethernet": [
+        {
+            "description": "Ethernet interface number",
+            "name": "<0>",
+            "config": "$CONFIG"
+        }
+    ],
+    "Loopback": [
+        {
+            "description": "Loopback interface number",
+            "name": "<0-2147483647>",
+            "config": "$CONFIG"
+        }
+    ],
+    "Tunnel": [
+        {
+            "description": "Tunnel interface number",
+            "name": "<0-2147483647>",
+            "config": "$CONFIG"
+        }
+    ],
+    "Pseudowire": [
+        {
+            "description": "pseudowire interface number",
+            "name": "<1-231072>",
+            "config": "$CONFIG"
+        }
+    ],
+    "Portchannel": [
+        {
+            "description": "Port-channel interface number",
+            "name": "<1-64>",
+            "config": "$CONFIG"
+        }
+    ],
+    "NullIface": [
+        {
+            "description": "Null interface number",
+            "name": "<0-0>",
+            "config": "$CONFIG"
+        }
+    ],
+    "NVI": [
+        {
+            "description": "NVI interface number",
+            "name": "<0-2147483647>",
+            "config": "$CONFIG"
+        }
+    ],
+    "VirtualTemplate": [
+        {
+            "description": "Virtual-Template interface number",
+            "name": "<1-1000>",
+            "config": "$CONFIG",
+            "subcommands": [
+                {
+                    "description": "type of the virtual-template",
+                    "name": "type",
+                    "subcommands": [
+                        {
+                            "description": "Set VT type as ethernet",
+                            "name": "ethernet",
+                            "config": "$VT_TYPE_CONFIG",
+                            "enum": "$VT_TYPE_ENUM"
+                        },
+                        {
+                            "description": "Set VT type as tunnel",
+                            "name": "tunnel",
+                            "config": "$VT_TYPE_CONFIG",
+                            "enum": "$VT_TYPE_ENUM"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Vlan": [
+        {
+            "description": "Vlan interface number",
+            "name": "<1-4095>",
+            "config": "$CONFIG"
+        }
+    ],
+    "interface": [
+        {
+            "description": "IEEE 802.3",
+            "name": "Ethernet",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Ethernet>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "FastEthernet IEEE 802.3",
+            "name": "FastEthernet",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<FastEthernet>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "GigabitEthernet IEEE 802.3z",
+            "name": "GigabitEthernet",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<GigabitEthernet>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Loopback interface",
+            "name": "Loopback",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Loopback>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "NAT virtual interface",
+            "name": "NVI",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<NVI>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Null interface",
+            "name": "Null",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<NullIface>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Ethernet Channel of interfaces",
+            "name": "Port-channel",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Portchannel>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Pseudowire Interface",
+            "name": "pseudowire",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Pseudowire>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Tunnel interface",
+            "name": "Tunnel",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Tunnel>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Virtual Template interface",
+            "name": "Virtual-Template",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<VirtualTemplate>",
+                    "args": {
+                        "CONFIG": "$CONFIG",
+                        "VT_TYPE_CONFIG": "$VT_TYPE_CONFIG",
+                        "VT_TYPE_ENUM": "$VT_TYPE_ENUM"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "Vlan Interface",
+            "name": "Vlan",
+            "config": "$CONFIG",
+            "mode": "$MODE",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Vlan>",
+                    "args": {
+                        "CONFIG": "$CONFIG"
+                    }
+                }
+            ]
+        },
+        {
+            "description": "interface range command",
+            "name": "range",
+            "show": "ipv6-interface"
+        }
+    ]
+}

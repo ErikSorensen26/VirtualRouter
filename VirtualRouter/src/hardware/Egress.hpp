@@ -53,7 +53,6 @@ public:
         qid(qid),
         umemSize(uint64_t(frameCount) * frameSize)
     {
-        return;
         static_assert(sizeof(uint32_t) == 4, "Expected 32-bit integers");
 
         txInFlight.resize(frameCount);
@@ -296,7 +295,7 @@ private:
     }
 };
 
-} // namespace hardware
+} // namespace hardware::egress
 
 #endif // EGRESS_HPP
 

@@ -848,8 +848,11 @@ private:
     }
 
 
-    /** Post-order recursive deletion.  NOT deferred through RCU — this is
-     *  @brief only called from `clear()` after all writers have finished. */
+    /**
+     * @brief Post-order recursive deletion, not deferred through RCU.
+     *
+     * Only called from `clear()`, after all writers have finished.
+     */
     static void destroyAll(Node* n) noexcept
     {
         if (!n) return;

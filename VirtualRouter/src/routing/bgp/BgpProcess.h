@@ -7,6 +7,10 @@
 #ifndef BGP_PROCESS_H
 #define BGP_PROCESS_H
 
+#include <memory>
+
+#include "registry/show/Statistic.hpp"
+#include "registry/show/global/BgpShow.h"
 #include "BgpTypes.hpp"
 #include "af/DirtyState.hpp"
 #include "attributes/AttributeManager.hpp"
@@ -17,6 +21,8 @@ namespace config { struct BgpRegistry; struct BgpNeighborSessionRegistry; struct
 
 class Internal_BgpTest;
 class BenchmarkBgpTest;
+
+namespace show::bgp { struct Bgp; }
 
 namespace routing::bgp
 {
@@ -96,6 +102,8 @@ public:
 
     const uint32_t asNumber; ///< Local AS number — immutable after construction.
 
+    [[= ::show::Statistic{}]] ::show::bgp::Bgp stat; ///< What `show bgp` reads; built with the object, ahead of the scopes that publish into it.
+
 private:
     friend class BgpScope;
     friend class PeerTemplateTable;
@@ -104,7 +112,7 @@ private:
     friend class BgpRx; // resolves findAddressFamily() while dispatching inbound UPDATEs
 
     AttributeManager attrMgr;     ///< Flyweight store for path attributes shared across all sessions.
-    PeerTemplateTable peerTemplates; ///< Peer groups and session/policy templates for this scope.
+    PeerTemplateTable peerTemplates; ///< Peer groups and session/policy templates for this process.
 
     const config::BgpRegistry& configs;         ///< Process-level BGP configuration.
 
@@ -112,6 +120,6 @@ private:
 
     uint32_t rid;
 };
-}
+} // namespace routing::bgp
 
 #endif // BGP_PROCESS_H

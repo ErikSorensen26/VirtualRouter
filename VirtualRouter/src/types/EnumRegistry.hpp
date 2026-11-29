@@ -22,6 +22,11 @@ namespace types
  * @brief FNV-1a 64-bit hash of a string; not cryptographic.
  *
  * Used by DECLARE_ENUM_REGISTRY::fromString to match enum names in constant time.
+ *
+ * @warning fromString() switches on this hash, not the string itself: a
+ * collision between two of a given enum's name strings would silently
+ * resolve to the wrong enumerator rather than failing. Unchecked at compile
+ * time or registration time.
  */
 constexpr uint64_t hash(std::string_view str)
 {

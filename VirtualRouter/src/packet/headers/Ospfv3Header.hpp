@@ -1,5 +1,7 @@
 /**
  * @file Ospfv3Header.hpp
+ * @brief OSPFv3 common packet header parser/encoder.
+ * @ingroup PACKET_HEADERS
  */
 
 // Ospfv3Header.hpp
@@ -11,7 +13,7 @@
 #include <ByteUtils.hpp>
 #include "packet/HeaderHelpers.hpp"
 
-#define OSPFV3_VERSION 3 ///< OSPFv2 Version (2).
+#define OSPFV3_VERSION 3 ///< OSPFv3 Version (3).
 
 #define OSPFV3_TYPE_HELLO                   0x01 ///< OSPFv3 Hello Type (1).
 #define OSPFV3_TYPE_DATABASE_DESCRIPTION    0x02 ///< OSPFv3 Database Description Type (2).

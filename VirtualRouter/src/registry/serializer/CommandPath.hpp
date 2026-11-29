@@ -2,28 +2,14 @@
  * @file CommandPath.hpp
  * @brief Maps a config field back to the canonical keyword path that writes it.
  * @ingroup CONFIG_SERIALIZER
- *
- * Execution goes tree -> field: a matched @c CommandNode carries a regId and
- * writes whatever it names. Serialization needs the other direction -- a field
- * the caller already has, and the words that would set it -- which is not a
- * question the grammar tree answers on its own, since several nodes can bind
- * the same regId (aliases, `no` forms, a value form and an enum form).
- *
- * @c CommandPathIndex resolves that ambiguity once, at load time, rather than
- * on every field printed: it walks every mode's command list and keeps the
- * first node it meets for each key, so the same field always serializes to the
- * same words regardless of which phrasing a session actually used to set it.
- * "First seen" is a deliberate, cheap tie-break -- see the class doc below --
- * not a claim that it is the best of the candidates.
- *
- * A key is a config field, optionally qualified by which tuple member or enum
- * member it names; see @ref CommandKey.
  */
 
 #ifndef CONFIG_SERIALIZER_COMMAND_PATH_HPP
 #define CONFIG_SERIALIZER_COMMAND_PATH_HPP
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -32,15 +18,18 @@
 #include <vector>
 
 #include "cli/session/Token.hpp"
-#include "cli/tree/CommandTree.h"
-#include "cli/tree/nodes/Command.h"
-#include "cli/tree/nodes/ModeEntry.h"
+#include "command/tree/CommandTree.h"
+#include "command/tree/nodes/Command.h"
+#include "command/tree/nodes/ModeEntry.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/ConfigFieldResolver.hpp"
 #include "registry/config/ConfigTypes.hpp"
 
 namespace config::serializer
 {
+/// @brief "Not applicable" in either member slot of a @ref CommandKey.
+inline constexpr uint16_t NO_MEMBER = cli::tree::CommandNode::REGISTRY_EXT_NONE;
+
 /**
  * @brief Identifies what a @c CommandNode binds, at the granularity serialization needs.
  *
@@ -50,15 +39,15 @@ namespace config::serializer
  * command nodes both bind AREA_TYPE, one per @c AreaType member, and each has
  * to resolve to its own node rather than to whichever the index saw first.
  *
- * @c CONFIG_EXT_NONE in either slot means "not applicable", matching
- * @c CommandNode::CONFIG_EXT_NONE, so a plain field's key does not collide
+ * @ref NO_MEMBER in either slot means "not applicable", matching
+ * @c CommandNode::REGISTRY_EXT_NONE, so a plain field's key does not collide
  * with a tuple or enum field that happens to share regId's low bits.
  */
 struct CommandKey
 {
     uint32_t regId = ~0u;
-    uint16_t tupleMember = 0xFFFFu; ///< CommandNode::CONFIG_EXT_NONE when not a tuple member.
-    uint16_t enumMember  = 0xFFFFu; ///< CommandNode::CONFIG_EXT_NONE when not an enum-change node.
+    uint16_t tupleMember = NO_MEMBER; ///< NO_MEMBER when not a tuple member.
+    uint16_t enumMember  = NO_MEMBER; ///< NO_MEMBER when not an enum-change node.
 
     bool operator==(const CommandKey&) const = default;
 };
@@ -120,21 +109,13 @@ struct CommandWords
 };
 
 /**
- * @brief One deferred key's already-known resolver words, supplied by the
- * caller so @ref CommandPathIndex::buildWords can append them once the climb
- * that reaches the deferred word finishes.
+ * @brief One deferred key's already-known resolver words, supplied by the caller so @ref CommandPathIndex::buildWords
+ * can append them once the climb reaching the deferred word finishes.
  *
- * A resolver ("vrf WORDVAL") is a *descendant* of the process key that itself
- * sits between the resolver and the deferred word ("router ospf 1 vrf
- * WORDVAL": WORD's ancestors are vrf, then 1, then ospf) -- never an ancestor
- * of the deferred word itself, so a climb that only ever visits out.node's
- * own ancestors can never reach it by climbing alone. The caller
- * (ConfigSerializer) already knows the resolver's value the moment it
- * iterates a deferred owned list (the map key it is iterating over); @c words
- * additionally carries the resolver's own literal ancestor words ("vrf") that
- * lie strictly between it and the deferred word, so the appended clause reads
- * as a complete command ("vrf WORDVAL"), not a bare value. See
- * ConfigSerializer::gatheredKeys.
+ * A resolver ("vrf WORDVAL") is a descendant of the process key ("router ospf 1 vrf WORDVAL"), never an ancestor of
+ * the deferred word, so a climb over the node's own ancestors cannot reach it. The caller (ConfigSerializer) knows the
+ * resolver's value from the map key it iterates; @c words carries the resolver's literal ancestor words ("vrf") so the
+ * clause reads as a complete command. See ConfigSerializer::gatheredKeys.
  */
 struct GatheredKey
 {
@@ -144,22 +125,19 @@ struct GatheredKey
 
 /**
  * @brief Reverse index from a config field to the node that names it canonically.
+ * @ingroup CONFIG_SERIALIZER
  *
- * Built once from a @ref cli::tree::CommandTree and kept for the process
- * lifetime; nothing here mutates after @ref build returns. Cursors borrowed
- * from the tree stay valid exactly as long as the tree does, same as every
- * other @c Command in this codebase.
+ * Execution goes tree to field; serialization needs the other direction, which the tree does not answer alone since
+ * several nodes can bind the same regId (aliases, `no` forms, a value form and an enum form). A key is a config
+ * field, optionally qualified by the tuple or enum member it names (see @ref CommandKey).
+ *
+ * Built once from a @ref cli::tree::CommandTree and immutable after @ref build returns; borrowed cursors stay valid as
+ * long as the tree does.
  *
  * ## Tie-break
- * Several nodes can bind one field -- a value form and a `no` form toggling
- * the same bool, or one enum-change node per member of an enum-valued field.
- * The enum case needs every member kept, since each is a different value; the
- * others are genuine duplicates of one one field; the first one the walk
- * meets wins and the rest are ignored. Modes are walked in table order and a
- * mode's commands depth-first in child order, so "first" is deterministic
- * across builds of the same grammar, but is a stable choice rather than a
- * best one -- a grammar wanting a *specific* spelling preferred should list
- * it first under its mode rather than rely on this.
+ * Enum-change nodes are all kept, one per member. For other duplicates the first node the walk meets wins: modes in
+ * table order, a mode's commands depth-first in child order. That is deterministic but arbitrary, so a grammar wanting
+ * a specific spelling preferred should list it first under its mode.
  */
 class CommandPathIndex
 {
@@ -172,6 +150,7 @@ public:
         build(tree);
     }
 
+    /// @brief (Re)indexes from @p tree, discarding whatever this index held before.
     void build(const cli::tree::CommandTree& tree)
     {
         table.clear();
@@ -184,61 +163,40 @@ public:
                 modedRegistries.insert(mode.registryId());
 
             cli::tree::Command root = mode.commands();
-            walk(root);
+            walk(root, 0);
         }
     }
 
     /// @brief The canonical path for a plain (non-tuple, non-enum) field, or empty words with an invalid node.
     CommandWords lookup(uint32_t regId, std::span<const GatheredKey> gathered = {}) const
     {
-        return lookupKey(CommandKey{regId, 0xFFFFu, 0xFFFFu}, gathered);
+        return lookupKey(CommandKey{regId, NO_MEMBER, NO_MEMBER}, gathered);
     }
 
     /// @brief The canonical path for one member of a tuple-valued field.
     CommandWords lookupTupleMember(uint32_t regId, uint16_t member,
                                     std::span<const GatheredKey> gathered = {}) const
     {
-        return lookupKey(CommandKey{regId, member, 0xFFFFu}, gathered);
-    }
-
-    /**
-     * @brief The canonical path for one member of a tuple-valued field that is itself an enum,
-     * naming the specific enum member -- the tuple counterpart of lookupEnumMember.
-     */
-    CommandWords lookupTupleEnumMember(uint32_t regId, uint16_t member, uint16_t enumMember,
-                                        std::span<const GatheredKey> gathered = {}) const
-    {
-        return lookupKey(CommandKey{regId, member, enumMember}, gathered);
+        return lookupKey(CommandKey{regId, member, NO_MEMBER}, gathered);
     }
 
     /// @brief The canonical path for one member of an enum-valued field.
     CommandWords lookupEnumMember(uint32_t regId, uint16_t member,
                                    std::span<const GatheredKey> gathered = {}) const
     {
-        return lookupKey(CommandKey{regId, 0xFFFFu, member}, gathered);
+        return lookupKey(CommandKey{regId, NO_MEMBER, member}, gathered);
     }
 
     /**
      * @brief The path for the exact node that wrote a field, when that provenance is known.
      *
-     * Several sibling nodes can bind one field -- a plain-numeric and a
-     * dotted-decimal spelling of the same route tag, a value form and a `no`
-     * form of the same bool. @ref lookup and friends always resolve to
-     * whichever of those the index's one-time build walk met first, a stable
-     * but arbitrary tie-break (see the class doc). A live field remembers
-     * which node's `set()` actually wrote it (@c commandIndex, threaded
-     * through the accessor of the same name) -- when that is available, its
-     * own path is the more accurate answer and should be preferred over the
-     * tie-break.
+     * Sibling nodes can bind one field (a plain and a dotted-decimal spelling of a route tag, a value and a `no` form of
+     * a bool), and @ref lookup resolves to whichever the build walk met first. A live field remembers which node's
+     * `set()` wrote it (@c commandIndex), which is the more accurate answer when available.
      *
-     * @param nodeIndex  A field's recorded commandIndex. @c NO_COMMAND_INDEX
-     *                    (never written by a session) returns empty words,
-     *                    same as an unresolvable key would from @ref lookup.
-     * @param gathered   Deferred keys already resolved on the way down to
-     *                    this field, so a deferred ancestor's own words can
-     *                    be spliced in while the climb passes through it --
-     *                    see GatheredKey's doc. Empty for a caller with none
-     *                    on hand, same as omitting it.
+     * @param nodeIndex A field's recorded commandIndex; @c NO_COMMAND_INDEX (never written by a session) returns empty words.
+     * @param gathered  Deferred keys already resolved on the way down, spliced in while the climb passes their word (see GatheredKey).
+     * @return The words that set the field, or empty if unresolvable.
      */
     CommandWords lookupByNode(uint32_t nodeIndex, std::span<const GatheredKey> gathered = {}) const
     {
@@ -259,30 +217,17 @@ public:
     }
 
     /**
-     * @brief A resolver's own literal words, from just above the resolver
-     * itself up to (but excluding) the nearest ancestor that already gets
-     * its own header line elsewhere -- the deferred word itself, or any
-     * config-bearing node in between.
+     * @brief A resolver's own literal words, from just above the resolver up to (excluding) the nearest ancestor that
+     * gets its own header line elsewhere: the deferred word, or any config-bearing node in between.
      *
-     * `WORD`'s ancestors under "router ospf 1 vrf WORD" are "vrf", then "1",
-     * then "ospf" (the deferred word) -- stopping there leaves "vrf", the
-     * resolver's own literal path, with "1" (a placeholder, not a literal
-     * ancestor) filtered out the same way buildWords already skips one.
+     * Under "router ospf 1 vrf WORD" this yields "vrf" (the placeholder "1" is skipped as in buildWords). A
+     * config-bearing ancestor must stop the climb too: under BGP's "address-family ipv4 multicast vrf WORD", "ipv4" is
+     * its own OPTIONAL_REGISTRY_CONTAINER header (see recurseOptionalContainer), and climbing past it would duplicate
+     * words that header already contributes. Used once, when a deferred owned list's key becomes known (see
+     * ConfigSerializer::serializeOwnedList).
      *
-     * BGP's own "address-family ipv4 multicast vrf WORD" is why a config-
-     * bearing ancestor also has to stop the climb, not just a deferred one:
-     * WORD's ancestors are "vrf", "multicast", "ipv4" (config:
-     * BgpAfVrf::IPV4_UNICAST, its own OPTIONAL_REGISTRY_CONTAINER header
-     * elsewhere in this same recursion -- see recurseOptionalContainer),
-     * then "address-family" (the deferred word). Climbing past "ipv4" would
-     * duplicate words its own header already contributes ("address-family
-     * ipv4 ipv4 multicast vrf WORD" instead of "... ipv4 multicast vrf
-     * WORD"); stopping there instead leaves exactly "multicast", "vrf" --
-     * only what is unique to this resolver's own path.
-     *
-     * Used once, at the point a deferred owned list's own key becomes known
-     * (see ConfigSerializer::serializeOwnedList), not per field the way
-     * lookupByNode/buildWords are.
+     * @param resolverNodeIndex Index of the resolver node.
+     * @return The literal words in command order; empty for an invalid index.
      */
     std::vector<std::string_view> resolverWords(uint32_t resolverNodeIndex) const
     {
@@ -290,10 +235,9 @@ public:
         if (resolverNodeIndex == config::NO_COMMAND_INDEX || !sourceTree) return reversed;
 
         bool first = true;
-        for (cli::tree::Command c = cli::tree::Command::rebind(sourceTree, resolverNodeIndex);
-             c; c = c.parent())
+        for (const cli::tree::Command& c : cli::tree::Command::rebind(sourceTree, resolverNodeIndex).path())
         {
-            if (!first && (c.node().hasDeferred() || c.node().hasConfig())) break;
+            if (!first && (c.node().hasDeferred() || c.node().hasConfig() || c.node().hasTraverse())) break;
             first = false;
 
             std::string_view name = c.name();
@@ -303,8 +247,7 @@ public:
             reversed.push_back(name);
         }
 
-        std::vector<std::string_view> out(reversed.rbegin(), reversed.rend());
-        return out;
+        return {reversed.rbegin(), reversed.rend()};
     }
 
     /**
@@ -324,6 +267,7 @@ public:
     }
 
 private:
+    /// @brief Shared implementation of lookup(), lookupTupleMember() and lookupEnumMember(); looks @p key up in the table and builds its words.
     CommandWords lookupKey(const CommandKey& key, std::span<const GatheredKey> gathered = {}) const
     {
         auto it = table.find(key);
@@ -331,12 +275,27 @@ private:
         return buildWords(it->second, gathered);
     }
 
-    /// @brief Depth-first walk indexing every node that binds a field, keyword or value alike.
-    void walk(cli::tree::Command cmd)
+    /**
+     * @brief Depth-first walk indexing every node that binds a field, keyword, value, or rescope alike.
+     *
+     * A mode's `show` subtree is skipped: it rescopes into registries to read them, never to write, so a traversal
+     * there is not how any config line is spelled -- and, being met first in table order, it would otherwise win the
+     * tie-break over the config mode's own spelling (`show eigrp ipv4` for `address-family ipv4`).
+     *
+     * @param cmd   The node to index, with its subtree.
+     * @param depth 0 for a mode's root, 1 for its top-level commands.
+     */
+    void walk(cli::tree::Command cmd, size_t depth)
     {
+        if (depth == 1 && cmd.name() == "show") return;
+
         const cli::tree::CommandNode& n = cmd.node();
 
-        if (n.hasConfig())
+        if (n.hasTraverse())
+        {
+            table.try_emplace(CommandKey{n.regId, NO_MEMBER, NO_MEMBER}, cmd.nodeIndex());
+        }
+        else if (n.hasConfig())
         {
             if (n.hasAmbiguousTuple())
             {
@@ -346,45 +305,35 @@ private:
                     [&](uint16_t registry, uint16_t field)
                     {
                         const uint32_t regId = cli::tree::CommandNode::packConfig(registry, field);
-                        table.try_emplace(CommandKey{regId, member, 0xFFFFu}, nodeIndex);
+                        table.try_emplace(CommandKey{regId, member, NO_MEMBER}, nodeIndex);
                     });
             }
             else if (n.hasEnumChange())
-                table.try_emplace(CommandKey{n.regId, 0xFFFFu, n.regExt}, cmd.nodeIndex());
+                table.try_emplace(CommandKey{n.regId, NO_MEMBER, n.regExt}, cmd.nodeIndex());
             else if (n.hasTuple() && n.hasTupleEnum())
                 table.try_emplace(CommandKey{n.regId, n.tupleMember(), n.tupleEnumIndex()},
                                    cmd.nodeIndex());
             else if (n.hasTuple())
-                table.try_emplace(CommandKey{n.regId, n.tupleMember(), 0xFFFFu}, cmd.nodeIndex());
+                table.try_emplace(CommandKey{n.regId, n.tupleMember(), NO_MEMBER}, cmd.nodeIndex());
             else
-                table.try_emplace(CommandKey{n.regId, 0xFFFFu, 0xFFFFu}, cmd.nodeIndex());
+                table.try_emplace(CommandKey{n.regId, NO_MEMBER, NO_MEMBER}, cmd.nodeIndex());
         }
 
         for (cli::tree::Command child : cmd)
-            walk(child);
+            walk(child, depth + 1);
     }
 
     /**
      * @brief Walks a resolved node back to its mode's root, then reverses the collected names.
      *
-     * A placeholder ancestor (`A.B.C.D`, `<0-16777215>`, ...) contributes no
-     * word of its own -- its *name* is the pattern it matches against, not
-     * literal command text, so printing it verbatim would spell "range
-     * A.B.C.D 100" instead of "range 10.0.0.0 100". Its value is what the
-     * caller's formatValue(accessor.load()) supplies instead. The genuine
-     * two-token case (an address and a mask, both placeholders, both fixed
-     * grammar positions) still resolves correctly this way: both ends are
-     * skipped here and the caller is responsible for both values, same as it
-     * already is for a lone placeholder.
+     * A placeholder ancestor (`A.B.C.D`, `<0-16777215>`) contributes no word: its name is the pattern, not command text,
+     * and the caller's formatValue(accessor.load()) supplies the value. The same skip covers an interface-type keyword
+     * ("GigabitEthernet"), because formatValue(InterfaceKey) already reconstructs both tokens (ValueFormat.hpp) and
+     * keeping the keyword would print it twice.
      *
-     * An interface-type ancestor ("GigabitEthernet", "Loopback", ...) is
-     * skipped the same way, though it is a literal keyword rather than a
-     * placeholder pattern: the grammar spells an interface as that keyword
-     * plus a number (see Variables.json's "interface" definition), but
-     * @c formatValue(InterfaceKey) already reconstructs both tokens on its
-     * own (ValueFormat.hpp). Keeping the keyword here as well as in the
-     * value would print it twice -- "passive-interface GigabitEthernet
-     * GigabitEthernet 0" instead of "passive-interface GigabitEthernet 0".
+     * @param nodeIndex Index of the resolved node.
+     * @param gathered  Deferred keys already resolved on the way down, spliced in as the climb passes their word.
+     * @return The words in command order, with the node they were built from.
      */
     CommandWords buildWords(uint32_t nodeIndex, std::span<const GatheredKey> gathered = {}) const
     {
@@ -394,7 +343,7 @@ private:
         std::vector<std::string_view> reversed;
         uint16_t deferredKeyFound = cli::tree::CommandNode::REGISTRY_EXT_NONE;
         size_t deferredValueAtFromLeaf = std::string_view::npos;
-        for (cli::tree::Command c = out.node; c; c = c.parent())
+        for (const cli::tree::Command& c : out.node.path())
         {
             std::string_view name = c.name();
             const bool isPlaceholder = cli::matchVolatilePattern(name) != cli::P_NONE;

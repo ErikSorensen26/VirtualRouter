@@ -110,7 +110,7 @@ public:
      * @param connection TCP connection to write into.
      * @param session    Session context (used to validate the capability was negotiated).
      * @param family     AFI/SAFI to request a refresh for.
-     * @param reason     Refresh subtype: Normal, Begin-of-RIB, or End-of-RIB.
+     * @param reason     Refresh subtype: Normal, Begin-of-Route-Refresh, or End-of-Route-Refresh.
      */
     static void buildRouteRefresh(transport::tcp::Connection& connection, Session& session,
         const AfiSafi& family, RouteRefreshReason reason = RouteRefreshReason::Normal);
@@ -495,6 +495,6 @@ void BgpTx::buildUpdate(transport::tcp::Connection& connection, Session& session
         }
     }
 }
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_TX_H

@@ -1,10 +1,194 @@
 // IPAddress.cpp
 
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <regex>
+
 #include <ByteUtils.hpp>
 #include "IPAddress.h"
 
 namespace types
 {
+
+namespace
+{
+inline bool isDec(char c)
+{
+    return (unsigned)(c - '0') <= 9;
+}
+
+inline bool isHex(char c)
+{
+    return ((unsigned)(c - '0') <= 9) ||
+           ((unsigned)(c - 'a') <= 5) ||
+           ((unsigned)(c - 'A') <= 5);
+}
+
+inline uint8_t hexVal(char c)
+{
+    return (c <= '9') ? static_cast<uint8_t>(c - '0') :
+           (c <= 'F') ? static_cast<uint8_t>(c - 'A' + 10) :
+                        static_cast<uint8_t>(c - 'a' + 10);
+}
+
+bool ipv4(std::string_view s, uint32_t& addr)
+{
+    const char* p = s.data();
+    const char* end = p + s.size();
+
+    uint32_t result = 0;
+    uint32_t octet = 0;
+    int dots = 0;
+    int digits = 0;
+
+    for (; p != end; ++p)
+    {
+        char c = *p;
+        if (isDec(c))
+        {
+            octet = octet * 10 + static_cast<uint32_t>(c - '0');
+            if (octet > 255) return false;
+            digits++;
+        }
+        else if (c == '.')
+        {
+            if (digits == 0 || ++dots > 3) return false;
+            result = (result << 8) | octet;
+            octet = 0;
+            digits = 0;
+        }
+        else return false;
+    }
+
+    if (dots != 3 || digits == 0) return false;
+    result = (result << 8) | octet;
+    addr = result;
+    return true;
+}
+
+bool ipv6(std::string_view s, __uint128_t& addr)
+{
+    const char* p = s.data();
+    const char* end = p + s.size();
+
+    uint16_t parts[8] = {};
+    int idx = 0;
+    int compress = -1;
+
+    uint16_t value = 0;
+    int hexDigits = 0;
+
+    for (; p != end; ++p)
+    {
+        char c = *p;
+
+        if (isHex(c))
+        {
+            value = static_cast<uint16_t>(value << 4) | hexVal(c);
+            if (++hexDigits > 4) return false;
+        }
+        else if (c == ':')
+        {
+            if (p + 1 < end && *(p + 1) == ':')
+            {
+                if (compress != -1) return false;
+                if (hexDigits > 0)
+                {
+                    if (idx >= 8) return false;
+                    parts[idx++] = value;
+                    value = 0;
+                    hexDigits = 0;
+                }
+                compress = idx;
+                ++p;
+            }
+            else
+            {
+                if (hexDigits == 0) return false;
+                if (idx >= 8) return false;
+                parts[idx++] = value;
+                value = 0;
+                hexDigits = 0;
+            }
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    if (hexDigits > 0)
+    {
+        if (idx >= 8) return false;
+        parts[idx++] = value;
+    }
+
+    if (compress != -1)
+    {
+        int missing = 8 - idx;
+        for (int i = idx - 1; i >= compress; --i)
+            parts[i + missing] = parts[i];
+        for (int i = 0; i < missing; ++i)
+            parts[compress + i] = 0;
+    }
+    else if (idx != 8)
+    {
+        return false;
+    }
+
+    addr = 0;
+    for (int i = 0; i < 8; ++i)
+        addr = (addr << 16) | parts[i];
+
+    return true;
+}
+
+bool ipv4Prefix(std::string_view s, uint32_t& addr, uint8_t& len)
+{
+    auto slash = s.find('/');
+    if (slash == std::string::npos) return false;
+
+    std::string_view ip = s.substr(0, slash);
+    std::string_view plenStr = s.substr(slash + 1);
+
+    if (!ipv4(ip, addr)) return false;
+
+    if (plenStr.empty()) return false;
+    uint32_t plen = 0;
+    for (char c : plenStr)
+    {
+        if (c < '0' || c > '9') return false;
+        plen = plen * 10 + static_cast<uint8_t>(c - '0');
+        if (plen > 32) return false;
+    }
+    len = static_cast<uint8_t>(plen);
+    return true;
+}
+
+bool ipv6Prefix(std::string_view s, __uint128_t& addr, uint8_t& len)
+{
+    auto slash = s.find('/');
+    if (slash == std::string::npos) return false;
+
+    std::string_view ip = s.substr(0, slash);
+    std::string_view plenStr = s.substr(slash + 1);
+
+    if (!ipv6(ip, addr)) return false;
+
+    if (plenStr.empty()) return false;
+    uint32_t plen = 0;
+    for (char c : plenStr)
+    {
+        if (c < '0' || c > '9') return false;
+        plen = plen * 10 + static_cast<uint8_t>(c - '0');
+        if (plen > 128) return false;
+    }
+    len = static_cast<uint8_t>(plen);
+    return true;
+}
+
+}
 
 IPAddress::IPAddress(const IPAddress& other, uint8_t plen)
     : IPAddress(other.raw, plen)
@@ -999,4 +1183,177 @@ bool IPv6Prefix::operator>=(const IPPrefix& o) const
     if (*this == o) return true;
     return *this > o;
 }
+
+std::string IPv4Address::toString() const
+{
+    const uint32_t a = addr;
+    return std::to_string((a >> 24) & 0xFF) + "." + std::to_string((a >> 16) & 0xFF) + "." +
+           std::to_string((a >> 8) & 0xFF) + "." + std::to_string(a & 0xFF);
+}
+
+std::string IPv6Address::toString() const
+{
+    uint16_t groups[8];
+    for (int i = 0; i < 8; ++i)
+        groups[i] = static_cast<uint16_t>((addr >> ((7 - i) * 16)) & 0xFFFF);
+
+    int bestStart = -1, bestLen = 0;
+    int runStart = -1, runLen = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (groups[i] == 0)
+        {
+            if (runStart < 0) runStart = i;
+            ++runLen;
+            if (runLen > bestLen) { bestLen = runLen; bestStart = runStart; }
+        }
+        else
+        {
+            runStart = -1;
+            runLen = 0;
+        }
+    }
+    if (bestLen < 2) bestStart = -1; // A lone zero group is spelled out, not compressed.
+
+    std::string out;
+    for (int i = 0; i < 8; )
+    {
+        if (i == bestStart)
+        {
+            out += "::";
+            i += bestLen;
+            continue;
+        }
+        if (!out.empty() && out.back() != ':') out += ':';
+        char buf[8];
+        std::snprintf(buf, sizeof(buf), "%x", groups[i]);
+        out += buf;
+        ++i;
+    }
+    return out;
+}
+
+std::string IPAddress::toString() const
+{
+    return isIPv4() ? IPv4Address(v4()).toString() : IPv6Address(v6()).toString();
+}
+
+std::string IPv4Prefix::toString() const
+{
+    return IPv4Address(addr).toString() + "/" + std::to_string(static_cast<unsigned>(prefixLength));
+}
+
+std::string IPv6Prefix::toString() const
+{
+    return IPv6Address(addr).toString() + "/" + std::to_string(static_cast<unsigned>(prefixLength));
+}
+
+std::string IPPrefix::toString() const
+{
+    return isIPv4() ? IPv4Prefix(*this).toString() : IPv6Prefix(*this).toString();
+}
+
+
+IPAddress::IPAddress(std::string_view str)
+{
+    tryParse(str, *this);
+}
+
+IPv4Address::IPv4Address(std::string_view str)
+{
+    tryParse(str, *this);
+}
+
+IPv6Address::IPv6Address(std::string_view str)
+{
+    tryParse(str, *this);
+}
+
+IPPrefix::IPPrefix(std::string_view str)
+{
+    tryParse(str, *this);
+}
+
+IPv4Prefix::IPv4Prefix(std::string_view str)
+{
+    tryParse(str, *this);
+}
+
+IPv6Prefix::IPv6Prefix(std::string_view str)
+{
+    tryParse(str, *this);
+}
+
+
+bool IPv4Address::tryParse(std::string_view str, IPv4Address& out)
+{
+    return ipv4(str, out.addr);
+}
+
+bool IPv6Address::tryParse(std::string_view str, IPv6Address& out)
+{
+    return ipv6(str, out.addr);
+}
+
+bool IPAddress::tryParse(std::string_view str, IPAddress& out)
+{
+    uint32_t v4 = 0;
+    if (ipv4(str, v4))
+    {
+        out.setV4(v4);
+        return true;
+    }
+    return ipv6(str, out.raw);
+}
+
+bool IPv4Prefix::tryParse(std::string_view str, IPv4Prefix& out)
+{
+    return ipv4Prefix(str, out.addr, out.prefixLength);
+}
+
+bool IPv6Prefix::tryParse(std::string_view str, IPv6Prefix& out)
+{
+    return ipv6Prefix(str, out.addr, out.prefixLength);
+}
+
+bool IPPrefix::tryParse(std::string_view str, IPPrefix& out)
+{
+    uint32_t v4 = 0;
+    if (ipv4Prefix(str, v4, out.prefixLength))
+    {
+        out.setV4(v4);
+        return true;
+    }
+    return ipv6Prefix(str, out.addr, out.prefixLength);
+}
+
+bool IPv4Address::isValid(std::string_view s)
+{
+    static const std::regex pattern(R"(^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$)");
+    return std::regex_match(s.begin(), s.end(), pattern);
+}
+
+bool IPv6Address::isValid(std::string_view s)
+{
+    static const std::regex pattern(R"(^(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:((:[0-9A-Fa-f]{1,4}){1,7}|:))$)");
+    return std::regex_match(s.begin(), s.end(), pattern);
+}
+
+bool IPAddress::isValid(std::string_view s)
+{
+    return IPv4Address::isValid(s) || IPv6Address::isValid(s);
+}
+
+bool IPv4Prefix::isValid(std::string_view s)
+{
+    IPv4Prefix p;
+    return ipv4Prefix(s, p.addr, p.prefixLength);
+}
+
+bool IPv6Prefix::isValid(std::string_view s)
+{
+    static const std::regex pattern(R"(^(([0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,7}:|([0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|([0-9A-Fa-f]{1,4}:){1,5}(:[0-9A-Fa-f]{1,4}){1,2}|([0-9A-Fa-f]{1,4}:){1,4}(:[0-9A-Fa-f]{1,4}){1,3}|([0-9A-Fa-f]{1,4}:){1,3}(:[0-9A-Fa-f]{1,4}){1,4}|([0-9A-Fa-f]{1,4}:){1,2}(:[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(:[0-9A-Fa-f]{1,4}){1,6}|:((:[0-9A-Fa-f]{1,4}){1,7}|:))/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$)");
+    return std::regex_match(s.begin(), s.end(), pattern);
+}
+
 } // namespace types

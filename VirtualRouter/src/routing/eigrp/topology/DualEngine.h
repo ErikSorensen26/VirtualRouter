@@ -80,8 +80,8 @@ struct ActiveRoute
  * @brief DUAL (Diffusing Update ALgorithm) engine for the EIGRP routing process.
  * @ingroup EIGRP_TOPOLOGY
  *
- * `DualEngine` implements the DUAL finite state machine described in RFC 7868
- * and the original Cisco EIGRP specification.  It is the authoritative
+ * `DualEngine` implements the DUAL finite state machine described in RFC 7868.
+ * It is the authoritative
  * component for all feasibility decisions, successor selection, and
  * Active-state query management within one EIGRP process.
  *
@@ -342,4 +342,4 @@ private:
 };
 } // namespace routing::eigrp
 
-#endif // DUAL_ENGINE_H
+#endif // EIGRP_DUAL_ENGINE_H

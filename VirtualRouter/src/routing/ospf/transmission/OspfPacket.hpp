@@ -66,7 +66,7 @@ public:
     packet::StaticHeader packet;    ///< Serialized packet bytes.
     types::IPAddress destination;   ///< Unicast destination IP (neighbor's interface address).
 };
-} // namespace routing
+} // namespace routing::ospf
 
-#endif
+#endif // OSPF_PACKET_HPP
 

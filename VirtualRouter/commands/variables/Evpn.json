@@ -1,0 +1,1450 @@
+{
+    "ShowEvpnEvniRouteMac": [
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by peers IP",
+            "name": "peers-ip",
+            "subcommands": [
+                {
+                    "description": "Remote Peer IPv4 address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnRouteMac>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Remote Peer IPv6 address",
+                    "name": "X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnRouteMac>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by ingress vni",
+            "name": "vni"
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEvpnPeerList": [
+        {
+            "description": "Display vtep filter by egress vni",
+            "name": "evni",
+            "subcommands": [
+                {
+                    "description": "egress VNI",
+                    "name": "<1-16000000>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnPeersIp>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by peer router MAC",
+            "name": "route-mac",
+            "subcommands": [
+                {
+                    "description": "Remote Router MAC address",
+                    "name": "H.H.H",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnRouteMacPeersIp>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by ingress vni",
+            "name": "vni",
+            "subcommands": [
+                {
+                    "description": "ingress VNI",
+                    "name": "<1-16000000>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnVniPeersIp>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowEvpnPeersIp": [
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by peer router MAC",
+            "name": "route-mac",
+            "subcommands": [
+                {
+                    "description": "Remote Router MAC address",
+                    "name": "H.H.H",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnRouteMac>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by ingress vni",
+            "name": "vni"
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowEvpnRouteMac": [
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by ingress vni",
+            "name": "vni"
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowEvpnRouteMacPeersIp": [
+        {
+            "description": "Display vtep filter by egress vni",
+            "name": "evni",
+            "subcommands": [
+                {
+                    "description": "egress VNI",
+                    "name": "<1-16000000>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnRouteMac>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by ingress vni",
+            "name": "vni",
+            "subcommands": [
+                {
+                    "description": "ingress VNI",
+                    "name": "<1-16000000>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnVni>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowEvpnRouteMacVni": [
+        {
+            "description": "Display vtep filter by egress vni",
+            "name": "evni"
+        },
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by peers IP",
+            "name": "peers-ip",
+            "subcommands": [
+                {
+                    "description": "Remote Peer IPv4 address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnVni>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Remote Peer IPv6 address",
+                    "name": "X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnVni>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowEvpnVni": [
+        {
+            "description": "Display vtep filter by egress vni",
+            "name": "evni"
+        },
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowEvpnVniPeersIp": [
+        {
+            "description": "Display vtep filter by egress vni",
+            "name": "evni"
+        },
+        {
+            "description": "Display vtep peer information",
+            "name": "internal",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by peer router MAC",
+            "name": "route-mac",
+            "subcommands": [
+                {
+                    "description": "Remote Router MAC address",
+                    "name": "H.H.H",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowEvpnVni>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Display vtep filter by vrf",
+            "name": "vrf"
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ABCD1": [
+        {
+            "description": "Peer IP address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "VC ID",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ABCD2": [
+        {
+            "description": "",
+            "name": "<ABCD1>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ABCD3": [
+        {
+            "description": "IP address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Detail19>"
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Address1": [
+        {
+            "description": "MAC address",
+            "name": "address",
+            "properties": [
+                "recurse_hide",
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "MAC address detail",
+            "name": "detail",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Duplicate MAC addresses",
+            "name": "duplicate",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Locally learned MAC addresses",
+            "name": "local",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "Remotely learned MAC addresses",
+            "name": "remote",
+            "properties": [
+                "recurse_hide"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "MAC address summary",
+            "name": "summary",
+            "properties": [
+                "recurse_exclude_all"
+            ],
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<cr>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Address2": [
+        {
+            "description": "Peer IP address",
+            "name": "address",
+            "subcommands": [
+                {
+                    "description": "IPv4 Address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail25>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv6 Address",
+                    "name": "X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail25>"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Address3": [
+        {
+            "description": "",
+            "name": "<Address2>"
+        },
+        {
+            "description": "",
+            "name": "<Detail25>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Address4": [
+        {
+            "description": "Multicast group address",
+            "name": "address",
+            "subcommands": [
+                {
+                    "description": "No Group IP Address",
+                    "name": "*",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 Address",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv6 Address",
+                    "name": "X:X:X:X::X",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Summary2>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "All1": [
+        {
+            "description": "All service entries",
+            "name": "all",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Detail45>"
+                }
+            ]
+        }
+    ],
+    "All2": [
+        {
+            "description": "",
+            "name": "<All1>"
+        },
+        {
+            "description": "",
+            "name": "<Interface2>"
+        },
+        {
+            "description": "",
+            "name": "<Name1>"
+        },
+        {
+            "description": "",
+            "name": "<Peer1>"
+        }
+    ],
+    "All60": [
+        {
+            "description": "All PWs associated with this address",
+            "name": "all",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Detail45>"
+                }
+            ]
+        }
+    ],
+    "Destination1": [
+        {
+            "description": "Destination address of the VC",
+            "name": "destination",
+            "subcommands": [
+                {
+                    "description": "IP address or hostname",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Ethernet2>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Destination2": [
+        {
+            "description": "Destination address of the VC",
+            "name": "destination",
+            "subcommands": [
+                {
+                    "description": "IP address or hostname",
+                    "name": "Hostname or A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail47>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Detail19": [
+        {
+            "description": "Detailed information",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Detail20": [
+        {
+            "description": "",
+            "name": "<Detail19>"
+        },
+        {
+            "description": "",
+            "name": "<Eventtrace1>"
+        },
+        {
+            "description": "",
+            "name": "<Ssm1>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Detail21": [
+        {
+            "description": "Default Gateway address detail",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Default Gateway address summary",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Detail22": [
+        {
+            "description": "EVPN instance detail",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ],
+            "show": "l2vpn-evpn-evi-detail"
+        }
+    ],
+    "Detail23": [
+        {
+            "description": "MAC address detail",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Detail24": [
+        {
+            "description": "",
+            "name": "<Detail23>"
+        },
+        {
+            "description": "",
+            "name": "<Summary1>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Detail25": [
+        {
+            "description": "Detailed output",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Detail26": [
+        {
+            "description": "",
+            "name": "<Detail29>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Detail27": [
+        {
+            "description": "",
+            "name": "<Detail19>"
+        },
+        {
+            "description": "",
+            "name": "<Eventtrace1>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Detail28": [
+        {
+            "description": "",
+            "name": "<Detail19>"
+        },
+        {
+            "description": "",
+            "name": "<Ssm2>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Detail29": [
+        {
+            "description": "Detail",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Detail45": [
+        {
+            "description": "",
+            "name": "<Detail33>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Detail47": [
+        {
+            "description": "",
+            "name": "<Detail19>"
+        },
+        {
+            "description": "",
+            "name": "<Ssm1>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Dynamic1": [
+        {
+            "description": "Show counts for dynamic FSM",
+            "name": "dynamic",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show counts for Liberal Label Retention (HA) FSM",
+            "name": "llrrp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show counts for static label FSM",
+            "name": "static",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Show counts for status FSM",
+            "name": "status",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Ethernet1": [
+        {
+            "description": "IEEE 802.3",
+            "name": "Ethernet",
+            "subcommands": [
+                {
+                    "description": "Ethernet interface number",
+                    "name": "<0-15>"
+                }
+            ]
+        }
+    ],
+    "Ethernet2": [
+        {
+            "description": "",
+            "name": "<Ethernet1>"
+        },
+        {
+            "description": "",
+            "name": "<MFR1>"
+        },
+        {
+            "description": "",
+            "name": "<Portchannel1>"
+        },
+        {
+            "description": "",
+            "name": "<SERIALACR1>"
+        },
+        {
+            "description": "",
+            "name": "<SerialPG1>"
+        },
+        {
+            "description": "",
+            "name": "<VirtualEthernet1>"
+        },
+        {
+            "description": "",
+            "name": "<Vlan1>"
+        },
+        {
+            "description": "",
+            "name": "<Detail19>"
+        },
+        {
+            "description": "",
+            "name": "<Eventtrace1>"
+        },
+        {
+            "description": "",
+            "name": "<Ssm2>"
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "Eventtrace1": [
+        {
+            "description": "Event trace logs",
+            "name": "event-trace",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Global1": [
+        {
+            "description": "Routes global to all EVPN instances",
+            "name": "global",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Address3>"
+                }
+            ]
+        }
+    ],
+    "Interface2": [
+        {
+            "description": "All services by member interface",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Ethernet1>"
+                },
+                {
+                    "description": "",
+                    "name": "<MFR1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Portchannel1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Vlan1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Pseudowire1>"
+                }
+            ]
+        }
+    ],
+    "Local2": [
+        {
+            "description": "",
+            "name": "<Local3>"
+        },
+        {
+            "description": "",
+            "name": "<Remote1>"
+        },
+        {
+            "description": "",
+            "name": "<Summary2>"
+        }
+    ],
+    "Local3": [
+        {
+            "description": "Locally learned multicast information",
+            "name": "local",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Address4>"
+                }
+            ],
+            "show": "l2vpn-evpn-multicast-local"
+        }
+    ],
+    "MFR1": [
+        {
+            "description": "Multilink Frame Relay bundle interface",
+            "name": "MFR",
+            "subcommands": [
+                {
+                    "description": "MFR interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        }
+    ],
+    "Mac1": [
+        {
+            "description": "Display MAC Address data",
+            "name": "mac",
+            "subcommands": [
+                {
+                    "description": "Display static MAC information",
+                    "name": "static",
+                    "subcommands": [
+                        {
+                            "description": "Display static addresses in a bridge domain",
+                            "name": "address",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Name1": [
+        {
+            "description": "A specific service by name",
+            "name": "name",
+            "subcommands": [
+                {
+                    "description": "service name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail45>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Nexthop3": [
+        {
+            "description": "Next-hop IP address",
+            "name": "next-hop",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ABCD3>"
+                }
+            ]
+        }
+    ],
+    "Peer1": [
+        {
+            "description": "All services by Peer IP address",
+            "name": "peer",
+            "subcommands": [
+                {
+                    "description": "IP address of the remote PE",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<All60>"
+                        },
+                        {
+                            "description": "VC ID of the PW",
+                            "name": "vcid",
+                            "subcommands": [
+                                {
+                                    "description": "VC ID value",
+                                    "name": "<1-4294967295>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Detail45>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "All services by Peer VE ID",
+                    "name": "ve-id",
+                    "subcommands": [
+                        {
+                            "description": "VE ID value",
+                            "name": "<1-4294967295>",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<All60>"
+                                },
+                                {
+                                    "description": "VC ID of the PW",
+                                    "name": "vcid"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Portchannel1": [
+        {
+            "description": "Ethernet Channel of interfaces",
+            "name": "Port-channel",
+            "subcommands": [
+                {
+                    "description": "Port-channel interface number",
+                    "name": "<1-64>"
+                }
+            ]
+        }
+    ],
+    "Pseudowire1": [
+        {
+            "description": "Pseudowire Interface",
+            "name": "pseudowire",
+            "subcommands": [
+                {
+                    "description": "pseudowire interface number",
+                    "name": "<1-231072>"
+                }
+            ]
+        }
+    ],
+    "Remote1": [
+        {
+            "description": "Remotely learned multicast information",
+            "name": "remote",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Address4>"
+                }
+            ],
+            "show": "l2vpn-evpn-multicast-remote"
+        }
+    ],
+    "SERIALACR1": [
+        {
+            "description": "Serial interface with ACR",
+            "name": "SERIAL-ACR",
+            "subcommands": [
+                {
+                    "description": "SERIAL-ACR interface number",
+                    "name": "<0-255>"
+                }
+            ]
+        }
+    ],
+    "SerialPG1": [
+        {
+            "description": "Serial interface with Protection Group",
+            "name": "Serial-PG",
+            "subcommands": [
+                {
+                    "description": "Serial-PG interface number",
+                    "name": "<0-2147483647>"
+                }
+            ]
+        }
+    ],
+    "Ssm1": [
+        {
+            "description": "Show SSM information",
+            "name": "ssm",
+            "subcommands": [
+                {
+                    "description": "SSM switch and segment IDs",
+                    "name": "id",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Ssm2": [
+        {
+            "description": "Show SSM information",
+            "name": "ssm",
+            "subcommands": [
+                {
+                    "description": "SSM switch and segment IDs",
+                    "name": "id"
+                }
+            ]
+        }
+    ],
+    "State1": [
+        {
+            "description": "Filter VCs by state",
+            "name": "state",
+            "subcommands": [
+                {
+                    "description": "Administrative down",
+                    "name": "admin-down",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail27>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Down",
+                    "name": "down",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail27>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Hot standby",
+                    "name": "hot-standby",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail27>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Up",
+                    "name": "up",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail27>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "Summary1": [
+        {
+            "description": "MAC address summary",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "Summary2": [
+        {
+            "description": "Multicast group summary",
+            "name": "summary",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "VirtualEthernet1": [
+        {
+            "description": "Virtual Ethernet interface",
+            "name": "Virtual-Ethernet",
+            "subcommands": [
+                {
+                    "description": "Virtual-Ethernet interface number",
+                    "name": "<0-50>"
+                }
+            ]
+        }
+    ],
+    "Vlan1": [
+        {
+            "description": "Vlans",
+            "name": "Vlan",
+            "subcommands": [
+                {
+                    "description": "Vlan interface number",
+                    "name": "<1-4095>"
+                }
+            ]
+        }
+    ],
+    "X1": [
+        {
+            "description": "Group identifier",
+            "name": "<0-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Ethernet2>"
+                }
+            ]
+        }
+    ],
+    "X2": [
+        {
+            "description": "Group identifier",
+            "name": "<0-4294967295>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Ethernet1>"
+                },
+                {
+                    "description": "",
+                    "name": "<MFR1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Portchannel1>"
+                },
+                {
+                    "description": "",
+                    "name": "<SERIALACR1>"
+                },
+                {
+                    "description": "",
+                    "name": "<SerialPG1>"
+                },
+                {
+                    "description": "",
+                    "name": "<VirtualEthernet1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Vlan1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Destination1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Detail19>"
+                },
+                {
+                    "description": "",
+                    "name": "<Eventtrace1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Pseudowire1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Ssm1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "X3": [
+        {
+            "description": "VC ID or min VC ID value",
+            "name": "<1-4294967295>",
+            "subcommands": [
+                {
+                    "description": "max VC ID value",
+                    "name": "<1-4294967295>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Detail47>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Detail19>"
+                },
+                {
+                    "description": "",
+                    "name": "<Ssm1>"
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ]
+}

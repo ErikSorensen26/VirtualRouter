@@ -24,9 +24,9 @@ namespace hardware::egress
  * batch, avoiding per-packet syscall overhead.
  *
  * ## Architectural Role
- * Primary egress backend when @c PACKET_MMAP is available. Selected by
- * @ref hardware::egress::create(). Falls back to @ref EgressSend if the
- * socket setup fails.
+ * The backend @ref hardware::egress::create() always tries first. If
+ * construction throws (socket/ring setup failure), create() falls back to
+ * @ref NullEgress, not @ref EgressSend.
  *
  * ## Lifecycle & Ownership
  * Allocates the AF_PACKET socket, configures @c TPACKET_V2, maps the TX ring,
@@ -139,7 +139,7 @@ private:
     void reclaimStuckAfterFailedKick();
 };
 
-} // namespace hardware
+} // namespace hardware::egress
 
-#endif
+#endif // EGRESS_PACKET_H
 

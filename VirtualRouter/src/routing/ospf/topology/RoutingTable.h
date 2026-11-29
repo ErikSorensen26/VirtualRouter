@@ -263,7 +263,7 @@ private:
     void recomputeLocked(const std::unordered_set<types::IPPrefix>& touched);
 };
 
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // OSPF_ROUTING_TABLE_H
 

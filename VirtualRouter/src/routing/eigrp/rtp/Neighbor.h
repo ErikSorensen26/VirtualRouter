@@ -8,12 +8,16 @@
 
 #include <IPAddress.h>
 #include <atomic>
+#include <chrono>
 #include <deque>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 
 #include "ReliablePacket.hpp"
 #include "packet/headers/EigrpHeader.hpp"
+
+namespace show::eigrp { struct Neighbor; }
 
 namespace routing::eigrp
 {
@@ -40,39 +44,18 @@ enum class TLVType : uint16_t
  * @brief Tracks per-peer EIGRP adjacency and RTP retransmission state.
  * @ingroup EIGRP_RTP
  *
- * A `Neighbor` object is the runtime state for one active EIGRP peer. It
- * combines adjacency lifecycle management (hold timers, INIT handshake,
- * graceful restart) with the RTP bookkeeping needed to drive reliable delivery
- * (sequence numbers, ACK queues, per-peer unicast reliable packets, RTT
- * estimates).
+ * The runtime state for one active EIGRP peer: adjacency lifecycle (hold timers, INIT handshake, graceful restart)
+ * plus the RTP bookkeeping for reliable delivery (sequence numbers, ACK queues, in-flight unicast packets, SRTT/RTTVAR/RTO
+ * estimates). It drives no retransmissions itself: @ref ReliableTransport reads and writes the public fields and manages
+ * timers, and @ref NeighborTable creates and destroys neighbors and routes down-events to the DUAL layer.
  *
- * Each instance contains:
- * - Atomic state and flag fields that reflect the current adjacency phase.
- * - A reliable packet map (`reliablePackets`) for in-flight unicast sends.
- * - ACK queues used to coalesce acknowledgments into outgoing packets.
- * - RTT estimates (SRTT / RTTVAR / RTO) maintained by @ref ReliableTransport.
+ * Constructed by @ref NeighborTable::createNeighbor; not copyable or movable, since it is constructed in place in a
+ * `std::unordered_map` and timer callbacks hold raw pointers. Fields that other threads read are `std::atomic`;
+ * `reliablePackets`, `reliableQueue`, `activeConditions` and `receivedConditions` are unlocked and belong to the EIGRP
+ * interface scheduler thread.
  *
- * ## Architectural Role
- * `Neighbor` is the leaf-level data node in the RTP subsystem. It does not
- * drive retransmissions itself; @ref ReliableTransport reads and writes the
- * public fields and manages timers. @ref NeighborTable creates and destroys
- * `Neighbor` objects and routes down-events to the DUAL layer.
- *
- * ## Lifecycle & Ownership
- * Constructed by @ref NeighborTable::createNeighbor. Not copyable or movable
- * because in-place construction in a `std::unordered_map` is required and outstanding
- * timer callbacks hold raw pointers. Destroyed only by @ref NeighborTable when
- * the adjacency is explicitly torn down after all timers have been cancelled.
- *
- * ## Concurrency Model
- * All public fields use `std::atomic` where concurrent access is possible.
- * The `reliablePackets` map, `reliableQueue`, `activeConditions`, and
- * `receivedConditions` are **not** protected by a lock and must only be
- * accessed from the EIGRP interface scheduler thread.
- *
- * @warning Deleting a `Neighbor` while a retransmission timer callback holds a
- * pointer to it causes undefined behavior. @ref NeighborTable::cancelAllHoldTimers
- * must be called and all timer callbacks must have completed before destruction.
+ * @warning Deleting a `Neighbor` while a retransmission timer callback holds a pointer to it is undefined behavior.
+ * @ref NeighborTable::cancelAllHoldTimers must be called and all callbacks completed before destruction.
  *
  * @see NeighborTable
  * @see ReliableTransport
@@ -135,7 +118,15 @@ public:
     // STATE
 
     State getState() const noexcept { return state.load(std::memory_order_relaxed); }
-    void setState(State newState) { state.store(newState, std::memory_order_release); }
+    void setState(State newState);
+
+    /**
+     * @brief Copies this neighbor's timers, sequence and queue depth into its published show row.
+     *
+     * A no-op while the neighbor is not UP, since only an established adjacency has a row. Called from the process
+     * thread, wherever one of those values changes.
+     */
+    void publish();
 
     // RELIABLE PACKET MANAGEMENT
 
@@ -228,6 +219,7 @@ public:
 
     std::atomic<uint32_t> holdTimerId{0};     ///< Timer ID for the hold timer; 0 means no timer armed.
     std::atomic<uint32_t> gracefulTimerId{0}; ///< Timer ID for the graceful-restart window; 0 if not in graceful restart.
+    std::atomic<int64_t> upSince{0};          ///< steady_clock ticks when the adjacency last came UP; 0 if it never has.
     std::atomic<uint16_t> holdTime{0};        ///< Hold time (seconds) advertised by this neighbor; refreshed on each HELLO.
     std::atomic<bool> isGraceful{false};      ///< True while this neighbor is in the graceful-restart window.
     std::atomic<bool> secondHello{false};     ///< True after the second HELLO is received; guards against premature adjacency formation.
@@ -235,12 +227,9 @@ public:
     std::atomic<uint32_t> recvInitSeq{0}; ///< Sequence number of the INIT UPDATE received from this neighbor.
     std::atomic<uint32_t> sentInitSeq{0}; ///< Sequence number of the INIT UPDATE sent to this neighbor.
 
-    /// Smoothed round-trip time estimate (seconds) used to compute the retransmission timeout.
-    std::atomic<double> srtt{1.0};
-    /// Round-trip time variance estimate; contributes to RTO calculation.
-    std::atomic<double> rttvar{0.5};
-    /// Retransmission timeout (seconds) derived from SRTT and RTTVAR.
-    std::atomic<double> rto{1.5};
+    std::atomic<double> srtt{1.0}; ///< Smoothed round-trip time estimate (seconds) used to compute the retransmission timeout.
+    std::atomic<double> rttvar{0.5}; ///< Round-trip time variance estimate; contributes to RTO calculation.
+    std::atomic<double> rto{1.5}; ///< Retransmission timeout (seconds) derived from SRTT and RTTVAR.
 
     std::atomic<uint32_t> currentReliable{0}; ///< Sequence number of the reliable packet currently pending ACK from this neighbor.
     std::deque<std::pair<uint32_t, bool>> reliableQueue; ///< Ordered queue of (seq, isUnicast) pairs waiting to be sent reliably.
@@ -257,6 +246,7 @@ private:
     static TLVType getTLVType(EigrpInterface& iface, Version v);
 
     std::atomic<State> state{State::DOWN};
+    std::shared_ptr<::show::eigrp::Neighbor> row; ///< This adjacency's row in the process stat; set while UP.
 
     std::deque<uint32_t> ackQueue;         ///< Pending ACKs to be piggybacked; bounded to avoid unbounded growth.
     std::unordered_set<uint32_t> outstandingAcks;    ///< Tracks ACKs already in `ackQueue` to prevent duplicates.

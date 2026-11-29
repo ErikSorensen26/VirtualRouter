@@ -49,7 +49,7 @@ public:
      */
     static uint16_t collisionNotificationCode() noexcept;
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_COLLISION_H
 

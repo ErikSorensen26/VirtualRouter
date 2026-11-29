@@ -1,0 +1,2860 @@
+{
+    "ShowRsvpAcl": [
+        {
+            "description": "Access list number",
+            "name": "<1-199>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpAggregator": [
+        {
+            "description": "Detailed description",
+            "name": "detail"
+        },
+        {
+            "description": "3175 remote (de)aggregator",
+            "name": "remote"
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpAny": [
+        {
+            "description": "Destination port",
+            "name": "<0-65535>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Any Destination port",
+            "name": "any",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpBlockadeVrf": [
+        {
+            "description": "RSVP session destination",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "RSVP session destination",
+                    "name": "A.B.C.D",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowRsvpBwProtectFilter": [
+        {
+            "description": "RSVP session type number",
+            "name": "session-type",
+            "subcommands": [
+                {
+                    "description": "IPv4 sessions (RFC 2205)",
+                    "name": "1",
+                    "subcommands": [
+                        {
+                            "description": "filter on destination",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of destination",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination port",
+                                            "name": "dst-port"
+                                        },
+                                        {
+                                            "description": "filter on sender",
+                                            "name": "source"
+                                        },
+                                        {
+                                            "description": "filter on source port",
+                                            "name": "src-port"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on destination port",
+                            "name": "dst-port",
+                            "subcommands": [
+                                {
+                                    "description": "destination port",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on sender",
+                                            "name": "source"
+                                        },
+                                        {
+                                            "description": "filter on source port",
+                                            "name": "src-port"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on sender",
+                            "name": "source",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of sender",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on destination port",
+                                            "name": "dst-port"
+                                        },
+                                        {
+                                            "description": "filter on source port",
+                                            "name": "src-port"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on source port",
+                            "name": "src-port",
+                            "subcommands": [
+                                {
+                                    "description": "source port",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on destination port",
+                                            "name": "dst-port"
+                                        },
+                                        {
+                                            "description": "filter on sender",
+                                            "name": "source"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2MP TE LSP Tunnel sessions",
+                    "name": "13",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel tail",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id",
+                            "subcommands": [
+                                {
+                                    "description": "LSP ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on P2MP ID",
+                            "name": "p2mp-id",
+                            "subcommands": [
+                                {
+                                    "description": "P2MP ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel head",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id",
+                            "subcommands": [
+                                {
+                                    "description": "tunnel ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2P TE LSP Tunnel sessions (RFC 3209)",
+                    "name": "7",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel tail",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id",
+                            "subcommands": [
+                                {
+                                    "description": "LSP ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel head",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id",
+                            "subcommands": [
+                                {
+                                    "description": "tunnel ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show all RSVP sessions",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowRsvpDetail": [
+        {
+            "description": "Local policy based on ACL number",
+            "name": "acl",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpAcl>"
+                }
+            ]
+        },
+        {
+            "description": "Default local policy",
+            "name": "default",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Local policy based on RFC 3175 session DSCP",
+            "name": "dscp-ip",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpDscpIp>"
+                }
+            ]
+        },
+        {
+            "description": "Local policy based on RFC 3182 identity",
+            "name": "identity",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpIdentity>"
+                }
+            ]
+        },
+        {
+            "description": "Local policy based on Autonomous System number",
+            "name": "origin-as",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpOriginAs>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowRsvpDscp": [
+        {
+            "description": "3175 remote (de)aggregator",
+            "name": "remote",
+            "subcommands": [
+                {
+                    "description": "IP addr or name of the far (de)aggregtor",
+                    "name": "A.B.C.D"
+                }
+            ]
+        },
+        {
+            "description": "RSVP 3175 aggregation role",
+            "name": "role",
+            "subcommands": [
+                {
+                    "description": "3175 aggregator",
+                    "name": "aggregator"
+                },
+                {
+                    "description": "3175 deaggregator",
+                    "name": "deaggregator"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpDscpIp": [
+        {
+            "description": "Differentiated services codepoint value",
+            "name": "<0-63>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF11 dscp (001010)",
+            "name": "af11",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF12 dscp (001100)",
+            "name": "af12",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF13 dscp (001110)",
+            "name": "af13",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF21 dscp (010010)",
+            "name": "af21",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF22 dscp (010100)",
+            "name": "af22",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF23 dscp (010110)",
+            "name": "af23",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF31 dscp (011010)",
+            "name": "af31",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF32 dscp (011100)",
+            "name": "af32",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF33 dscp (011110)",
+            "name": "af33",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF41 dscp (100010)",
+            "name": "af41",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF42 dscp (100100)",
+            "name": "af42",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with AF43 dscp (100110)",
+            "name": "af43",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with CS1(precedence 1) dscp (001000)",
+            "name": "cs1",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with CS2(precedence 2) dscp (010000)",
+            "name": "cs2",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with CS3(precedence 3) dscp (011000)",
+            "name": "cs3",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with CS4(precedence 4) dscp (100000)",
+            "name": "cs4",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with CS5(precedence 5) dscp (101000)",
+            "name": "cs5",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with CS6(precedence 6) dscp (110000)",
+            "name": "cs6",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with CS7(precedence 7) dscp (111000)",
+            "name": "cs7",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with default dscp (000000)",
+            "name": "default",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Match packets with EF dscp (101110)",
+            "name": "ef",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpEndpointsDscp": [
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpDscp>"
+                }
+            ]
+        },
+        {
+            "description": "3175 remote (de)aggregator",
+            "name": "remote",
+            "subcommands": [
+                {
+                    "description": "IP addr or name of the far (de)aggregtor",
+                    "name": "A.B.C.D"
+                }
+            ]
+        },
+        {
+            "description": "RSVP 3175 aggregation role",
+            "name": "role",
+            "subcommands": [
+                {
+                    "description": "3175 aggregator",
+                    "name": "aggregator",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "3175 deaggregator",
+                    "name": "deaggregator",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpEndpointsRoleAggregator": [
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpRoleAggregator>"
+                }
+            ]
+        },
+        {
+            "description": "Differentiated Services Code Point for aggregate",
+            "name": "dscp",
+            "subcommands": [
+                {
+                    "description": "Differentiated services codepoint value",
+                    "name": "<0-63>",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF11 dscp (001010)",
+                    "name": "af11",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF12 dscp (001100)",
+                    "name": "af12",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF13 dscp (001110)",
+                    "name": "af13",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF21 dscp (010010)",
+                    "name": "af21",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF22 dscp (010100)",
+                    "name": "af22",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF23 dscp (010110)",
+                    "name": "af23",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF31 dscp (011010)",
+                    "name": "af31",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF32 dscp (011100)",
+                    "name": "af32",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF33 dscp (011110)",
+                    "name": "af33",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF41 dscp (100010)",
+                    "name": "af41",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF42 dscp (100100)",
+                    "name": "af42",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with AF43 dscp (100110)",
+                    "name": "af43",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with CS1(precedence 1) dscp (001000)",
+                    "name": "cs1",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with CS2(precedence 2) dscp (010000)",
+                    "name": "cs2",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with CS3(precedence 3) dscp (011000)",
+                    "name": "cs3",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with CS4(precedence 4) dscp (100000)",
+                    "name": "cs4",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with CS5(precedence 5) dscp (101000)",
+                    "name": "cs5",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with CS6(precedence 6) dscp (110000)",
+                    "name": "cs6",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with CS7(precedence 7) dscp (111000)",
+                    "name": "cs7",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with default dscp (000000)",
+                    "name": "default",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Match packets with EF dscp (101110)",
+                    "name": "ef",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAggregator>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "3175 remote (de)aggregator",
+            "name": "remote",
+            "subcommands": [
+                {
+                    "description": "IP addr or name of the far (de)aggregtor",
+                    "name": "A.B.C.D"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpFastRerouteFilter": [
+        {
+            "description": "RSVP session type number",
+            "name": "session-type",
+            "subcommands": [
+                {
+                    "description": "IPv4 sessions (RFC 2205)",
+                    "name": "1",
+                    "subcommands": [
+                        {
+                            "description": "filter on destination",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of destination",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination port",
+                                            "name": "dst-port",
+                                            "subcommands": [
+                                                {
+                                                    "description": "destination port",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on sender",
+                                            "name": "source"
+                                        },
+                                        {
+                                            "description": "filter on source port",
+                                            "name": "src-port",
+                                            "subcommands": [
+                                                {
+                                                    "description": "source port",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on destination port",
+                            "name": "dst-port",
+                            "subcommands": [
+                                {
+                                    "description": "destination port",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination",
+                                            "name": "destination",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of destination",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on sender",
+                                            "name": "source",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of sender",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on source port",
+                                            "name": "src-port"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on sender",
+                            "name": "source",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of sender",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on destination port",
+                                            "name": "dst-port",
+                                            "subcommands": [
+                                                {
+                                                    "description": "destination port",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on source port",
+                                            "name": "src-port",
+                                            "subcommands": [
+                                                {
+                                                    "description": "source port",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on source port",
+                            "name": "src-port",
+                            "subcommands": [
+                                {
+                                    "description": "source port",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on destination",
+                                            "name": "destination",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of destination",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on destination port",
+                                            "name": "dst-port"
+                                        },
+                                        {
+                                            "description": "filter on sender",
+                                            "name": "source",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of sender",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2MP TE LSP Tunnel sessions",
+                    "name": "13",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel tail",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "LSP ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "P2MP ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "tunnel ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id",
+                            "subcommands": [
+                                {
+                                    "description": "LSP ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel tail",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel head",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on P2MP ID",
+                            "name": "p2mp-id",
+                            "subcommands": [
+                                {
+                                    "description": "P2MP ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel tail",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel head",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel head",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "LSP ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "P2MP ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "tunnel ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id",
+                            "subcommands": [
+                                {
+                                    "description": "tunnel ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel tail",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on P2MP ID",
+                                            "name": "p2mp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel head",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2P TE LSP Tunnel sessions (RFC 3209)",
+                    "name": "7",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel tail",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "LSP ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender"
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "tunnel ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id",
+                            "subcommands": [
+                                {
+                                    "description": "LSP ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel tail",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel head",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel head",
+                                    "name": "A.B.C.D",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination"
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "LSP ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on tunnel ID",
+                                            "name": "tunnel-id",
+                                            "subcommands": [
+                                                {
+                                                    "description": "tunnel ID",
+                                                    "name": "<0-65535>"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id",
+                            "subcommands": [
+                                {
+                                    "description": "tunnel ID",
+                                    "name": "<0-65535>",
+                                    "subcommands": [
+                                        {
+                                            "description": "filter on tunnel tail",
+                                            "name": "destination",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel tail",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "filter on LSP ID",
+                                            "name": "lsp-id"
+                                        },
+                                        {
+                                            "description": "filter on tunnel head",
+                                            "name": "sender",
+                                            "subcommands": [
+                                                {
+                                                    "description": "IP address or name of tunnel head",
+                                                    "name": "A.B.C.D"
+                                                }
+                                            ]
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show all RSVP sessions",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowRsvpFilter": [
+        {
+            "description": "RSVP session type number",
+            "name": "session-type",
+            "subcommands": [
+                {
+                    "description": "IPv4 sessions (RFC 2205)",
+                    "name": "1",
+                    "subcommands": [
+                        {
+                            "description": "filter on destination",
+                            "name": "destination"
+                        },
+                        {
+                            "description": "filter on destination port",
+                            "name": "dst-port"
+                        },
+                        {
+                            "description": "filter on sender",
+                            "name": "source"
+                        },
+                        {
+                            "description": "filter on source port",
+                            "name": "src-port"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2MP TE LSP Tunnel sessions",
+                    "name": "13",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination"
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id"
+                        },
+                        {
+                            "description": "filter on P2MP ID",
+                            "name": "p2mp-id"
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender"
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2P TE LSP Tunnel sessions (RFC 3209)",
+                    "name": "7",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination"
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id"
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender"
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id"
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show all RSVP sessions",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "ShowRsvpIdentity": [
+        {
+            "description": "Local alias for identity (quotes allowed)",
+            "name": "WORD",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        }
+    ],
+    "ShowRsvpInactive": [
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowRsvpInterface": [
+        {
+            "description": "",
+            "name": "<interface>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpDetail>"
+                }
+            ]
+        }
+    ],
+    "ShowRsvpInterfaceDscpIp": [
+        {
+            "description": "Differentiated services codepoint value",
+            "name": "<0-63>"
+        },
+        {
+            "description": "Match packets with AF11 dscp (001010)",
+            "name": "af11"
+        },
+        {
+            "description": "Match packets with AF12 dscp (001100)",
+            "name": "af12"
+        },
+        {
+            "description": "Match packets with AF13 dscp (001110)",
+            "name": "af13"
+        },
+        {
+            "description": "Match packets with AF21 dscp (010010)",
+            "name": "af21"
+        },
+        {
+            "description": "Match packets with AF22 dscp (010100)",
+            "name": "af22"
+        },
+        {
+            "description": "Match packets with AF23 dscp (010110)",
+            "name": "af23"
+        },
+        {
+            "description": "Match packets with AF31 dscp (011010)",
+            "name": "af31"
+        },
+        {
+            "description": "Match packets with AF32 dscp (011100)",
+            "name": "af32"
+        },
+        {
+            "description": "Match packets with AF33 dscp (011110)",
+            "name": "af33"
+        },
+        {
+            "description": "Match packets with AF41 dscp (100010)",
+            "name": "af41"
+        },
+        {
+            "description": "Match packets with AF42 dscp (100100)",
+            "name": "af42"
+        },
+        {
+            "description": "Match packets with AF43 dscp (100110)",
+            "name": "af43"
+        },
+        {
+            "description": "Match packets with CS1(precedence 1) dscp (001000)",
+            "name": "cs1"
+        },
+        {
+            "description": "Match packets with CS2(precedence 2) dscp (010000)",
+            "name": "cs2"
+        },
+        {
+            "description": "Match packets with CS3(precedence 3) dscp (011000)",
+            "name": "cs3"
+        },
+        {
+            "description": "Match packets with CS4(precedence 4) dscp (100000)",
+            "name": "cs4"
+        },
+        {
+            "description": "Match packets with CS5(precedence 5) dscp (101000)",
+            "name": "cs5"
+        },
+        {
+            "description": "Match packets with CS6(precedence 6) dscp (110000)",
+            "name": "cs6"
+        },
+        {
+            "description": "Match packets with CS7(precedence 7) dscp (111000)",
+            "name": "cs7"
+        },
+        {
+            "description": "Match packets with default dscp (000000)",
+            "name": "default"
+        },
+        {
+            "description": "Match packets with EF dscp (101110)",
+            "name": "ef"
+        }
+    ],
+    "ShowRsvpLocalDetail": [
+        {
+            "description": "Local policy based on ACL number",
+            "name": "acl",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpAcl>"
+                }
+            ]
+        },
+        {
+            "description": "Default local policy",
+            "name": "default",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Local policy based on RFC 3175 session DSCP",
+            "name": "dscp-ip",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpDscpIp>"
+                }
+            ]
+        },
+        {
+            "description": "Local policy based on RFC 3182 identity",
+            "name": "identity",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpIdentity>"
+                }
+            ]
+        },
+        {
+            "description": "Local policy for a specific interface",
+            "name": "interface",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpInterface>"
+                }
+            ]
+        },
+        {
+            "description": "Local policy based on Autonomous System number",
+            "name": "origin-as",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpOriginAs>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowRsvpNbrDetail": [
+        {
+            "description": "filters to limit display output",
+            "name": "filter",
+            "subcommands": [
+                {
+                    "description": "filter on destination (tunnel tail)",
+                    "name": "destination",
+                    "subcommands": [
+                        {
+                            "description": "IP addr or name of destination (tunnel tail)",
+                            "name": "A.B.C.D",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpOriginAs": [
+        {
+            "description": "Autonomous System number",
+            "name": "<1-65535>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpPolicyVrf": [
+        {
+            "description": "RFC 3181 endpoint identities",
+            "name": "identity",
+            "subcommands": [
+                {
+                    "description": "Local alias for identity (quotes and regular expressions allowed)",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "RSVP LOCAL information",
+            "name": "local",
+            "subcommands": [
+                {
+                    "description": "Local policy based on ACL number",
+                    "name": "acl",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpAcl>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Default local policy",
+                    "name": "default",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Detailed description",
+                    "name": "detail",
+                    "subcommands": [
+                        {
+                            "description": "Local policy for a specific interface",
+                            "name": "interface",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<interface>",
+                                    "subcommands": [
+                                        {
+                                            "description": "Local policy based on ACL number",
+                                            "name": "acl"
+                                        },
+                                        {
+                                            "description": "Default local policy",
+                                            "name": "default"
+                                        },
+                                        {
+                                            "description": "Local policy based on RFC 3175 session DSCP",
+                                            "name": "dscp-ip"
+                                        },
+                                        {
+                                            "description": "Local policy based on RFC 3182 identity",
+                                            "name": "identity"
+                                        },
+                                        {
+                                            "description": "Local policy based on Autonomous System number",
+                                            "name": "origin-as"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpDetail>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Local policy based on RFC 3175 session DSCP",
+                    "name": "dscp-ip",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpDscpIp>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Local policy based on RFC 3182 identity",
+                    "name": "identity",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpIdentity>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Local policy for a specific interface",
+                    "name": "interface",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<interface>",
+                            "subcommands": [
+                                {
+                                    "description": "Local policy based on ACL number",
+                                    "name": "acl",
+                                    "subcommands": [
+                                        {
+                                            "description": "Access list number",
+                                            "name": "<1-199>"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Default local policy",
+                                    "name": "default",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Local policy based on RFC 3175 session DSCP",
+                                    "name": "dscp-ip",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<ShowRsvpInterfaceDscpIp>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Local policy based on RFC 3182 identity",
+                                    "name": "identity",
+                                    "subcommands": [
+                                        {
+                                            "description": "Local alias for identity (quotes allowed)",
+                                            "name": "WORD"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Local policy based on Autonomous System number",
+                                    "name": "origin-as",
+                                    "subcommands": [
+                                        {
+                                            "description": "Autonomous System number",
+                                            "name": "<1-65535>"
+                                        },
+                                        {
+                                            "description": "",
+                                            "name": "<Show>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<Show>"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "Local policy based on Autonomous System number",
+                    "name": "origin-as",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpOriginAs>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpReceivers": [
+        {
+            "description": "IP name or group address",
+            "name": "A.B.C.D",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpRequest": [
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "filters to limit display output",
+                    "name": "filter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpBwProtectFilter>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "filters to limit display output",
+            "name": "filter",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpFastRerouteFilter>"
+                }
+            ]
+        },
+        {
+            "description": "Specify VRF name",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "All VRFs & Global Routing Domain",
+                    "name": "*",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpRequestVrf>"
+                        }
+                    ]
+                },
+                {
+                    "description": "VRF name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpRequestVrf>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpRequestVrf": [
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "filters to limit display output",
+                    "name": "filter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpFilter>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "filters to limit display output",
+            "name": "filter",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpVrfFilter>"
+                }
+            ]
+        },
+        {
+            "description": "",
+            "name": "<Show>"
+        }
+    ],
+    "ShowRsvpReservationDscp": [
+        {
+            "description": "Specifies the aggregation region ingress router",
+            "name": "aggregator",
+            "subcommands": [
+                {
+                    "description": "IP address (or name) of an aggregator",
+                    "name": "A.B.C.D"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpRoleAggregator": [
+        {
+            "description": "Differentiated Services Code Point for aggregate",
+            "name": "dscp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpInterfaceDscpIp>"
+                }
+            ]
+        },
+        {
+            "description": "3175 remote (de)aggregator",
+            "name": "remote",
+            "subcommands": [
+                {
+                    "description": "IP addr or name of the far (de)aggregtor",
+                    "name": "A.B.C.D"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpSender": [
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "filters to limit display output",
+                    "name": "filter",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpVrfFilter>"
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "filters to limit display output",
+            "name": "filter",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpBwProtectFilter>"
+                }
+            ]
+        },
+        {
+            "description": "Specify VRF name",
+            "name": "vrf",
+            "subcommands": [
+                {
+                    "description": "All VRFs & Global Routing Domain",
+                    "name": "*",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpSenderVrf>"
+                        }
+                    ]
+                },
+                {
+                    "description": "VRF name",
+                    "name": "WORD",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<ShowRsvpSenderVrf>"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpSenderVrf": [
+        {
+            "description": "Detailed description",
+            "name": "detail",
+            "subcommands": [
+                {
+                    "description": "filters to limit display output",
+                    "name": "filter",
+                    "subcommands": [
+                        {
+                            "description": "RSVP session type number",
+                            "name": "session-type",
+                            "subcommands": [
+                                {
+                                    "description": "IPv4 sessions (RFC 2205)",
+                                    "name": "1"
+                                },
+                                {
+                                    "description": "IPv4 P2MP TE LSP Tunnel sessions",
+                                    "name": "13"
+                                },
+                                {
+                                    "description": "IPv4 P2P TE LSP Tunnel sessions (RFC 3209)",
+                                    "name": "7"
+                                },
+                                {
+                                    "description": "Show all RSVP sessions",
+                                    "name": "all"
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "description": "",
+                    "name": "<Show>"
+                }
+            ]
+        },
+        {
+            "description": "filters to limit display output",
+            "name": "filter",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpFilter>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpVrf": [
+        {
+            "description": "IP Protocol",
+            "name": "<0-255>",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpAny>"
+                }
+            ]
+        },
+        {
+            "description": "Any Protocol",
+            "name": "any",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpAny>"
+                }
+            ]
+        },
+        {
+            "description": "TCP Transport",
+            "name": "tcp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpAny>"
+                }
+            ]
+        },
+        {
+            "description": "UDP Transport",
+            "name": "udp",
+            "subcommands": [
+                {
+                    "description": "",
+                    "name": "<ShowRsvpAny>"
+                }
+            ]
+        },
+        {
+            "description": "Output modifiers",
+            "name": "|"
+        },
+        {
+            "description": "",
+            "name": "<cr>"
+        }
+    ],
+    "ShowRsvpVrfFilter": [
+        {
+            "description": "RSVP session type number",
+            "name": "session-type",
+            "subcommands": [
+                {
+                    "description": "IPv4 sessions (RFC 2205)",
+                    "name": "1",
+                    "subcommands": [
+                        {
+                            "description": "filter on destination",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of destination",
+                                    "name": "A.B.C.D"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on destination port",
+                            "name": "dst-port",
+                            "subcommands": [
+                                {
+                                    "description": "destination port",
+                                    "name": "<0-65535>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on sender",
+                            "name": "source",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of sender",
+                                    "name": "A.B.C.D"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on source port",
+                            "name": "src-port",
+                            "subcommands": [
+                                {
+                                    "description": "source port",
+                                    "name": "<0-65535>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2MP TE LSP Tunnel sessions",
+                    "name": "13",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel tail",
+                                    "name": "A.B.C.D"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id",
+                            "subcommands": [
+                                {
+                                    "description": "LSP ID",
+                                    "name": "<0-65535>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on P2MP ID",
+                            "name": "p2mp-id",
+                            "subcommands": [
+                                {
+                                    "description": "P2MP ID",
+                                    "name": "<0-65535>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel head",
+                                    "name": "A.B.C.D"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id",
+                            "subcommands": [
+                                {
+                                    "description": "tunnel ID",
+                                    "name": "<0-65535>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "IPv4 P2P TE LSP Tunnel sessions (RFC 3209)",
+                    "name": "7",
+                    "subcommands": [
+                        {
+                            "description": "filter on tunnel tail",
+                            "name": "destination",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel tail",
+                                    "name": "A.B.C.D"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on LSP ID",
+                            "name": "lsp-id",
+                            "subcommands": [
+                                {
+                                    "description": "LSP ID",
+                                    "name": "<0-65535>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel head",
+                            "name": "sender",
+                            "subcommands": [
+                                {
+                                    "description": "IP address or name of tunnel head",
+                                    "name": "A.B.C.D"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "filter on tunnel ID",
+                            "name": "tunnel-id",
+                            "subcommands": [
+                                {
+                                    "description": "tunnel ID",
+                                    "name": "<0-65535>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Show all RSVP sessions",
+                    "name": "all",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<Show>"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

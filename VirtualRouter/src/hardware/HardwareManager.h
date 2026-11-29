@@ -12,11 +12,11 @@
 #include <Json.hpp>
 #include <thread>
 #include <atomic>
-#include <Mac.hpp>
+#include <Mac.h>
 #include "interface/configs/InterfaceType.hpp"
 
 namespace interface { class Interface; enum class InterfaceType : uint8_t; }
-namespace cli { class FileSystem; }
+namespace utils { class FileSystem; }
 
 namespace hardware
 {
@@ -101,13 +101,14 @@ public:
      * @param enableDummies  If `true`, dummy interfaces listed in the config are created
      *                       via @c ip link add type dummy if they do not already exist.
      */
-    void addHardware(const std::string& hwConfigFile, cli::FileSystem& fileSystem, bool enableDummies = false);
+    void addHardware(const std::string& hwConfigFile, utils::FileSystem& fileSystem, bool enableDummies = false);
 
     /**
      * @brief Associates a logical interface with its hardware info record.
      *
-     * Called by @ref core::Global when a new @ref interface::Interface is created.
-     * Enables carrier-event callbacks to reach the interface when the link changes.
+     * Called from @ref interface::Interface's own constructor (via @ref core::Global's
+     * owned @c hwManager), unless constructed in debug mode. Enables carrier-event
+     * callbacks to reach the interface when the link changes.
      *
      * @param info   Hardware metadata record (must remain valid).
      * @param iface  Logical interface to notify.

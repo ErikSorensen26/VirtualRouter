@@ -1,13 +1,7 @@
 /**
  * @file ActionTable.hpp
- * @brief The canonical set of action registries, and what is derived from it.
+ * @brief The registry id list and lookups over it that need no concrete registry type.
  * @ingroup ACTION
- *
- * Mirrors ConfigFieldResolver.hpp's CONFIG_ID_LIST, minus the flat cross-registry
- * slot table: nothing packs an action id the way configId packs a
- * registry+field pair, since an action is resolved and run in one step
- * (@ref action::ActionRegistry::dispatch / rescope), not addressed into a
- * shared table.
  */
 
 #ifndef ACTION_TABLE_HPP
@@ -16,16 +10,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
-#include "ActionTraits.hpp"
-#include "ActionBuilder.hpp"
 
-#include "ActionIncludes.hpp" // IWYU pragma: keep
+#include "registry/action/ActionBuilder.hpp"
 
 #define ACTION_REGISTRY_LIST(X) \
-    X(PrivExec)
+    X(PrivExec) \
 
 namespace action
 {
+/// @brief One registry's enum type paired with the hash of its name; one row of @ref RegistryEntries.
 template <typename T, uint32_t H>
 struct RegistryIdEntry
 {
@@ -33,19 +26,25 @@ struct RegistryIdEntry
     static constexpr uint32_t hash = H;
 };
 
+/// @brief A type list of RegistryIdEntry, whose order fixes every registry id.
 template <typename... Ts>
 struct RegistryIdList {};
 
+#define ACTION_FORWARD_DECLARE(X) enum class X;
+ACTION_REGISTRY_LIST(ACTION_FORWARD_DECLARE)
+
 // Leading comma, stripped by ACTION_STRIP_LEADING_COMMA.
 #define ACTION_ID_ENTRY(ENUM) \
-    , RegistryIdEntry<ENUM, registry::tokenHash(#ENUM)>
+    , RegistryIdEntry<ENUM, utils::tokenHash(#ENUM)>
 
 using RegistryEntries = RegistryIdList<
     ACTION_STRIP_LEADING_COMMA(ACTION_REGISTRY_LIST(ACTION_ID_ENTRY))
 >;
 
+/// @brief Sentinel for a name that does not resolve to a registry, entry, or member.
 inline constexpr uint16_t ACTION_NOT_FOUND = 0xFFFFu;
 
+/// @brief Number of registries in the list; also the RegistryEntry row count.
 template <typename... Ts>
 constexpr std::size_t listSize(RegistryIdList<Ts...>) { return sizeof...(Ts); }
 
@@ -59,9 +58,6 @@ constexpr uint16_t indexOf(RegistryIdList<Ts...>)
     return found;
 }
 
-template <typename ENUM>
-inline constexpr std::size_t registrySlotsV = static_cast<std::size_t>(ENUM::COUNT);
-
 /// @brief Action-registry id for a hashed registry name, or ACTION_NOT_FOUND.
 template <typename... Ts>
 constexpr uint16_t findRegistry(RegistryIdList<Ts...>, uint32_t nameHash)
@@ -69,36 +65,6 @@ constexpr uint16_t findRegistry(RegistryIdList<Ts...>, uint32_t nameHash)
     uint16_t i = 0;
     uint16_t found = ACTION_NOT_FOUND;
     ((Ts::hash == nameHash ? found = i : i++), ...);
-    return found;
-}
-
-/// @brief Entry index for a hashed name within one registry, or ACTION_NOT_FOUND.
-template <typename ENUM>
-constexpr uint16_t findAction(uint32_t nameHash)
-{
-    if constexpr (hasActionHashesV<ENUM>)
-    {
-        auto& hashes = HashActionRegistry<ENUM>::hashes;
-        for (std::size_t i = 0; i < registrySlotsV<ENUM>; ++i)
-            if (hashes[i] == nameHash)
-                return static_cast<uint16_t>(i);
-    }
-    return ACTION_NOT_FOUND;
-}
-
-/**
- * @brief Resolves an action hash against a registry known only at runtime.
- *
- * The generator has an id parsed from the grammar, not a type, so this walks
- * the list to recover the type and then searches that registry's hashes; see
- * @ref config::findFieldIn, which this mirrors.
- */
-template <typename... Ts>
-constexpr uint16_t findActionIn(RegistryIdList<Ts...>, uint16_t registry, uint32_t nameHash)
-{
-    uint16_t i = 0;
-    uint16_t found = ACTION_NOT_FOUND;
-    ([&]{ if (i++ == registry) found = findAction<typename Ts::type>(nameHash); }(), ...);
     return found;
 }
 }

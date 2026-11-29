@@ -87,6 +87,7 @@ struct LinkLsa
 
             if (off + prefixBytes > len) return std::nullopt;
             link.prefix = types::IPv6Prefix(buf + off, prefixLen);
+            off += prefixBytes;
             lsa.prefixes.push_back(link);
         }
 
@@ -124,6 +125,7 @@ struct LinkLsa
 
             if (off + prefixBytes > len) return false;
             utils::write<__uint128_t>(buf + off, link.prefix.addr, prefixBytes);
+            off += prefixBytes;
         }
 
         return true;

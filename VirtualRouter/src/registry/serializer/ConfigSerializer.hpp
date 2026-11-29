@@ -11,8 +11,6 @@
 #ifndef CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP
 #define CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP
 
-#include <iostream>
-
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -68,10 +66,10 @@ concept IgnoredOptional = !std::is_void_v<OptionalInsideT<T>>;
 }
 
 /**
- * @brief True when @p T needs TupleSchema/tuple handling this serializer does not yet do,
- * covering a field storing the schema type directly -- ValueField, ListField's element, or
- * AtomicField/OptionalAtomicField -- and, as a safe fallback, any value @c formatValue has
- * no overload for, e.g. the registry's own `nullptr_t` TODO placeholders.
+ * @brief True when @c formatValue has an overload for @p T, so a value prints as one token.
+ *
+ * A type without one (e.g. the registry's own `nullptr_t` TODO placeholders) is
+ * skipped rather than printed.
  */
 template <typename T>
 concept SerializableScalar = requires(const T& v) { formatValue(v); };
@@ -80,9 +78,11 @@ concept SerializableScalar = requires(const T& v) { formatValue(v); };
  * @brief Drives the walk over one registry instance and its children.
  * @ingroup CONFIG_SERIALIZER
  *
- * Stateless apart from the index and writer it was constructed with, so one
- * instance can serialize as many registry trees as asked -- the global
- * registry, then each VRF's, with nothing to reset between them.
+ * Its only state besides the index and writer is per-walk (the flat-list line
+ * prefix, a pending chained line, the gathered deferred keys), all restored or
+ * flushed by the time serialize() returns, so one instance can serialize as many
+ * registry trees as asked -- the global registry, then each VRF's, with nothing
+ * to reset between them.
  *
  * The inverse of the CLI executor: where @ref cli::execution::Executor turns a
  * parsed line into a config write, this turns the config back into lines that
@@ -193,20 +193,20 @@ public:
     /**
      * @brief Serializes every overridden field of @p reg, recursing into child scopes.
      *
-     * @tparam ENUM Field enum of @p reg's registry type; drives which
-     *              CONFIG_ID_LIST entry supplies configId's registry half.
+     * @tparam Registry @p reg's registry type; drives which CONFIG_ID_LIST
+     *                  entry supplies configId's registry half.
      */
-    template <typename ENUM, typename Registry>
+    template <typename Registry>
     void serialize(Registry& reg)
     {
-        constexpr uint16_t regId = config::registryIdV<ENUM>;
-        constexpr size_t count = config::registrySlotsV<ENUM>;
+        constexpr uint16_t regId = config::registryIdV<Registry>;
+        constexpr size_t count = config::registrySlotsV<Registry>;
 
         for (size_t i = 0; i < count; ++i)
         {
             reg.visit(i, [&](auto&& accessor)
             {
-                serializeField<ENUM>(regId, static_cast<uint32_t>(i), accessor);
+                serializeField(regId, static_cast<uint32_t>(i), accessor);
             });
         }
 
@@ -214,7 +214,7 @@ public:
     }
 
 private:
-    template <typename ENUM, typename Accessor>
+    template <typename Accessor>
     void serializeField(uint16_t regId, uint32_t fieldIdx, Accessor&& accessor)
     {
         using Visited = std::remove_cvref_t<Accessor>;
@@ -226,7 +226,7 @@ private:
         }
         else if constexpr (config::IsOptionalRefContainer<Visited>)
         {
-            recurseOptionalContainer<ENUM>(configId, accessor);
+            recurseOptionalContainer(configId, accessor);
         }
         else if constexpr (requires { typename Visited::Field; })
         {
@@ -235,42 +235,37 @@ private:
             if constexpr (config::IsAtomicField<Field> || config::IsOptionalAtomicField<Field>
                           || config::IsValueField<Field>)
             {
-                serializeScalar<ENUM>(configId, accessor);
+                serializeScalar(configId, accessor);
             }
             else if constexpr (config::IsListField<Field>)
             {
-                serializeListField<ENUM>(configId, accessor);
+                serializeListField(configId, accessor);
             }
             else if constexpr (config::IsOwnedListField<Field>)
             {
-                serializeOwnedList<ENUM>(configId, accessor);
+                serializeOwnedList(configId, accessor);
             }
         }
     }
 
     /**
-     * @brief The field enum of the registry a container/owned-list @p T wraps.
+     * @brief The registry a container/owned-list @p T wraps.
      *
-     * `T::type` (a RegistryContainer/OwnedListField's own `type` alias) is the
-     * registry *struct* it wraps (e.g. NdpBaseRegistry), not that struct's field
-     * enum -- one more `::type` reaches the enum, inherited from ConfigRegistry
-     * itself. Skipping that second unwrap makes isRegisteredV/registryIdV resolve
-     * against the struct, which is never in CONFIG_ID_LIST, so a caller doing this
-     * unwrap by hand silently no-oped for every REGISTRY_CONTAINER field until the
-     * second `::type` was added -- e.g. an interface's inherited NDP base settings
-     * never appeared in `show running-config` at all.
+     * `T::type` is a RegistryContainer/OwnedListField's own `type` alias: the
+     * registry struct it wraps (e.g. NdpBaseRegistry), which is exactly what
+     * isRegisteredV/registryIdV take.
      */
     template <typename T>
-    using ChildEnumOf = typename T::type::type;
+    using ChildRegistryOf = typename T::type;
 
     /// @brief A container field's registry is entered unconditionally; its fields gate themselves.
     template <typename Accessor>
     void recurseContainer(Accessor& accessor)
     {
         using Registry = std::remove_cvref_t<decltype(accessor)>;
-        using ChildEnum = ChildEnumOf<Registry>;
-        if constexpr (config::isRegisteredV<ChildEnum>)
-            serialize<ChildEnum>(accessor.get());
+        using ChildRegistry = ChildRegistryOf<Registry>;
+        if constexpr (config::isRegisteredV<ChildRegistry>)
+            serialize<ChildRegistry>(accessor.get());
     }
 
     /**
@@ -283,22 +278,22 @@ private:
      * child's fields straight into the parent's own path with no keyword of
      * its own to restate.
      *
-     * See @ref ChildEnumOf's doc for why the double `::type` unwrap matters.
+     * See @ref ChildRegistryOf's doc for how the child registry is recovered.
      */
-    template <typename ENUM, typename Accessor>
+    template <typename Accessor>
     void recurseOptionalContainer(uint32_t configId, Accessor& accessor)
     {
         using Registry = std::remove_cvref_t<decltype(accessor)>;
-        using ChildEnum = ChildEnumOf<Registry>;
+        using ChildRegistry = ChildRegistryOf<Registry>;
 
-        if constexpr (config::isRegisteredV<ChildEnum>)
+        if constexpr (config::isRegisteredV<ChildRegistry>)
         {
             if (!accessor.hasValue()) return;
 
             CommandWords words = index.lookup(configId, gatheredKeys);
             if (words.words.empty()) return;
 
-            const bool nested = index.hasOwnMode(config::registryIdV<ChildEnum>);
+            const bool nested = index.hasOwnMode(config::registryIdV<ChildRegistry>);
 
             std::vector<std::string> header(words.words.begin(), words.words.end());
             for (std::string_view w : words.deferredClause)
@@ -313,7 +308,7 @@ private:
                 emitLine(header);
                 {
                     ConfigWriter::Scope s = writer.scope();
-                    serialize<ChildEnum>(accessor.get());
+                    serialize<ChildRegistry>(accessor.get());
                 }
             }
             else
@@ -321,7 +316,7 @@ private:
                 PrefixScope scope(*this);
                 linePrefix = std::move(header);
                 linePrefixShared = words.words.size();
-                serialize<ChildEnum>(accessor.get());
+                serialize<ChildRegistry>(accessor.get());
             }
         }
     }
@@ -332,7 +327,7 @@ private:
      * A bitmap-valued atomic field is a run of member keywords rather than one
      * value, so it is split out before the generic "path + value" case below.
      */
-    template <typename ENUM, typename Accessor>
+    template <typename Accessor>
     void serializeScalar(uint32_t configId, Accessor& accessor)
     {
         if (!accessor.overridden()) return;
@@ -365,7 +360,7 @@ private:
         }
         else if constexpr (!std::is_same_v<Value, bool> && !SerializableScalar<Value>)
         {
-            // TODO
+            // No formatValue overload for this type yet, so it is not printed.
         }
         else if constexpr (std::is_enum_v<Value> && registry::hasEnumSchemaV<Value>)
         {
@@ -521,7 +516,7 @@ private:
      * own reads -- there is no snapshot-then-print step, since a line is built
      * and handed to the writer per element with the lock still held.
      */
-    template <typename ENUM, typename Accessor>
+    template <typename Accessor>
     void serializeListField(uint32_t configId, Accessor& accessor)
     {
         using Element = typename Accessor::Field::element;
@@ -588,7 +583,7 @@ private:
         {
             ([&]{
                 if (member != Is) return;
-                const auto& elem = std::get<Is>(tup);
+                const auto& elem = config::tup::get<Is>(tup);
                 using Elem = std::remove_cvref_t<decltype(elem)>;
 
                 if constexpr (std::is_same_v<Elem, bool>)
@@ -622,7 +617,7 @@ private:
                     out = formatOneValue(elem, nodeName);
                 }
             }(), ...);
-        }(std::make_index_sequence<std::tuple_size_v<config::TupleBaseOf<Tuple>>>{});
+        }(std::make_index_sequence<config::tup::sizeV<Tuple>>{});
         return out;
     }
 
@@ -672,7 +667,7 @@ private:
         std::vector<std::string> reversed;
         uint16_t lastTupleMember = cli::tree::CommandNode::REGISTRY_EXT_NONE;
         uint16_t lastTupleEnumIdx = cli::tree::CommandNode::REGISTRY_EXT_NONE;
-        for (cli::tree::Command c = node; c; c = c.parent())
+        for (const cli::tree::Command& c : node.path())
         {
             if (c.node().hasTuple())
             {
@@ -683,17 +678,18 @@ private:
                 if (member == lastTupleMember && (!isEnumMember || enumIdx == lastTupleEnumIdx))
                     continue;
 
-                if (std::optional<std::string> value = formatTupleMemberValue(tup, member, c.name(), enumIdx))
-                {
-                    lastTupleMember = member;
-                    lastTupleEnumIdx = enumIdx;
-                    if (value->empty()) { /* fall through */ }
-                    else { reversed.push_back(*value); continue; }
-                }
-                else
-                {
+                std::optional<std::string> value = formatTupleMemberValue(tup, member, c.name(), enumIdx);
+                if (!value)
                     continue; // Member carries nothing to show; skip this ancestor entirely.
+
+                lastTupleMember = member;
+                lastTupleEnumIdx = enumIdx;
+                if (!value->empty())
+                {
+                    reversed.push_back(*value);
+                    continue;
                 }
+                // An empty value is a bare keyword member: print the node's own name below.
             }
 
             std::string_view name = c.name();
@@ -724,7 +720,7 @@ private:
 
         if (words.node)
         {
-            for (cli::tree::Command c = words.node.parent(); c; c = c.parent())
+            for (const cli::tree::Command& c : words.node.ancestors())
             {
                 auto it = std::find_if(anchors.begin(), anchors.end(),
                     [&](const ChainAnchor& a) { return a.node.nodeIndex() == c.nodeIndex(); });
@@ -753,18 +749,18 @@ private:
      * own printing. This method itself only builds what both shapes need for one
      * entry: the key's own words and the deferred-resolver bookkeeping around it.
      */
-    template <typename ENUM, typename Accessor>
+    template <typename Accessor>
     void serializeOwnedList(uint32_t configId, Accessor& accessor)
     {
         using Field = typename Accessor::Field;
-        using ChildEnum = ChildEnumOf<Field>;
+        using ChildRegistry = ChildRegistryOf<Field>;
 
-        if constexpr (!config::isRegisteredV<ChildEnum>) return;
+        if constexpr (!config::isRegisteredV<ChildRegistry>) return;
 
         CommandWords words = index.lookup(configId, gatheredKeys);
         if (words.words.empty()) return;
 
-        const bool nested = index.hasOwnMode(config::registryIdV<ChildEnum>);
+        const bool nested = index.hasOwnMode(config::registryIdV<ChildRegistry>);
         const bool deferredContainer = words.node.valid() && words.node.node().hasDeferred();
 
         for (auto& [key, child] : accessor.get())
@@ -791,9 +787,9 @@ private:
                 gatheredKeys.push_back({words.node.node().deferKey(), resolverWords});
 
             if (nested)
-                emitOwnedListEntryNested<ChildEnum>(prefix, *child);
+                emitOwnedListEntryNested(prefix, *child);
             else
-                emitOwnedListEntryFlat<ChildEnum>(prefix, words.words.size(), *child);
+                emitOwnedListEntryFlat(prefix, words.words.size(), *child);
 
             if (deferredContainer && !keyWord.empty())
                 gatheredKeys.pop_back();
@@ -804,7 +800,7 @@ private:
      * @brief The sub-mode shape of one owned-list entry: a header line for @p prefix,
      * then @p child's own fields indented underneath, unqualified.
      */
-    template <typename ChildEnum, typename ChildRegistry>
+    template <typename ChildRegistry>
     void emitOwnedListEntryNested(const std::vector<std::string>& prefix, ChildRegistry& child)
     {
         PrefixScope scope(*this);
@@ -814,7 +810,7 @@ private:
         emitLine(prefix);
         {
             ConfigWriter::Scope s = writer.scope();
-            serialize<ChildEnum>(child);
+            serialize(child);
         }
     }
 
@@ -835,7 +831,7 @@ private:
      * @p keyStandsAlone is the flat shape's own detection since the nested
      * shape's unconditional header line has no such gap to cover.
      */
-    template <typename ChildEnum, typename ChildRegistry>
+    template <typename ChildRegistry>
     void emitOwnedListEntryFlat(const std::vector<std::string>& prefix, size_t keySharedLen,
                                 ChildRegistry& child)
     {
@@ -845,7 +841,7 @@ private:
         const bool keyStandsAlone = child.keyCommandIndex != config::NO_COMMAND_INDEX
             && index.nodeAt(child.keyCommandIndex).hasCarriageReturn();
         const size_t before = writer.str().size();
-        serialize<ChildEnum>(child);
+        serialize(child);
         if (keyStandsAlone && writer.str().size() == before)
             writer.line(prefix);
     }
@@ -946,11 +942,10 @@ private:
         if (words.node && !chainAnchors.empty())
         {
             for (const ChainAnchor& a : chainAnchors)
-                for (cli::tree::Command c = a.node; c; c = c.parent())
-                    if (c.nodeIndex() == words.node.nodeIndex())
-                        return;
+                if (words.node.contains(a.node))
+                    return;
 
-            for (cli::tree::Command c = words.node.parent(); c; c = c.parent())
+            for (const cli::tree::Command& c : words.node.ancestors())
             {
                 auto it = std::find_if(chainAnchors.begin(), chainAnchors.end(),
                     [&](const ChainAnchor& a) { return a.node.nodeIndex() == c.nodeIndex(); });
@@ -958,7 +953,7 @@ private:
 
                 pendingLine.insert(pendingLine.end(),
                     words.words.begin() + static_cast<ptrdiff_t>(it->pathLen), words.words.end());
-                insertDeferredValue(pendingLine, words, value, pendingLine.size() - words.words.size() + it->pathLen);
+                insertDeferredValue(pendingLine, words, value, pendingLine.size() - words.words.size());
                 chainAnchors.push_back({words.node, words.words.size()});
                 return;
             }
@@ -1009,7 +1004,5 @@ private:
     std::vector<GatheredKey> gatheredKeys;
 };
 }
-
-#include "registry/serializer/ConfigSerializerExtern.hpp"
 
 #endif // CONFIG_SERIALIZER_CONFIG_SERIALIZER_HPP

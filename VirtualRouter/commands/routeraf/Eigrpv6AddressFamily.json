@@ -10,7 +10,7 @@
                 {
                     "description": "IEEE 802.3",
                     "name": "Ethernet",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -28,7 +28,7 @@
                 {
                     "description": "FastEthernet IEEE 802.3",
                     "name": "FastEthernet",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -46,7 +46,7 @@
                 {
                     "description": "GigabitEthernet IEEE 802.3z",
                     "name": "GigabitEthernet",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -64,7 +64,7 @@
                 {
                     "description": "Loopback interface",
                     "name": "Loopback",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -76,7 +76,7 @@
                 {
                     "description": "NAT virtual interface",
                     "name": "NVI",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -88,7 +88,7 @@
                 {
                     "description": "Null interface",
                     "name": "Null",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -106,7 +106,7 @@
                 {
                     "description": "Ethernet Channel of interfaces",
                     "name": "Port-channel",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -140,7 +140,7 @@
                 {
                     "description": "Tunnel interface",
                     "name": "Tunnel",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -158,7 +158,7 @@
                 {
                     "description": "Virtual Template interface",
                     "name": "Virtual-Template",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -176,7 +176,7 @@
                 {
                     "description": "Vlan Interface",
                     "name": "Vlan",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -198,7 +198,7 @@
                 {
                     "description": "Address-family default interface configuration",
                     "name": "default",
-                    "config": "Eigrp::AF_INTERFACE",
+                    "traverse": "Eigrp::AF_INTERFACE",
                     "mode": "(config-router-af-interface)#/eigrp-ipv6",
                     "subcommands": [
                         {
@@ -542,6 +542,118 @@
             ]
         },
         {
+            "description": "Configure Fast-Reroute",
+            "name": "fast-reroute",
+            "subcommands": [
+                {
+                    "description": "Distributes repair paths equally among links and prefixes",
+                    "name": "load-sharing",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Enable Fast-Reroute Per-Prefix",
+                    "name": "per-prefix",
+                    "subcommands": [
+                        {
+                            "description": "Route map for selecting primary paths for protection",
+                            "name": "route-map",
+                            "subcommands": [
+                                {
+                                    "description": "route-map name",
+                                    "name": "WORD",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
+                },
+                {
+                    "description": "Set repair path preference",
+                    "name": "tie-break",
+                    "subcommands": [
+                        {
+                            "description": "Prefer Interface disjoint repair path",
+                            "name": "interface-disjoint",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Prefer line card disjoint repair path",
+                            "name": "linecard-disjoint",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Prefer repair path with lowest total metric",
+                            "name": "lowest-backup-path-metric",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Prefer SRLG disjoint repair path",
+                            "name": "srlg-disjoint",
+                            "subcommands": [
+                                {
+                                    "description": "priority number",
+                                    "name": "<1-255>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "support": true,
             "description": "Forward packets over multiple paths",
             "name": "maximum-paths",
@@ -802,7 +914,7 @@
                     "support": true,
                     "description": "Neighbor address",
                     "name": "X:X:X:X::X",
-                    "config": "Eigrp::NEIGHBOR",
+                    "traverse": "Eigrp::NEIGHBOR",
                     "subcommands": [
                         {
                             "description": "",
@@ -836,9 +948,6 @@
                                     "description": "Number of prefixs for maximum-prefix limit",
                                     "name": "<1-4294967295>",
                                     "config": "EigrpNeighbor::MAXIMUM_PREFIX",
-                                    "properties": [
-                                        "recursive"
-                                    ],
                                     "subcommands": [
                                         {
                                             "description": "Threshold value (%) at which to generate a warning message",

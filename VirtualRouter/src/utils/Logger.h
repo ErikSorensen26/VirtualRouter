@@ -39,7 +39,7 @@ class LogStream;
  */
 enum class LogLevel 
 {
-    INFO,   ///< Informationsl messages.
+    INFO,   ///< Informational messages.
     DEBUG_LEVEL,  ///< Debugging messages.
     WARN,   ///< Warning messages.
     ERROR   ///< Error messages.
@@ -83,7 +83,12 @@ public:
      */
     static Logger& getInstance();
 
-    // Method to enqueue a log message
+    /**
+     * @brief Queues a formatted message for the sender thread, filtering by minimum log level.
+     *
+     * @param message Fully formatted message (timestamp and level already applied).
+     * @param level   Severity of this message; discarded if below the configured minimum.
+     */
     void enqueue(const std::string& message, LogLevel level);
 
     /**

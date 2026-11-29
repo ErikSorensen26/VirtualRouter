@@ -166,7 +166,7 @@ private:
     bool mergeCanidates(uint32_t area, const std::vector<OspfRouter>& candidates, Type type);
 };
 
-} // namespace routing
+} // namespace routing::ospf
 
 #endif // OSPF_TOPOLOGY_TABLE_H
 

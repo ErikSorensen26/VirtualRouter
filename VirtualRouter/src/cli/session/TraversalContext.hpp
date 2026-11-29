@@ -2,53 +2,12 @@
  * @file TraversalContext.hpp
  * @brief The state of one walk through the command tree, one word at a time.
  * @ingroup CLI_RUNTIME
- *
- * Parsing a CLI line is a walk: each word selects a node, and the node's
- * children become the candidates for the next word. @ref cli::TraversalContext
- * is the cursor and the bookkeeping for a single such walk — where the walk is,
- * what the last word matched, and whether the line is still viable.
- *
- * ## Matching a word
- * A word is resolved against the current node's children in two passes.
- * Keywords first, by name, exact before prefix: `int` reaches `interface`.
- * Only if nothing matches by name does @ref cli::TraversalContext::matchPattern
- * run, which tests the word against placeholder nodes — `WORD`, `A.B.C.D`,
- * `<0-9>` — by validating the value rather than comparing text.
- *
- * That order matters, and so does the exclusion: a placeholder's name describes
- * what may be typed there and is never itself typeable. Comparing a word against
- * it by name would let the literal text `A.B.C.D` satisfy the address it stands
- * for, so @ref cli::TraversalContext::validateCommand rules placeholders out of
- * name matching entirely and leaves them to @ref cli::TraversalContext::matchPattern.
- *
- * ## Why an exact match is not the end of it
- * `ip` is a whole command and also the start of `ipv6`. For execution the exact
- * match wins outright — typing `ip` runs `ip`. For help and tab it does not:
- * `ip?` is asking what else begins that way. Both are recorded, the winner in
- * `matchNode` and every candidate in `prefixMatches`, so neither reading has to
- * be reconstructed from the other.
- *
- * ## Repeat sets
- * Some grammar nodes may be re-entered. A `recursive` parent lets its children
- * be given in any order on one line: each is spent once used, so after
- * `metric 100` the set returns without `metric`, and a child marked `multi_use`
- * is the exception that stays on offer.
- * @ref cli::TraversalContext::RepeatFrame tracks which siblings are spent with a
- * bitmask, which caps a set at @ref cli::tree::MAX_TRACKED_SIBLINGS members.
- *
- * ## Input mode
- * The same walk serves execution, `?`, and tab, and they disagree about what is
- * an error. An ambiguous prefix is fatal to a command being run and is the
- * expected case for help, so `inputMode` gates the error rather than each caller
- * re-deciding.
- *
- * Views borrow from the command tree and the input line; a context must not
- * outlive either.
  */
 
 #ifndef TRAVERSAL_CONTEXT_HPP
 #define TRAVERSAL_CONTEXT_HPP
 
+#include <algorithm>
 #include <regex>
 
 #include <Global.h>
@@ -57,8 +16,8 @@
 #include "CliEngine.h"
 #include "CliUtils.h"
 #include "cli/session/Token.hpp"
-#include "cli/tree/nodes/Command.h"
-#include "cli/tree/nodes/ModeEntry.h"
+#include "command/tree/nodes/Command.h"
+#include "command/tree/nodes/ModeEntry.h"
 
 namespace cli
 {
@@ -67,29 +26,66 @@ inline static bool isVolatile(std::string_view p)
     return matchVolatilePattern(p) != P_NONE;
 }
 
+/**
+ * @brief Tracks the cursor and state of one command-tree traversal.
+ * @ingroup CLI_RUNTIME
+ *
+ * Each word selects a node whose children become the next candidates. TraversalContext tracks the current position,
+ * matches and viability of the line. It borrows the engine, mode entry and words; none may outlive its owner.
+ *
+ * ## Matching
+ * Keywords match by name, exact before prefix (`int` matches `interface`). Only if no keyword matches does
+ * matchPattern() validate placeholder nodes such as `WORD`, `A.B.C.D` and `<0-9>`. validateCommand() excludes
+ * placeholders from name matching so their descriptive names cannot be entered as literal values.
+ *
+ * ## Exact and prefix matches
+ * An exact match may also prefix longer commands: `ip` matches itself and starts `ipv6`. Execution selects the exact
+ * match, while help and tab retain all prefix candidates. `matchNode` stores the winner; `prefixMatches` stores the
+ * candidates.
+ *
+ * ## Repeat sets
+ * A `recursive` parent allows its children in any order, tracking used siblings in a bitmask. Used children disappear
+ * unless marked `multi_use`. RepeatFrame supports at most @ref cli::tree::MAX_TRACKED_SIBLINGS siblings.
+ *
+ * Repeat sets normally resume at the branch's last `<cr>`. Earlier re-entry requires `recurse`, since the tree alone
+ * cannot distinguish a command-ending node from one that continues deeper. See rejoinsRepeatSet().
+ *
+ * ## Input mode
+ * Execution, help and tab share the traversal but handle ambiguity differently. `inputMode` determines whether an
+ * ambiguous prefix is an error or an expected result.
+ */
 struct TraversalContext
 {
     CliEngine& engine;
 
-    bool negateMode = false;
-    bool defaultMode = false;
+    bool negateMode = false;  ///< The line began with `no`.
+    bool defaultMode = false; ///< The line began with `default`.
 
+    /// @brief How the last word matched its node, loosest first.
     enum class MatchState
     {
-        NONE, PATTERN, 
-        PARTIAL, EXACT
+        NONE,    ///< No candidate matched at all.
+        PATTERN, ///< Matched a placeholder (WORD, A.B.C.D, a numeric range, ...) by validating the value.
+        PARTIAL, ///< Matched a keyword by name, as a prefix shorter than the full word.
+        EXACT    ///< Matched a keyword by name, in full.
     } matchState = MatchState::NONE;
 
+    /// @brief Whether the line is still being walked, finished, or has failed.
     enum class CommandState
     {
-        IN_PROGRESS, COMPLETE,
-        INVALID, AMBIGUOUS
+        IN_PROGRESS, ///< More words may still extend the command.
+        COMPLETE,    ///< The command can end here; execution may run it.
+        INVALID,     ///< The last word matched nothing.
+        AMBIGUOUS    ///< The last word is a prefix of more than one candidate, with none exact.
     } commandState = CommandState::IN_PROGRESS;
 
+    /// @brief Why the line is being walked, which decides whether an ambiguous or unmatched word is an error.
     enum class InputMode
     {
-        NORMAL, HELP,
-        TAB, LINE
+        NORMAL, ///< Resolving the line to run it; an ambiguous or unmatched word is an error.
+        HELP,   ///< Listing options for `?`; ambiguity is the expected case, not an error.
+        TAB,    ///< Completing the current word; treated like HELP.
+        LINE    ///< Reading the rest of the line verbatim, once a LINE placeholder has matched.
     } inputMode = InputMode::NORMAL;
 
 
@@ -110,6 +106,8 @@ struct TraversalContext
         bool excludeAll = false;    // A `recurse_exclude_all` member was used: no more offers.
         bool showAll = false;       // A `recurse_show_all` member was used: `recurse_hide` is waived.
         std::vector<std::string_view> excludedNames; // Named by `recurse_exclude` members used so far.
+        std::vector<std::string_view> includedNames; // The surviving keep-list of the `recurse_include` members used so far.
+        bool included = false;      // A `recurse_include` member was used: includedNames is in force, empty or not.
     };
     std::vector<RepeatFrame> repeatStack;
 
@@ -139,24 +137,42 @@ struct TraversalContext
      */
     std::vector<tree::Command> prefixMatches;
 
-    bool eoc = false; // End of Command
-    bool err = false; // Error
-    bool nwh = false; // Next Word Help
-    bool exactWordMatch = false; // The last resolved word
+    bool eoc = false;            ///< End of command.
+    bool err = false;            ///< The walk hit an error.
+    bool nwh = false;            ///< Next-word help: the line ended in a space before `?`.
+    bool exactWordMatch = false; ///< The last resolved word matched a keyword exactly.
 
+    /// @brief Starts a walk at the root of @p mode's command list.
     TraversalContext(CliEngine& e, tree::ModeEntry& mode)
         : engine(e), currentMode(mode), currentDirectory(mode.commands())
     {}
 
+    /// @brief True while more words may still extend the command.
     bool isRunning()         const { return commandState == CommandState::IN_PROGRESS; }
+    /// @brief True once the command can end where the walk has reached.
     bool isCommandValid()    const { return commandState == CommandState::COMPLETE; }
+    /// @brief True once the last word has matched nothing.
     bool isCommandInvalid()  const { return commandState == CommandState::INVALID; }
+    /// @brief True when the walk is for `?` or tab, where ambiguity is expected rather than an error.
     bool isHelpActive()      const { return inputMode == InputMode::HELP || inputMode == InputMode::TAB; }
+    /// @brief True once a LINE placeholder has matched and the rest of the line is read verbatim.
     bool isLineActive()      const { return inputMode == InputMode::LINE; }
+    /// @brief True when the last word matched a keyword or a placeholder, as opposed to matching nothing.
     bool isMatchSuccessful() const { return matchState == MatchState::EXACT || matchState == MatchState::PATTERN; }
+    /// @brief True when the last word matched a keyword in full, not merely as a prefix.
     bool isMatchExact()      const { return matchState == MatchState::EXACT; }
+    /// @brief True when the last word matched a placeholder rather than a keyword.
     bool isPatternMatching() const { return matchState == MatchState::PATTERN; }
 
+    /**
+     * @brief Splits a raw input line into words.
+     *
+     * Splits on whitespace. A `?` or a tab ends the split early and becomes a word of its own — even mid-word, so
+     * "sh?" yields "sh" and "?" — since either means the rest of the line is a request for help rather than more input.
+     *
+     * @param line The raw line, such as from the terminal.
+     * @return The words, as views into @p line; they do not outlive it.
+     */
     std::vector<std::string_view> tokenize(const std::string& line)
     {
         std::vector<std::string_view> tokens;
@@ -201,6 +217,16 @@ struct TraversalContext
         return tokens;
     }
 
+    /**
+     * @brief Extends a token to run from its own start to the end of the line.
+     *
+     * For a LINE placeholder, whose value is read verbatim rather than split into words; the one token tokenize()
+     * gave it is widened back out to everything that followed it in the raw line.
+     *
+     * @param line  The raw line the token was cut from.
+     * @param token The token to extend in place; replaced with a view from its own start to the end of @p line.
+     * @param help  True to start one character later, shaving off a trailing `?` help marker.
+     */
     void extendLineToken(const std::string& line, std::string_view& token, bool help)
     {
         size_t offset = static_cast<size_t>(token.data() - line.data());
@@ -209,6 +235,20 @@ struct TraversalContext
         token = std::string_view(line.data() + offset, line.size() - offset);
     }
 
+    /**
+     * @brief Advances the walk by one word and returns the candidates for the next.
+     *
+     * Resolves @p userInput against the children of @c currentDirectory (and, inside a repeat set, the set's own
+     * still-available members), by name first and then, failing that, by pattern (see matchPattern()). Updates every
+     * piece of state a caller might ask about afterwards: @c matchState, @c commandState, @c eoc, @c endCmdNode,
+     * @c prefixMatches, the repeat stack, and @c err. On success it also advances @c currentDirectory into the
+     * matched node.
+     *
+     * @param userInput   The word just typed, or `?` / tab for help and completion.
+     * @param prevCommands The command the previous word resolved to, if any; used to test `no`/`default` negation.
+     * @return The candidates for the next word. Empty when the walk has ended (an exact end-of-command word, an
+     *         error, or nothing left to offer).
+     */
     std::vector<tree::Command> availableAt(std::string_view userInput, std::vector<tree::Command>& prevCommands)
     {
         tree::Command* prevCmd = prevCommands.empty() ? nullptr : &prevCommands.front();
@@ -231,7 +271,7 @@ struct TraversalContext
 
         bool inRepeat = false;
         std::vector<tree::Command> repeatRest;
-        if (!repeatStack.empty() && currentDirectory.hasExclusiveCR())
+        if (!repeatStack.empty() && rejoinsRepeatSet(currentDirectory))
         {
             repeatRest = repeatOptions();
             inRepeat = true;
@@ -243,7 +283,26 @@ struct TraversalContext
         int matchCount = 0;
 
         std::vector<tree::Command> candidates;
-        if (inRepeat) candidates = repeatRest;
+
+        auto addCandidate = [&](const tree::Command& c)
+        {
+            if (c.name() == CARRIAGE_RETURN) return;
+            for (const tree::Command& seen : candidates)
+                if (seen.name() == c.name()) return;
+            candidates.push_back(c);
+        };
+
+        if (inRepeat)
+        {
+            for (const tree::Command& c : repeatRest) addCandidate(c);
+            for (const tree::Command& c : currentDirectory) addCandidate(c);
+
+            // Each source arrives sorted, but concatenating two sorted runs
+            // does not, and the merged set is one list to the user.
+            std::stable_sort(candidates.begin(), candidates.end(),
+                [](const tree::Command& a, const tree::Command& b)
+                { return a.name() < b.name(); });
+        }
         else for (const auto& c : currentDirectory)
             candidates.push_back(c);
 
@@ -288,8 +347,9 @@ struct TraversalContext
             }
         }
 
+        // One ending, however many of the merged sources spelled it.
         if (inRepeat) available.push_back({});
-        if (addCarriage) available.push_back({});
+        else if (addCarriage) available.push_back({});
         if (hasExact) matchCount = 1;
 
         if (matchCount == 1)
@@ -342,6 +402,18 @@ struct TraversalContext
         return available;
     }
 
+    /**
+     * @brief Tests a word against one placeholder pattern.
+     *
+     * Dispatches on the placeholder's name to the matching validator (matchWord(), the IP/MAC/numeric-range checks
+     * in cli::utils, or LINE's unconditional match). On success it records the match in @c currentPattern and
+     * @c matchState, and for LINE also switches @c inputMode to read the rest of the line verbatim.
+     *
+     * @param input   The word, or for LINE the rest of the line.
+     * @param pattern The placeholder's name, such as "WORD", "A.B.C.D" or "LINE".
+     * @return True when @p input satisfies @p pattern. Always false for `?` or tab, and when no earlier keyword has
+     *         matched (@c previousMatch empty), since a pattern never opens a command on its own.
+     */
     bool matchPattern(std::string_view input, std::string_view pattern)
     {
         if (previousMatch.empty() || input == "?" || input == "\t")
@@ -455,6 +527,20 @@ private:
     }
 
     /**
+     * @brief Whether the walk has reached a point the active repeat set returns at.
+     *
+     * An exclusive `<cr>` is the end of the branch and always rejoins. A node
+     * that ends a command but continues deeper only rejoins when marked
+     * `recurse`, and must still carry a `<cr>`: the re-offer includes one, which
+     * on an incomplete command would offer an ending that does not exist.
+     */
+    static bool rejoinsRepeatSet(const tree::Command& at)
+    {
+        if (at.hasExclusiveCR()) return true;
+        return at.hasProp(tree::CommandNode::RECURSE) && at.hasCarriageReturn();
+    }
+
+    /**
      * @brief Splits a `recurse_exclude` payload on commas into bare names.
      *
      * No trimming beyond the split: a grammar author who writes "a, b" gets a
@@ -476,6 +562,33 @@ private:
     }
 
     /**
+     * @brief Intersects the frame's keep-list with one `recurse_include` CSV.
+     *
+     * The first such member seeds the list; each later one narrows it, since a
+     * name absent from either CSV is a name that member did not keep. Narrowing
+     * to nothing is a legitimate outcome and not the same as never having
+     * included -- @ref RepeatFrame::included is what separates the two -- so the
+     * empty result stands and ends the set.
+     */
+    static void intersectIncludedNames(RepeatFrame& f, std::string_view csv)
+    {
+        std::vector<std::string_view> names;
+        appendExcludedNames(names, csv);
+
+        if (!f.included)
+        {
+            f.includedNames = std::move(names);
+            f.included = true;
+            return;
+        }
+
+        std::erase_if(f.includedNames, [&](std::string_view kept)
+        {
+            return std::find(names.begin(), names.end(), kept) == names.end();
+        });
+    }
+
+    /**
      * @brief Folds a just-used member's `recurse_*` properties into its frame.
      *
      * `recurse_exclude_all` and `recurse_show_all` are one-way switches for the
@@ -483,15 +596,35 @@ private:
      * that way regardless of what else follows. `recurse_exclude` instead
      * accumulates: every used member's named siblings add to the drop set,
      * they never remove from it.
+     *
+     * `recurse_include` is the dual and narrows the same way round: it seeds a
+     * keep-list that later members can only shrink. Exclude still wins where
+     * the two name the same sibling -- a drop is never undone -- so the two are
+     * applied independently and both consulted in @ref repeatOptions.
      */
     static void applyRecurseFlags(RepeatFrame& f, const tree::Command& child)
     {
         if (child.hasProp(tree::CommandNode::RECURSE_EXCLUDE_ALL)) f.excludeAll = true;
         if (child.hasProp(tree::CommandNode::RECURSE_SHOW_ALL)) f.showAll = true;
-        if (child.node().hasRecurseExclude()) appendExcludedNames(f.excludedNames, child.recurseExcludeCsv());
+
+        if (child.node().hasRecurseInclude())
+            intersectIncludedNames(f, child.recurseExcludeCsv());
+        else if (child.node().hasRecurseExclude())
+            appendExcludedNames(f.excludedNames, child.recurseExcludeCsv());
     }
 
 public:
+    /**
+     * @brief Marks one member of a repeat set as used, starting the frame if none is active yet.
+     *
+     * Called from outside @ref availableAt (by the caller resolving a single
+     * exact match) as well as internally, so a member consumed either way
+     * folds into the same @ref RepeatFrame rather than two independent copies
+     * of the bookkeeping.
+     *
+     * @param set     The sibling set @p ordinal belongs to.
+     * @param ordinal Position of the used member within @p set.
+     */
     void markRepeatUsed(const tree::Command& set, size_t ordinal)
     {
         if (!isRepeatable(set)) return;
@@ -540,6 +673,14 @@ public:
                 if (excluded) continue;
             }
 
+            if (!used && f.included)
+            {
+                bool kept = false;
+                for (std::string_view n : f.includedNames)
+                    if (n == child.name()) { kept = true; break; }
+                if (!kept) continue;
+            }
+
             out.push_back(child);
         }
         return out;
@@ -547,6 +688,17 @@ public:
 
 private:
 
+    /**
+     * @brief Tests a word against one keyword candidate by name.
+     *
+     * A placeholder's name (@ref isVolatile) is never compared as text — see the class description's note on why —
+     * so it is reported as a PATTERN match unconditionally, leaving the real check to matchPattern().
+     *
+     * @param cmdName The candidate's keyword, or a placeholder's name.
+     * @param raw     The word typed.
+     * @return EXACT for a full case-insensitive match, PARTIAL for a prefix of one, PATTERN when @p cmdName is a
+     *         placeholder, NONE otherwise.
+     */
     static MatchState validateCommand(std::string_view cmdName, std::string_view raw)
     {
         if (isVolatile(cmdName))
@@ -560,6 +712,17 @@ private:
 
     // MATCH PATTERN HELPERS
 
+    /**
+     * @brief Validates a WORD placeholder's value against the shape its preceding keyword implies.
+     *
+     * A bare WORD could mean almost anything, so the keyword just before it narrows what is accepted: "hostname"
+     * takes a hostname-shaped string, "password" takes anything printable, "filename" takes a path, and so on. A
+     * keyword not in the table falls back to a generic word pattern.
+     *
+     * @param input        The value typed.
+     * @param previousMatch The keyword that preceded it, used to pick the pattern.
+     * @return True when @p input matches the pattern for @p previousMatch, or the generic one if it names none.
+     */
     static bool matchWord(std::string_view input, std::string_view previousMatch)
     {
         static const std::regex hostnameRx  { R"(^[A-Za-z0-9]([A-Za-z0-9\-\.]*[A-Za-z0-9])?$)" };

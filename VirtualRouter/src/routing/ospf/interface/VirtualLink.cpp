@@ -78,4 +78,4 @@ std::optional<OspfNextHop> VirtualLink::getRoutingNextHop() const
 
     return OspfNextHop{firstHop->interfaceId, types::IPAddress(transmitAddress, process.isV3 ? 128 : 32)};
 }
-}
+} // namespace routing::ospf

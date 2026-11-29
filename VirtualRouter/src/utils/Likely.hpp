@@ -5,11 +5,10 @@
  */
 
 #ifndef LIKELY_HPP
+#define LIKELY_HPP
 
 namespace utils
 {
-
-#define LIKELY_HPP
 
 /**
  * @brief Hints to the compiler that expression @p x is almost always true.
@@ -31,4 +30,4 @@ namespace utils
 
 } // namespace utils
 
-#endif
+#endif // LIKELY_HPP

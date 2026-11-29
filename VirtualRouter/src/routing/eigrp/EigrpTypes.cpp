@@ -2,25 +2,25 @@
 
 #include <EnumBitMap.hpp>
 
-#include "EigrpTypes.hpp"
+#include "EigrpTypes.h"
 #include "registry/config/router/EigrpRegistry.h"
-#include "registry/FieldAccessor.hpp"
+#include "registry/config/FieldAccessor.hpp"
 
 namespace routing::eigrp
 {
 KValue getKValues(const config::EigrpRegistry& configs)
 {
-    auto weights = configs.get<config::Eigrp::WEIGHTS>().load();
+    auto weights = configs.get<&config::EigrpRegistry::WEIGHTS>().load();
     return KValue(
-        std::get<0>(weights), std::get<1>(weights), std::get<2>(weights),
-        std::get<3>(weights), std::get<4>(weights), std::get<5>(weights)
+        weights.w1, weights.w2, weights.w3,
+        weights.w4, weights.w5, weights.w6
     );
 }
 
 StubConfig getStubConfig(const config::EigrpRegistry& configs)
 {
     StubConfig s;
-    auto stubField = configs.get<config::Eigrp::STUB>();
+    auto stubField = configs.get<&config::EigrpRegistry::STUB>();
     s.isStub = stubField.hasValue();
     if (s.isStub) {
         types::EnumBitMap<config::EigrpStub> bm(stubField.load());
@@ -30,7 +30,7 @@ StubConfig getStubConfig(const config::EigrpRegistry& configs)
         s.advertiseRedistributed = bm.test(config::EigrpStub::REDISTRIBUTED);
         s.receiveOnly            = bm.test(config::EigrpStub::RECEIVE_ONLY);
     }
-    auto leakMap = configs.get<config::Eigrp::STUB_LEAK_MAP>();
+    auto leakMap = configs.get<&config::EigrpRegistry::STUB_LEAK_MAP>();
     s.advertiseLeakMap = leakMap.hasValue();
     return s;
 }

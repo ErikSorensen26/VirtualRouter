@@ -1045,4 +1045,4 @@ static bool isJumpTablePolicy(const Policy& policy)
     return compilePolicy(p);
 }
 
-}
+} // namespace policy::jit

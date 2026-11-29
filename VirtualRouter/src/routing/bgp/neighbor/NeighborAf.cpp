@@ -7,12 +7,12 @@
 #include "NeighborAf.h"
 #include "Neighbor.h"
 #include "bgp/neighbor/NeighborTable.h"
-#include "bgp/af/AddressFamilyInstance.h" // IWYU pragma: keep
+#include "bgp/session/Session.h"
 #include "registry/config/router/BgpRegistry.h"
 
 namespace routing::bgp
 {
-NeighborAf::NeighborAf(config::BgpNeighborRegistry& cfgs, const AfiSafi& fam, AddressFamilyVariant& af, Neighbor& p)
+NeighborAf::NeighborAf(config::BgpNeighborRegistry& cfgs, const AfiSafi& fam, AfInstanceBase& af, Neighbor& p)
     : family(fam),
       mpNegotiated(false),
       parent(p),
@@ -20,7 +20,7 @@ NeighborAf::NeighborAf(config::BgpNeighborRegistry& cfgs, const AfiSafi& fam, Ad
       af(af)
 {
     configs.getConfigs().context().set(this);
-    configs.getConfigs().get<config::BgpNeighbor::AF_BASE>().get().context().set(this);
+    configs.getConfigs().get<&config::BgpNeighborRegistry::AF_BASE>().get().context().set(this);
 
     // Resolve peer group
     parent.ntable.syncPeerGroup(*this);
@@ -40,12 +40,10 @@ void NeighborAf::enqueueSyncDefaultOriginate(bool originate)
     parent.scheduler.post([this, originate]() {
         if (!parent.session || !parent.session->established())
             return;
-        std::visit([this, originate](auto& fam){
-            if (originate)
-                fam.sendDefaultOriginate(*parent.session);
-            else
-                fam.withdrawDefaultOriginate(*parent.session);
-        }, af);
+        if (originate)
+            af.sendDefaultOriginate(*parent.session);
+        else
+            af.withdrawDefaultOriginate(*parent.session);
     });
 }
 
@@ -57,19 +55,17 @@ void NeighborAf::enqueueSyncSlowPeer()
 void NeighborAf::enqueueSyncActivate(bool active)
 {
     parent.scheduler.post([this, active]() {
-        std::visit([this, active](auto& fam) {
-            if (active)
-            {
-                // Dumping the Loc-RIB only makes sense once the session can carry it.
-                if (parent.session && parent.session->established())
-                    fam.onPeerEstablished(*parent.session);
-            }
-            else
-            {
-                dirtyOut.set(static_cast<size_t>(OutAttr::ACTIVATE));
-                fam.markNeighborOutDirty(parent.getRouterId());
-            }
-        }, af);
+        if (active)
+        {
+            // Dumping the Loc-RIB only makes sense once the session can carry it.
+            if (parent.session && parent.session->established())
+                af.onPeerEstablished(*parent.session);
+        }
+        else
+        {
+            dirtyOut.set(static_cast<size_t>(OutAttr::ACTIVATE));
+            af.markNeighborOutDirty(parent.getRouterId());
+        }
     });
 }
 
@@ -81,13 +77,13 @@ void NeighborAf::enqueueSyncAdvertiseDiverse()
 void NeighborAf::markAttr(OutAttr attr)
 {
     dirtyOut.set(static_cast<size_t>(attr));
-    std::visit([this](auto& fam) { fam.markNeighborOutDirty(parent.getRouterId()); }, af);
+    af.markNeighborOutDirty(parent.getRouterId());
 }
 
 void NeighborAf::markAttrs(OutAttrMask attrs)
 {
     dirtyOut |= attrs;
-    std::visit([this](auto& fam) { fam.markNeighborOutDirty(parent.getRouterId()); }, af);
+    af.markNeighborOutDirty(parent.getRouterId());
 }
 
 void NeighborAf::enqueueMarkAttr(OutAttr attr)
@@ -103,9 +99,7 @@ void NeighborAf::enqueueMarkAttrs(OutAttrMask attrs)
 void NeighborAf::enqueueMarkInbound(InDirty category)
 {
     parent.scheduler.post([this, category]() {
-        std::visit([this, category](auto& fam) {
-            fam.markInboundDirty(category, parent.getRouterId());
-        }, af);
+        af.markInboundDirty(category, parent.getRouterId());
     });
 }
 
@@ -187,7 +181,7 @@ Session* NeighborAf::getSession() noexcept
 
 std::optional<uint32_t> NeighborAf::getRemoteAs() const noexcept
 {
-    auto remoteAs = parent.configs.get<config::BgpNeighborSession::REMOTE_AS>();
+    auto remoteAs = parent.configs.get<&config::BgpNeighborSessionRegistry::REMOTE_AS>();
     if (!remoteAs.hasValue())
         return std::nullopt;
     return remoteAs.load();
@@ -207,4 +201,4 @@ NeighborAf::~NeighborAf()
 {
     cancelPfxRestart();
 }
-} // namespace routing
+} // namespace routing::bgp

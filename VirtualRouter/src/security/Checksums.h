@@ -53,9 +53,8 @@ bool crc32(uint8_t* out, const uint8_t* data, size_t dataSize);
  * checksum calculations that cover source/destination address fields). The
  * checksum is written directly into the packet buffer at @p checksumStartIndex.
  *
- * The checksum field within @p packet must be zeroed before calling this
- * function; the calculation treats the two-byte field as zero when it
- * covers the header region.
+ * The checksum field within @p packet is zeroed by this function itself
+ * before the calculation runs, so the caller does not need to clear it first.
  *
  * @param packet              Pointer to the start of the header to checksum; also
  *                            the destination for the result.
@@ -71,9 +70,8 @@ bool crc32(uint8_t* out, const uint8_t* data, size_t dataSize);
  * @param swap                When true, the computed checksum is byte-swapped before
  *                            being written, converting between host and network byte order.
  *
- * @warning The checksum field at [@p checksumStartIndex, @p checksumStartIndex +
- *          @p checksumSize) must be zeroed by the caller before this function is
- *          invoked; otherwise the calculation will be incorrect.
+ * @note Only checksumSize values of 1, 2, and 4 bytes are implemented; any
+ *       other value zeroes the checksum field and computes nothing.
  */
 void calculateChecksum(uint8_t* packet, size_t headerSize, size_t checksumStartIndex, size_t checksumSize, const uint8_t* pseudoHeader = nullptr, size_t pseudoHeaderSize = 0, bool swap = false);
 

@@ -26,7 +26,7 @@ namespace routing::ospf
  * @brief OSPFv2 concrete originator that builds and floods LSAs using IPv4 wire encoding.
  * @ingroup OSPF_V2_AREA
  *
- * Inherits the version-independent origination contract from @ref Originator and
+ * Inherits the version-independent origination contract from @ref IntraOriginator and
  * implements each virtual hook with OSPFv2-specific logic:
  * - Router LSA (Type 1) with IPv4 link descriptors (RFC 2328 §12.4.1).
  * - Network LSA (Type 2) originated by the Designated Router.
@@ -45,7 +45,10 @@ public:
     IntraOriginatorV2(OriginatorContext& ctx);
 
     /**
-     * @brief Destroys the originator and withdraws any self-originated LSAs still in the LSDB.
+     * @brief Destroys the originator, withdrawing only the stub-area default-route summary.
+     *
+     * Does not flush the Router LSA, Network LSAs, or ASBR summaries; those
+     * are left for the owning area's LSDB teardown.
      */
     ~IntraOriginatorV2() override;
 
@@ -139,4 +142,4 @@ private:
 };
 } // namespace routing::ospf
 
-#endif // INTRA_ORIGINATOR_V2_H
+#endif // OSPF_INTRA_ORIGINATOR_V2_H

@@ -1,10 +1,6 @@
 /**
  * @file Interface.h
  * @brief Network interface: L2/L3 configuration, neighbor discovery, packet I/O.
- *
- * Represents a fully functional network interface with ARP/NDP, IP configuration,
- * DHCP client support, and packet ingress/egress pipelines. Interfaces belong to
- * a VRF and integrate hardware, routing protocols, and neighbor discovery.
  */
 
 /**
@@ -54,12 +50,12 @@ enum class IPEvent : uint8_t;
  */
 struct InterfaceCreation
 {
-    InterfaceType interfaceType;    ///< Type of interface.
-    float interfaceId;              ///< ID of interface (user input).
-    core::VirtualRouter& vrf;             ///< VRF that the interface will be initialized in.
-    const hardware::HwIfaceInfo& info;        ///< Hardware information of the NIC.
-    config::InterfaceRegistry& cfg;       ///< Registry slot already created for this interface.
-    bool debug = false;             ///< Debug mode for testing.
+    InterfaceType interfaceType;       ///< Interface kind (Ethernet, loopback, etc.), fixed for the object's lifetime.
+    float interfaceId;                 ///< Interface number, including fractional sub-interface component (see @ref InterfaceKey).
+    core::VirtualRouter& vrf;          ///< VRF that the interface will be initialized in.
+    const hardware::HwIfaceInfo& info; ///< Hardware metadata (ifname, MAC, link type) resolved from the NIC.
+    config::InterfaceRegistry& cfg;    ///< Registry slot already created for this interface.
+    bool debug = false;                ///< Skips hardware/queue registration when true, for tests that construct an Interface without real NICs.
 };
 
 /**
@@ -73,28 +69,23 @@ struct InterfaceCreation
  * - IP configuration management for IPv4 and IPv6
  * - Packet ingress and egress pipelines
  * - Per-interface state machines (shutdown, carrier, IP change events)
- * - DHCP client behavior
- * - EIGRP per-interface configuration and refresh triggers
  *
  * ## Architectural Role
  * An Interface is the primary binding between:
  * - **Hardware NICs** (via qos::TxDistributor / Rx queues)
  * - **VRF control plane** (routing protocols, timers, forwarding logic)
  * - **Neighbor discovery processes** (ARP/NDP)
- * - **Address assignment subsystems** (DHCPv4/DHCPv6)
  *
  * Each interface belongs to exactly one VRF at a time, but may be moved to
  * another VRF using `setVRF()`, which performs a full operational reset.
  *
  * ## Concurrency Model
  * The Interface is highly concurrent:
- * - ARP, NDP, DHCP clients may run their own threads or timers.
+ * - ARP and NDP may run their own timers, serialized on this interface's own
+ *   @ref getScheduler "control scheduler".
  * - Packet ingress and egress run on separate hardware queues.
  * - IPv6 address structures are protected by `configs.ipMutex`.
  * - Interface state transitions occur under atomic flags.
- *
- * **No global locks are taken inside the interface** except when notifying
- * routing protocols through the VRF (EIGRP refresh).
  *
  * Packet I/O runs through the hardware queues via processIngress() /
  * enqueuePacket(), and StateChange transitions (INITIATE, SHUTDOWN, IPCHANGE,
@@ -104,13 +95,15 @@ struct InterfaceCreation
  * ## Ownership
  * Interface owns:
  * - ARP/NDP protocol handler instances
- * - DHCP client instance
- * - EIGRP interface configs for each AF/AS
  *
  * Interface does **not** own:
  * - The VRF it belongs to
  * - processing::PacketBuilder buffers (owned by the caller)
  * - Hardware queues (owned by qos::TxQueueManager/RxQueueManager)
+ * - EIGRP/OSPF per-interface state, which those protocols attach externally
+ *
+ * @note A DHCPv4/DHCPv6 client member was planned but is not currently wired
+ * in; the fields are commented out below.
  */
 class Interface
 {
@@ -126,41 +119,31 @@ public:
     Interface& operator=(Interface&&) = delete;
 
     /**
-     * @brief Construct a new Interface object.
+     * @brief Constructs the interface, registers it with its VRF and (unless @ref debug) hardware, and starts its threads.
      *
-     * Performs initial hardware registration:
-     * - Registers the interface with qos::TxQueueManager and RxQueueManager
-     * - Registers with the HwManager (allows link up/down control)
-     * - Initializes configuration structures
+     * Registers with the VRF's @ref interface::InterfaceManager, and unless @p cfgs.debug is
+     * set, with the TX/RX queue managers and the hardware manager (link up/down control).
+     * Calls @ref physicalShutdown(false) at the end, which starts the TX/RX hardware threads
+     * immediately -- the interface is fully active on return, not left shut down.
      *
      * @param cfgs Construction parameters defining VRF, type, hardware metadata.
-     *
-     * The interface is created in a shutdowned state; caller must invoke
-     * `startThreads()` to fully activate it.
      */
     Interface(const InterfaceCreation& cfgs);
 
     /**
-     * @brief Tears down the interface's protocol handlers, HW queues, and VRF membership.
+     * @brief Tears down hardware registration and VRF membership, then drains queued packets.
      *
-     * Performs full cleanup of:
-     * - All dynamic protocol handlers (ARP, NDP, DHCP)
-     * - Hardware TX/RX queue registration
-     * - VRF membership (interface removed from VRF)
-     *
-     * The interface is always shutdown before deletion.
+     * Calls @ref cleanupInterface (stops hardware threads, removes this interface from its
+     * VRF), then @ref drainQueuedPackets, then (unless @ref debug) deregisters from the TX/RX
+     * queue managers and the hardware manager. The @ref arp and @ref ndp members are torn
+     * down afterward, as ordinary member destruction.
      */
     MOCK ~Interface();
 
     /**
-     * @brief Cleanup helper invoked by destructor and VRF teardown.
+     * @brief Stops hardware threads and removes this interface from its VRF's interface list.
      *
-     * - Shuts down the interface (`shutdown(true)`)
-     * - Removes interface from DHCPv6 (future work)
-     * - Deletes DHCP client instance
-     * - Removes interface from its VRF’s interface list
-     *
-     * Safe to call multiple times.
+     * Invoked by the destructor and by VRF teardown. Safe to call multiple times.
      */
     void cleanupInterface();
 
@@ -179,27 +162,27 @@ public:
     // IP MANAGEMENT
 
     /**
-     * @brief Assign an IPv4 address to the interface.
+     * @brief Assigns an IPv4 primary or secondary address, sends gratuitous ARP, and notifies subscribers.
      *
-     * Performs:
-     * - Address/mask assignment
-     * - Gratuitous ARP broadcasts (two, per RFC behavior)
-     * - EIGRP interface refresh events
+     * Sends two gratuitous ARP replies (RFC-typical duplication) if ARP is running on this
+     * interface, then raises @ref interface::IPEvent::IPV4_READY (primary) or
+     * @ref interface::IPEvent::IPV4_SECONDARY_READY (secondary) through the VRF's
+     * @ref interface::InterfaceManager, which is what protocols such as EIGRP subscribe to.
      *
      * @param prefix    IPv4 address and prefix length to assign.
      * @param secondary Set the IP as a secondary address.
      */
     MOCK bool setIPv4(const types::IPv4Prefix prefix, bool secondary = false);
     /**
-     * @brief Assign an IPv6 address to the interface.
+     * @brief Classifies and assigns an IPv6 address, then starts Duplicate Address Detection on it.
      *
-     * Performs:
-     * - Address insertion into IPv6 address lists
-     * - Duplicate Address Detection (NDP)
-     * - VRF-level EIGRP IPv6 refresh
+     * The address scope decides where it is stored: link-local addresses replace the
+     * interface's single link-local slot, unique-local and global addresses are added to
+     * their respective lists. Any other scope (e.g. multicast) is rejected.
      *
      * @param addr  IPv6 address and prefix length to assign.
-     * @param eui64 Whether EUI-64 formatting should apply.
+     * @param eui64 Whether EUI-64 formatting should apply (link-local only).
+     * @return False if @p addr's scope is unsupported, or if DAD could not be started.
      */
     MOCK bool setIPv6(const types::IPv6Prefix& addr, bool eui64 = false);
 
@@ -255,68 +238,57 @@ public:
     // INTERFACE STATE
 
     /**
-     * @brief Executes full administrative shutdown or bring-up of the interface.
+     * @brief Administratively shuts down or brings up ARP/NDP and notifies subscribers.
      *
-     * On shutdown:
-     * - Stops ARP/NDP/DHCP
-     * - Stops TX/RX hardware threads
-     * - Triggers EIGRP interface removal events
-     *
-     * On bring-up:
-     * - Restarts threads
-     * - Re-initializes ARP/NDP
-     * - Re-enables DHCP
+     * No-op if already in the requested state. Shutting down stops ARP and (if IPv6 unicast
+     * routing is enabled) NDP, then raises @ref interface::StateChange::IF_DOWN. Bringing up
+     * restarts both, replays suppressed address announcements via
+     * @ref reannounceAddresses, then raises @ref interface::StateChange::IF_READY. This does
+     * not touch the TX/RX hardware threads; see @ref physicalShutdown for that.
      *
      * @param shut True = shutdown, False = enable.
      */
     MOCK void shutdown(bool shut);
 
     /**
-     * @brief Resets infrastructure protocols and IPs
+     * @brief Clears and re-initializes ARP, and NDP if running, from their VRF config.
      *
-     * Actions:
-     * - Restarts ARP/NDP/DHCP
-     * - Clears all IP configs
-     * 
-     * Used for VRF changes.
+     * Does not touch IP address configuration. Used after a VRF change, where the
+     * new VRF's static ARP/NDP entries must replace the old one's.
      */
     void reset();
 
 
     /**
-     * @brief Simulate physical carrier up/down events.
+     * @brief Starts or stops the TX/RX hardware threads.
      *
-     * Mirrors NIC link status and triggers shutdown() accordingly.
+     * No-op if already in the requested state. Distinct from @ref shutdown, which is the
+     * administrative on/off switch for ARP/NDP; this is the hardware-facing switch for the
+     * queue threads. @ref hardware::HardwareManager's link-event handler calls this with the
+     * carrier state inverted (carrier down -> @p carrier true) when the NIC's link state changes.
      *
-     * @param carrier True if carrier is present.
+     * @param carrier True stops the threads (carrier/link down); false starts them.
      */
     void physicalShutdown(bool carrier);
 
     /**
-     * @brief Enqueue a packet for transmission.
+     * @brief Encapsulates @p packetInfo into an Ethernet frame, overwriting the destination MAC, and pushes it to the TX queue.
+     *
+     * No-op if the thread subsystem is not running (interface shut down).
      *
      * @param packetInfo processing::PacketBuilder containing L3/L4/L2 details.
-     * @param mac Destination MAC to overwrite into Ethernet header.
-     *
-     * Steps:
-     * - Encapsulate into full Ethernet frame
-     * - Apply MAC overwrite
-     * - Push to TX queue
-     *
-     * No transmission occurs if thread subsystem is not running.
+     * @param mac Destination MAC to overwrite into the Ethernet header.
      */
     MOCK void enqueuePacket(processing::PacketBuilder& packetInfo, uint64_t mac);
 
     /**
-     * @brief Enqueue a packet for transmission.
+     * @brief Encapsulates @p packetInfo into an Ethernet frame and pushes it to the TX queue.
+     *
+     * Unlike the two-argument overload, the destination MAC is whatever @c encapsulate()
+     * itself writes into the header; nothing here overwrites it.
+     * No-op if the thread subsystem is not running (interface shut down).
      *
      * @param packetInfo processing::PacketBuilder containing L3/L4/L2 details.
-     *
-     * Steps:
-     * - Encapsulate into full Ethernet frame
-     * - Push to TX queue
-     *
-     * No transmission occurs if thread subsystem is not running.
      */
     MOCK void enqueuePacket(processing::PacketBuilder& packetInfo);
 
@@ -329,16 +301,11 @@ public:
     core::VirtualRouter* getVRF();
 
     /**
-     * @brief Reassign this interface to a new VRF.
+     * @brief Reassigns this interface to a new VRF, no-op if @p vrf is the current one.
      *
-     * Performs:
-     * - Shutdown of ARP/NDP/DHCP
-     * - Removal of IP configuration
-     * - Removal from existing VRF
-     * - Assignment to new VRF
-     * - Startup sequence for new VRF
-     *
-     * Used to simulate VRF-lite or multi-tenant environments.
+     * Shuts the interface down first if it was not already (stopping ARP/NDP and clearing
+     * all IPv4/IPv6 addresses), moves it between the two VRFs' @ref interface::InterfaceManager
+     * entries, then brings it back up if it was up beforehand.
      *
      * @param vrf Target VRF.
      * @return True if reassigned, false if VRF was unchanged.
@@ -369,18 +336,10 @@ public:
 
     // RUNNING MANAGEMENT
 
-    /**
-     * @brief Brings donw ARP/NDP, DHCP, Tx/Rx queues, and unregisters hardware.
-     *
-     * Called during interface SHUTDOWN state or VRF reassignment.
-     */
+    /// @brief Stops this interface's TX/RX queue threads. Does not touch ARP/NDP or the hardware manager.
     void stopThreads();
 
-    /**
-     * @brief Bring up ARP/NDP, DHCP, Tx/Rx queues, and initialize hardware.
-     *
-     * Called during interface INITIATE state or VRF reassignment.
-     */
+    /// @brief Starts this interface's TX/RX queue threads and brings the underlying NIC link up via @ref hardware::HardwareManager.
     MOCK void startThreads();
 
     qos::egress::TxDistributor* tx = nullptr; ///< Egress object for packet sending.
@@ -402,14 +361,10 @@ public:
 private:
     // STATE MANAGEMENT
 
-    /**
-     * @brief Internal state machine transition for IP.
-     */
+    /// @brief Notifies the VRF's @ref interface::InterfaceManager of an IP-address-level event (e.g. IPV4_READY).
     void stateChange(IPEvent state, const types::IPPrefix& addr);
 
-    /**
-     * @brief Internal state machine transition for IP.
-     */
+    /// @brief Notifies the VRF's @ref interface::InterfaceManager of an administrative state change (e.g. IF_DOWN).
     void stateChange(StateChange state);
 
     /**
@@ -425,7 +380,7 @@ private:
      */
     void reannounceAddresses();
 
-    bool debug; ///< Debug flag for verbose logging.
+    bool debug; ///< Copied from @ref InterfaceCreation::debug; skips hardware/queue-manager registration when true.
 
     std::atomic<bool> threadsRunning; ///< True when Rx/Tx threads and protocol modules are active.
 };

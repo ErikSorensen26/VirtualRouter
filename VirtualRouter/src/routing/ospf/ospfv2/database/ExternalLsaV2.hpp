@@ -74,7 +74,6 @@ struct ExternalLsaV2
         uint32_t metricWord = metric & 0x7FFFFFFF;
         if (isType2) metricWord |= 0x80000000;
         utils::write<uint32_t>(buf + 4, metricWord);
-        if (isType2) buf[4] = 0x80;
         utils::write<uint32_t>(buf + 8, forwardingAddress);
         utils::write<uint32_t>(buf + 12, routeTag);
         return true;
@@ -105,4 +104,4 @@ struct ExternalLsaV2
 };
 } // namespace routing::ospf
 
-#endif
+#endif // EXTERNAL_LSA_V2_HPP

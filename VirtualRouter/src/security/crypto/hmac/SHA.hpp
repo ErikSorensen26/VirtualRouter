@@ -418,6 +418,6 @@ struct Sha512Base
 using Sha384 = Sha512Base<48>;
 /** @brief SHA-512 (64-byte digest). @ingroup SECURITY */
 using Sha512 = Sha512Base<64>;
-}
+} // namespace security::hmac::sha
 
 #endif // HMAC_SHA_HPP

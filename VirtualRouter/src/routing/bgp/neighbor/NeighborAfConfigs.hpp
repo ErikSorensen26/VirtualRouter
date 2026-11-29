@@ -40,43 +40,43 @@ struct NeighborAfConfigs
 
     /**
      * @brief Read a BgpAfBase config field, falling back to the peer-group when applicable.
-     * @tparam F Config field tag.
+     * @tparam M Config field member pointer.
      * @return Reference to the config field value.
      */
-    template <config::BgpAfBase F>
+    template <auto M> requires config::IsFieldOf<M, config::BgpAfBaseRegistry>
     decltype(auto) get() const
     {
-        if (peerGroup && peerOwnedBaseTable.test(config::toIndex<F>))
-            return peerConfigs->get<config::BgpNeighbor::AF_BASE>().get().get<F>();
-        return configs.get<config::BgpNeighbor::AF_BASE>().get().get<F>();
+        if (peerGroup && peerOwnedBaseTable.test(config::refl::fieldIndexV<config::BgpAfBaseRegistry, M>))
+            return peerConfigs->template get<&config::BgpNeighborRegistry::AF_BASE>().get().template get<M>();
+        return configs.template get<&config::BgpNeighborRegistry::AF_BASE>().get().template get<M>();
     }
 
     /**
      * @brief Read a BgpNeighbor config field (const overload).
-     * @tparam F Config field tag.
+     * @tparam M Config field member pointer.
      * @return Const reference to the config field value.
      */
-    template <config::BgpNeighbor F>
+    template <auto M> requires config::IsFieldOf<M, config::BgpNeighborRegistry>
     decltype(auto) get() const
     {
-        if (peerGroup && peerOwnedTable.test(config::toIndex<F>))
-            return peerConfigs->get<F>();
-        return configs.get<F>();
+        if (peerGroup && peerOwnedTable.test(config::refl::fieldIndexV<config::BgpNeighborRegistry, M>))
+            return peerConfigs->template get<M>();
+        return configs.template get<M>();
     }
 
     /**
      * @brief Compile-time bitmask of BgpAfBase fields that are inherited from the peer-group
      *        rather than stored per-neighbor.
      */
-    static constexpr std::bitset<config::toIndex<config::BgpAfBase::COUNT>> peerOwnedBaseTable = [] constexpr {
-        std::bitset<config::toIndex<config::BgpAfBase::COUNT>> b;
+    static constexpr std::bitset<config::refl::fieldCount<config::BgpAfBaseRegistry>()> peerOwnedBaseTable = [] constexpr {
+        std::bitset<config::refl::fieldCount<config::BgpAfBaseRegistry>()> b;
 
-        b.set(config::toIndex<config::BgpAfBase::ADDITIONAL_PATHS_RECEIVE>);
-        b.set(config::toIndex<config::BgpAfBase::ADDITIONAL_PATHS_SEND>);
-        b.set(config::toIndex<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_ALL>);
-        b.set(config::toIndex<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BEST>);
-        b.set(config::toIndex<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_GROUP_BEST>);
-        b.set(config::toIndex<config::BgpAfBase::ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL>);
+        b.set(config::refl::fieldIndexV<config::BgpAfBaseRegistry, &config::BgpAfBaseRegistry::ADDITIONAL_PATHS_RECEIVE>);
+        b.set(config::refl::fieldIndexV<config::BgpAfBaseRegistry, &config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SEND>);
+        b.set(config::refl::fieldIndexV<config::BgpAfBaseRegistry, &config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_ALL>);
+        b.set(config::refl::fieldIndexV<config::BgpAfBaseRegistry, &config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BEST>);
+        b.set(config::refl::fieldIndexV<config::BgpAfBaseRegistry, &config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_GROUP_BEST>);
+        b.set(config::refl::fieldIndexV<config::BgpAfBaseRegistry, &config::BgpAfBaseRegistry::ADDITIONAL_PATHS_SELECT_BEST_EXTERNAL>);
 
         return b;
     }();
@@ -85,34 +85,34 @@ struct NeighborAfConfigs
      * @brief Compile-time bitmask of BgpNeighbor fields that are inherited from the peer-group
      *        rather than stored per-neighbor.
      */
-    static constexpr std::bitset<config::toIndex<config::BgpNeighbor::COUNT>> peerOwnedTable = [] constexpr {
-        std::bitset<config::toIndex<config::BgpNeighbor::COUNT>> b;
+    static constexpr std::bitset<config::refl::fieldCount<config::BgpNeighborRegistry>()> peerOwnedTable = [] constexpr {
+        std::bitset<config::refl::fieldCount<config::BgpNeighborRegistry>()> b;
 
-        b.set(config::toIndex<config::BgpNeighbor::ADVERTISE_DIVERSE_PATH_BACKUP>);
-        b.set(config::toIndex<config::BgpNeighbor::ADVERTISE_DIVERSE_PATH_MPATH>);
-        b.set(config::toIndex<config::BgpNeighbor::ADVERTISE_MAP>);
-        b.set(config::toIndex<config::BgpNeighbor::ADVERTISE_MAP_EXIST_CONDITION>);
-        b.set(config::toIndex<config::BgpNeighbor::ADVERTISE_MAP_NON_EXIST_CONDITION>);
-        b.set(config::toIndex<config::BgpNeighbor::ANNOUNCE_RPKI_STATE>);
-        b.set(config::toIndex<config::BgpNeighbor::ORF_BOTH>);
-        b.set(config::toIndex<config::BgpNeighbor::ORF_RECEIVE>);
-        b.set(config::toIndex<config::BgpNeighbor::DISTRIBUTE_LIST_OUT>);
-        b.set(config::toIndex<config::BgpNeighbor::DISTRIBUTE_LIST_OUT_INTERFACE>);
-        b.set(config::toIndex<config::BgpNeighbor::FILTER_LIST_OUT>);
-        b.set(config::toIndex<config::BgpNeighbor::NEXT_HOP_SELF>);
-        b.set(config::toIndex<config::BgpNeighbor::NEXT_HOP_SELF_ALL>);
-        b.set(config::toIndex<config::BgpNeighbor::NEXT_HOP_UNCHANGED>);
-        b.set(config::toIndex<config::BgpNeighbor::PREFIX_LIST_OUT>);
-        b.set(config::toIndex<config::BgpNeighbor::REMOVE_PRIVATE_AS>);
-        b.set(config::toIndex<config::BgpNeighbor::ROUTE_MAP_OUT>);
-        b.set(config::toIndex<config::BgpNeighbor::ROUTE_REFLECTOR_CLIENT>);
-        b.set(config::toIndex<config::BgpNeighbor::ROUTE_SERVER_CLIENT>);
-        b.set(config::toIndex<config::BgpNeighbor::ROUTE_SERVER_CLIENT_CONTEXT>);
-        b.set(config::toIndex<config::BgpNeighbor::SEND_COMMUNITY>);
-        b.set(config::toIndex<config::BgpNeighbor::SEND_COMMUNITY_BOTH>);
-        b.set(config::toIndex<config::BgpNeighbor::SEND_COMMUNITY_EXTENDED>);
-        b.set(config::toIndex<config::BgpNeighbor::SEND_COMMUNITY_STANDARD>);
-        b.set(config::toIndex<config::BgpNeighbor::UNSUPPRESS_MAP>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ADVERTISE_DIVERSE_PATH_BACKUP>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ADVERTISE_DIVERSE_PATH_MPATH>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ADVERTISE_MAP>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ADVERTISE_MAP_EXIST_CONDITION>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ADVERTISE_MAP_NON_EXIST_CONDITION>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ANNOUNCE_RPKI_STATE>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ORF_BOTH>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ORF_RECEIVE>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::DISTRIBUTE_LIST_OUT>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::DISTRIBUTE_LIST_OUT_INTERFACE>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::FILTER_LIST_OUT>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::NEXT_HOP_SELF>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::NEXT_HOP_SELF_ALL>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::NEXT_HOP_UNCHANGED>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::PREFIX_LIST_OUT>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::REMOVE_PRIVATE_AS>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ROUTE_MAP_OUT>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ROUTE_REFLECTOR_CLIENT>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ROUTE_SERVER_CLIENT>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::ROUTE_SERVER_CLIENT_CONTEXT>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::SEND_COMMUNITY>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::SEND_COMMUNITY_BOTH>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::SEND_COMMUNITY_EXTENDED>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::SEND_COMMUNITY_STANDARD>);
+        b.set(config::refl::fieldIndexV<config::BgpNeighborRegistry, &config::BgpNeighborRegistry::UNSUPPRESS_MAP>);
 
         return b;
     }();
@@ -171,7 +171,7 @@ private:
     PeerPolicyTemplate* peerPolicy = nullptr;  ///< Non-owning; set when a policy template is applied.
     config::BgpNeighborRegistry& configs; ///< Per-neighbor AF config registry (owned reference).
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_NEIGHBOR_AF_CONFIGS_HPP
 

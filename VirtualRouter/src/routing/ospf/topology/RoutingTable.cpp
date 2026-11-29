@@ -582,8 +582,8 @@ bool OspfRib::recomputeLocked(const types::IPPrefix& prefix, types::AddressFamil
         auto merged = mergeEcmpNextHops(next.paths);
         addTrafficShare(
             merged,
-            process.configs.get<config::Ospf::MAXIMUM_PATHS>().load(),
-            process.configs.get<config::Ospf::TRAFFIC_SHARE_MIN>().load()
+            process.configs.get<&config::OspfRegistry::MAXIMUM_PATHS>().load(),
+            process.configs.get<&config::OspfRegistry::TRAFFIC_SHARE_MIN>().load()
         );
 
         if (af == types::AddressFamily::IPv4)
@@ -674,7 +674,7 @@ bool OspfRib::globalRibContains(const types::IPPrefix& prefix) const
 
 bool OspfRib::validateInterAreaSummaryEligibility(const types::IPPrefix& prefix) const
 {
-    const bool useLocal = process.configs.get<config::Ospf::LRC_INTER_AREA_SUMMARY>().load();
+    const bool useLocal = process.configs.get<&config::OspfRegistry::LRC_INTER_AREA_SUMMARY>().load();
 
     if (useLocal)
     {
@@ -683,4 +683,4 @@ bool OspfRib::validateInterAreaSummaryEligibility(const types::IPPrefix& prefix)
 
     return globalRibContains(prefix);
 }
-} // namespace routing
+} // namespace routing::ospf

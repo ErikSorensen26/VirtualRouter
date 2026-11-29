@@ -1,44 +1,33 @@
 /**
  * @file ConfigReference.hpp
- * @brief Reference-counted handles to config registry slots.
+ * @brief Fields that own a nested config registry.
+ * @ingroup CONFIG
  */
 
 #ifndef CONFIG_REFERENCE_HPP
 #define CONFIG_REFERENCE_HPP
+
+#include <cassert>
 
 #include "registry/config/ConfigTypes.hpp"
 
 namespace config
 {
 /**
- * @brief Always-present slot-reference field inside a `ConfigRegistry` struct.
+ * @brief Always-present slot-reference field inside a registry struct.
  * @ingroup CONFIG
  *
- * A `RegistryContainer` owns a heap-allocated `T`, unconditionally allocated
- * by the constructor so `get()` is always valid. `init()` replaces it with a
- * fresh `T`, discarding whatever was there before.
- *
- * @tparam T  Registry struct type of the referenced scope.
- *
- * @see OptionalRegistryContainer
- * @see ConfigRegistry
+ * @tparam T Registry struct type of the referenced scope.
  */
-template <typename T, auto H = nullptr, auto V = nullptr>
-class RegistryContainer : public CallbackHolder<RefContainerFieldFlag, T, H, V>
+template <typename T>
+class RegistryContainer : public RefContainerFieldFlag
 {
 public:
     using type = T;
+    static constexpr bool isConfigField = true;
 
-    // CONSTRUCTION
-
-    template <typename S, auto EF>
-    RegistryContainer(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
-        : CallbackHolder<RefContainerFieldFlag, T, H, V>(t, i),
-          configIndex(static_cast<uint32_t>(EF))
-    {
-        ptr = new T();
-    }
-    ~RegistryContainer() { if (ptr) delete ptr; }
+    RegistryContainer() : ptr(new T()) {}
+    ~RegistryContainer() { delete ptr; }
 
     RegistryContainer(const RegistryContainer&) = delete;
     RegistryContainer& operator=(const RegistryContainer&) = delete;
@@ -47,79 +36,72 @@ public:
 
     const T& get() const noexcept { assert(ptr); return *ptr; }
 
-    void init() {
-        delete ptr; // the ctor already allocated; don't orphan it
+    /// @brief Replaces the contained registry with a freshly default-constructed one.
+    void init()
+    {
+        delete ptr;
         ptr = new T();
     }
 
 private:
     T* ptr = nullptr;
-    uint32_t configIndex;
 };
 
 /**
- * @brief Lazily-allocated, resettable slot-reference field inside a `ConfigRegistry` struct.
+ * @brief Lazily-allocated, resettable slot-reference field inside a registry struct.
  * @ingroup CONFIG
  *
- * An `OptionalRegistryContainer` owns a heap-allocated `T`, allocated on first
- * use (`get()`/`assertRegistry()`) rather than at construction, and freeable
- * again via `reset()`; `hasValue()` reports whether it is currently allocated.
- *
- * @tparam T  Registry struct type of the referenced scope.
- * @tparam H  Optional applier callback, invoked like other `CallbackHolder` fields.
- * @tparam V  Optional validator callback, invoked like other `CallbackHolder` fields.
- *
- * @see RegistryContainer
- * @see ConfigRegistry
+ * @tparam T Registry struct type of the referenced scope.
  */
-template <typename T, auto H = nullptr, auto V = nullptr>
-class OptionalRegistryContainer : public OptionalCallbackHolder<OptionalRefContainerFieldFlag, T, H, V>
+template <typename T>
+class OptionalRegistryContainer : public OptionalRefContainerFieldFlag
 {
 public:
     using type = T;
+    static constexpr bool isConfigField = true;
 
-    // CONSTRUCTION
-
-    template <typename S, auto EF>
-    OptionalRegistryContainer(std::in_place_type_t<S> t, std::in_place_index_t<EF> i)
-        : OptionalCallbackHolder<OptionalRefContainerFieldFlag, T, H, V>(t, i),
-          configIndex(static_cast<uint32_t>(EF))
-    {}
+    OptionalRegistryContainer() = default;
     ~OptionalRegistryContainer() { reset(); }
 
     OptionalRegistryContainer(const OptionalRegistryContainer&) = delete;
     OptionalRegistryContainer& operator=(const OptionalRegistryContainer&) = delete;
 
+    /// @brief Records the owner to wire into the contained `T` once it is allocated.
     void setOwner(utils::Any owner) noexcept
     {
         ownerBack = owner;
     }
 
+    /// @brief Allocates the contained registry on first use, then returns it.
     T& get() noexcept
     {
-        assertRegistry();
+        ensureAllocated();
         return *owned;
     }
 
+    /// @brief Returns the contained registry; asserts it was already allocated.
     const T& get() const noexcept
     {
-        assertRegistry();
+        assert(owned);
         return *owned;
     }
 
+    /// @brief True once the first non-const @ref get() has allocated the contained registry.
     bool hasValue() const noexcept
     {
         return owned != nullptr;
     }
 
+    /// @brief Frees the contained registry, if allocated; the next @ref get() allocates a fresh one.
     void reset() noexcept
     {
-        if (owned) delete owned;
+        delete owned;
         owned = nullptr;
     }
 
 private:
-    void assertRegistry()
+    /// @brief Allocates `owned` on first call and applies the owner recorded by @ref setOwner, if any.
+    void ensureAllocated()
     {
         if (!owned)
         {
@@ -131,7 +113,22 @@ private:
 
     T* owned = nullptr;
     utils::Any ownerBack;
-    uint32_t configIndex;
+};
+
+/// @brief A slot-reference field's applier gets the contained registry by reference; its validator vets that reference.
+template <typename T>
+struct HookSig<RegistryContainer<T>>
+{
+    using Apply = ApplyFn<T>;
+    using Validate = ValidateFn<T>;
+};
+
+/// @brief A lazily-allocated slot-reference field's applier gets a pointer, nullptr when the slot is cleared.
+template <typename T>
+struct HookSig<OptionalRegistryContainer<T>>
+{
+    using Apply = OptApplyFn<T>;
+    using Validate = ValidateFn<T>;
 };
 }
 

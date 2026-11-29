@@ -7,7 +7,10 @@
 #define INTERFACE_TYPE_HPP
 
 #include <string>
+#include <string_view>
+#include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 
 namespace interface
@@ -133,14 +136,14 @@ inline static std::string getInterfaceType(const InterfaceType type)
 /**
  * @brief Encodes an interface type and fractional interface number into a 32-bit key.
  *
- * The upper 8 bits carry the @ref InterfaceType; the lower 24 bits hold the
+ * The upper 8 bits carry the @ref InterfaceType, biased by one; the lower 24 bits hold the
  * interface number scaled by 256 (to represent sub-interface fractions like
  * GigabitEthernet0/0.1). The result is suitable for use as an unordered-map
  * key or as a stable interface identifier passed between subsystems.
  *
  * @param type  Interface type to encode.
  * @param id    Interface number, including fractional sub-interface component.
- * @return 32-bit key with type in bits [31:24] and fixed-point id in bits [23:0].
+ * @return 32-bit key with the biased type in bits [31:24] and fixed-point id in bits [23:0].
  */
 inline uint32_t encodeInterfaceKey(InterfaceType type, float id)
 {
@@ -148,15 +151,15 @@ inline uint32_t encodeInterfaceKey(InterfaceType type, float id)
     float clamped = std::max(0.0f, std::min(id, 65535.256f));
     uint32_t fixed = static_cast<uint32_t>(clamped * 256.0f);
     fixed &= 0x00FFFFFF;
-    return (static_cast<uint32_t>(typeEncoded) << 24) | fixed;
+    return ((static_cast<uint32_t>(typeEncoded) + 1) << 24) | fixed;
 }
 
 /**
  * @brief Decodes a 32-bit key back into its interface type and fractional interface number.
  *
  * Reverses the encoding produced by @ref encodeInterfaceKey: extracts the
- * @ref InterfaceType from bits [31:24] and reconstructs the floating-point
- * interface number from the fixed-point value in bits [23:0].
+ * @ref InterfaceType from bits [31:24], undoing the bias, and reconstructs the fixed-point
+ * interface number from bits [23:0].
  *
  * @param key  32-bit encoded interface key.
  * @return     Pair of `{InterfaceType, float id}`.
@@ -165,7 +168,7 @@ inline uint32_t encodeInterfaceKey(InterfaceType type, float id)
  */
 inline std::pair<InterfaceType, float> decodeInterfaceKey(uint32_t key)
 {
-    InterfaceType type = static_cast<InterfaceType>((key >> 24) & 0xFF);
+    InterfaceType type = static_cast<InterfaceType>(static_cast<uint8_t>(((key >> 24) & 0xFF) - 1));
     uint32_t fixed = key & 0x00FFFFFF;
     float id = static_cast<float>(fixed) / 256.0f;
     return { type, id };
@@ -210,13 +213,28 @@ struct InterfaceKey
         : id(ifaceId)
     {}
 
-    /// Returns true if both keys encode the same interface type and number.
+    /**
+     * @brief Constructs from the grammar's two tokens: type keyword and number.
+     *
+     * @warning Leaves the key zero when either token does not parse; use
+     * cli::utils::extractInterfaceId() where a malformed value must be detected.
+     */
+    InterfaceKey(std::string_view typeStr, std::string_view idStr);
+
+    /**
+     * @brief Constructs from the single space-joined spelling @ref toString emits.
+     *
+     * @warning Leaves the key zero when @p str does not parse.
+     */
+    explicit InterfaceKey(std::string_view str);
+
+    /// @brief Returns true if both keys encode the same interface type and number.
     bool operator==(const InterfaceKey& k) const noexcept
     {
         return k.getId() == id;
     }
 
-    /// Returns the raw 32-bit encoded value.
+    /// @brief Returns the raw 32-bit encoded value.
     uint32_t getId() const { return id; }
 
     /**
@@ -225,9 +243,59 @@ struct InterfaceKey
      */
     std::pair<InterfaceType, float> decode() const { return decodeInterfaceKey(id); }
 
+    /**
+     * @brief The key's two CLI tokens -- type keyword and number -- joined by one space.
+     *
+     * The grammar reads an interface name as two tokens ("GigabitEthernet",
+     * "0.1"), not one concatenated word, so a caller places this wherever
+     * those two tokens belong in its line rather than assuming they are the
+     * whole of it.
+     *
+     * The number is fixed-point at 1/256 (see @ref encodeInterfaceKey);
+     * printed with trailing zeros trimmed so a whole-number interface reads
+     * "1", not "1.000000", and a sub-interface reads "1.1" rather than
+     * "1.100000".
+     */
+    std::string toString() const;
+
 private:
     uint32_t id;
 };
+
+inline InterfaceKey::InterfaceKey(std::string_view typeStr, std::string_view idStr)
+    : id(0)
+{
+    InterfaceType type = getInterfaceType(typeStr);
+    if (type == InterfaceType::UNDEFINED) return;
+
+    float num = 0.0f;
+    auto [ptr, ec] = std::from_chars(idStr.data(), idStr.data() + idStr.size(), num);
+    if (ec != std::errc{} || ptr != idStr.data() + idStr.size()) return;
+
+    id = encodeInterfaceKey(type, num);
+}
+
+inline InterfaceKey::InterfaceKey(std::string_view str)
+    : InterfaceKey(str.substr(0, str.find(' ')),
+                   str.find(' ') == std::string_view::npos
+                       ? std::string_view{}
+                       : str.substr(str.find(' ') + 1))
+{}
+
+inline std::string InterfaceKey::toString() const
+{
+    auto [type, num] = decode();
+    std::string out = getInterfaceType(type);
+    out.push_back(' ');
+
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%.6f", static_cast<double>(num));
+    std::string_view digits(buf);
+    size_t end = digits.find_last_not_of('0');
+    if (end != std::string_view::npos && digits[end] == '.') --end;
+    out += digits.substr(0, end + 1);
+    return out;
+}
 } // namespace interface
 
 namespace std

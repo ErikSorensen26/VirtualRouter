@@ -1,16 +1,17 @@
 # Command Tree Grammar — JSON Syntax Reference
 
 The CLI grammar lives in `VirtualRouter/commands/` as a tree of `.json` files.
-`cli::tree::parser::flattenDir` reads every `.json` under that directory
-(recursively), resolves it, and emits the flat binary `Commands.bin` that the
-runtime maps read-only.
+`cli::tree::compiler::compile` reads every `.json` under that directory (recursively),
+resolves it, and emits the command tree into `Commands.bin`, the packed binary
+the runtime maps read-only. The show formats are compiled into the same file
+(see `command/Compiler.hpp`).
 
 This document is the complete syntax. Every key, property, and constraint listed
 here is enforced by the flattener — an unknown key or an unresolvable reference
 throws and no binary is written.
 
-**Source of truth:** `cli/tree/nodes/GrammarKeys.h` (the key vocabulary) and
-`cli/tree/TreeParser.cpp` (all validation).
+**Source of truth:** `command/tree/nodes/GrammarKeys.h` (the key vocabulary) and
+`command/tree/TreeCompiler.cpp` (all validation).
 
 ---
 
@@ -123,6 +124,7 @@ required.
 | `args` | object | Arguments passed to a shared definition |
 | `deferred` | string | Hold this value under a key instead of writing now |
 | `resolver` | string | This command supplies the value a deferred key waits on |
+| `show` | string | Name of a show format to render against the caller's current scope |
 
 There is no `retarget` key. Binding a container field (an owned-list or reference
 registry) with no `mode` implicitly retargets write scope to that container for
@@ -272,6 +274,32 @@ against the mode files.** Adding a new mode therefore takes two edits: a row in
 that table *and* a mode file whose `prompt`/`variant` match it. A `mode` naming
 something absent from the table is an error even when a mode file for it exists.
 
+### `show` — rendering a show format
+
+```json
+{ "name": "<cr>", "description": "", "show": "eigrp" }
+```
+
+Names a show format by the name its `<show name="...">` root declares (see
+`SHOW_BUILDER.md`). Binds no field — `config`, `action`, and `traverse` are
+mutually exclusive with `show` on the same node, same as with each other.
+
+Unlike `config`/`action`, the name cannot be resolved while the grammar tree
+is being flattened: the show-format table is built from `show/` XML by a
+separate compiler pass that has not run yet (see `command::compile`), and
+that table is itself searched by hash at runtime rather than exposing a
+compile-time type list the way `config::RegistryEntries`/`action::RegistryEntries`
+do. The flattener therefore stores the format name's raw token hash and defers
+the "does this format exist" check to `command::compile`'s linking step, which
+has both the grammar tree and the compiled show-format table in hand.
+
+This is a second path to the same destination `action::runShow` already
+reaches via a `SHOW_ACTION`-bound node (see `SHOW_BUILDER.md`'s "Adding a
+command") — `show` renders directly against whatever `config`/`traverse`
+already scoped the line onto, with no action-table entry and no `SHOW_ACTION`
+macro row needed. It does not replace `SHOW_ACTION` in the grammar that already
+uses it; both forms coexist.
+
 ### Two-token values
 
 Some keys span two words (`interface Vlan 10`, an IPv4 prefix). These are
@@ -310,10 +338,33 @@ the double-write warning.
 | `recurse_exclude_all` | Within a `recursive` set, using this member ends the set outright — only `<cr>` remains |
 | `recurse_hide` | Within a `recursive` set, this member drops out of the re-offer once any other sibling has been used |
 | `recurse_show_all` | Within a `recursive` set, using this member waives every sibling's `recurse_hide` for the rest of the line |
-| `recurse_exclude` | Within a `recursive` set, using this member drops the sibling names listed in its `recurse_exclude` CSV from the re-offer (the rest of the set stays available) |
 | `mode_exit` | Leaves the current mode, as `exit` does |
 
 Any other property name is an error.
+
+`recurse_exclude` and `recurse_include` are *keys*, not properties: each carries
+a CSV payload and so sits beside `name` rather than inside `properties`.
+
+| Key | Effect |
+|---|---|
+| `recurse_exclude` | Within a `recursive` set, using this member drops the sibling names listed in its CSV from the re-offer (the rest of the set stays available) |
+| `recurse_include` | Within a `recursive` set, using this member drops every sibling *except* the names listed in its CSV |
+
+A member carries at most one of the two — naming both what survives and what
+does not is rejected by the flattener.
+
+### Identical branches are stored once
+
+The compiler stores every distinct subtree once. Two nodes that are equal in
+every field and in everything below them — the usual result of expanding one
+shared definition in many places — become one record, and every parent points
+at the same child list. Nothing in the grammar asks for this.
+
+A node's index (`Command::nodeIndex()`) counts the tree as if nothing were
+shared, so two paths to the same record still have different indices, and
+`Command::path()` recovers the exact words of either one. A subtree holding a
+port placeholder (`<0>`) is never shared: those are renumbered per interface
+type after loading, by the stored record.
 
 ### `recursive` marks the parent; siblings are spent as used
 
@@ -323,16 +374,23 @@ parent. Each child is spent once used: after `metric 100` completes, the
 candidate set returns without `metric`. A child marked `multi_use` is the
 exception and stays on offer for as long as the operator keeps typing.
 
-`recurse_exclude_all`, `recurse_hide`, `recurse_show_all`, and `recurse_exclude`
-refine what a repeat set re-offers after a specific member is used — for
+`recurse_exclude_all`, `recurse_hide`, `recurse_show_all`, `recurse_exclude`, and
+`recurse_include` refine what a repeat set re-offers after a specific member is used — for
 example, a value like `receive-only` that may only open a set and never follow
 another sibling (`recurse_hide`), or a threshold argument that waives another
 member's `recurse_hide` once given (`recurse_show_all`). A `recurse_exclude_all`
 or `recurse_show_all`-style property can sit deeper than the set's direct
 child — e.g. on the `WORD` value that completes a `leak-map WORD` pair — since
 what matters is which node the operator's last word actually matched, not
-which node is the set's immediate child. None of the four imply `recursive` on
+which node is the set's immediate child. None of the five imply `recursive` on
 their own; the parent still needs the flag.
+
+Both CSV forms narrow, and never widen, as a line grows. Each `recurse_exclude`
+adds to the drop set; each `recurse_include` intersects the keep-list, so a
+second one can only shrink what the first left. Where the two disagree about a
+sibling, the drop wins: `recurse_include` cannot bring back a name an earlier
+`recurse_exclude` already removed. An intersection that empties the keep-list
+ends the set, exactly as `recurse_exclude_all` does.
 
 Repeat tracking uses a bitmask, which caps a repeatable set at 64 members
 (`MAX_TRACKED_SIBLINGS`).
@@ -436,10 +494,15 @@ Rules the flattener enforces:
 | Registry id | `CONFIG_FIELD_MAX_REGISTRY` | Does not fit `configId` |
 
 `CommandNode` is 32 bytes and that layout **is** the on-disk format. `flags` is
-a `uint32_t`; bits 0-19 are allocated as of this writing (bits 16-31 were freed
-by the widening, so headroom currently exists) — a new node property still
-costs either a widened record plus a `CT_VERSION` bump once the remaining bits
-run out, or a bit reclaimed by merging two properties.
+a `uint32_t`; bits 0-27 are allocated as of this writing (27 is `SHOW`), so
+four remain — a new node property still costs either a widened record plus a
+`CT_VERSION` bump once the remaining bits run out, or a bit reclaimed by
+merging two properties.
+
+`reserved` (a `uint32_t`, declared as a growth slot) is still untouched —
+`show` did not need it, since its one piece of payload (a 32-bit token hash)
+fits `regId`, which a `show` node otherwise leaves idle the same way a pure
+`traverse` node does.
 
 ### Writing one field twice on one line
 
@@ -454,9 +517,9 @@ spelled as a direct parent-child pair is **not** reported.
 ### Cache staleness
 
 `Commands.bin` is regenerated automatically when the format version, the
-registry signature, or the hash of the grammar sources changes. Editing a
-`.json` file is enough to trigger a rebuild — deleting the cache by hand is no
-longer necessary.
+registry signature, or the hash of the grammar or show format sources changes.
+Editing a `.json` or show `.xml` file is enough to trigger a rebuild — deleting
+the cache by hand is no longer necessary.
 
 ### Error message shape
 

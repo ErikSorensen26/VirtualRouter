@@ -3,8 +3,8 @@
  * @brief Per-neighbor retransmission state: DBD, LSR, and LSU tracking.
  */
 
-#ifndef RETRNASMISSION_HPP
-#define RETRNASMISSION_HPP
+#ifndef RETRANSMISSION_HPP
+#define RETRANSMISSION_HPP
 
 #include "ospf/transmission/OspfPacket.hpp"
 #include "ospf/database/LsdbTypes.hpp"
@@ -63,7 +63,7 @@ public:
     Retransmission(OspfInterfaceBase& iface, const config::OspfRegistry& cfgs)
         : outboundLsus(iface, cfgs), outboundLsrs(iface, cfgs) {}
 
-    uint32_t dbdTimerId; ///< Active DBD retransmission timer ID; 0 when no DBD is pending acknowledgment.
+    uint32_t dbdTimerId = 0; ///< Active DBD retransmission timer ID; 0 when no DBD is pending acknowledgment.
 
     // RELIABILITY
 
@@ -117,4 +117,4 @@ private:
 
 } // namespace routing::ospf
 
-#endif // RETRNASMISSION_HPP
+#endif // RETRANSMISSION_HPP

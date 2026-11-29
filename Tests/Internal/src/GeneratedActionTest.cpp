@@ -4,8 +4,8 @@ class Internal_GeneratedActionTest;
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/modes/Mode.hpp>
-#include <cli/tree/CommandTree.h>
-#include <cli/tree/nodes/Command.h>
+#include <command/tree/CommandTree.h>
+#include <command/tree/nodes/Command.h>
 #include <core/Global.h>
 #include <registry/config/global/GlobalRegistry.h>
 
@@ -22,6 +22,33 @@ struct GeneratedActionLine
 {
     std::string text;
 };
+
+// A word a person could type for @p placeholder: the low end of a range, a plain word, a documentation address.
+std::string synthesizeArg(std::string_view placeholder, cli::Pattern pattern)
+{
+    switch (pattern)
+    {
+        case cli::P_WORD:    return "WORDVAL";
+        case cli::P_LINE:    return "some free text";
+        case cli::P_IPV4:    return "10.0.0.1";
+        case cli::P_IPV6:    return "2001:db8::1";
+        case cli::P_IPV6PFX: return "2001:db8::/32";
+        case cli::P_IPV4PFX: return "10.0.0.0/24";
+        case cli::P_NUMRNG:
+        {
+            const size_t dash = placeholder.find('-', 1);
+            if (dash == std::string_view::npos) return std::string(placeholder);
+            return std::string(placeholder.substr(1, dash - 1));
+        }
+        default:             return std::string(placeholder);
+    }
+}
+
+// A decimal range such as <1.0-XX.YY> has no single word to type.
+bool unsynthesizable(std::string_view placeholder, cli::Pattern pattern)
+{
+    return pattern == cli::P_NUMRNG && placeholder.substr(0, placeholder.find('-', 1)).find('.') != std::string_view::npos;
+}
 
 /**
  * Walks every root-to-<cr> path under `node`, keeping the ones that pass
@@ -61,7 +88,10 @@ void collectActionPaths(const cli::tree::Command& node, std::vector<std::string>
             continue;
         }
 
-        words.push_back(std::string(name));
+        const cli::Pattern pattern = cli::matchVolatilePattern(name);
+        if (unsynthesizable(name, pattern)) continue;
+
+        words.push_back(synthesizeArg(name, pattern));
         collectActionPaths(child, words, out, sawAction || child.node().hasAction(), depth + 1);
         words.pop_back();
     }
@@ -96,7 +126,7 @@ class Internal_GeneratedActionTest : public ::testing::Test
 public:
     testing::NiceMock<cli::ReducedMockConsole>* mockConsole = nullptr;
     static cli::MockFileSystem* mockFileSystem;
-    static cli::FileSystem* realFileSystem;
+    static utils::FileSystem* realFileSystem;
     static cli::CliEngine* engine;
     static core::Global* global;
     static cli::tree::CommandTree* commandTree;
@@ -109,7 +139,7 @@ protected:
 
     static void SetUpTestSuite()
     {
-        realFileSystem = new cli::FileSystem();
+        realFileSystem = new utils::FileSystem();
         mockFileSystem = new testing::NiceMock<cli::MockFileSystem>();
 
         if (realFileSystem->fileExists("./" + std::string(COMMAND_TREE)))
@@ -130,7 +160,7 @@ protected:
         props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
-        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_TREE_BIN);
+        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_BIN);
         props.tree = commandTree;
 
         global = new core::Global(props);
@@ -205,7 +235,7 @@ protected:
 };
 
 cli::CliEngine*      Internal_GeneratedActionTest::engine         = nullptr;
-cli::FileSystem*     Internal_GeneratedActionTest::realFileSystem = nullptr;
+utils::FileSystem*     Internal_GeneratedActionTest::realFileSystem = nullptr;
 cli::MockFileSystem* Internal_GeneratedActionTest::mockFileSystem = nullptr;
 core::Global*         Internal_GeneratedActionTest::global         = nullptr;
 cli::tree::CommandTree* Internal_GeneratedActionTest::commandTree = nullptr;

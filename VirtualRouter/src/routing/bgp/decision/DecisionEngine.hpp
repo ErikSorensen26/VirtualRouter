@@ -137,7 +137,7 @@ public:
 private:
     BestPathComparator comparator;
 };
-} // namespace routing
+} // namespace routing::bgp
 
 #endif // BGP_DECISION_ENGINE_H
 
