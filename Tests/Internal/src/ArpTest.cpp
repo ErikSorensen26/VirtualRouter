@@ -65,20 +65,20 @@ protected:
     infrastructure::Arp* arp;
 
     // Helper functions
-    types::StableHashMap<types::IPv4Address, infrastructure::Arp::ArpCacheEntry>& getArpCache() {return arp->arpCache;}
-    infrastructure::Arp::ArpCacheEntry* getArpCacheEntry(types::IPv4Address addr)
-    {
-        if (auto it = arp->arpCache.find(addr); it != arp->arpCache.end())
-            return &it->second;
-        return nullptr;
-    }
+    infrastructure::Arp::ArpCacheEntry* getArpCacheEntry(types::IPv4Address addr) { return arp->findEntry(addr); }
+    bool isCached(types::IPv4Address addr) { return getArpCacheEntry(addr) != nullptr; }
+    // The entry's scheduler-only state; the fixture is the friend, so test bodies read it through these.
+    static uint32_t requestTimerOf(const infrastructure::Arp::ArpCacheEntry& e) { return e.requestTimerId; }
+    static infrastructure::Arp::ArpCacheStatus stateOf(const infrastructure::Arp::ArpCacheEntry& e) { return e.state(); }
+    static size_t queuedOf(const infrastructure::Arp::ArpCacheEntry& e) { return e.queue.size(); }
+    static std::chrono::steady_clock::time_point expiryOf(const infrastructure::Arp::ArpCacheEntry& e) { return e.expiryTime; }
 
     // addArpEntry helper: static entries via addStaticArpEntry,
     // dynamic entries (non-proxy, non-static) via addStaticArpEntry as closest match
     void addArpEntry(uint32_t targetIp, uint64_t targetMac)
     {
         arp->addArpEntry(targetIp, targetMac);
-        arp->completeArpEntry(*arp->arpCache.find(targetIp), targetMac);
+        arp->completeArpEntry(*arp->findEntry(targetIp), targetMac);
     }
 
     // removeArpEntry is protected — expose via friend
@@ -300,7 +300,7 @@ TEST_F(Internal_ArpTest, IncompleteEntry_RemovedAfterMaxRetries)
     arp->resolveAndSend(ip, pkt);
     std::this_thread::sleep_for(std::chrono::seconds(7));
 
-    EXPECT_FALSE(getArpCache().contains(ip));
+    EXPECT_FALSE(isCached(ip));
 }
 
 // Test: IncompleteEntry_LateReplyRestoresIfNotCleared
@@ -331,12 +331,12 @@ TEST_F(Internal_ArpTest, ReplyStatus_ResetBetweenAttempts)
     arp->resolveAndSend(ip, pkt);
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
-    EXPECT_TRUE(getArpCache().at(ip).requestTimerId != 0);
+    EXPECT_TRUE(requestTimerOf(*getArpCacheEntry(ip)) != 0);
 
     simulateArpReply(buf, *arp, ip, mac);
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
-    EXPECT_EQ(getArpCache().at(ip).status, infrastructure::Arp::ArpCacheStatus::COMPLETE);
+    EXPECT_EQ(stateOf(*getArpCacheEntry(ip)), infrastructure::Arp::ArpCacheStatus::COMPLETE);
 }
 
 // Test: IncompleteDisabled_SkipsRequestAndEntry
@@ -349,7 +349,7 @@ TEST_F(Internal_ArpTest, IncompleteDisabled_SkipsRequestAndEntry)
 
     arp->resolveAndSend(ip, pkt);
 
-    EXPECT_FALSE(getArpCache().contains(ip));
+    EXPECT_FALSE(isCached(ip));
 }
 
 // Test: PacketQueued_ForUnresolvedIP
@@ -360,7 +360,7 @@ TEST_F(Internal_ArpTest, PacketQueued_ForUnresolvedIP)
 
     arp->resolveAndSend(ip, pkt);
 
-    ASSERT_EQ(getArpCacheEntry(ip)->queue.size(), 1);
+    ASSERT_EQ(queuedOf(*getArpCacheEntry(ip)), 1);
 }
 
 // Test: PacketQueue_FlushesOnResolution
@@ -435,7 +435,7 @@ TEST_F(Internal_ArpTest, PacketQueue_RespectsQueueLimit)
     arp->resolveAndSend(ip, pkt);
     arp->resolveAndSend(ip, pkt);
 
-    ASSERT_EQ(getArpCacheEntry(ip)->queue.size(), 2);
+    ASSERT_EQ(queuedOf(*getArpCacheEntry(ip)), 2);
 }
 
 // Test: GarpAccepted_CreatesEntry
@@ -725,9 +725,9 @@ TEST_F(Internal_ArpTest, ExceedIncompleteLimit_QueuesExcess)
     // This one gets dropped
     arp->resolveAndSend(ip3, pkt);
 
-    EXPECT_TRUE(getArpCache().contains(ip1));
-    EXPECT_TRUE(getArpCache().contains(ip2));
-    EXPECT_FALSE(getArpCache().contains(ip3));
+    EXPECT_TRUE(isCached(ip1));
+    EXPECT_TRUE(isCached(ip2));
+    EXPECT_FALSE(isCached(ip3));
 }
 
 // Test: Shutdown_ClearsAllState
@@ -846,7 +846,7 @@ TEST_F(Internal_ArpTest, ResolvedEntry_ReResolutionResetsTimer)
     // Save current expiry
     auto* entry = getArpCacheEntry(ip);
     ASSERT_NE(entry, nullptr);
-    auto originalExpiry = entry->expiryTime;
+    auto originalExpiry = expiryOf(*entry);
 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
@@ -855,7 +855,7 @@ TEST_F(Internal_ArpTest, ResolvedEntry_ReResolutionResetsTimer)
 
     entry = getArpCacheEntry(ip);
     ASSERT_NE(entry, nullptr);
-    auto newExpiry = entry->expiryTime;
+    auto newExpiry = expiryOf(*entry);
 
     EXPECT_GT(newExpiry, originalExpiry);
 }

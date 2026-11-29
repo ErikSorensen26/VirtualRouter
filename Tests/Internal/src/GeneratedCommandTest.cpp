@@ -1,8 +1,9 @@
-// GeneratedCommandTest.hpp
+// GeneratedCommandTest.cpp
 
 class Internal_GeneratedCommandTest;
 
 #include <gtest/gtest.h>
+#include <cctype>
 #include <cli/session/CliEngine.h>
 #include <cli/session/CliSession.h>
 #include <cli/session/CliUtils.h>
@@ -15,7 +16,7 @@ class Internal_GeneratedCommandTest;
 #include <command/tree/nodes/ModeEntry.h>
 #include <core/Global.h>
 #include <registry/config/ConfigFieldResolver.hpp>
-#include <registry/serializer/ConfigSerializer.hpp>
+#include <registry/serializer/RunningConfig.h>
 #include <registry/serializer/ConfigWriter.hpp>
 #include <registry/serializer/RunningConfig.h>
 
@@ -77,6 +78,22 @@ bool isUnsupportedInterfaceType(std::string_view name)
         if (name == k) return false;
     for (std::string_view n : named)
         if (name == n) return true;
+    return false;
+}
+
+// True when modeName is the mode of an interface type isUnsupportedInterfaceType keeps out of the generated lines
+// ("(config-if)#/Portchannel" for "Port-channel"), so no line enters it and none of its commands can be isolated.
+bool isUnsupportedInterfaceMode(std::string_view modeName)
+{
+    static constexpr std::string_view named[] = {
+        "loopback", "tunnel", "vlan", "null", "portchannel", "virtualtemplate", "nvi", "pseudowire",
+    };
+    std::string sub;
+    if (const size_t slash = modeName.find('/'); slash != std::string_view::npos)
+        for (const char c : modeName.substr(slash + 1))
+            if (c != '-') sub += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (std::string_view n : named)
+        if (sub == n) return true;
     return false;
 }
 
@@ -168,8 +185,14 @@ void collectPaths(const cli::tree::Command& node, std::vector<std::string>& word
         const int16_t childTarget = raw.hasModeChange()
             ? static_cast<int16_t>(raw.regExt)
             : modeTarget;
+
+        // A deferred traversal binds a container to rescope into, not a value to write: it is how a show holds its VRF
+        // until the line says whether it means every one, so it makes no line a config line.
+        const bool deferredRescope = raw.hasConfig() && raw.hasDeferred()
+            && config::resolveScopeAt(config::RegistryEntries{}, raw.fieldRegistryId(),
+                                      static_cast<uint16_t>(raw.enumIndex())).isContainer;
         collectPaths(child, words, out,
-                     boundConfig || raw.hasConfig(),
+                     boundConfig || (raw.hasConfig() && !deferredRescope),
                      movedMode || raw.hasModeChange(),
                      enteredMode || raw.hasModeChange(),
                      childTarget,
@@ -920,6 +943,8 @@ TEST_F(Internal_GeneratedCommandTest, EveryCommandLoadsAndExportsInIsolation)
             if (line.needsNegate) continue;
 
             const std::string configText = buildIsolatedConfigText(all, line);
+            // A mode of an interface type the generator keeps out has no line that enters it; any other is a failure.
+            if (configText.empty() && isUnsupportedInterfaceMode(ml.modeName)) continue;
             ASSERT_FALSE(configText.empty())
                 << "could not reach " << ml.modeName << " to isolate: " << line.text;
 

@@ -1,6 +1,7 @@
 /**
  * @file Neighbor.h
  * @brief OSPF neighbor: adjacency state machine, sequence tracking, and retransmission.
+ * @ingroup OSPF_NEIGHBOR
  */
 
 /**
@@ -21,8 +22,9 @@
 #include "ospf/transmission/OspfPacket.hpp"
 #include "ospf/database/LsaKey.hpp"
 #include "ospf/neighbor/Retransmission.hpp"
-
-namespace show::ospf { struct Neighbor; }
+#include "registry/show/stats/ospf/OspfNeighborShow.h"
+#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
+#include "utils/text/TextAnnotations.hpp"
 
 namespace routing::ospf
 {
@@ -60,9 +62,8 @@ class InterfaceTimers;
  *
  * ## Concurrency Model
  * `dr`, `bdr`, `lastAuthSeq`, `currentSeq`, `priority`, `inactivityTimerId`,
- * and `isTransit` are `std::atomic` because the Hello receive path (data-plane
- * thread) may update them concurrently with the protocol scheduler thread
- * reading them for election or flooding decisions.
+ * and `isTransit` are `std::atomic`. Received packets are handled
+ * on the process scheduler thread (see OspfProcess::handleIncomingPacket).
  *
  * @warning `setState` must only be called from the OSPF process scheduler
  * thread. Driving state transitions from multiple threads without
@@ -85,7 +86,7 @@ public:
         DOWN     , ///< No Hello received; neighbor is inactive.
         ATTEMPT  , ///< Hello has been sent; used on NBMA networks before any response.
         INIT     , ///< Hello received but this router's RID not yet in neighbor's Hello.
-        TWOWAY   , ///< Bidirectional communication established; DR/BDR election eligible.
+        TWOWAY [[= utils::Label{"2WAY"}]] , ///< Bidirectional communication established; DR/BDR election eligible.
         EXSTART  , ///< Master/slave negotiation in progress; first DBD exchange.
         EXCHANGE , ///< Exchanging database description packets.
         LOADING  , ///< Requesting LSAs missing from the local LSDB.
@@ -103,13 +104,10 @@ public:
     };
 
     /**
-     * @brief Constructs a new neighbor and initialises it to the Down state.
-     *
-     * Allocates the `Retransmission` object and arms the inactivity timer.
+     * @brief Constructs a neighbor in the Down state with a random initial DBD sequence number.
      *
      * @param iface      The interface on which this neighbor was discovered.
-     * @param tmgr       The interface timer manager, used to start/cancel
-     *                   the inactivity timer.
+     * @param tmgr       The interface timer manager that owns its timers.
      * @param rid        The neighbor's OSPF Router ID.
      * @param neighborIp The neighbor's IP address (source of Hello packets).
      * @param unicast    True if this is a statically configured unicast neighbor.
@@ -139,19 +137,21 @@ public:
      * Progression runs Down → Init → 2-Way → ExStart → Exchange → Loading →
      * Full; routing information from this neighbor is only trusted once the
      * adjacency reaches Full.
+     *
+     * @return The state.
      */
     State getState() const { return state; }
 
     /**
-     * @brief Transitions the neighbor to a new state.
+     * @brief Moves the neighbor towards state @p s and runs the actions that go with it.
      *
-     * Performs the actions mandated by the RFC for each state transition
-     * (e.g. starting/stopping timers, clearing retransmission lists). Logs
-     * the transition for debugging.
+     * DOWN also clears retransmission state and flushes the LSAs the neighbor originated. TWOWAY goes on to EXSTART,
+     * except on a broadcast or non-broadcast network when the neighbor claims neither DR nor BDR. EXCHANGE is only
+     * entered from EXSTART, LOADING from EXCHANGE (going straight to FULL with nothing to request), and FULL from
+     * EXCHANGE or LOADING; any other such request is ignored.
      *
-     * @param s  The target state.
-     * @return   True if the transition changed the state, false if @p s equals
-     *           the current state.
+     * @param s  The requested state.
+     * @return   True if the state changed.
      *
      * @warning Must only be called from the OSPF process scheduler thread.
      */
@@ -160,22 +160,16 @@ public:
     // ROLE
 
     Role getRole() { return role; }
-    void setRole(Role r) { role = r; publish(); }
+    void setRole(Role r) { role = r; }
     bool isMaster() { return getRole() == Role::MASTER; }
 
     /**
-     * @brief Resets all DB exchange state after an ExStart restart.
-     *
-     * Clears the current DBD sequence number, the master/slave role, the
-     * last DBD packet, and the pending LSR list so that a clean exchange
-     * can begin.
+     * @brief Picks a new random DBD sequence number and clears @c currentDbd.
      */
     void resetDbExchange();
 
     OspfInterfaceBase& getIface() const { return iface; }
 
-    /// @brief Copies this neighbor's state, role, priority and declared DR/BDR into its published show row.
-    void publish();
 
     std::atomic<uint32_t> dr{0};  ///< DR router ID declared in the neighbor's last Hello.
     std::atomic<uint32_t> bdr{0}; ///< BDR router ID declared in the neighbor's last Hello.
@@ -191,12 +185,12 @@ public:
     bool isBdr() { return bdr.load(std::memory_order_relaxed) == routerID; }
 
 public:
-    std::optional<LsaKey> currentDbd = std::nullopt; ///< Key of the DBD packet currently awaiting acknowledgment.
+    std::optional<LsaKey> currentDbd = std::nullopt; ///< Database exchange cursor: the last LSDB key described in a DBD; empty when nothing is left to describe.
 
     const types::IPAddress ipAddress; ///< Neighbor's IP address; source address of Hello packets.
     const bool unicast{false};        ///< True for statically configured NBMA unicast neighbors.
     const uint32_t routerID;          ///< Neighbor's OSPF Router ID.
-    const uint16_t mtu;               ///< MTU advertised by the neighbor in its DBD packets.
+    const uint16_t mtu;               ///< The local transmit interface's MTU at creation (0 for a virtual link); a received DBD's MTU is checked against it.
     uint32_t neighborInterfaceId = 0; ///< OSPFv3 interface ID reported by the neighbor (used in LSA cross-referencing).
 
     std::atomic<uint32_t> lastAuthSeq{0}; ///< Last authentication sequence number seen; guards against replay.
@@ -211,18 +205,19 @@ public:
     Retransmission& getRtr() { return rtr; }
     const Retransmission& getRtr() const { return rtr; }
 
-    std::atomic<bool> isTransit{true}; ///< False once it is confirmed this neighbor need not receive flooded LSAs.
+    std::atomic<bool> isTransit{true}; ///< The router bit last read from the neighbor's options; true until one says otherwise.
 
     std::atomic<bool> resyncRequested{false}; ///< One-shot LLS resync request (RFC 4811/4812); consumed by the next unicast Hello built for this neighbor.
 
     std::atomic<bool> helpingRestart{false};  ///< True while this router is acting as a graceful-restart helper for this neighbor (RFC 3623).
     std::chrono::steady_clock::time_point helperDeadline{}; ///< Wall-clock time the current helper-mode grace period ends.
 
+    /// What `show ip ospf neighbor` reads. It lives and dies with the neighbor; `mutable` because a show only ever holds a const neighbor.
+    [[= ::show::Statistic{}]] mutable ::show::ospf::Neighbor stat{*this};
+
 private:
     State state = State::DOWN;
     Role role = Role::NONE;
-
-    std::shared_ptr<::show::ospf::Neighbor> row; ///< This neighbor's row in the process stat; lives as long as the neighbor.
 
     Retransmission rtr;       ///< Holds LSU and LSR retransmission lists for this neighbor.
     OspfInterfaceBase& iface;

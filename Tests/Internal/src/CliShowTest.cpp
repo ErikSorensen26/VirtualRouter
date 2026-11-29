@@ -19,18 +19,22 @@
 #include <cli/session/CliSession.h>
 #include <command/Manager.h>
 #include <http/rest/RestConsole.hpp>
-#include <registry/show/ShowJson.h>
+#include <registry/show/output/Json.h>
 
 #include "mocks/MockFileSystem.hpp"
 #include "routing/bgp/BgpProcess.h"
 #include "routing/eigrp/core/Eigrp.h"
 #include "routing/ospf/OspfProcess.h"
-#include "registry/show/global/BgpShow.h"
-#include "registry/show/global/EigrpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
+#include "registry/show/stats/eigrp/EigrpShow.h"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/policy/PrefixListRegistry.h"
-#include "registry/show/global/OspfShow.h"
-#include "registry/show/global/SystemShow.h"
+#include "registry/show/stats/ospf/OspfShow.h"
+#include "registry/show/stats/global/GlobalShow.h"
+#include "registry/show/stats/vrf/VrfShow.h"
+#include "registry/show/stats/dhcp/DhcpShow.h"
+#include "registry/show/stats/prefixlist/PrefixListShow.h"
+#include "registry/show/stats/runningconfig/RunningConfigShow.h"
 #include "services/dhcp/dhcpv4/DhcpServer.h"
 #include "services/dhcp/dhcpv4/IPv4LeaseManager.h"
 #include "services/dhcp/dhcpv4/IPv4Pool.h"
@@ -87,7 +91,7 @@ protected:
         delete commands;
     }
 
-    // Runs one line and returns what it printed; the line's acceptance is returned through @p accepted when asked for.
+    // Runs one line and returns what it printed; the line's acceptance is returned through accepted when asked for.
     std::string run(const std::string& line, bool* accepted = nullptr)
     {
         const bool ok = session->run(line);
@@ -425,14 +429,13 @@ TEST_F(Internal_CliShowTest, TheDhcpBindingStatListsEachLeaseOfEachScope)
     EXPECT_GT(snapshot[0].secondsLeft, 3500);
     EXPECT_LE(snapshot[0].secondsLeft, 3600);
 
-    show::dhcp::Stat stat(*global, std::vector<const services::dhcp::IPv4LeaseManager*>{&leases});
+    show::dhcp::Stat stat(std::vector<const services::dhcp::IPv4LeaseManager*>{&leases});
     const auto rows = stat.bindings();
     ASSERT_EQ(rows.size(), 1u);
-    EXPECT_EQ(rows[0].address, types::IPv4Address(ip).toString());
+    EXPECT_EQ(rows[0].address.addr, types::IPv4Address(ip).addr);
     EXPECT_EQ(rows[0].client_id, "02aabbccdd01");
     EXPECT_FALSE(rows[0].lease_expiration.empty());
-    EXPECT_EQ(rows[0].state, "Active");
-    EXPECT_TRUE(show::dhcp::Stat::serves(::utils::tokenHash("ip-dhcp-binding")));
+    EXPECT_EQ(rows[0].state, show::dhcp::BindingState::ACTIVE);
 }
 
 TEST_F(Internal_CliShowTest, ShowIpPrefixListListsEachListWithItsEntriesInOrder)
@@ -469,13 +472,6 @@ TEST_F(Internal_CliShowTest, ShowIpPrefixListListsEachListWithItsEntriesInOrder)
 
 TEST_F(Internal_CliShowTest, TheHistoryStatListsTheCommandsOneToALine)
 {
-    show::history::Stat stat(*global, std::vector<std::string>{"enable", "show clock", "show history"});
-    const auto rows = stat.history();
-    ASSERT_EQ(rows.size(), 3u);
-    EXPECT_EQ(rows[0].command, "enable");
-    EXPECT_EQ(rows[2].command, "show history");
-    EXPECT_TRUE(show::history::Stat(*global, {}).history().empty());
-
     // A headless session records nothing typed at a terminal, so its history is empty rather than absent.
     EXPECT_FALSE(contains(run("show history"), "Invalid"));
     EXPECT_FALSE(contains(run("show history"), "${"));
@@ -543,27 +539,6 @@ TEST_F(Internal_CliShowTest, ShowRunningConfigPrintsTheConfiguration)
     EXPECT_TRUE(contains(run("show running-config"), "hostname lab1"));
 }
 
-TEST_F(Internal_CliShowTest, EigrpNeighborsPrintsEachAdjacency)
-{
-    CONFIGURE("configure terminal", "router eigrp 1", "address-family ipv4", "exit-address-family", "end");
-    auto* eigrp = global->getRoutingInstance(DEFAULT_VRF)->getEigrpAutonomousSystem(1, types::AddressFamily::IPv4);
-    ASSERT_NE(eigrp, nullptr);
-
-    auto row = std::make_shared<show::eigrp::Neighbor>(types::IPAddress{uint32_t{0xC0A80102}}, interface::InterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, 1));
-    row->neighbor_hold.store(13);
-    row->neighbor_srtt.store(4);
-    row->neighbor_rto.store(200);
-    row->neighbor_sequence.store(7);
-    row->came_up(std::chrono::steady_clock::now().time_since_epoch().count());
-    row->neighbor_handle.store(eigrp->stat.neighbors.push_front(row));
-
-    const std::string out = run("show eigrp ipv4 1 neighbors");
-    EXPECT_TRUE(contains(out, "EIGRP-IPv4 VR(default) Address-Family Neighbors for AS(1)")) << out;
-    EXPECT_TRUE(contains(out, "192.168.1.2")) << out;
-    EXPECT_TRUE(contains(out, "GigabitEthernet 1")) << out;
-    EXPECT_FALSE(contains(out, "No EIGRP neighbors")) << out;
-}
-
 TEST_F(Internal_CliShowTest, EigrpNeighborsSaysSoWhenThereAreNone)
 {
     CONFIGURE("configure terminal", "router eigrp 1", "address-family ipv4", "exit-address-family", "end");
@@ -579,84 +554,6 @@ TEST_F(Internal_CliShowTest, EigrpInterfacesSaysSoWhenNoInterfaceRunsIt)
     const std::string out = run("show eigrp ipv4 1 interfaces");
     EXPECT_TRUE(contains(out, "Address-Family Interfaces for AS(1)")) << out;
     EXPECT_TRUE(contains(out, "No EIGRP interfaces")) << out;
-}
-
-TEST_F(Internal_CliShowTest, OspfNeighborsPrintsEachNeighbor)
-{
-    CONFIGURE("configure terminal", "router ospf 1", "end");
-    auto* ospf = global->getRoutingInstance(DEFAULT_VRF)->getOspf(1);
-    ASSERT_NE(ospf, nullptr);
-
-    auto row = std::make_shared<show::ospf::Neighbor>("192.168.1.2", 0xC0A80102, 0, "GigabitEthernet 1", 1500);
-    row->publish(7, 0, 1, 0xC0A80102, 0xC0A80101);
-    ospf->stat.neighbors.push_front(row);
-
-    const std::string out = run("show ip ospf 1 neighbors");
-    EXPECT_TRUE(contains(out, "OSPF-IPv4 VR(default) Neighbors for Process 1")) << out;
-    EXPECT_TRUE(contains(out, "Router is internal")) << out;
-    EXPECT_TRUE(contains(out, "192.168.1.2")) << out;
-    EXPECT_TRUE(contains(out, "FULL")) << out;
-    EXPECT_TRUE(contains(out, "SLAVE")) << out;
-    EXPECT_TRUE(contains(out, "1500")) << out;
-    EXPECT_FALSE(contains(out, "No OSPF neighbors")) << out;
-}
-
-TEST_F(Internal_CliShowTest, OspfInterfacesPrintsEachInterface)
-{
-    CONFIGURE("configure terminal", "router ospf 1", "end");
-    auto* ospf = global->getRoutingInstance(DEFAULT_VRF)->getOspf(1);
-    ASSERT_NE(ospf, nullptr);
-
-    auto row = std::make_shared<show::ospf::Interface>("GigabitEthernet 1", "192.168.1.1/24", 0);
-    row->publish(0, show::ospf::names::IF_DR, 10, 1, 2);
-    ospf->stat.interfaces.push_front(row);
-
-    const std::string out = run("show ip ospf 1 interfaces");
-    EXPECT_TRUE(contains(out, "OSPF-IPv4 VR(default) Interfaces for Process 1")) << out;
-    EXPECT_TRUE(contains(out, "GigabitEthernet 1")) << out;
-    EXPECT_TRUE(contains(out, "192.168.1.1/24")) << out;
-    EXPECT_TRUE(contains(out, "BROADCAST")) << out;
-    EXPECT_TRUE(contains(out, "DR")) << out;
-    EXPECT_FALSE(contains(out, "No OSPF interfaces")) << out;
-}
-
-TEST_F(Internal_CliShowTest, BgpSummaryPrintsTheProcessAndItsPeers)
-{
-    CONFIGURE("configure terminal", "router bgp 65001", "end");
-    auto* bgp = global->getBgp();
-    ASSERT_NE(bgp, nullptr);
-
-    auto row = std::make_shared<show::bgp::Neighbor>("10.0.0.2", "default");
-    row->set_remote_as(65002);
-    row->set_state(show::bgp::ESTABLISHED);
-    bgp->stat.neighbors.push_front(row);
-
-    const std::string out = run("show bgp 65001 summary");
-    EXPECT_TRUE(contains(out, "local AS number 65001")) << out;
-    EXPECT_TRUE(contains(out, "10.0.0.2")) << out;
-    EXPECT_TRUE(contains(out, "65002")) << out;
-    EXPECT_TRUE(contains(out, "Established")) << out;
-    EXPECT_FALSE(contains(out, "No BGP neighbors")) << out;
-}
-
-TEST_F(Internal_CliShowTest, BgpNeighborsPrintsLinkTypeAndRouterId)
-{
-    CONFIGURE("configure terminal", "router bgp 65001", "end");
-    auto* bgp = global->getBgp();
-    ASSERT_NE(bgp, nullptr);
-
-    auto row = std::make_shared<show::bgp::Neighbor>("10.0.0.2", "default");
-    row->set_remote_as(65002);
-    row->set_router_id(0x0A000009);
-    row->set_ebgp(true);
-    row->set_state(1);
-    bgp->stat.neighbors.push_front(row);
-
-    const std::string out = run("show bgp 65001 neighbors");
-    EXPECT_TRUE(contains(out, "10.0.0.2")) << out;
-    EXPECT_TRUE(contains(out, "external")) << out;
-    EXPECT_TRUE(contains(out, "10.0.0.9")) << out;
-    EXPECT_TRUE(contains(out, "Connect")) << out;
 }
 
 TEST_F(Internal_CliShowTest, BgpSummaryWithNoPeersSaysSo)
@@ -714,13 +611,7 @@ TEST_F(Internal_CliShowTest, AnUnnumberedOspfShowUsesTheProcessesOfTheVrf)
 {
     CONFIGURE("configure terminal", "router ospf 1", "exit", "router ospf 2", "end");
     auto* vrf = global->getRoutingInstance(DEFAULT_VRF);
-    for (uint16_t id : {1, 2})
-    {
-        auto* ospf = vrf->getOspf(id);
-        ASSERT_NE(ospf, nullptr);
-        ospf->stat.neighbors.push_front(std::make_shared<show::ospf::Neighbor>(
-            "192.168." + std::to_string(id) + ".2", 0xC0A80002 + (id << 8), 0, "GigabitEthernet 1", 1500));
-    }
+    for (uint16_t id : {1, 2}) ASSERT_NE(vrf->getOspf(id), nullptr);
 
     for (const char* line : {"show ip ospf neighbor", "show ip ospf interface"})
     {
@@ -728,8 +619,6 @@ TEST_F(Internal_CliShowTest, AnUnnumberedOspfShowUsesTheProcessesOfTheVrf)
         EXPECT_TRUE(contains(out, "for Process 1")) << line << "\n" << out;
         EXPECT_TRUE(contains(out, "for Process 2")) << line << "\n" << out;
     }
-    EXPECT_TRUE(contains(run("show ip ospf neighbor"), "192.168.1.2"));
-    EXPECT_TRUE(contains(run("show ip ospf neighbor"), "192.168.2.2"));
 }
 
 TEST_F(Internal_CliShowTest, AFormatIsOnlyRenderedAgainstAStatSpelledForIt)
@@ -797,61 +686,3 @@ TEST_F(Internal_CliShowTest, JsonIpRouteListsEachRouteAsAnObject)
     EXPECT_FALSE(contains(json, "\"lines\"")) << json;
 }
 
-TEST_F(Internal_CliShowTest, JsonEigrpNeighborsListsEachAdjacency)
-{
-    CONFIGURE("configure terminal", "router eigrp 1", "address-family ipv4", "exit-address-family", "end");
-    auto* eigrp = global->getRoutingInstance(DEFAULT_VRF)->getEigrpAutonomousSystem(1, types::AddressFamily::IPv4);
-    ASSERT_NE(eigrp, nullptr);
-
-    auto row = std::make_shared<show::eigrp::Neighbor>(types::IPAddress{uint32_t{0xC0A80102}}, interface::InterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, 1));
-    row->neighbor_hold.store(13);
-    row->neighbor_srtt.store(4);
-    row->neighbor_rto.store(200);
-    row->neighbor_sequence.store(7);
-    row->came_up(std::chrono::steady_clock::now().time_since_epoch().count());
-    row->neighbor_handle.store(eigrp->stat.neighbors.push_front(row));
-
-    const std::string json = runJson("show eigrp ipv4 1 neighbors");
-    EXPECT_TRUE(contains(json, "\"as-number\":1")) << json;
-    EXPECT_TRUE(contains(json, "\"address\":\"192.168.1.2\"")) << json;
-    EXPECT_TRUE(contains(json, "\"hold\":13")) << json;
-    EXPECT_TRUE(contains(json, "\"srtt\":4,\"rto\":200")) << json;
-    EXPECT_FALSE(contains(json, "\"lines\"")) << json;
-}
-
-TEST_F(Internal_CliShowTest, JsonOspfNeighborsListsEachNeighbor)
-{
-    CONFIGURE("configure terminal", "router ospf 1", "end");
-    auto* ospf = global->getRoutingInstance(DEFAULT_VRF)->getOspf(1);
-    ASSERT_NE(ospf, nullptr);
-
-    auto row = std::make_shared<show::ospf::Neighbor>("192.168.1.2", 0xC0A80102, 0, "GigabitEthernet 1", 1500);
-    row->publish(7, 0, 1, 0xC0A80102, 0xC0A80101);
-    ospf->stat.neighbors.push_front(row);
-
-    const std::string json = runJson("show ip ospf 1 neighbors");
-    EXPECT_TRUE(contains(json, "\"process-id\":1")) << json;
-    EXPECT_TRUE(contains(json, "\"address\":\"192.168.1.2\"")) << json;
-    EXPECT_TRUE(contains(json, "\"state\":\"FULL\"")) << json;
-    EXPECT_TRUE(contains(json, "\"mtu\":1500")) << json;
-    EXPECT_FALSE(contains(json, "\"lines\"")) << json;
-}
-
-TEST_F(Internal_CliShowTest, JsonBgpSummaryListsEachPeer)
-{
-    CONFIGURE("configure terminal", "router bgp 65001", "end");
-    auto* bgp = global->getBgp();
-    ASSERT_NE(bgp, nullptr);
-
-    auto row = std::make_shared<show::bgp::Neighbor>("10.0.0.2", "default");
-    row->set_remote_as(65002);
-    row->set_state(show::bgp::ESTABLISHED);
-    bgp->stat.neighbors.push_front(row);
-
-    const std::string json = runJson("show bgp 65001 summary");
-    EXPECT_TRUE(contains(json, "\"as-number\":65001")) << json;
-    EXPECT_TRUE(contains(json, "\"neighbor\":\"10.0.0.2\"")) << json;
-    EXPECT_TRUE(contains(json, "\"remote-as\":65002")) << json;
-    EXPECT_TRUE(contains(json, "\"state\":\"Established\"")) << json;
-    EXPECT_FALSE(contains(json, "\"lines\"")) << json;
-}

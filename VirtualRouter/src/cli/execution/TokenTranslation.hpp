@@ -1,6 +1,7 @@
 /**
  * @file TokenTranslation.hpp
  * @brief Turning CLI tokens into typed config values, for the executor and the action registry.
+ * @ingroup CLI_PARSER
  */
 
 #ifndef TOKEN_TRANSLATION_HPP
@@ -15,17 +16,18 @@
 #include <IPAddress.h>
 
 #include "cli/session/CliUtils.h"
+#include "utils/TypeTraits.hpp"
 #include "cli/session/Token.hpp"
 #include "cli/modes/Context.hpp"
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/TupleSchema.hpp"
+#include "registry/schema/TupleSchema.hpp"
 
 namespace cli::execution::utils
 {
 
 /// @brief True when T is a tuple-schema type or a bare std::tuple (see the specialization below).
 template <typename T>
-struct IsTuple : std::bool_constant<config::hasTupleSchemaV<T>> {};
+struct IsTuple : std::bool_constant<schema::hasTupleSchemaV<T>> {};
 
 /**
  * @brief True when a field's value can be written from a single token.
@@ -93,7 +95,7 @@ concept DoubleKeyed =
 /**
  * @brief True for tuple members that may be built from two tokens.
  *
- * The same set as @ref DoubleKeyed, but seen through IGNOR: a member's wrapper
+ * The same set as @ref DoubleKeyed, but seen through IgnoreCompare: a member's wrapper
  * says how the value compares, not how it is spelled on the command line, so a
  * wrapped prefix is still eligible. translateDoubleValue unwraps to match.
  *
@@ -137,7 +139,7 @@ bool translateDoubleValue(T& value, const Token& token1, const Token& token2)
  * Dispatch is fully compile-time: each `if constexpr` branch handles a
  * specific type family (bool, float, MAC, IP address types, unsigned integers,
  * enums, and strings). Returns false if the token cannot be interpreted as
- * the requested type.
+ * the requested type. A bool is accepted without @p value being written.
  *
  * @tparam T     Destination value type; deduced from the `value` argument.
  * @param value  Output parameter populated on success.
@@ -344,7 +346,7 @@ inline uint32_t valueNode(std::span<Token*> toks, size_t used)
  * @param field  Target registry field.
  * @param ctx    Execution context.
  * @param toks   The run starting at the value's first word; empty or null-led returns false.
- * @return True if the field was updated.
+ * @return False if the value could not be read; true otherwise, even when the field's validator refused the value.
  */
 template <typename T>
 requires config::IsAtomicField<typename T::Field> || config::IsOptionalAtomicField<typename T::Field> || config::IsValueField<typename T::Field>
@@ -379,16 +381,9 @@ inline bool setTupleElement(T& field, Token* t, Token* extra = nullptr)
     return takeValue(field, std::span<Token*>(words, extra ? 2 : 1)) > 0;
 }
 
-/// @brief True when T is a std::optional, whose members compare by presence.
-template <typename T>
-struct isOptional : std::false_type {};
-
-template <typename T>
-struct isOptional<std::optional<T>> : std::true_type {};
-
 /**
  * @brief The std::optional<T> a tuple member actually is, whether stored
- * bare or wrapped in IGNOR() (OspfNeighbor::cost and friends -- the same
+ * bare or wrapped in IgnoreCompare (OspfNeighbor::cost and friends -- the same
  * "wrapper only changes how the entry compares" reasoning as IgnoredBool),
  * or void when the member is neither.
  */
@@ -399,13 +394,13 @@ template <typename T>
 struct OptionalInside<std::optional<T>> { using type = std::optional<T>; };
 
 template <typename T>
-requires config::IsIgnoreCompare<T> && isOptional<typename T::type>::value
+requires config::IsIgnoreCompare<T> && ::utils::IsOptional<typename T::type>::value
 struct OptionalInside<T> { using type = typename T::type; };
 
 template <typename T>
 using OptionalInsideT = typename OptionalInside<T>::type;
 
-/// @brief True when T is a std::optional, bare or seen through IGNOR().
+/// @brief True when T is a std::optional, bare or seen through IgnoreCompare.
 template <typename T>
 concept IgnoredOptional = !std::is_void_v<OptionalInsideT<T>>;
 
@@ -418,7 +413,7 @@ concept IgnoredOptional = !std::is_void_v<OptionalInsideT<T>>;
  *
  * - An optional member matches when @p rhs did not ask for it. Only a member
  *   the pattern actually carries has to agree.
- * - An IGNOR-wrapped member never participates. The wrapper marks a member
+ * - An IgnoreCompare-wrapped member never participates. The wrapper marks a member
  *   that is carried along rather than identifying, so it is skipped whatever
  *   it holds.
  * - Every other member must be equal.
@@ -430,21 +425,21 @@ concept IgnoredOptional = !std::is_void_v<OptionalInsideT<T>>;
 template <size_t I = 0, typename Tuple>
 bool compareTuple(const Tuple& lhs, const Tuple& rhs)
 {
-    if constexpr (I < config::tup::sizeV<Tuple>)
+    if constexpr (I < schema::tup::sizeV<Tuple>)
     {
-        using Elem = config::tup::ElementAt<Tuple, I>;
+        using Elem = schema::tup::ElementAt<Tuple, I>;
 
-        if constexpr (isOptional<Elem>::value)
+        if constexpr (::utils::IsOptional<Elem>::value)
         {
-            const auto& lhsOpt = config::tup::get<I>(lhs);
-            const auto& rhsOpt = config::tup::get<I>(rhs);
+            const auto& lhsOpt = schema::tup::get<I>(lhs);
+            const auto& rhsOpt = schema::tup::get<I>(rhs);
 
             if (rhsOpt.has_value() && lhsOpt != rhsOpt)
                 return false;
         }
         else if constexpr (!config::IsIgnoreCompare<Elem>)
         {
-            if (config::tup::get<I>(lhs) != config::tup::get<I>(rhs))
+            if (schema::tup::get<I>(lhs) != schema::tup::get<I>(rhs))
                 return false;
         }
 
@@ -465,6 +460,7 @@ bool compareTuple(const Tuple& lhs, const Tuple& rhs)
  * @param field  Target list field.
  * @param ctx    Execution context carrying the negate/default flags.
  * @param tup    Node value to insert, update, or remove.
+ * @param cmdIdx Grammar node recorded as the writer.
  * @return Always returns true.
  */
 template <typename T>
@@ -503,6 +499,7 @@ bool setListEntry(T& field, cli::Context& ctx, typename T::Field::element& tup,
  * @param field  Target value field.
  * @param ctx    Execution context carrying the negate/default flags.
  * @param tup    Value to store.
+ * @param cmdIdx Grammar node recorded as the writer.
  * @return Always returns true.
  */
 template <typename T>
@@ -530,6 +527,7 @@ bool setValueEntry(T& field, cli::Context& ctx, typename T::Field::type& tup,
  * @param field  Target owned list field.
  * @param ctx    Execution context.
  * @param key    Key identifying the child entry.
+ * @param cmdIdx Grammar node recorded as the writer.
  */
 template <typename T>
 requires config::IsOwnedListField<typename T::Field>
@@ -547,32 +545,6 @@ void setOwnedField(T& field, cli::Context& ctx, typename T::Field::key& key,
 
 
 /**
- * @brief True when the line carries a two-word value of any of the double types.
- *
- * Asked by show, which has no field to read a type from: it only needs to know whether the line named an
- * argument, so every type @ref DoubleKeyed admits is read with @ref takeValue from each position.
- *
- * @param toks The line's tokens.
- * @return True if some position reads as a two-word value.
- */
-inline bool carriesDoubleValue(std::span<Token*> toks)
-{
-    auto reads = [&]<typename T>(size_t at)
-    {
-        T value{};
-        return takeValue(value, toks.subspan(at)) == 2;
-    };
-
-    for (size_t at = 0; at < toks.size(); ++at)
-        if (reads.template operator()<interface::InterfaceKey>(at)
-            || reads.template operator()<types::IPPrefix>(at)
-            || reads.template operator()<types::IPv4Prefix>(at))
-            return true;
-
-    return false;
-}
-
-/**
  * @brief Builds an owned-list key from the tokens that carry it.
  *
  * Some keys span two tokens -- an InterfaceKey is the type and the number,
@@ -583,6 +555,10 @@ inline bool carriesDoubleValue(std::span<Token*> toks)
  * The value is located by its last pattern token (`1` here); @ref valueStart
  * steps back to the literal first word (`GigabitEthernet`) for a double-keyed
  * type, and @ref takeValue reads from there.
+ *
+ * @param toks The tokens that carry the key.
+ * @param key Receives the key.
+ * @return False if no value token was found or it could not be read.
  */
 template <typename Key>
 bool resolveKey(std::span<Token*> toks, Key& key)

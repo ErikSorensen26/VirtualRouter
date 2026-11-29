@@ -34,6 +34,7 @@ Interface::Interface(const InterfaceCreation& cfgs)
     configs(*this, cfgs.interfaceType, cfgs.interfaceId, cfgs.info, cfgs.cfg),
     arp(*this),
     ndp(*this),
+    stat(*this, configs.getConfigs()),
     debug(cfgs.debug),
     threadsRunning(false)
 {
@@ -100,12 +101,14 @@ bool Interface::setIPv4(types::IPv4Prefix prefix, bool secondary)
     if (!secondary)
     {
         configs.ipv4.setPrimaryAddress(prefix);
+        arp.addStaticArpEntry(types::IPv4Address(prefix.addr), configs.getMac());
         sendGratuitous();
         stateChange(IPEvent::IPV4_READY, prefix);
     }
     else
     {
         configs.ipv4.addSecondaryAddress(prefix);
+        arp.addStaticArpEntry(types::IPv4Address(prefix.addr), configs.getMac());
         sendGratuitous();
         stateChange(IPEvent::IPV4_SECONDARY_READY, prefix);
     }
@@ -157,12 +160,14 @@ void Interface::removeIPv4(const types::IPv4Prefix* prefix)
     {
         removed = configs.ipv4.getPrimaryPrefix();
         configs.ipv4.removePrimaryAddress();
+        arp.removeStaticArpEntry(types::IPv4Address(removed.addr));
         stateChange(IPEvent::IPV4_DEL, removed);
     }
     else
     {
         removed = *prefix;
         configs.ipv4.removeSecondaryAddress(*prefix);
+        arp.removeStaticArpEntry(types::IPv4Address(prefix->addr));
         stateChange(IPEvent::IPV4_DEL, *prefix);
     }
 }
@@ -172,13 +177,17 @@ void Interface::removeAllIPv4()
     // Primary
     types::IPv4Prefix removed = configs.ipv4.getPrimaryPrefix();
     configs.ipv4.removePrimaryAddress();
+    arp.removeStaticArpEntry(types::IPv4Address(removed.addr));
     stateChange(IPEvent::IPV4_DEL, removed);
 
     // Secondary
     std::vector<types::IPv4Prefix> secondary = configs.ipv4.getSecondaryPrefixList(true);
     configs.ipv4.clearSecondaryAddresses();
     for (const auto& ip : secondary)
+    {
+        arp.removeStaticArpEntry(types::IPv4Address(ip.addr));
         stateChange(IPEvent::IPV4_DEL, ip);
+    }
 }
 
 void Interface::removeIPv6(const types::IPv6Prefix* prefix)
@@ -205,16 +214,12 @@ void Interface::removeIPv6(const types::IPv6Prefix* prefix)
 void Interface::removeAllIPv6(bool local)
 {
     if (local) // Local Link
-    {
-        types::IPv6Prefix llAddr = configs.ipv6.getLocalPrefix();
-        configs.ipv6.removeLocalAddress();
-        stateChange(IPEvent::IPV6_LL_DEL, llAddr);
-    }
+        removeIPv6();
 
     // Routable
     std::vector<types::IPv6Prefix> routable = configs.ipv6.getRoutablePrefixList(true);
     for (const auto& addr : routable)
-        stateChange(IPEvent::IPV6_DEL, addr);
+        removeIPv6(&addr);
 }
 
 std::vector<std::array<uint8_t, 16>> Interface::getTentativeAddress()
@@ -229,7 +234,7 @@ std::vector<std::array<uint8_t, 16>> Interface::getTentativeAddress()
         utils::write<__uint128_t>(tentative.back().data(), configs.ipv6.linkLocalAddress->prefix.addr);
     }
 
-    // core::Global unicast
+    // Global unicast
     for (const auto& addr : configs.ipv6.globalAddresses)
     {
         if (addr->tentative)
@@ -395,7 +400,7 @@ void Interface::processIngress(uint8_t* packet, size_t size)
 
 void Interface::startThreads()
 {
-    // Add the interface to the TX Queue manager
+    // Start TX and RX for this interface
     core::VirtualRouter* vrf = getVRF();
     vrf->getGlobal().txManager.start(this);
     vrf->getGlobal().rxManager.start(this);
@@ -406,7 +411,7 @@ void Interface::startThreads()
 
 void Interface::stopThreads() 
 {
-    // Add the interface to the TX Queue manager
+    // Stop TX and RX for this interface
     core::VirtualRouter* vrf = getVRF();
     vrf->getGlobal().txManager.stop(this);
     vrf->getGlobal().rxManager.stop(this);

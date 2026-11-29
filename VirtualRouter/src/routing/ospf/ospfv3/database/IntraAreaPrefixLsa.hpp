@@ -1,6 +1,7 @@
 /**
  * @file IntraAreaPrefixLsa.hpp
  * @brief OSPFv3 Intra-Area-Prefix LSA body: IPv6 prefixes advertised within a single area.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 #ifndef INTRA_AREA_PREFIX_HPP
@@ -61,7 +62,7 @@ struct IntraAreaPrefixLsa
     /**
      * @brief Parses a raw buffer into an IntraAreaPrefixLsa.
      *
-     * Validates buffer length and prefix contents. Returns std::nullopt if
+     * Validates each prefix length and that the buffer holds it. Returns std::nullopt if
      * the buffer is truncated or malformed.
      *
      * @param buf Pointer to raw LSA buffer.
@@ -89,7 +90,8 @@ struct IntraAreaPrefixLsa
             prefix.metric = utils::read<uint16_t>(buf + off);
             off += 2;
 
-            uint8_t prefixBytes = (plen + 7) / 8;
+            if (plen > 128) return std::nullopt;
+            uint8_t prefixBytes = (plen + 31) / 32 * 4;
             if (off + prefixBytes > len) return std::nullopt;
             prefix.prefix = types::IPv6Prefix(buf + off, plen);
             off += prefixBytes;
@@ -128,7 +130,7 @@ struct IntraAreaPrefixLsa
             utils::write<uint16_t>(buf + off, prefix.metric);
             off += 2;
 
-            uint8_t prefixBytes = (prefix.prefix.prefixLength + 7) / 8;
+            uint8_t prefixBytes = (prefix.prefix.prefixLength + 31) / 32 * 4;
             if (off + prefixBytes > len) return false;
             utils::write<__uint128_t>(buf + off, prefix.prefix.addr, prefixBytes);
             off += prefixBytes;
@@ -137,13 +139,13 @@ struct IntraAreaPrefixLsa
         return true;
     }
 
-    /// Serialised size in bytes: fixed 12-byte header plus each prefix's 4-byte header and prefix bytes.
+    /// Serialised size in bytes: fixed 12-byte header plus each prefix's 4-byte header and word-padded prefix.
     inline uint16_t size() const
     {
         uint16_t len = 12;
         for (const auto& prefix : prefixes)
         {
-            len += 4 + ((prefix.prefix.prefixLength + 7) / 8);
+            len += 4 + ((prefix.prefix.prefixLength + 31) / 32 * 4);
         }
         return len;
     }
@@ -162,9 +164,17 @@ struct IntraAreaPrefixLsa
             check.add(prefix.options);
             check.addU16(prefix.metric);
 
-            uint8_t prefixBytes = (prefix.prefix.prefixLength + 7) / 8;
+            uint8_t prefixBytes = (prefix.prefix.prefixLength + 31) / 32 * 4;
             check.addBytes(prefix.prefix.raw(), prefixBytes);
         }
+    }
+
+    bool operator==(const IntraAreaPrefixLsa& rhs) const noexcept
+    {
+        return referencedLsaType == rhs.referencedLsaType &&
+               referencedLinkStateId == rhs.referencedLinkStateId &&
+               referencedAdvRouter == rhs.referencedAdvRouter &&
+               prefixes == rhs.prefixes;
     }
 };
 } // namespace routing::ospf

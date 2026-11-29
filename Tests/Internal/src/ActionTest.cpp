@@ -28,8 +28,7 @@ namespace action
 enum class DummyGroup
 {
     FIRST,
-    SECOND,
-    COUNT
+    SECOND
 };
 
 namespace DummyGroupHandlers
@@ -79,7 +78,7 @@ struct DispatchCtx
 
 namespace action
 {
-struct [[= config::TupleSchema{}]] DispatchRange
+struct [[= schema::TupleSchema{}]] DispatchRange
 {
     std::string prefix{};
     bool hide{};
@@ -94,8 +93,7 @@ enum class DispatchGroup
     ENUM,
     BITMAP,
     VALUE,
-    BOOL,
-    COUNT
+    BOOL
 };
 
 namespace DispatchGroupHandlers
@@ -387,7 +385,7 @@ TEST_F(Internal_ActionRegistryTest, IndexedDispatchRefusesOutOfRangeEntry)
     std::span<cli::Token*> toks(head);
 
     EXPECT_FALSE(action::DispatchGroupRegistry::dispatchIndexed(
-        static_cast<uint16_t>(action::DispatchGroup::COUNT), toks, ctx));
+        static_cast<uint16_t>(utils::enumCount<action::DispatchGroup>()), toks, ctx));
 }
 
 TEST_F(Internal_ActionRegistryTest, DispatchResolvesEntryByNameThenResolvesItsArg)
@@ -436,21 +434,21 @@ TEST(Internal_ActionDispatchTest, ActionTupleMemberResolvesByItsOwnName)
 
     uint16_t prefixIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("prefix"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
     uint16_t hideIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("hide"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
     uint16_t costIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("cost"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
     uint16_t missIdx = action::findActionTupleMemberIn<action::DispatchGroup>(
         entry, utils::tokenHash("nosuchmember"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
 
     EXPECT_EQ(prefixIdx, 0u);
     EXPECT_EQ(hideIdx, 1u);
     EXPECT_EQ(costIdx, 2u);
-    EXPECT_EQ(missIdx, config::TUPLE_NOT_FOUND);
+    EXPECT_EQ(missIdx, schema::TUPLE_NOT_FOUND);
 }
 
 TEST(Internal_ActionDispatchTest, ActionTupleMemberLookupMissesANonTupleEntry)
@@ -459,9 +457,9 @@ TEST(Internal_ActionDispatchTest, ActionTupleMemberLookupMissesANonTupleEntry)
 
     uint16_t idx = action::findActionTupleMemberIn<action::DispatchGroup>(
         simpleEntry, utils::tokenHash("prefix"),
-        std::make_index_sequence<action::registrySlotsV<action::DispatchGroup>>{});
+        std::make_index_sequence<action::actionSlotsV<action::DispatchGroup>>{});
 
-    EXPECT_EQ(idx, config::TUPLE_NOT_FOUND);
+    EXPECT_EQ(idx, schema::TUPLE_NOT_FOUND);
 }
 
 class Internal_ActionTest : public ::testing::Test
@@ -556,47 +554,6 @@ cli::tree::CommandTree* Internal_ActionTest::commandTree = nullptr;
 std::string     Internal_ActionTest::commandTreeString;
 std::string     Internal_ActionTest::configFileString;
 
-// "show running-config" is not currently bound to an action in the grammar
-// (PriviledgedExec.json's "running-config" node has no "action" key), so
-// these are commented out rather than failing on a gap this session should
-// not fix.
-// TEST_F(Internal_ActionTest, ShowRunningConfig_PrintsHostname)
-// {
-//     ASSERT_TRUE(handleInput("show running-config"));
-//
-//     EXPECT_THAT(mockConsole->getCapturedOutput(), ::testing::HasSubstr("hostname router"));
-// }
-//
-// TEST_F(Internal_ActionTest, ShowRunningConfig_ReflectsConfiguredState)
-// {
-//     ASSERT_TRUE(terminal->changeMode(cli::CliMode::GlobalConfiguration, global->getConfigs()));
-//     ASSERT_TRUE(handleInput("hostname ActionTestRouter"));
-//     ASSERT_TRUE(terminal->popMode());
-//     mockConsole->resetCapturedOutput();
-//
-//     ASSERT_TRUE(handleInput("show running-config"));
-//
-//     EXPECT_THAT(mockConsole->getCapturedOutput(), ::testing::HasSubstr("hostname ActionTestRouter"));
-// }
-//
-// TEST_F(Internal_ActionTest, WriteTerminal_PrintsTheSameConfigAsShowRunningConfig)
-// {
-//     ASSERT_TRUE(handleInput("show running-config"));
-//     const std::string shown = mockConsole->getCapturedOutput();
-//     mockConsole->resetCapturedOutput();
-//
-//     ASSERT_TRUE(handleInput("write terminal"));
-//     const std::string written = mockConsole->getCapturedOutput();
-//
-//     const auto configPart = [](const std::string& captured)
-//     {
-//         const size_t nl = captured.find('\n');
-//         return nl == std::string::npos ? captured : captured.substr(nl);
-//     };
-//
-//     EXPECT_EQ(configPart(shown), configPart(written));
-// }
-
 TEST_F(Internal_ActionTest, WriteMemory_PersistsRunningConfigToTheStartupFile)
 {
     std::string savedPath;
@@ -634,32 +591,3 @@ TEST_F(Internal_ActionTest, WriteErase_RemovesTheStartupFile)
 
     EXPECT_THAT(mockConsole->getCapturedOutput(), ::testing::HasSubstr("[OK]"));
 }
-
-// "show running-config" is not currently bound to an action in the grammar
-// (PriviledgedExec.json's "running-config" node has no "action" key), so
-// this is commented out rather than failing on a gap this session should
-// not fix.
-// TEST_F(Internal_ActionTest, ShowRunningConfigAndWriteAreBoundInPrivilegedExecOnly)
-// {
-//     cli::tree::CommandTree& tree = engine->getCommandTree();
-//
-//     cli::tree::ModeEntry privExec = tree.getMode(cli::CliMode::PrivilegedExec);
-//     cli::tree::ModeEntry userExec  = tree.getMode(cli::CliMode::UserExec);
-//
-//     size_t showIdx = privExec.commands().find("show");
-//     ASSERT_NE(showIdx, cli::tree::Command::NPOS);
-//     cli::tree::Command running = privExec.commands().at(showIdx).at(
-//         privExec.commands().at(showIdx).find("running-config"));
-//     ASSERT_TRUE(running.valid());
-//     EXPECT_TRUE(running.node().hasAction());
-//
-//     size_t userShowIdx = userExec.commands().find("show");
-//     if (userShowIdx != cli::tree::Command::NPOS)
-//     {
-//         size_t userRunningIdx = userExec.commands().at(userShowIdx).find("running-config");
-//         if (userRunningIdx != cli::tree::Command::NPOS)
-//             EXPECT_FALSE(userExec.commands().at(userShowIdx).at(userRunningIdx).node().hasAction())
-//                 << "UserExec's own \"show running-config\", if it has one, is a separate node "
-//                    "from PrivilegedExec's and should not carry the same binding";
-//     }
-// }

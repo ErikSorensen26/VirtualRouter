@@ -1,10 +1,10 @@
 // OspfInterfaceRegistry.cpp
 
-#include "OspfInterfaceRegistry.h"
+#include "registry/config/router/OspfInterfaceRegistry.h"
 
-#include "ospf/interface/OspfInterface.h"
-#include "ospf/area/Area.h"
-#include "ospf/OspfProcess.h"
+#include "routing/ospf/interface/OspfInterface.h"
+#include "routing/ospf/area/Area.h"
+#include "routing/ospf/OspfProcess.h"
 
 namespace config
 {

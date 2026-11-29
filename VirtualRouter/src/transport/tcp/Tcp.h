@@ -2,6 +2,7 @@
  * @file Tcp.h
  * @brief Per-VRF TCP stack entry point; owns the TcpEngine and exposes the
  *        Listener/Connection factory API.
+ * @ingroup TCP
  */
 
 #ifndef TCP_H
@@ -15,6 +16,32 @@
 #include "Connection.h"
 #include "utils/Mock.hpp"
 
+// TEST SEAMS
+
+/**
+ * @def MOCK_TCP_ENGINE_SWAP_H
+ * @brief Declares `Tcp::swapEngineForTesting(TcpEngine*)`, injected into `Tcp` via @ref INJECT_MOCK.
+ *
+ * Lets tests replace the real TcpEngine with a mock/fake after construction.
+ * Present whenever ENABLE_MOCK is defined (see @ref MOCK), which includes release builds.
+ */
+#define MOCK_TCP_ENGINE_SWAP_H \
+    public: \
+    void swapEngineForTesting(TcpEngine* newEngine);
+
+/**
+ * @def MOCK_TCP_ENGINE_SWAP_CPP
+ * @brief Defines `Tcp::swapEngineForTesting`: deletes the current engine and installs @p newEngine.
+ *
+ * Pairs with @ref MOCK_TCP_ENGINE_SWAP_H; expanded once in Tcp.cpp.
+ */
+#define MOCK_TCP_ENGINE_SWAP_CPP \
+    void Tcp::swapEngineForTesting(TcpEngine* newEngine) \
+    { \
+        delete engine; \
+        engine = newEngine; \
+    }
+
 namespace core { class VirtualRouter; }
 
 namespace transport { class TcpSegment; }
@@ -27,7 +54,7 @@ namespace transport { class TcpSegment; }
 /**
  * @defgroup TCP TCP
  * @ingroup TRANSPORT
- * @brief Full TCP state machine: connections, listeners, TxBuffer, RxBuffer, retransmit timers.
+ * @brief TCP over kernel sockets: connections, listeners, TX and RX buffers, and the epoll-driven engine.
  */
 
 namespace transport::tcp
@@ -132,12 +159,11 @@ public:
     Connection connect(const TcpEndpoint& local, const TcpEndpoint& remote, const ConnectOptions& opt = {});
 
     /**
-     * @brief Closes the listener or connection identified by `id`.
+     * @brief Closes the connection identified by @p id.
      *
-     * The corresponding @ref Listener or @ref Connection handle becomes invalid
-     * after this call. Calling `close()` on an already-closed id is a no-op.
+     * Listeners are not closed here: destroy the @ref Listener handle instead.
      *
-     * @param id ConnId or ListenId returned by `connect()` / `listen()`.
+     * @param id ConnId of a connection, as carried by a @ref Connection handle or an ACCEPTED event.
      */
     void close(ConnId id);
 
@@ -158,10 +184,10 @@ public:
     size_t pollEvents(std::span<TcpEvent> outEvents, uint32_t timeoutMs = 0);
 
     /**
-     * @brief Drives the full event loop: accepts, receives, connects, and sends.
+     * @brief Drives the callback event loop once.
      *
-     * Calls epoll_wait, dispatches callbacks for all ready fds, and flushes
-     * pending TX data. This is the preferred entry point for protocol event
+     * Calls epoll_wait and dispatches callbacks for all ready fds:
+     * accepts, connects, received data, writability, peer close and errors. This is the preferred entry point for protocol event
      * loops; `pollEvents()` is for callers that prefer a pull model.
      *
      * @param timeoutMs Maximum wait time in milliseconds (0 = non-blocking).

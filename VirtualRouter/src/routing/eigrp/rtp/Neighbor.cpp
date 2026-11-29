@@ -62,30 +62,14 @@ void Neighbor::setState(State newState)
 
     if (cameUp)
     {
-        row = std::make_shared<::show::eigrp::Neighbor>(ipAddress, iface.interfaceKey);
-        row->came_up(upSince.load(std::memory_order_relaxed));
-        row->neighbor_handle.store(iface.process.stat.neighbors.push_front(row), std::memory_order_relaxed);
+        // The show finds the adjacency through upNeighbors, so it only reads the stat while UP.
+        stat.came_up(iface.process.nextNeighborHandle());
         iface.upNeighbors.insert(this);
-        publish();
     }
     else if (wentDown)
     {
-        iface.process.stat.neighbors.remove(row);
-        row.reset();
         iface.upNeighbors.erase(this);
-        iface.publishStat();
     }
-}
-
-void Neighbor::publish()
-{
-    if (!row) return;
-    row->neighbor_hold.store(holdTime.load(std::memory_order_relaxed), std::memory_order_relaxed);
-    row->neighbor_srtt.store(static_cast<uint32_t>(srtt.load(std::memory_order_relaxed) * 1000.0), std::memory_order_relaxed);
-    row->neighbor_rto.store(static_cast<uint32_t>(rto.load(std::memory_order_relaxed) * 1000.0), std::memory_order_relaxed);
-    row->neighbor_queue_count.store(static_cast<uint32_t>(reliableQueue.size()), std::memory_order_relaxed);
-    row->neighbor_sequence.store(lastSeqRecv.load(std::memory_order_relaxed), std::memory_order_relaxed);
-    iface.publishStat();
 }
 
 void Neighbor::clear()

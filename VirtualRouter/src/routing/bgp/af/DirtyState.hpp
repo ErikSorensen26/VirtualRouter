@@ -21,6 +21,7 @@
 #include <unordered_set>
 
 #include <ControlScheduler.h>
+#include "utils/EnumMembers.hpp"
 
 namespace routing::bgp
 {
@@ -49,11 +50,10 @@ enum class OutAttr : uint8_t
     LOCAL_PREF,        ///< LOCAL_PREF.
     REFLECTION,        ///< ORIGINATOR_ID + CLUSTER_LIST (route reflection).
     ACTIVATE,          ///< AF activation toggle (membership, not an attribute).
-    ADD_PATH,          ///< ADD-PATH advertise selection (path set, not an attribute).
-    COUNT
+    ADD_PATH          ///< ADD-PATH advertise selection (path set, not an attribute).
 };
 
-using OutAttrMask = std::bitset<static_cast<size_t>(OutAttr::COUNT)>;
+using OutAttrMask = std::bitset<utils::enumCount<OutAttr>()>;
 
 /**
  * @brief Inbound-pipeline dirty categories (Adj-RIB-In re-evaluation).
@@ -63,8 +63,7 @@ enum class InDirty : uint8_t
     POLICY,        ///< Inbound route-map / prefix-list / filter changed.
     ALLOWAS,       ///< ALLOWAS_IN / occurrence limit changed.
     MAX_PREFIX,    ///< Maximum-prefix limit changed.
-    SOFT_RECONFIG, ///< Soft-reconfiguration toggled.
-    COUNT
+    SOFT_RECONFIG ///< Soft-reconfiguration toggled.
 };
 
 /**
@@ -78,8 +77,7 @@ enum class AfDirty : uint8_t
     AGGREGATE,       ///< Aggregate-address config changed.
     NETWORK,         ///< Network-statement list changed.
     MAX_PATHS,       ///< Maximum-paths (ECMP) config changed.
-    ADD_PATH_SELECT, ///< AF-level ADD-PATH candidate selection changed.
-    COUNT
+    ADD_PATH_SELECT ///< AF-level ADD-PATH candidate selection changed.
 };
 
 inline void setBit(OutAttrMask& m, OutAttr a) noexcept { m.set(static_cast<size_t>(a)); }
@@ -92,13 +90,13 @@ inline bool testBit(const OutAttrMask& m, OutAttr a) noexcept { return m.test(st
  * The per-neighbor outbound attribute masks live on each NeighborAf; this struct tracks
  * which neighbors are dirty (@ref outNeighbors) plus the AF-wide inbound / process-AF
  * work. All mutation is on the BGP scheduler thread, so no locking. @ref arm schedules
- * exactly one flush; @ref drainAfIn snapshots+clears the AF-wide bits (the neighbor masks
+ * exactly one flush; @ref drain snapshots and clears the AF-wide state (the neighbor masks
  * are drained individually during the flush).
  */
 struct DirtyState
 {
-    std::bitset<static_cast<size_t>(InDirty::COUNT)> in;  ///< Pending AF-wide inbound categories.
-    std::bitset<static_cast<size_t>(AfDirty::COUNT)>  af;  ///< Pending process-AF categories.
+    std::bitset<utils::enumCount<InDirty>()> in;  ///< Pending AF-wide inbound categories.
+    std::bitset<utils::enumCount<AfDirty>()>  af;  ///< Pending process-AF categories.
 
     std::unordered_set<uint32_t> inPeers;      ///< Peers needing inbound re-run; empty = all.
     std::unordered_set<uint32_t> outNeighbors; ///< Peer RIDs whose NeighborAf has dirty outbound attrs.
@@ -121,6 +119,8 @@ struct DirtyState
      * The flush works from this stable snapshot while any concurrently-posted marks
      * accumulate into a fresh state (arming their own next flush). The per-neighbor
      * attribute masks are drained separately during the flush.
+     *
+     * @return The state as it was.
      */
     DirtyState drain()
     {

@@ -1,12 +1,14 @@
 /**
  * @file LsdbTable.h
  * @brief OSPF LSDB table: aggregated LSA storage and multi-index access per area.
+ * @ingroup OSPF_DATABASE
  */
 
 #ifndef OSPF_LSDB_TABLE_H
 #define OSPF_LSDB_TABLE_H
 
 #include <utility>
+#include <RCU.hpp>
 #include "LsdbTypes.hpp"
 
 namespace routing::ospf
@@ -35,12 +37,16 @@ namespace routing::ospf
  *
  * ## Lifecycle & Ownership
  * Created and owned by the OSPF `Area`.  Move and copy are deleted because
- * the pointer indexes would be invalidated by a container relocation.
+ * the pointer indexes would be invalidated by a container relocation. A record erased while something may still
+ * read it is not freed in place; see @ref retireStorage.
  *
  * ## Concurrency Model
  * All public methods must be called from the area's single-threaded
  * `ProcessQueue`.  There is no internal locking; the OSPF scheduler enforces
- * the single-writer invariant.
+ * the single-writer invariant.  The one exception is @ref forEachShown, which a
+ * show calls from its own thread: records are retired through RCU rather than
+ * freed in place and installed headers are written with @ref storeHeader /
+ * @ref storeAge, but the `U_LSDB` index it walks is not synchronized with the writer.
  *
  * @warning Move construction and assignment are deleted.  Do not attempt to
  * move an `LsdbTable` after construction; pointer indexes would be dangling.
@@ -65,10 +71,6 @@ public:
 
     /**
      * @brief Pre-allocates bucket capacity in the primary unordered index.
-     *
-     * Useful at startup when the expected LSA count is known, to avoid rehash
-     * overhead during initial database synchronization.
-     *
      * @param n Number of entries to reserve capacity for.
      */
     void reserve(size_t n);
@@ -128,22 +130,17 @@ public:
      * stored `LsaHeader` and `flags` are updated in place.
      *
      * @param lsa   Context carrying the key, header, and provenance of the incoming LSA.
-     * @param flags Record-level flags to set (e.g. SELF_ORIGINATED, CHECKSUM_VALID).
+     * @param flags Record-level flags to store (e.g. SELF_ORIGINATED, CHECKSUM_VALID).
      * @return Reference to the (possibly newly created) `LsaRecord`.
      */
     LsaRecord& upsertMeta(const IncomingLsaContext& lsa, LsaRecordFlags flags);
 
     /**
-     * @brief Inserts or updates a typed LSA body, then calls `upsertMeta` for the header.
-     *
-     * Calls `upsertMeta` to ensure the record exists and metadata is current,
-     * then emplaces the decoded body of type `Body` into `LsaRecord::body`.
-     * If `Body` requires a memory resource (i.e. it has a `Body(mr*)` constructor
-     * and PMR is enabled), the LSDB's pool resource is passed automatically.
+     * @brief Calls `upsertMeta` for the header, then replaces the record's body with a default-constructed `Body`.
      *
      * @tparam Body  Decoded LSA body type; must be one of the alternatives in `LsaBody`.
      * @param lsa    Context carrying the key, header, and provenance.
-     * @param flags  Record-level flags to set.
+     * @param flags  Record flags to store.
      * @return Reference to the newly emplaced `Body` within the record.
      */
     template <typename Body>
@@ -160,10 +157,10 @@ public:
     bool touchRefresh(const LsaKey& key);
 
     /**
-     * @brief Sets additional flags on an existing record without replacing the header or body.
+     * @brief Replaces the flags of an existing record without touching its header or body.
      *
      * @param key   Key of the record to modify.
-     * @param flags Flags to OR into the existing record flags.
+     * @param flags Flags to store.
      * @return True if the key was found and updated.
      */
     bool setFlags(const LsaKey& key, LsaRecordFlags flags);
@@ -174,9 +171,22 @@ public:
      * @brief Invokes `fn` for every valid record in the LSDB.
      *
      * @tparam Fn Callable with signature `void(const LsaKey&, LsaRecord&)`.
+     * @param fn Callable invoked once per record.
      */
     template <typename Fn>
     void forEach(Fn&& fn) const;
+
+    /**
+     * @brief Invokes `fn` for every installed record; the only method a show may call.
+     *
+     * The caller must hold a `utils::RCU::Guard` for as long as it keeps a record reference, and must read headers
+     * through @ref loadHeader. The index itself is not safe to walk while the writer inserts or erases.
+     *
+     * @tparam Fn Callable with signature `void(const LsaKey&, const LsaRecord&)`.
+     * @param fn  Callable invoked once per installed record.
+     */
+    template <typename Fn>
+    void forEachShown(Fn&& fn) const;
 
     /**
      * @brief Invokes `fn` for every record with the given advertiser key (type + advertising router).
@@ -184,8 +194,9 @@ public:
      * Uses the `A_LSDB` secondary index for O(degree) iteration without
      * scanning the full database.
      *
-     * @tparam Fn  Callable with signature `void(const LsaKey&, LsaRecord&)`.
+     * @tparam Fn  Callable with signature `void(uint32_t linkStateId, LsaRecord&)`.
      * @param key  Partial key identifying the advertising router and LSA type.
+     * @param fn Callable invoked once per matching record.
      */
     template <typename Fn>
     void forEachInAdv(const LsaAdvKey& key, Fn&& fn) const;
@@ -197,6 +208,7 @@ public:
      *
      * @tparam Fn   Callable with signature `void(const LsaKey&, LsaRecord&)`.
      * @param type  LSA type constant (e.g. `OSPFV2_LSA_ROUTER`).
+     * @param fn Callable invoked once per matching record.
      */
     template <typename Fn>
     void forEachInType(uint32_t type, Fn&& fn) const;
@@ -205,23 +217,24 @@ public:
      * @brief Returns the number of installed records of a given LSA type.
      *
      * @param type LSA type constant.
+     * @return The number of records indexed under @p type.
      */
     size_t getTypeSize(uint32_t type);
 
     // AGING
 
     /**
-     * @brief Advances the age of every record by `deltaAge` seconds, clamping at `maxAge`.
+     * @brief Advances record ages by `deltaAge` seconds, clamping at `maxAge`; a record with the DoNotAge bit (0x8000) set is skipped.
      *
      * @param deltaAge    Seconds to add to each record's stored age.
      * @param maxAge      Age ceiling; records saturate here rather than wrapping.
      * @param eraseExpired If true, records that reach `maxAge` are removed immediately.
-     * @return Number of records that reached `maxAge` during this pass.
+     * @return Number of aged records now at `maxAge`, including any that already were.
      */
     size_t ageAll(uint16_t deltaAge, uint16_t maxAge, bool eraseExpired);
 
     /**
-     * @brief Removes all records whose stored age equals `maxAge`.
+     * @brief Removes all records whose stored age is at least `maxAge`.
      *
      * Called separately from `ageAll` when deferred expiry is preferred.
      *
@@ -231,12 +244,9 @@ public:
     size_t purgeExpired(uint16_t maxAge);
 
     /**
-     * @brief Scans all DC-capable LSAs and verifies DC-bit consistency across the database.
+     * @brief Checks whether every record in the table has the demand-circuits option set (RFC 1793).
      *
-     * Used for demand-circuit integrity checks (RFC 1793).  Returns false if
-     * any inconsistency is detected.
-     *
-     * @return True if all DC-bit relationships are consistent.
+     * @return False if any record lacks it.
      */
     bool runDCIntegrityScan();
 
@@ -255,22 +265,28 @@ private:
     std::vector<O_LSDB::node_type> pendingRemoval; ///< Extracted `dbStorage` nodes awaiting `refCnt == 0` before being freed by @ref reapPending.
 
 private:
-    using Iterator = decltype(db.begin());
-    using ConstIterator = decltype(db.cbegin());
-
-    Iterator findIt(const LsaKey& key);
-    ConstIterator findIt(const LsaKey& key) const;
+    /// Removes @p key from `db`, `advDb` and `typeDb`; `dbStorage` is left to @ref retireStorage.
+    void unindex(const LsaKey& key);
 
     /**
-     * @brief Removes @p key's node from `dbStorage`, freeing it immediately if
+     * @brief Removes @p key's node from `dbStorage`, retiring it through RCU if
      * unreferenced or moving it to @ref pendingRemoval otherwise.
      *
      * Keeps outstanding `LsaRecordRef` holders valid across an index-level
-     * erase instead of leaving them dangling.
+     * erase instead of leaving them dangling, and a show still reading the
+     * record under its RCU guard keeps it alive.
+     *
+     * @param key Key of the record to remove.
      */
     void retireStorage(const LsaKey& key);
 
-    /// Frees any @ref pendingRemoval node whose `refCnt` has since dropped to zero.
+    /// @brief Same as @ref retireStorage for the node at @p it. @return The node after it.
+    O_LSDB::iterator retireAt(O_LSDB::iterator it);
+
+    /// @brief Hands extracted node @p node to RCU, which frees it once no show can still be reading it.
+    static void retireNode(O_LSDB::node_type&& node);
+
+    /// Retires any @ref pendingRemoval node whose `refCnt` has since dropped to zero.
     void reapPending();
 
     /**
@@ -314,9 +330,17 @@ inline Body& LsdbTable::emplaceBody(LsaRecord& rec)
 template <typename Fn>
 inline void LsdbTable::forEach(Fn&& fn) const
 {
-    for (auto& kv : db)
-        if (kv.second)
-            fn(kv.first, *kv.second);
+    // The owning store, not the pointer index: fn may erase.
+    for (auto& kv : dbStorage)
+        fn(kv.first, const_cast<LsaRecord&>(kv.second));
+}
+
+template <typename Fn>
+inline void LsdbTable::forEachShown(Fn&& fn) const
+{
+    for (const auto& [key, rec] : db)
+        if (rec)
+            fn(key, *rec);
 }
 
 template <typename Fn>
@@ -343,22 +367,12 @@ template <typename Pred>
 inline size_t LsdbTable::purgeIf(Pred&& pred)
 {
     size_t removed = 0;
-    for (auto it = db.begin(); it != db.end();)
+    for (auto it = dbStorage.begin(); it != dbStorage.end();)
     {
-        if (pred(it->first, *it->second))
+        if (pred(it->first, it->second))
         {
-            LsaKey key = it->first;
-            it = db.erase(it);
-
-            auto& adv = advDb[key];
-            adv.erase(key.linkStateId);
-            if (adv.empty()) advDb.erase(key);
-
-            auto& type = typeDb[key.lsaType];
-            type.erase(key);
-            if (type.empty()) typeDb.erase(key.lsaType);
-
-            retireStorage(key);
+            unindex(it->first);
+            it = retireAt(it);
             ++removed;
         }
         else

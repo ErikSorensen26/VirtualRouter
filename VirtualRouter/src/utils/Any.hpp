@@ -66,7 +66,7 @@ public:
     }
 private:
 
-    void* ptr; ///< @warning Uninitialized by the default constructor; hasValue() relies on this being null.
+    void* ptr = nullptr;
     std::type_index idx = typeid(void);
 };
 } // namespace utils

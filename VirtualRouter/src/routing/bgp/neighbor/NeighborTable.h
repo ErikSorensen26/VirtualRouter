@@ -13,6 +13,7 @@
 #include "bgp/neighbor/PeerTemplate.h"
 
 namespace types { struct IPAddress; }
+namespace show::bgp { struct Neighbor; }
 namespace config { struct BgpRegistry; }
 
 class Internal_BgpTest;
@@ -60,6 +61,7 @@ class Neighbor;
  */
 class NeighborTable
 {
+    friend struct ::show::bgp::Neighbor; // reads scope for the peer's VRF
 public:
     /**
      * @brief Constructs an empty neighbor table bound to @p scope.

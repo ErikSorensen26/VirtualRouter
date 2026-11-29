@@ -1,6 +1,7 @@
 /**
  * @file Eigrp.h
  * @brief Core EIGRP process object: owns all per-process subsystems.
+ * @ingroup EIGRP_CORE
  */
 
 /**
@@ -33,7 +34,8 @@
 #include "interface/InterfaceManager.h"
 #include "Topology.h"
 #include "RouteManager.h"
-#include "registry/show/global/EigrpShow.h"
+#include "registry/show/stats/eigrp/EigrpShow.h"
+#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
 
 namespace core { class VirtualRouter; }
 namespace interface { enum class InterfaceType : uint8_t; }
@@ -108,7 +110,7 @@ struct EigrpNeighborContext
  * Each `Eigrp` instance represents a single running EIGRP process — one AS
  * number combined with one address family (IPv4 or IPv6). Classic and named
  * CLI configuration both reach this same class; the two syntaxes just write
- * into the same underlying @ref EigrpConfig.
+ * into the same underlying @c config::EigrpRegistry.
  *
  * An `Eigrp` instance owns:
  * - @ref EigrpTopology — wraps the @ref DualEngine and @ref TopologyTable
@@ -127,9 +129,8 @@ struct EigrpNeighborContext
  *
  * ## Lifecycle & Ownership
  * The constructor subscribes to interface events and calls `start()` itself, so a process
- * begins sending hellos as soon as it exists. Call `shutdown()` before destruction; it
- * cancels all timers, tears down neighbors, and deactivates every interface. The destructor
- * assumes `shutdown()` has already been called.
+ * begins sending hellos as soon as it exists. The destructor unsubscribes, releases the scheduler and then deactivates
+ * every interface itself, so calling `shutdown()` first is not required.
  *
  * ## Concurrency Model
  * All topology and routing decisions are serialized through the internal
@@ -146,11 +147,16 @@ public:
     using InterfaceKey = std::pair<interface::InterfaceType, float>;
 
     friend class ::Internal_EigrpTest;
+    friend struct ::show::eigrp::Eigrp; // reads the router id, VRF and topology for `show eigrp`
 
     const uint32_t asNumber;                  ///< Autonomous System number. Immutable after construction.
     const types::AddressFamily addressFamily; ///< Address family (IPv4 or IPv6). Immutable after construction.
     const bool namedMode = false;             ///< True when running in named mode. Immutable after construction.
     [[= ::show::Statistic{}]] ::show::eigrp::Eigrp stat; ///< What `show eigrp` reads; must stay public for show::statOf.
+
+    /// @brief The handle the next adjacency to come up takes, counting from 0; process thread only.
+    // TODO this should not be public
+    uint32_t nextNeighborHandle() { return priv.neighborHandles++; }
 
     /**
      * @brief Constructs an EIGRP process for the given AS number and address family.
@@ -169,8 +175,7 @@ public:
     /**
      * @brief Destructs the EIGRP process.
      *
-     * Assumes @ref shutdown() has been called first. Destroying a running
-     * process without calling shutdown first is undefined behavior.
+     * Unsubscribes from interface events, releases the process queue, then deactivates every interface.
      */
     ~Eigrp();
 
@@ -178,14 +183,18 @@ public:
      * @brief Schedules an auto-summarization enable/disable on the process queue.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param enable True to enable auto-summarization.
      */
     void enqueueSetAutoSummarization(bool enable);
 
     /**
-     * @brief Schedules a shutdown/restart on the process queue, based on the
-     *        current value of the `shutdown` config field.
+     * @brief Schedules a shutdown/restart on the process queue, according to
+     *        @p shut.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param shut True to shut down, false to start.
      */
     void enqueueSetShutdown(bool shut);
 
@@ -198,14 +207,13 @@ public:
     void enqueueSyncTopology();
 
     /**
-     * @brief Schedules adding or removing a statically configured unicast
-     *        neighbor on @p key's interface, on the process queue.
+     * @brief Schedules adding or removing a statically
+     *        configured unicast neighbor on the process queue.
      *
      * Config-change entry point. Safe to call from any thread.
      *
      * @param addr Neighbor's IP address.
-     * @param key  Interface the neighbor is configured under.
-     * @param add  True to create the neighbor, false to delete it.
+     * @param key  Interface to add the neighbor under, or null to delete it.
      */
     void enqueueSetUnicastNeighbor(const types::IPAddress& addr, interface::InterfaceKey* key);
 
@@ -214,6 +222,9 @@ public:
      *        queue; a no-op if PASSIVE_INTERFACE is overridden at the interface level.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param iface Interface to toggle.
+     * @param passive True to make it passive.
      */
     void enqueueSetPassive(const interface::InterfaceKey& iface, bool passive);
 
@@ -221,6 +232,8 @@ public:
      * @brief Schedules a Router ID resync on the process queue.
      *
      * Config-change entry point. Safe to call from any thread.
+     *
+     * @param rid Configured Router ID, or empty to return to automatic selection.
      */
     void enqueueSetRouterId(std::optional<uint32_t> rid);
 
@@ -299,18 +312,9 @@ private:
     void waitIdle() const noexcept { scheduler.waitIdle(); }
 
     /**
-     * @brief Router ID value and its configuration origin.
-     */
-    struct RouterID
-    {
-        uint32_t id = 0;          ///< 32-bit Router ID (stored as host-byte-order IPv4).
-        bool isStatic = false;    ///< True if set by the operator; false if auto-selected.
-    };
-
-    /**
      * @brief Returns the current Router ID in host byte order.
      */
-    uint32_t routerID() const { return priv.rid.id; }
+    uint32_t routerID() const { return priv.rid.load(std::memory_order_relaxed); }
 
     inline uint16_t getVirtualRouterID() const { return priv.virtualRouterID; }
 
@@ -318,30 +322,28 @@ private:
      * @brief Sets a static Router ID, suppressing automatic selection.
      * @param id Host-byte-order 32-bit Router ID value.
      */
-    void setRouterID(uint32_t id) { priv.rid.id = id; priv.rid.isStatic = true; }
+    void setRouterID(uint32_t id) { priv.rid.store(id, std::memory_order_relaxed); priv.ridStatic = true; }
 
     /**
      * @brief Clears the static Router ID and triggers automatic recalculation.
      */
-    void clearRouterID() { priv.rid.isStatic = false; calculateRID(); }
+    void clearRouterID() { priv.ridStatic = false; calculateRID(); }
 
     /**
      * @brief Selects a Router ID for this process from active interface addresses.
      *
      * Prefers the highest loopback IPv4 address, falling back to the highest
-     * non-loopback IPv4 address. Has no effect if the RID was set statically
-     * via @ref routerID(uint32_t).
+     * non-loopback IPv4 address. Does nothing while an id set by @ref setRouterID is in force; otherwise stores the selection, or 0 if none is found.
      *
-     * @return True if a Router ID was found; false if no suitable address exists.
+     * @return True if an operator id is in force or an address was found.
      */
     bool calculateRID();
 
     /**
      * @brief Registers a neighbor in the process-wide neighbor map.
      *
-     * Called by @ref EigrpInterface when a neighbor transitions to UP so that
-     * the process can reach any neighbor regardless of which interface it
-     * arrived on.
+     * Called by @ref EigrpInterface when a neighbor is created so that the
+     * process can reach any neighbor regardless of which interface it arrived on.
      *
      * @param neighborIp IP address of the new neighbor.
      * @param neighbor   Pointer to the @ref Neighbor object; must outlive the registration.
@@ -368,18 +370,12 @@ private:
     void broadcastRouteChanges(const std::vector<const RouteInfo*>& changedRoutes);
 
     /**
-     * @brief Performs a full shutdown followed by a fresh start.
-     *
-     * Used to apply configuration changes that require process restart,
-     * such as K-value changes or AS number changes.
+     * @brief Deactivates every interface, then runs @ref start again.
      */
     void restart();
 
     /**
-     * @brief Performs periodic housekeeping: prunes stale topology entries
-     *        and recomputes any routes whose validity window has expired.
-     *
-     * Called on a slow-path maintenance timer; not on the forwarding path.
+     * @brief Prunes stale routes from the topology table.
      */
     void runMaintenance();
 
@@ -405,9 +401,6 @@ private:
      */
     void enableStub(bool isStub, bool advertiseConnected = true, bool advertiseStatic = true, bool advertiseSummary = true, bool advertiseRedistributed = true);
 
-    /// @brief Copies the topology table and router id on this process's scheduler; blocks until it has (EigrpSnapshot.cpp).
-    ::show::eigrp::Topology snapshotTopology(); // snapshot
-
     GlobalAggregator& getAggregator() { return priv.aggregator; }
     EigrpTopology& getTopology() { return priv.topology; }
 
@@ -418,8 +411,8 @@ private:
 protected:
 
     /**
-     * @brief Activates the process: subscribes to interface events and
-     *        populates the initial interface list.
+     * @brief Activates the process: selects a Router ID and creates
+     *        the EIGRP interfaces for the VRF's interfaces that are up.
      */
     void start();
 
@@ -449,7 +442,9 @@ private:
         InterfaceManager ifaceMgr;  ///< Manages per-interface EIGRP state.
         GlobalAggregator aggregator; ///< Process-level route summarization.
 
-        RouterID rid;                       ///< Current Router ID and its origin.
+        std::atomic<uint32_t> rid{0};       ///< Router id in host byte order; atomic because `show eigrp` reads it from another thread.
+        uint32_t neighborHandles = 0;       ///< Next adjacency handle; `show eigrp neighbors` prints it as H.
+        bool ridStatic = false;             ///< True if the router id was set by the operator; false if auto-selected.
         uint16_t virtualRouterID = 0x0000;  ///< Virtual Router ID carried in EIGRP packets.
 
         /**
@@ -470,7 +465,7 @@ private:
     RouteManager routeManager; ///< Translates topology successors into RIB entries.
     
     std::unordered_map<types::IPAddress, EigrpNeighborContext> nbrContext; ///< Unicast neighbor contexts, keyed by neighbor address.
-    std::unordered_map<types::IPAddress, Neighbor*> allNeighbors; ///< All UP neighbors across all interfaces.
+    std::unordered_map<types::IPAddress, Neighbor*> allNeighbors; ///< Every registered neighbor across all interfaces.
 };
 } // namespace routing::eigrp
 

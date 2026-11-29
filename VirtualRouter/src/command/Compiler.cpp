@@ -4,7 +4,7 @@
 #include "tree/TreeCompiler.h"
 #include "show/ShowCompiler.h"
 #include "registry/config/ConfigFieldHash.h"
-#include "registry/action/ActionFieldResolver.hpp"
+#include "utils/TokenHash.hpp"
 #include "cli/session/Token.hpp"
 #include "security/crypto/digest/Xxh3.hpp"
 
@@ -208,33 +208,17 @@ struct CmdPathWalker
     }
 };
 
-// Every cmd path in a format must be typeable after an action that renders it; a format no action renders is left alone.
+// Every cmd path in a format must be typeable after a "show" node that renders it; a format no node renders is left alone.
 void checkCmdPaths(const StringPool& strings, const cli::tree::compiler::Output& tree,
                    const show::compiler::Output& shows)
 {
-    std::unordered_map<std::string_view, std::vector<uint32_t>> renderers;
+    std::unordered_map<uint32_t, std::vector<uint32_t>> renderers;
     for (uint32_t i = 0; i < tree.nodes.size(); ++i)
-    {
-        const cli::tree::CommandNode& n = tree.nodes[i];
-        if (!n.hasAction()) continue;
-
-        const std::string_view format = action::actionShowFormatIn(action::RegistryEntries{},
-            n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()));
-        if (!format.empty()) renderers[format].push_back(i);
-    }
-
-    for (const auto& [format, nodes] : renderers)
-    {
-        const bool compiled = std::any_of(shows.cmdPaths.begin(), shows.cmdPaths.end(),
-            [&](const show::compiler::CmdPaths& f) { return f.format == format; });
-        if (!compiled)
-            throw std::runtime_error("command::compile: show format '" + std::string(format)
-                + "' is named by a SHOW_ACTION but no show file declares <show name=\"" + std::string(format) + "\">");
-    }
+        if (tree.nodes[i].hasShow()) renderers[tree.nodes[i].showFormatHash()].push_back(i);
 
     for (const show::compiler::CmdPaths& f : shows.cmdPaths)
     {
-        auto it = renderers.find(f.format);
+        auto it = renderers.find(::utils::tokenHash(f.format));
         if (it == renderers.end()) continue;
 
         for (const std::string& p : f.paths)
@@ -243,7 +227,7 @@ void checkCmdPaths(const StringPool& strings, const cli::tree::compiler::Output&
             CmdPathWalker walker{ strings, tree.nodes, path, {} };
             if (std::none_of(it->second.begin(), it->second.end(), [&](uint32_t a) { return walker.reach(a, 0); }))
                 throw std::runtime_error("command::compile: show format '" + f.format + "': cmd '" + p
-                    + "' is not on any line of an action that renders it");
+                    + "' is not on any line of a show node that renders it");
         }
     }
 

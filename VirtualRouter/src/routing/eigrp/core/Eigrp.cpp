@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <limits>
-#include "registry/show/Dotted.hpp"
 #include <AddressFamily.hpp>
 #include <VirtualRouter.h>
 #include <EnumBitMap.hpp>
@@ -21,7 +20,7 @@ namespace routing::eigrp
 Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, core::VirtualRouter* vrf)
     : asNumber(as),
       addressFamily(af),
-      stat(reg, af, vrf->getName(), as),
+      stat(*this, reg, af, as),
       scheduler(vrf->getControlScheduler().create()),
       configs(reg),
       routingInstance(vrf),
@@ -29,7 +28,6 @@ Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, c
       routeManager(*this)
 {
     configs.context().set(this);
-    stat.setTopologyReader([this] { return snapshotTopology(); }); // snapshot
     if (!configs.get<&config::EigrpRegistry::WEIGHTS>().hasValue())
         configs.get<&config::EigrpRegistry::WEIGHTS>().set(config::EigrpWeight{1, 0, 1, 0, 0, 0});
     auto& ifMgr = vrf->getInterfaceManager();
@@ -218,8 +216,6 @@ void Eigrp::handleIncomingPacket(interface::InterfaceKey ifaceKey, packet::Stati
     });
 }
 
-// Eigrp::snapshotTopology() lives in EigrpSnapshot.cpp with the rest of the topology snapshot.
-
 void Eigrp::start()
 {
     calculateRID();
@@ -255,7 +251,12 @@ void Eigrp::runMaintenance()
 
 bool Eigrp::calculateRID()
 {
-    return routingInstance->calculateRID(priv.rid.id);
+    if (priv.ridStatic) return true;
+
+    uint32_t id = routerID();
+    const bool found = routingInstance->calculateRID(id);
+    priv.rid.store(id, std::memory_order_relaxed);
+    return found;
 }
 
 bool Eigrp::isPassive(interface::InterfaceKey key) const

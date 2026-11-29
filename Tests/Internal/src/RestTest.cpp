@@ -14,14 +14,18 @@
 #include <cli/session/CliSession.h>
 #include <command/Manager.h>
 #include <http/HttpMessage.h>
-#include <registry/action/ActionTypes.hpp>
-#include <registry/show/ShowRenderer.h>
-#include <registry/show/ShowJson.h>
-#include <registry/show/global/SystemShow.h>
+#include <registry/action/ActionTraits.hpp>
+#include <registry/show/output/Renderer.h>
+#include <registry/show/output/Json.h>
+#include <registry/show/stats/global/GlobalShow.h>
+#include <registry/show/stats/vrf/VrfShow.h>
+#include <registry/show/stats/dhcp/DhcpShow.h>
+#include <registry/show/stats/prefixlist/PrefixListShow.h>
+#include <registry/show/stats/runningconfig/RunningConfigShow.h>
 #include <http/rest/RestApi.h>
 #include <http/rest/RestConsole.hpp>
 #include <http/rest/RestRouter.h>
-#include <utils/Json.hpp>
+#include <utils/text/Json.hpp>
 
 #include "mocks/MockFileSystem.hpp"
 
@@ -419,11 +423,10 @@ TEST_F(Internal_RestEngineTest, ALabelledElementInsideALineIsAFieldNotFreeText)
     std::span<const uint32_t> none;
 
     // show clock is one <line> whose spans carry the labels time, timezone, weekday, month, day and year.
-    show::clock::Stat stat(*global);
-    show::ShowContext values = show::ShowContext::ofStat(stat);
+    show::ShowContext values = show::ShowContext::ofStat(global->stat);
     show::JsonBuilder document;
     session->showJson = &document;
-    action::runShow(ctx, "clock", values, none);
+    show::runShow(ctx, "clock", values, none);
     session->showJson = nullptr;
 
     const std::string json = document.str(false);
@@ -443,13 +446,14 @@ TEST_F(Internal_RestEngineTest, AShowRendersItsStructureIntoTheSessionsJsonDocum
     cli::Context ctx(*session);
     std::span<const uint32_t> none;
 
-    action::runShow(ctx, "version", none);
+    show::ShowContext values = show::ShowContext::ofStat(global->stat);
+    show::runShow(ctx, "version", values, none);
     const std::string asText = console.take();
     EXPECT_FALSE(asText.empty());
 
     show::JsonBuilder document;
     session->showJson = &document;
-    action::runShow(ctx, "version", none);
+    show::runShow(ctx, "version", values, none);
     session->showJson = nullptr;
 
     EXPECT_EQ(console.take(), "");

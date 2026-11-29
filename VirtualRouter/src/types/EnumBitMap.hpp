@@ -10,6 +10,8 @@
 #include <type_traits>
 #include <ByteUtils.hpp>
 
+#include "utils/EnumMembers.hpp"
+
 namespace types
 {
 /**
@@ -17,30 +19,26 @@ namespace types
  * @ingroup TYPES
  *
  * Maps each enumerator to one bit in the smallest integer that fits all
- * values. The enum must end with a `COUNT` sentinel so the storage width
- * can be computed at compile time.
+ * values, computed from the enum's own declaration at compile time.
  *
  * Each instance contains:
- * - A single integer of the smallest type that holds `E::COUNT` bits.
+ * - A single integer of the smallest type that holds utils::enumCount<E>() bits.
  *
  * ## Architectural Role
  * Used wherever a lightweight set-of-flags is needed but a raw integer
  * would be error-prone.  The enum type name documents which flags are
  * valid; the template enforces that only those values are tested or set.
+ * A value type, trivially copyable.
  *
- * ## Lifecycle & Ownership
- * Value type — trivially constructible and copyable.
- *
- * @tparam E  Scoped enum type. Must have a `COUNT` enumerator whose value
- *            equals the number of meaningful enumerators. All enumerators
- *            must be non-negative and less than `COUNT`.
+ * @tparam E  Scoped enum type. Each enumerator's value is its bit position, so
+ *            none may be negative.
  */
 template <typename E>
 requires std::is_enum_v<E>
 class EnumBitMap
 {
 private:
-    static constexpr size_t bitCount = static_cast<size_t>(E::COUNT);
+    static constexpr size_t bitCount = utils::enumCount<E>();
     using Storage = utils::SmallestInteger<bitCount>::type;
 
     static constexpr Storage validBitsMask = (bitCount >= sizeof(Storage) * 8)
@@ -61,7 +59,7 @@ public:
 
     /**
      * @brief Constructs from a raw integer, treating each bit as a flag.
-     * @param storage  Raw bit pattern; bits beyond `E::COUNT` are ignored.
+     * @param storage  Raw bit pattern; bits past the highest enumerator are ignored.
      */
     constexpr EnumBitMap(Storage storage)
         : bits(storage & validBitsMask)
@@ -135,13 +133,6 @@ struct EnumBitMapEnumOr<EnumBitMap<E>>
 {
     using type = E;
 };
-
-template <typename E>
-requires std::is_enum_v<E> && requires { E::COUNT; }
-constexpr EnumBitMap<E> operator|(E lhs, E rhs) noexcept
-{
-    return EnumBitMap<E>(lhs) | EnumBitMap<E>(rhs);
-}
 } // namespace types
 
 #endif // ENUM_BIT_MAP_HPP

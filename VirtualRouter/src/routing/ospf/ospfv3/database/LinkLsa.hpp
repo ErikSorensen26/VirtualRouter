@@ -1,6 +1,7 @@
 /**
  * @file LinkLsa.hpp
- * @brief OSPFv3 Link LSA format and flooding.
+ * @brief OSPFv3 Link LSA body format.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 #ifndef LINK_LSA_HPP
@@ -32,6 +33,12 @@ struct LinkLsaPrefix
 {
     uint8_t options;           ///< OSPFv3 prefix flags.
     types::IPv6Prefix prefix;  ///< IPv6 prefix with explicit length.
+
+    bool operator==(const LinkLsaPrefix& rhs) const noexcept
+    {
+        return options == rhs.options &&
+               prefix == rhs.prefix;
+    }
 };
 
 /**
@@ -59,7 +66,7 @@ struct LinkLsa
      * @brief Parse a Link-LSA body from a buffer.
      *
      * Validates minimum size and walks the prefix list with strict
-     * bounds checking. Prefix length is in bits and converted to bytes.
+     * bounds checking. Each prefix length is in bits; the prefix takes whole 32-bit words.
      *
      * @param buf Input buffer.
      * @param len Buffer length.
@@ -67,7 +74,7 @@ struct LinkLsa
      */
     static std::optional<LinkLsa> build(const uint8_t* buf, uint16_t len)
     {
-        if (len < 21) return std::nullopt;
+        if (len < 24) return std::nullopt;
 
         LinkLsa lsa;
 
@@ -75,15 +82,17 @@ struct LinkLsa
         lsa.options = utils::read<uint32_t, 3>(buf + 1);
         lsa.localLink = types::IPv6Address(buf + 4);
 
-        uint8_t prefixList = buf[20];
-        size_t off = 21;
-        for (uint8_t i = 0; i < prefixList; i++)
+        const uint32_t prefixList = utils::read<uint32_t>(buf + 20);
+        size_t off = 24;
+        for (uint32_t i = 0; i < prefixList; i++)
         {
-            if (off + 2 > len) return std::nullopt;
+            if (off + 4 > len) return std::nullopt;
             LinkLsaPrefix link;
             uint8_t prefixLen = buf[off++];
             link.options = buf[off++];
-            uint8_t prefixBytes = (prefixLen + 7) / 8;
+            off += 2; // Reserved.
+            if (prefixLen > 128) return std::nullopt;
+            uint8_t prefixBytes = (prefixLen + 31) / 32 * 4;
 
             if (off + prefixBytes > len) return std::nullopt;
             link.prefix = types::IPv6Prefix(buf + off, prefixLen);
@@ -108,20 +117,22 @@ struct LinkLsa
      */
     bool buildBody(uint8_t* buf, uint16_t len) const
     {
-        if (len < 21) return false;
+        if (len < 24) return false;
 
         buf[0] = priority;
         utils::write<uint32_t, 3>(buf + 1, options);
         utils::write<__uint128_t>(buf + 4, localLink.addr);
 
-        buf[20] = static_cast<uint8_t>(prefixes.size());
-        size_t off = 21;
+        utils::write<uint32_t>(buf + 20, static_cast<uint32_t>(prefixes.size()));
+        size_t off = 24;
         for (const auto& link : prefixes)
         {
-            if (off + 2 > len) return false;
+            if (off + 4 > len) return false;
             buf[off++] = link.prefix.prefixLength;
             buf[off++] = link.options;
-            uint8_t prefixBytes = (link.prefix.prefixLength + 7) / 8;
+            buf[off++] = 0;
+            buf[off++] = 0;
+            uint8_t prefixBytes = (link.prefix.prefixLength + 31) / 32 * 4;
 
             if (off + prefixBytes > len) return false;
             utils::write<__uint128_t>(buf + off, link.prefix.addr, prefixBytes);
@@ -134,17 +145,16 @@ struct LinkLsa
     /**
      * @brief Compute serialized size of the LSA body.
      *
-     * Includes fixed header and all prefix entries using
-     * ceil(prefixLen / 8) byte sizing.
+     * Includes the fixed header and all prefix entries, each prefix padded to whole 32-bit words.
      *
      * @return Total size in bytes.
      */
     inline uint16_t size() const
     {
-        uint16_t len = 21;
+        uint16_t len = 24;
         for (const auto& link : prefixes)
         {
-            len += 2 + ((link.prefix.prefixLength + 7) / 8);
+            len += 4 + ((link.prefix.prefixLength + 31) / 32 * 4);
         }
         return len;
     }
@@ -161,13 +171,23 @@ struct LinkLsa
         check.add(priority);
         check.addU24(options);
         check.addBytes(localLink.raw(), 16);
+        check.addU32(static_cast<uint32_t>(prefixes.size()));
         for (const auto& link : prefixes)
         {
             check.add(link.prefix.prefixLength);
             check.add(link.options);
-            uint8_t prefixBytes = (link.prefix.prefixLength + 7) / 8;
+            check.addU16(0);
+            uint8_t prefixBytes = (link.prefix.prefixLength + 31) / 32 * 4;
             check.addBytes(link.prefix.raw(), prefixBytes);
         }
+    }
+
+    bool operator==(const LinkLsa& rhs) const noexcept
+    {
+        return priority == rhs.priority &&
+               options == rhs.options &&
+               localLink.addr == rhs.localLink.addr &&
+               prefixes == rhs.prefixes;
     }
 };
 

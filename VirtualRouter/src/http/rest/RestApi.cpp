@@ -11,9 +11,9 @@
 #include "cli/session/CliSession.h"
 #include "cli/session/ConfigLoader.h"
 #include "core/Global.h"
-#include "registry/show/ShowJson.h"
+#include "registry/show/output/Json.h"
 #include "http/rest/RestConsole.hpp"
-#include "utils/Json.hpp"
+#include "utils/text/Json.hpp"
 
 namespace rest
 {

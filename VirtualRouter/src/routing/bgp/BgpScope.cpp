@@ -1,6 +1,6 @@
 // BgpScope.cpp
 
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
 #include <chrono>
 #include <variant>
 #include <unordered_set>
@@ -28,8 +28,6 @@ BgpScope::BgpScope(BgpProcess& proc, core::VirtualRouter& vrf)
       ntable(*this, proc.peerTemplates),
       process(proc)
 {
-    process.stat.add_vrf(vrf.getName());
-
     transport::tcp::ListenOptions opts;
     opts.policy.pathMtuDiscovery = process.configs.get<&config::BgpRegistry::BGP_BASE>().get()
         .get<&config::BgpTransportBaseRegistry::TRANSPORT_PATH_MTU_DISCOVERY>().load();
@@ -51,9 +49,6 @@ BgpScope::BgpScope(BgpProcess& proc, core::VirtualRouter& vrf)
 
 BgpScope::~BgpScope()
 {
-    process.stat.remove_vrf(routingInstance.getName());
-    process.configs.context().reset();
-
     scheduler.waitIdle();
     scheduler.release();
 

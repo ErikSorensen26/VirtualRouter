@@ -60,7 +60,7 @@ enum class InstallAction : uint8_t
     IGNORE_OLDER,       ///< Incoming is older than the installed instance; send a direct ack with the stored copy.
     IGNORE_DUPLICATE,   ///< Same instance as stored; may still update the stored age if the incoming copy is younger.
     INSTALL_NEWER,      ///< Incoming is newer; replace stored record and flood outward.
-    FLUSH_MAX_AGE,      ///< Incoming is newer and carries MaxAge; flood the flush but do not retain in LSDB.
+    FLUSH_MAX_AGE,      ///< Incoming carries MaxAge; flood the flush. The record is stored until aging purges it.
     FIGHT_BACK_SELF,    ///< Self-originated key arrived as newer from a peer; store it, then immediately originate a still-newer instance.
 };
 
@@ -88,7 +88,7 @@ struct InstallResult final
     bool newLsa{false};              ///< True if this LSA key has never been seen before (first install).
     bool shouldStoreReplace{false};  ///< Replace the stored header and body with the incoming instance.
     bool shouldUpdateAgeOnly{false}; ///< Same instance; overwrite only the stored header age field.
-    bool shouldAck{true};            ///< Send an acknowledgement; false only for LSAs that failed checksum.
+    bool shouldAck{true};            ///< Send an acknowledgement; false for a failed checksum or a copy inside MinLSArrival.
     uint16_t newStoredAge{0};        ///< Age to write when `shouldUpdateAgeOnly` is true.
 
     // Topology impact

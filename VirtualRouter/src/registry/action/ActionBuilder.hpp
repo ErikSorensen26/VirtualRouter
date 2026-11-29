@@ -9,7 +9,7 @@
 
 #include "registry/action/ActionRegistry.hpp" // IWYU pragma: keep
 #include "registry/action/ActionTraits.hpp" // IWYU pragma: keep
-#include "registry/action/Reflection.hpp" // IWYU pragma: keep
+#include "registry/action/ActionReflection.hpp" // IWYU pragma: keep
 #include "utils/TokenHash.hpp" // IWYU pragma: keep
 
 #include <cstddef>
@@ -43,24 +43,8 @@ struct ActionRegistryOf
 {
     using type = refl::RegistryFor<ENUM, typename ActionGroup<ENUM>::Context, ActionGroup<ENUM>::ns>;
 };
-
-/// @brief The show format entry @p entry of @p TAG's registry renders; empty when it renders none.
-template <typename TAG>
-constexpr std::string_view showFormatAt(std::size_t entry)
-{
-    return refl::formatsOf<ActionGroup<TAG>::ns>[entry];
-}
-
-/// @brief The show format entry @p entry renders; empty when it renders none.
-template <typename ENUM>
-constexpr std::string_view showFormat(ENUM entry)
-{
-    return showFormatAt<ENUM>(static_cast<std::size_t>(entry));
-}
 } // namespace action
 
-#define ACTION_TAIL(first, ...) __VA_ARGS__
-#define ACTION_STRIP_LEADING_COMMA(...) ACTION_TAIL(__VA_ARGS__)
 
 // FUNCTION CREATION
 

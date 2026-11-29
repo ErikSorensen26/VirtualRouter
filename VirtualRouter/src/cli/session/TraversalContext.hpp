@@ -8,6 +8,7 @@
 #define TRAVERSAL_CONTEXT_HPP
 
 #include <algorithm>
+#include <cctype>
 #include <regex>
 
 #include <Global.h>
@@ -40,8 +41,8 @@ inline static bool isVolatile(std::string_view p)
  *
  * ## Exact and prefix matches
  * An exact match may also prefix longer commands: `ip` matches itself and starts `ipv6`. Execution selects the exact
- * match, while help and tab retain all prefix candidates. `matchNode` stores the winner; `prefixMatches` stores the
- * candidates.
+ * match, while help and tab retain all prefix candidates. `prefixMatches` stores
+ * the candidates.
  *
  * ## Repeat sets
  * A `recursive` parent allows its children in any order, tracking used siblings in a bitmask. Used children disappear
@@ -50,7 +51,6 @@ inline static bool isVolatile(std::string_view p)
  * Repeat sets normally resume at the branch's last `<cr>`. Earlier re-entry requires `recurse`, since the tree alone
  * cannot distinguish a command-ending node from one that continues deeper. See rejoinsRepeatSet().
  *
- * ## Input mode
  * Execution, help and tab share the traversal but handle ambiguity differently. `inputMode` determines whether an
  * ambiguous prefix is an error or an expected result.
  */
@@ -66,8 +66,8 @@ struct TraversalContext
     {
         NONE,    ///< No candidate matched at all.
         PATTERN, ///< Matched a placeholder (WORD, A.B.C.D, a numeric range, ...) by validating the value.
-        PARTIAL, ///< Matched a keyword by name, as a prefix shorter than the full word.
-        EXACT    ///< Matched a keyword by name, in full.
+        PARTIAL, ///< A prefix of a keyword; returned by validateCommand() but never stored in matchState.
+        EXACT    ///< A keyword in full; returned by validateCommand() but never stored in matchState.
     } matchState = MatchState::NONE;
 
     /// @brief Whether the line is still being walked, finished, or has failed.
@@ -75,8 +75,8 @@ struct TraversalContext
     {
         IN_PROGRESS, ///< More words may still extend the command.
         COMPLETE,    ///< The command can end here; execution may run it.
-        INVALID,     ///< The last word matched nothing.
-        AMBIGUOUS    ///< The last word is a prefix of more than one candidate, with none exact.
+        INVALID,     ///< The last word matched nothing; never assigned.
+        AMBIGUOUS    ///< An ambiguous prefix; never assigned.
     } commandState = CommandState::IN_PROGRESS;
 
     /// @brief Why the line is being walked, which decides whether an ambiguous or unmatched word is an error.
@@ -151,15 +151,15 @@ struct TraversalContext
     bool isRunning()         const { return commandState == CommandState::IN_PROGRESS; }
     /// @brief True once the command can end where the walk has reached.
     bool isCommandValid()    const { return commandState == CommandState::COMPLETE; }
-    /// @brief True once the last word has matched nothing.
+    /// @brief True in the INVALID state, which nothing assigns.
     bool isCommandInvalid()  const { return commandState == CommandState::INVALID; }
     /// @brief True when the walk is for `?` or tab, where ambiguity is expected rather than an error.
     bool isHelpActive()      const { return inputMode == InputMode::HELP || inputMode == InputMode::TAB; }
     /// @brief True once a LINE placeholder has matched and the rest of the line is read verbatim.
     bool isLineActive()      const { return inputMode == InputMode::LINE; }
-    /// @brief True when the last word matched a keyword or a placeholder, as opposed to matching nothing.
+    /// @brief True when matchState is EXACT or PATTERN; only PATTERN is ever stored.
     bool isMatchSuccessful() const { return matchState == MatchState::EXACT || matchState == MatchState::PATTERN; }
-    /// @brief True when the last word matched a keyword in full, not merely as a prefix.
+    /// @brief True when matchState is EXACT, which nothing stores; see @c exactWordMatch.
     bool isMatchExact()      const { return matchState == MatchState::EXACT; }
     /// @brief True when the last word matched a placeholder rather than a keyword.
     bool isPatternMatching() const { return matchState == MatchState::PATTERN; }
@@ -218,14 +218,13 @@ struct TraversalContext
     }
 
     /**
-     * @brief Extends a token to run from its own start to the end of the line.
+     * @brief Widens a token to run from its own start to the end of the line, for a LINE value read verbatim.
      *
-     * For a LINE placeholder, whose value is read verbatim rather than split into words; the one token tokenize()
-     * gave it is widened back out to everything that followed it in the raw line.
+     * Nothing calls this.
      *
      * @param line  The raw line the token was cut from.
-     * @param token The token to extend in place; replaced with a view from its own start to the end of @p line.
-     * @param help  True to start one character later, shaving off a trailing `?` help marker.
+     * @param token The token to replace with the wider view; left alone if the start would fall past the line.
+     * @param help  True to start the view one character later, dropping the first character.
      */
     void extendLineToken(const std::string& line, std::string_view& token, bool help)
     {
@@ -426,42 +425,36 @@ struct TraversalContext
             if (lineMode) inputMode = InputMode::LINE;
         };
 
-        // WORD
         if (pattern == "WORD" && matchWord(input, previousMatch))
         {
             accept();
             return true;
         }
 
-        // HEX
         if (pattern == "Hex-string" && cli::utils::isHexString(input))
         {
             accept();
             return true;
         }
 
-        // LINE
         if (pattern == "LINE")
         {
             accept(true);
             return true;
         }
 
-        // IPv4
         if (pattern == "A.B.C.D" && cli::utils::isIPv4Address(input))
         {
             accept();
             return true;
         }
 
-        // IPv4 with a prefix length
         if (pattern == "A.B.C.D/nn" && cli::utils::isIPv4AddressWithMask(input))
         {
             accept();
             return true;
         }
 
-        // IPv6
         if ((pattern == "X:X:X:X::X" && cli::utils::isIPv6Address(input)) ||
             (pattern == "X:X:X:X::X/<0-128>" && cli::utils::isIPv6AddressWithMask(input)))
         {
@@ -469,14 +462,12 @@ struct TraversalContext
             return true;
         }
 
-        // MAC
         if (pattern == "H.H.H" && cli::utils::isMACAddress(input))
         {
             accept();
             return true;
         }
 
-        // Numeric range.
         if (cli::utils::matchNumericRange(input, pattern))
         {
             accept();
@@ -520,6 +511,9 @@ private:
      * Repeating describes the set rather than any one member, so it is read off
      * the parent. What a member does inside a repeating set -- spent on use, or
      * `multi_use` and offered again -- is the child's own business.
+     *
+     * @param set Parent of the sibling set.
+     * @return True if the set may be returned to.
      */
     static bool isRepeatable(const tree::Command& set)
     {
@@ -533,6 +527,9 @@ private:
      * that ends a command but continues deeper only rejoins when marked
      * `recurse`, and must still carry a `<cr>`: the re-offer includes one, which
      * on an incomplete command would offer an ending that does not exist.
+     *
+     * @param at Node the walk has reached.
+     * @return True if the repeat set is offered again here.
      */
     static bool rejoinsRepeatSet(const tree::Command& at)
     {
@@ -547,6 +544,9 @@ private:
      * name with a leading space that will never match a sibling, silently --
      * the CSV is written by hand right beside the sibling names it must match,
      * so a strict split makes a typo visible instead of forgiving it.
+     *
+     * @param out Receives the names.
+     * @param csv The comma-separated payload.
      */
     static void appendExcludedNames(std::vector<std::string_view>& out, std::string_view csv)
     {
@@ -569,6 +569,9 @@ private:
      * to nothing is a legitimate outcome and not the same as never having
      * included -- @ref RepeatFrame::included is what separates the two -- so the
      * empty result stands and ends the set.
+     *
+     * @param f Repeat frame whose keep-list is narrowed.
+     * @param csv One member's `recurse_include` payload.
      */
     static void intersectIncludedNames(RepeatFrame& f, std::string_view csv)
     {
@@ -601,6 +604,9 @@ private:
      * keep-list that later members can only shrink. Exclude still wins where
      * the two name the same sibling -- a drop is never undone -- so the two are
      * applied independently and both consulted in @ref repeatOptions.
+     *
+     * @param f Repeat frame to update.
+     * @param child The member just used.
      */
     static void applyRecurseFlags(RepeatFrame& f, const tree::Command& child)
     {
@@ -615,12 +621,10 @@ private:
 
 public:
     /**
-     * @brief Marks one member of a repeat set as used, starting the frame if none is active yet.
+     * @brief Marks one member of a repeat set as used, starting a frame unless the innermost one is for the same set.
      *
-     * Called from outside @ref availableAt (by the caller resolving a single
-     * exact match) as well as internally, so a member consumed either way
-     * folds into the same @ref RepeatFrame rather than two independent copies
-     * of the bookkeeping.
+     * Called by @ref availableAt when the matched member is not from the active repeat set. Does nothing for a set that
+     * is not repeatable, or for an ordinal at or past MAX_TRACKED_SIBLINGS.
      *
      * @param set     The sibling set @p ordinal belongs to.
      * @param ordinal Position of the used member within @p set.
@@ -646,6 +650,8 @@ public:
      *
      * Empty when no set is active. A member is spent once used, so a clause
      * cannot be given twice on one line; `multi_use` exempts the few that may.
+     *
+     * @return The members, empty when no set is active.
      */
     std::vector<tree::Command> repeatOptions() const
     {
@@ -743,7 +749,7 @@ private:
             { "community", &communityRx }, { "as number", &communityRx }
         };
 
-        const std::regex* rx = &wordRx; // Default
+        const std::regex* rx = &wordRx;
         auto it = volatileWordMap.find(previousMatch);
         if (it != volatileWordMap.end()) rx = it->second;
 

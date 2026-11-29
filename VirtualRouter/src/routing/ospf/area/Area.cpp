@@ -17,28 +17,10 @@
 
 namespace routing::ospf
 {
-std::vector<LsdbRow> Area::snapshotLsdb() const
-{
-    std::vector<LsdbRow> out;
-    lsdb.forEach([&](const LsaKey& key, const LsaRecord& record) {
-        LsdbRow row;
-        row.areaId = areaId;
-        row.lsaType = key.lsaType;
-        row.linkStateId = key.linkStateId;
-        row.advertisingRouter = key.advertisingRouter;
-        row.age = record.header.age;
-        row.options = record.header.options;
-        row.sequence = record.header.sequence;
-        row.checksum = record.header.checksum;
-        row.length = record.header.length;
-        out.push_back(row);
-    });
-    return out;
-}
-
 Area::Area(OspfProcess& base, uint32_t id)
     : process(base),
       areaId(id),
+      stat(*this),
       spfMgr(*this, process.rib),
       flags(base.isV3),
       floodMgr(*this),
@@ -135,11 +117,11 @@ void Area::reset(config::OspfAreaType newType)
 void Area::resetCommon()
 {
     // Reset all neighbors on all interfaces in this area
-    process.ifaceMgr.resetNeighbors();
+    process.ifaceMgr.resetNeighbors(areaId);
 
     for (auto& [key, record] : lsdb.getIterableLSDB())
     {
-        record.header.age = OSPF_MAX_AGE;
+        storeAge(record.header, OSPF_MAX_AGE);
         FloodInfo info{FloodReason::FLUSH};
         floodMgr.enqueueFlood(LsaRecordRef{key, record}, info);
     }
@@ -163,7 +145,7 @@ void Area::flushNeighborLsas(uint32_t neighborRid)
         LsaRecord* record = lsdb.find(key);
         if (!record) continue;
 
-        record->header.age = OSPF_MAX_AGE;
+        storeAge(record->header, OSPF_MAX_AGE);
         FloodInfo info{FloodReason::FLUSH};
         floodMgr.enqueueFlood(LsaRecordRef{key, *record}, info);
     }
@@ -577,11 +559,11 @@ bool Area::Private::preProcess(IncomingLsaContext& ctx, const LsaBody& body)
         area.configs.get<&config::OspfAreaRegistry::NO_SUMMARY>().load() &&
         ctx.key.linkStateId != 0) // RFC 3101 §2.1: the default-route summary is still admitted
         return false;
+    // ASBR summaries stay out of stub and NSSA areas (RFC 2328 §12.4.3.1, RFC 3101).
     if (std::holds_alternative<typename Policy::InterRouterLsa>(body) && type != config::OspfAreaType::NORMAL)
-        return true;
+        return false;
     if (std::holds_alternative<typename Policy::ExternalLsa>(body))
     {
-        //bool isRouteNssa = base.isNssaExternal<Policy>(ctx.header, std::get<typename Policy::ExternalLsa>(body));
         bool isRouteNssa = ctx.key.lsaType == Policy::NssaType;
         if (type == config::OspfAreaType::NORMAL)
         {
@@ -792,6 +774,7 @@ void Area::Private::startIgnoreTimer()
     auto expirationTime = std::chrono::steady_clock::now() + std::chrono::minutes(timeout);
     ignoreTid = area.scheduler.postAfter(expirationTime, [this](uint32_t)
     {
+        ignoreTid = 0;
         startResetTimer();
     });
 }
@@ -803,6 +786,7 @@ void Area::Private::startResetTimer()
     auto expirationTime = std::chrono::steady_clock::now() + std::chrono::minutes(timeout);
     resetTid = area.scheduler.postAfter(expirationTime, [this](uint32_t)
     {
+        resetTid = 0;
         area.process.enqueueReset();
     });
 }
@@ -840,7 +824,6 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
     {
         out.newLsa = true;
 
-        // Missing + MaxAge -> flood and ACK (RFC 2328 §13 step 4)
         if (isMaxAge(ctx.header, OSPF_MAX_AGE))
         {
             out.action = InstallAction::FLUSH_MAX_AGE;
@@ -871,13 +854,13 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
             return out;
         case LsaCompareResult::NEWER:
         {
-            // MinLSArrival check (RFC 2328 §13 step 5b) — rate-limit acceptance
+            // MinLSArrival: a newer copy arriving too soon is discarded without an acknowledgment (RFC 2328 §13 step 5a).
             auto minArrivalMs = area.process.configs.get<&config::OspfRegistry::LSA_ARRIVAL>().load();
             auto minArrival = existing->lastRefreshTime + std::chrono::milliseconds(minArrivalMs);
             if (std::chrono::steady_clock::now() < minArrival)
             {
                 out.action = InstallAction::IGNORE_DUPLICATE;
-                out.shouldAck = true;
+                out.shouldAck = false;
                 out.shouldFlood = false;
                 return out;
             }
@@ -918,6 +901,8 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
             return out;
         }
     }
+
+    return out;
 }
 
 LsaCompareResult Area::Private::compareLsaHeaders(const LsaHeader& a, const LsaHeader& b) const
@@ -944,7 +929,7 @@ LsaCompareResult Area::Private::compareLsaHeaders(const LsaHeader& a, const LsaH
 bool Area::Private::compareLsaBody(const LsaBody& a, const LsaBody& b)
 {
     if (a.index() != b.index())
-        return true;
+        return false;
 
     return std::visit(
         [](const auto& lhs, const auto& rhs) -> bool
@@ -952,7 +937,7 @@ bool Area::Private::compareLsaBody(const LsaBody& a, const LsaBody& b)
             if constexpr (requires { lhs == rhs; })
                 return lhs == rhs;
             else
-                return true;
+                return false;
         },
         a, b
     );

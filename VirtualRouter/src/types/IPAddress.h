@@ -15,6 +15,7 @@
 
 #include "NetworkSpan.hpp"
 #include "AddressFamily.hpp"
+#include "utils/text/TextAnnotations.hpp" // IWYU pragma: keep
 
 /**
  * @defgroup TYPES Core Types
@@ -22,7 +23,7 @@
  *
  * This group contains the fundamental value types used throughout the router:
  * IP address and prefix representations (IPv4, IPv6, and dual-stack), along with
- * lock-free containers (RadixTree, LpcTrie, AtomicHashMap, AtomicStack) and
+ * lock-free containers (RadixTree, LpcTrie, lockfree::UnorderedMap, lockfree::Vector, lockfree::Stack) and
  * low-level utilities (NetworkSpan).
  *
  * None of these types own protocol state. They are plain value types or
@@ -67,6 +68,78 @@ static inline __uint128_t v6Mask(uint8_t len)
     return (__uint128_t(-1)) << (128 - len);
 }
 
+/// @brief Decimal digits of @p v, for values below 1000 (every octet and prefix length).
+constexpr size_t textDigits(uint32_t v) noexcept
+{
+    return 1 + (v >= 10) + (v >= 100);
+}
+
+/// @brief The length of the dotted-quad text of @p a.
+constexpr size_t v4TextLength(uint32_t a) noexcept
+{
+    return 3 + textDigits((a >> 24) & 0xFF) + textDigits((a >> 16) & 0xFF) + textDigits((a >> 8) & 0xFF) + textDigits(a & 0xFF);
+}
+
+/// @brief An IPv6 address as its eight 16-bit groups, with the run of zero groups its compressed text writes as "::".
+struct V6Groups
+{
+    uint16_t groups[8];
+    int zeroStart = -1; ///< First group of the run; -1 when nothing is compressed.
+    int zeroLength = 0;
+};
+
+/// @brief The groups of @p a; the run is the leftmost longest of two or more zero groups, as a lone one is spelled out.
+inline V6Groups v6Groups(__uint128_t a) noexcept
+{
+    V6Groups out;
+    for (int i = 0; i < 8; ++i) out.groups[i] = static_cast<uint16_t>((a >> ((7 - i) * 16)) & 0xFFFF);
+
+    int runStart = -1, runLength = 0;
+    for (int i = 0; i < 8; ++i)
+    {
+        if (out.groups[i] == 0)
+        {
+            if (runStart < 0) runStart = i;
+            if (++runLength > out.zeroLength) { out.zeroLength = runLength; out.zeroStart = runStart; }
+        }
+        else { runStart = -1; runLength = 0; }
+    }
+    if (out.zeroLength < 2) out.zeroStart = -1;
+    return out;
+}
+
+/**
+ * @brief The length of the compressed IPv6 text of @p a, matching IPv6Address::toString().
+ *
+ * Besides the "::" of v6Groups(), every group is one to four lowercase hex digits, and groups are separated by one colon.
+ *
+ * @param a The address.
+ * @return The length in characters.
+ */
+inline size_t v6TextLength(__uint128_t a) noexcept
+{
+    const V6Groups v6 = v6Groups(a);
+
+    size_t length = 0;
+    bool lastColon = false;
+    for (int i = 0; i < 8;)
+    {
+        if (i == v6.zeroStart)
+        {
+            length += 2;
+            i += v6.zeroLength;
+            lastColon = true;
+            continue;
+        }
+        if (length != 0 && !lastColon) ++length; // the colon before this group
+        const unsigned g = v6.groups[i];
+        length += 1 + (g >= 0x10) + (g >= 0x100) + (g >= 0x1000);
+        lastColon = false;
+        ++i;
+    }
+    return length;
+}
+
 /**
  * @brief Dual-stack IP address that stores either an IPv4-mapped or native IPv6 address.
  * @ingroup TYPES
@@ -81,6 +154,9 @@ static inline __uint128_t v6Mask(uint8_t len)
 struct IPAddress
 {
     __uint128_t raw = 0; ///< Raw address bits; encoding depends on address family (see class description).
+
+    /// @brief The length of toString()'s text for whichever family this holds, computed without making it.
+    [[= utils::Size{}]] size_t size() const noexcept { return isIPv4() ? v4TextLength(v4()) : v6TextLength(v6()); }
 
     IPAddress() = default;
     IPAddress(const IPAddress&) = default;
@@ -122,6 +198,7 @@ struct IPAddress
      *
      * @param ip           Host address to test.
      * @param prefixLength Number of significant prefix bits.
+     * @return True if @p ip is inside the prefix.
      */
     bool contains(IPAddress ip, uint8_t prefixLength) const;
 
@@ -137,6 +214,8 @@ struct IPAddress
      *
      * This is `::`, the IPv6 unspecified address. An IPv4-mapped `0.0.0.0` does not qualify: its own @c raw is
      * `0x0000FFFF00000000`, not zero, since the high bits carry the IPv4-mapped marker (see the class description).
+     *
+     * @return True for `::`.
      */
     bool isUnspecified() const noexcept { return raw == 0; }
 
@@ -169,6 +248,8 @@ struct IPAddress
     /**
      * @brief Returns a @ref NetworkSpan view of the IPv4 bytes in network (big-endian) order.
      *
+     * @return The view.
+     *
      * @warning Only valid when @ref isIPv4() is true.
      */
     NetworkSpan<uint32_t>& v4raw();
@@ -176,6 +257,8 @@ struct IPAddress
 
     /**
      * @brief Returns a @ref NetworkSpan view of the IPv6 bytes in network (big-endian) order.
+     *
+     * @return The view.
      *
      * @warning Only valid when @ref isIPv6() is true.
      */
@@ -186,6 +269,8 @@ struct IPAddress
      * @brief Constructs from text, accepting either an IPv4 dotted-quad or an
      * IPv6 colon-hex spelling.
      *
+     * @param str Address text.
+     *
      * @warning Leaves the address unspecified when @p str does not parse; use
      * IPAddress::tryParse() where a malformed value must be detected.
      */
@@ -193,6 +278,9 @@ struct IPAddress
 
     /**
      * @brief Reads either an IPv4 dotted-quad or an IPv6 colon-hex spelling.
+     *
+     * @param str Address text.
+     * @param out Receives the address.
      * @return False, leaving @p out untouched, when @p str does not parse.
      */
     static bool tryParse(std::string_view str, IPAddress& out);
@@ -201,7 +289,7 @@ struct IPAddress
     static bool isValid(std::string_view str);
 
     /// @brief Canonical text form; IPv4-mapped values print as dotted-quad, others as RFC 5952 colon-hex.
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
 
     operator uint32_t() const { return v4(); } ///< Implicitly converts to the IPv4 value; see @ref v4() and @ref isIPv4().
     operator __uint128_t() const { return v6(); } ///< Implicitly converts to the full 128-bit value; see @ref v6().
@@ -227,6 +315,7 @@ struct IPAddress
     bool operator<=(const IPv6Address& o) const;
     bool operator>=(const IPv6Address& o) const;
 };
+static_assert(utils::SelfFormatted<IPAddress>);
 
 /**
  * @brief 32-bit IPv4 host address stored in host byte order.
@@ -242,6 +331,9 @@ struct IPAddress
 struct IPv4Address
 {
     uint32_t addr = 0; ///< Raw 32-bit address in host byte order.
+
+    /// @brief The length of toString()'s dotted-quad text, computed without making it.
+    [[= utils::Size{}]] size_t size() const noexcept { return v4TextLength(addr); }
 
     IPv4Address() = default;
     IPv4Address(const IPv4Address&) = default;
@@ -290,6 +382,9 @@ struct IPv4Address
 
     /**
      * @brief Reads a dotted-quad spelling.
+     *
+     * @param str Address text.
+     * @param out Receives the address.
      * @return False, leaving @p out untouched, when @p str does not parse.
      */
     static bool tryParse(std::string_view str, IPv4Address& out);
@@ -298,7 +393,7 @@ struct IPv4Address
     static bool isValid(std::string_view str);
 
     /// @brief Dotted-quad text form ("192.168.1.1").
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator uint32_t() const { return addr; }
@@ -324,6 +419,7 @@ struct IPv4Address
     bool operator<=(uint32_t o) const { return addr <= o; }
     bool operator>=(uint32_t o) const { return addr >= o; }
 };
+static_assert(utils::SelfFormatted<IPv4Address>);
 
 /**
  * @brief 128-bit IPv6 host address stored in host byte order.
@@ -339,6 +435,9 @@ struct IPv4Address
 struct IPv6Address
 {
     __uint128_t addr = 0; ///< Raw 128-bit address in host byte order.
+
+    /// @brief The length of toString()'s compressed text, computed without making it.
+    [[= utils::Size{}]] size_t size() const noexcept { return v6TextLength(addr); }
 
     IPv6Address() = default;
     IPv6Address(const IPv6Address&) = default;
@@ -399,6 +498,9 @@ struct IPv6Address
 
     /**
      * @brief Reads a colon-hex spelling, compressed or not.
+     *
+     * @param str Address text.
+     * @param out Receives the address.
      * @return False, leaving @p out untouched, when @p str does not parse.
      */
     static bool tryParse(std::string_view str, IPv6Address& out);
@@ -407,7 +509,7 @@ struct IPv6Address
     static bool isValid(std::string_view str);
 
     /// @brief RFC 5952 colon-hex text form, longest zero run collapsed to "::".
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator __uint128_t() const { return addr; }
@@ -433,6 +535,7 @@ struct IPv6Address
     bool operator<=(const __uint128_t& o) const { return addr <= o; }
     bool operator>=(const __uint128_t& o) const { return addr >= o; }
 };
+static_assert(utils::SelfFormatted<IPv6Address>);
 
 /**
  * @brief Dual-stack network prefix (address + prefix length).
@@ -450,6 +553,9 @@ struct alignas(16) IPPrefix
 {
     __uint128_t addr = 0;   ///< Network address bits; encoding matches @ref IPAddress.
     uint8_t prefixLength{}; ///< Number of significant network bits [0, 128].
+
+    /// @brief The length of toString()'s "address/length" text, computed without making it.
+    [[= utils::Size{}]] size_t size() const noexcept { return (isIPv4() ? v4TextLength(v4()) : v6TextLength(v6())) + 1 + textDigits(prefixLength); }
 
     using Addr = __uint128_t; ///< Underlying address type.
 
@@ -503,6 +609,8 @@ struct alignas(16) IPPrefix
      * address of `0.0.0.0` has `addr = 0x0000FFFF00000000`, not zero, since
      * the high bits carry the IPv4-mapped marker, so this never reports true
      * for an IPv4 default-route prefix.
+     *
+     * @return True if the address bits are all zero.
      */
     bool isUnspecified() const noexcept { return addr == 0; }
 
@@ -529,12 +637,15 @@ struct alignas(16) IPPrefix
 
     /**
      * @brief Reads an "address/length" spelling of either family.
+     *
+     * @param str Prefix text.
+     * @param out Receives the prefix.
      * @return False, leaving @p out untouched, when @p str does not parse.
      */
     static bool tryParse(std::string_view str, IPPrefix& out);
 
     /// @brief Canonical text form with prefix length; dispatches on isIPv4().
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }; ///< Converts to the dual-stack address, dropping prefixLength.
     operator IPv4Address() const { return IPv4Address(v4()); } ///< Converts to the IPv4 network address, dropping prefixLength.
@@ -563,6 +674,7 @@ struct alignas(16) IPPrefix
     bool operator<=(const IPv6Prefix& o) const; 
     bool operator>=(const IPv6Prefix& o) const; 
 };
+static_assert(utils::SelfFormatted<IPPrefix>);
 
 /**
  * @brief IPv4 network prefix: 32-bit address and prefix length.
@@ -579,6 +691,9 @@ struct alignas(4) IPv4Prefix
 {
     uint32_t addr{};        ///< Network address in host byte order; host bits are zeroed unless maintainAddress was set.
     uint8_t prefixLength{}; ///< Number of significant network bits [0, 32].
+
+    /// @brief The length of toString()'s "address/length" text, computed without making it.
+    [[= utils::Size{}]] size_t size() const noexcept { return v4TextLength(addr) + 1 + textDigits(prefixLength); }
 
     using Addr = uint32_t; ///< Underlying address type.
 
@@ -641,6 +756,9 @@ struct alignas(4) IPv4Prefix
 
     /**
      * @brief Reads an "address/length" spelling.
+     *
+     * @param str Prefix text.
+     * @param out Receives the prefix.
      * @return False, leaving @p out untouched, when @p str does not parse.
      */
     static bool tryParse(std::string_view str, IPv4Prefix& out);
@@ -649,7 +767,7 @@ struct alignas(4) IPv4Prefix
     static bool isValid(std::string_view str);
 
     /// @brief Dotted-quad text form with prefix length ("10.0.0.0/8").
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator IPv4Address() const { return IPv4Address(addr); }
@@ -669,6 +787,7 @@ struct alignas(4) IPv4Prefix
     bool operator<=(const IPPrefix& o) const;
     bool operator>=(const IPPrefix& o) const;
 };
+static_assert(utils::SelfFormatted<IPv4Prefix>);
 
 /**
  * @brief IPv6 network prefix: 128-bit address and prefix length.
@@ -685,6 +804,9 @@ struct alignas(16) IPv6Prefix
 {
     __uint128_t addr = 0;   ///< Network address in host byte order; host bits are zeroed unless maintainAddress was set.
     uint8_t prefixLength{}; ///< Number of significant network bits [0, 128].
+
+    /// @brief The length of toString()'s "address/length" text, computed without making it.
+    [[= utils::Size{}]] size_t size() const noexcept { return v6TextLength(addr) + 1 + textDigits(prefixLength); }
 
     using Addr = __uint128_t;  ///< Underlying address type.
 
@@ -757,6 +879,9 @@ struct alignas(16) IPv6Prefix
 
     /**
      * @brief Reads an "address/length" spelling.
+     *
+     * @param str Prefix text.
+     * @param out Receives the prefix.
      * @return False, leaving @p out untouched, when @p str does not parse.
      */
     static bool tryParse(std::string_view str, IPv6Prefix& out);
@@ -765,7 +890,7 @@ struct alignas(16) IPv6Prefix
     static bool isValid(std::string_view str);
 
     /// @brief RFC 5952 colon-hex text form with prefix length ("2001:db8::/32").
-    std::string toString() const;
+    [[= utils::ToString{}]] std::string toString() const;
 
     operator IPAddress() const { return IPAddress(addr); }
     operator IPv6Address() const { return IPv6Address(addr); }
@@ -785,6 +910,7 @@ struct alignas(16) IPv6Prefix
     bool operator<=(const IPPrefix& o) const;
     bool operator>=(const IPPrefix& o) const;
 };
+static_assert(utils::SelfFormatted<IPv6Prefix>);
 
 /**
  * @brief Satisfied by the three prefix types, ignoring cv-qualifiers and references.

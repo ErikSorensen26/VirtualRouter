@@ -1,6 +1,6 @@
 // BgpProcess.cpp
 
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/stats/bgp/BgpShow.h"
 #include <Global.h>
 #include <VirtualRouter.h>
 #include "BgpProcess.h"
@@ -12,7 +12,7 @@ namespace routing::bgp
 BgpProcess::BgpProcess(const config::BgpRegistry& reg, uint32_t as, core::Global& g)
     : global(g),
       asNumber(as),
-      stat(as),
+      stat(*this, const_cast<config::BgpRegistry&>(reg)),
       peerTemplates(*this),
       configs(reg)
 {
@@ -23,8 +23,6 @@ BgpProcess::BgpProcess(const config::BgpRegistry& reg, uint32_t as, core::Global
         rid = ridField.load();
     else
         defVrf.calculateRID(rid);
-
-    stat.publish(rid);
 
     configs.get<&config::BgpRegistry::AUTONOMOUS_SYSTEM>().set(as);
     configs.context().set(this);
@@ -93,14 +91,15 @@ void BgpProcess::enqueueAddressFamily(const AfiSafi& afiSafi, config::BgpAddress
     }
 
     BgpScope& scope = it->second;
-    scope.scheduler.post([&scope, cfgs, afiSafi]() {
-        if (cfgs)
-            scope.enableAddressFamily(afiSafi, *cfgs);
-        else
-            scope.disableAddressFamily(afiSafi);
-    });
+    if (cfgs)
+    {
+        scope.scheduler.post([&scope, cfgs, afiSafi]() { scope.enableAddressFamily(afiSafi, *cfgs); });
+        return;
+    }
 
-    if (!cfgs && it->second.addressFamilies.empty())
+    // The scope can only be judged empty once the disable has run.
+    scope.scheduler.postAndWait([&scope, afiSafi]() { scope.disableAddressFamily(afiSafi); });
+    if (scope.addressFamilies.empty())
         scopes.erase(it);
 }
 

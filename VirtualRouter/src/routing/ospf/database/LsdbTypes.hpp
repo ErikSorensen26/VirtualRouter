@@ -1,6 +1,7 @@
 /**
  * @file LsdbTypes.hpp
  * @brief OSPF Link State Database: LSA storage and retrieval.
+ * @ingroup OSPF_DATABASE
  */
 
 /**
@@ -83,6 +84,50 @@ struct LsaHeader final
     }
 };
 static_assert(sizeof(LsaHeader) == 12, "Unexpected LsaHeader size");
+
+/**
+ * @brief Writes @p src into an installed record's header one field at a time, each as an atomic store.
+ *
+ * A show reads installed headers from another thread (see @ref loadHeader); writing them through std::atomic_ref keeps
+ * every field whole. Fields can still be seen from two different instances mid-update, which a show tolerates.
+ *
+ * @param dst The installed record's header.
+ * @param src The header to install.
+ */
+inline void storeHeader(LsaHeader& dst, const LsaHeader& src) noexcept
+{
+    std::atomic_ref(dst.sequence).store(src.sequence, std::memory_order_relaxed);
+    std::atomic_ref(dst.checksum).store(src.checksum, std::memory_order_relaxed);
+    std::atomic_ref(dst.length).store(src.length, std::memory_order_relaxed);
+    std::atomic_ref(dst.age).store(src.age, std::memory_order_relaxed);
+    std::atomic_ref(dst.options).store(src.options, std::memory_order_relaxed);
+}
+
+/**
+ * @brief Writes an installed record's age as an atomic store, for a show reading it on another thread.
+ * @param h   The installed record's header.
+ * @param age LS age, in seconds.
+ */
+inline void storeAge(LsaHeader& h, uint16_t age) noexcept
+{
+    std::atomic_ref(h.age).store(age, std::memory_order_relaxed);
+}
+
+/**
+ * @brief Reads an installed record's header from a thread other than the LSDB's, one atomic load per field.
+ * @param h The installed record's header.
+ * @return A copy of the header.
+ */
+inline LsaHeader loadHeader(const LsaHeader& h) noexcept
+{
+    LsaHeader out;
+    out.sequence = std::atomic_ref(const_cast<uint32_t&>(h.sequence)).load(std::memory_order_relaxed);
+    out.checksum = std::atomic_ref(const_cast<uint16_t&>(h.checksum)).load(std::memory_order_relaxed);
+    out.length = std::atomic_ref(const_cast<uint16_t&>(h.length)).load(std::memory_order_relaxed);
+    out.age = std::atomic_ref(const_cast<uint16_t&>(h.age)).load(std::memory_order_relaxed);
+    out.options = std::atomic_ref(const_cast<uint8_t&>(h.options)).load(std::memory_order_relaxed);
+    return out;
+}
 
 /**
  * @brief Compact per-record status flags packed into a single byte.
@@ -270,17 +315,16 @@ struct PolicyV3
  * ## Lifecycle & Ownership
  * Records are owned by `O_LSDB` (the ordered primary store inside
  * `LsdbTable`).  Pointers into the map are valid as long as the record is not
- * erased; `LsaRecordRef` should be used whenever a pointer must survive a
- * potential erase by decrementing the ref count on destruction and signalling
- * to the LSDB that the record may be freed.
+ * erased; `LsaRecordRef` should be used whenever a pointer must survive a potential erase: while its count is held the
+ * LSDB keeps the erased record, and frees it on a later erase or clear once the count is zero.
  *
- * @warning Do not erase a record whose `refCnt` is non-zero without first
- * draining all outstanding `LsaRecordRef` holders.
+ * @warning A raw pointer without an `LsaRecordRef` (or, for a
+ * show, an RCU guard) does not keep an erased record alive.
  */
 struct LsaRecord final
 {
-    std::chrono::steady_clock::time_point installTime;    ///< When this instance was first installed.
-    std::chrono::steady_clock::time_point lastRefreshTime; ///< When the age was last reset (self-originated refresh).
+    std::chrono::steady_clock::time_point installTime;    ///< When the record was first inserted.
+    std::chrono::steady_clock::time_point lastRefreshTime; ///< When upsertMeta or touchRefresh last ran for it.
 
     mutable std::atomic<uint32_t> refCnt; ///< Outstanding LsaRecordRef holders; record must not be freed while non-zero.
 

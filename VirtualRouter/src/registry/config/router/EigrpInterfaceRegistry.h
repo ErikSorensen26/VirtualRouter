@@ -12,11 +12,12 @@
 #define EIGRP_INTERFACE_REGISTRY_H
 
 #include <string>
-#include <IPAddress.h>
+#include "types/IPAddress.h"
 
-#include "registry/config/ConfigBuilder.hpp"
-#include "registry/TupleSchema.hpp"
-#include "registry/EnumSchema.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/schema/TupleSchema.hpp"
+#include "registry/schema/EnumSchema.hpp"
 
 namespace routing::eigrp { class EigrpInterface; }
 
@@ -26,14 +27,13 @@ enum class EigrpAuthType : uint16_t
 {
     NONE = 0x0000,
     MD5 = 0x0002,
-    SHA256 = 0x0003,
-    COUNT,
+    SHA256 = 0x0003
 };
 }
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] EigrpSummaryAddress
+struct [[= schema::TupleSchema{}]] EigrpSummaryAddress
 {
     types::IPPrefix prefix{};
     std::optional<std::string> leakMap{};
@@ -41,13 +41,12 @@ struct [[= config::TupleSchema{}]] EigrpSummaryAddress
 };
 }
 
-/**
- * @brief Per-interface EIGRP configuration fields (metric weights, timers, passive/summarization).
- * @ingroup EIGRP
- */
-
 namespace config
 {
+/**
+ * @brief Per-interface EIGRP configuration fields (authentication, timers, dampening, passive, summarization).
+ * @ingroup EIGRP
+ */
 struct EigrpInterfaceRegistry : public Registry<EigrpInterfaceRegistry>
 {
     using ContextType = routing::eigrp::EigrpInterface;

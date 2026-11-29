@@ -19,6 +19,7 @@
 #include <unordered_set>
 #include "interface/configs/InterfaceType.hpp"
 
+
 namespace routing::eigrp
 {
 class EigrpInterface;

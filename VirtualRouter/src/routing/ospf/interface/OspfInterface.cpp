@@ -113,9 +113,7 @@ void OspfInterface::enqueueSyncCost()
 
 void OspfInterface::enqueueSyncPriority()
 {
-    getScheduler().post([this] {
-        publishStat();
-    });
+    // `show ip ospf interface` reads the priority live from the registry, so a change has nothing to republish.
 }
 
 void OspfInterface::enqueueSyncPrefixSuppression()
@@ -144,7 +142,6 @@ void OspfInterface::calculateCost()
     }
 
     priv.cost.store(newCost, std::memory_order_relaxed);
-    publishStat();
 
     if (oldCost != newCost)
     {
@@ -333,7 +330,6 @@ void OspfInterface::election()
     const bool amBdr = (finalBdr == selfRid);
     priv.isDr.store(amDr, std::memory_order_release);
     priv.isBdr.store(amBdr, std::memory_order_release);
-    publishStat();
 
     // If DR/BDR changed, trigger neighbor transitions and router LSA rebuild
     if (drChanged || bdrChanged)
@@ -365,7 +361,6 @@ void OspfInterface::syncNetworkType(config::OspfNetworkType ntype)
         std::memory_order_release
     );
     ntable.syncUnicast();
-    publishStat();
 }
 
 void OspfInterface::syncPassive(bool passive)
@@ -379,7 +374,6 @@ void OspfInterface::syncPassive(bool passive)
     {
         tmgr.startHello();
     }
-    publishStat();
 }
 
 void OspfInterface::setFloodReduction()

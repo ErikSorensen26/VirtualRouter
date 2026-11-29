@@ -11,7 +11,7 @@
 #include <cstddef>
 #include "cli/modes/Context.hpp"
 #include "command/tree/CommandTree.h"
-#include "registry/config/ConfigTable.hpp"
+#include "registry/config/RegistryIds.hpp"
 #include "registry/config/ConfigRegistry.hpp"
 
 namespace cli
@@ -91,6 +91,8 @@ public:
      * no single entry to hold -- and those stay untagged rather than failing to
      * compile, which is the same allowance @ref cli::execution::utils::visitOne
      * makes for them on the other side.
+     *
+     * @return The id, or NO_REGISTRY.
      */
     template <typename S>
     static constexpr uint16_t registryIdOf()
@@ -103,7 +105,7 @@ public:
         return Context::NO_REGISTRY;
     }
 
-    /// @brief Unwinds to the bottom of the stack, destroying every frame; the Context ends in the mode it started in.
+    /// @brief Destroys every frame still on the stack; the Context is left as it is.
     ~TreeNavigator()
     {
         unwindNavTo(0);
@@ -114,12 +116,13 @@ public:
      *
      * Updates the working directory pointer and prompt string, captures the current
      * mode onto the nav stack, then points the context at the new mode's registry.
-     * Use this for all normal sub-mode entries (interface, router, address-family, etc.)
-     * so that `popMode()` can return here automatically.
+     * Use this for all normal sub-mode entries (interface, router, address-family, etc.) so that `popMode()` can return here automatically.
+     * Entering the mode that is already active pushes nothing and ignores @p configs: only the command-tree entry is refreshed.
      *
      * @param mode     Mode to enter.
      * @param configs  Registry the new mode's commands write to.
      * @param registry Which registry @p configs is, as a `config::registryIdV`.
+     * @return False, changing nothing, when the nav stack is full; true otherwise.
      */
     bool changeMode(CliMode mode, void* configs,
                     uint16_t registry = Context::NO_REGISTRY)
@@ -141,6 +144,7 @@ public:
      * @param registry Which registry @p configs is, as a `config::registryIdV`.
      * @param retTo    Registry to restore on `exit`, in ctx.ctx's place.
      * @param retReg   Which registry @p retTo is.
+     * @return False, changing nothing, when the nav stack is full; true otherwise.
      */
     bool changeMode(CliMode mode, void* configs, uint16_t registry,
                     void* retTo, uint16_t retReg)
@@ -167,6 +171,10 @@ public:
      * The mode is a plain value -- it is compared, stored, and handed to
      * getMode(), never used as a type -- so only the registry needs a template,
      * and only to keep an arbitrary pointer from being passed as a config.
+     *
+     * @param mode Mode to enter.
+     * @param configs Registry the new mode's commands write to.
+     * @return As the untyped overload reports.
      */
     template <typename S>
     requires config::IsConfigRegistryWrapper<S>
@@ -219,6 +227,7 @@ public:
      * @param mode     Mode to enter.
      * @param configs  Registry the new mode's commands write to.
      * @param registry Which registry @p configs is, as a `config::registryIdV`.
+     * @return Always true.
      */
     bool resetAndChangeMode(CliMode mode, void* configs,
                             uint16_t registry = Context::NO_REGISTRY)
@@ -325,6 +334,11 @@ private:
      *
      * A tree::Command has no empty state, so slots stay raw storage until a mode
      * entry gives them a real one.
+     *
+     * @param md Mode the frame returns to.
+     * @param cfg Registry that mode writes to.
+     * @param reg Which registry @p cfg is.
+     * @param dir The mode's command directory.
      */
     void pushNavFrame(CliMode md, void* cfg, uint16_t reg, const tree::ModeEntry& dir)
     {
@@ -337,6 +351,10 @@ private:
      * Entering and returning to a mode are the same operation here: both land on
      * a mode plus a config pointer, so popMode and changeMode share this rather
      * than reconstructing anything.
+     *
+     * @param md Mode to bind.
+     * @param cfg Registry its commands write to.
+     * @param reg Which registry @p cfg is.
      */
     void bindMode(CliMode md, void* cfg, uint16_t reg)
     {

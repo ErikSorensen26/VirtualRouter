@@ -254,6 +254,7 @@ public:
 
 private:
     friend class BgpProcess;
+    friend struct ::show::bgp::Bgp; // walks ntable for `show bgp neighbors`
     friend class NeighborTable;
     friend class PeerTemplateTable;
     friend class ScopeAccessor;

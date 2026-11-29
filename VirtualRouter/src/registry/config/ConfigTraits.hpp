@@ -10,8 +10,7 @@
 #include <type_traits>
 #include <concepts>
 
-#include "registry/config/ConfigMeta.hpp" // IWYU pragma: export -- Strip, DefType
-#include "registry/config/Reflection.hpp" // IWYU pragma: export -- refl::makeHashes
+#include "registry/config/ConfigReflection.hpp" // IWYU pragma: export -- refl::makeHashes
 
 namespace config
 {
@@ -38,20 +37,14 @@ struct HashConfigRegistry<RegistryT>
     static constexpr auto hashes = refl::makeHashes<RegistryT>();
 };
 
-/// @brief True for any Registry specialization, detected through ConfigRegistryFlag.
-template <typename T>
-concept IsConfigRegistry =
-    std::derived_from<T, ConfigRegistryFlag>;
-
 template <typename Base>
 class Registry;
 
 /**
  * @brief True when T is itself the struct a registry is built from.
  *
- * The counterpart of @ref IsConfigRegistry: this is the name users write
- * (`BgpRegistry`), that is the base it derives from. Anything taking a registry
- * by value wants this one, since passing the base would slice it.
+ * This is the name users write (`BgpRegistry`), as opposed to the `Registry<BgpRegistry>` base it derives from.
+ * Anything taking a registry by value wants this one, since passing the base would slice it.
  */
 template <typename T>
 concept IsConfigRegistryWrapper =

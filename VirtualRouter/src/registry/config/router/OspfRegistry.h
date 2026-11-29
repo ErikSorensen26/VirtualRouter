@@ -9,25 +9,26 @@
 
 #include <string>
 
-#include "registry/EnumSchema.hpp"
-#include "registry/config/ConfigBuilder.hpp"
-#include "registry/TupleSchema.hpp"
-#include "registry/config/policy/PolicyHelpers.hpp"
+#include "registry/schema/EnumSchema.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/schema/TupleSchema.hpp"
+#include "registry/config/policy/PolicyTypes.hpp"
 
-#include "IPAddress.h"
-#include "OspfInterfaceRegistry.h"
+#include "types/IPAddress.h"
+#include "registry/config/router/OspfInterfaceRegistry.h"
 
 namespace routing::ospf { class OspfProcess; class Area; }
 namespace config { struct OspfRegistry; }
 
 namespace config
 {
-enum class OspfAreaType { NORMAL, STUB, NSSA, COUNT };
+enum class OspfAreaType { NORMAL, STUB, NSSA };
 }
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] OspfAreaRange
+struct [[= schema::TupleSchema{}]] OspfAreaRange
 {
     types::IPPrefix prefix{};
     bool notAdvertise{};
@@ -37,14 +38,15 @@ struct [[= config::TupleSchema{}]] OspfAreaRange
 }
 
 
+namespace config
+{
 /**
  * @brief Per-area OSPF configuration fields (type, authentication, stub cost, NSSA).
  * @ingroup OSPF
  */
-namespace config
-{
 struct OspfAreaRegistry : public Registry<OspfAreaRegistry>
 {
+    using ContextType = routing::ospf::Area;
     ValueField<config::OspfIPsec> IPSEC;
     AtomicField<config::OspfAuthType> AUTHENTICATION_TYPE{config::OspfAuthType::NULL_AUTH};
     OptionalAtomicField<uint32_t> DEFAULT_COST;
@@ -68,7 +70,7 @@ struct OspfAreaRegistry : public Registry<OspfAreaRegistry>
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] OspfTrafEngInterface
+struct [[= schema::TupleSchema{}]] OspfTrafEngInterface
 {
     uint32_t interfaceId{};
     uint32_t area{};
@@ -78,7 +80,7 @@ struct [[= config::TupleSchema{}]] OspfTrafEngInterface
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] OspfTrafEngMeshGroup
+struct [[= schema::TupleSchema{}]] OspfTrafEngMeshGroup
 {
     uint32_t groupId{};
     uint32_t interfaceId{};
@@ -89,7 +91,7 @@ struct [[= config::TupleSchema{}]] OspfTrafEngMeshGroup
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] OspfNetwork
+struct [[= schema::TupleSchema{}]] OspfNetwork
 {
     types::IPPrefix prefix{};
     uint32_t area{};
@@ -99,7 +101,7 @@ struct [[= config::TupleSchema{}]] OspfNetwork
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] OspfSummaryAddress
+struct [[= schema::TupleSchema{}]] OspfSummaryAddress
 {
     types::IPPrefix prefix{};
     bool notAdvertise{};
@@ -111,7 +113,7 @@ struct [[= config::TupleSchema{}]] OspfSummaryAddress
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] OspfQueueDepth
+struct [[= schema::TupleSchema{}]] OspfQueueDepth
 {
     bool unlimited{};
     uint32_t depth{};
@@ -120,12 +122,12 @@ struct [[= config::TupleSchema{}]] OspfQueueDepth
 }
 
 
+namespace config
+{
 /**
  * @brief OSPF process-level configuration fields (areas, timers, redistribution, SPF tuning).
  * @ingroup OSPF
  */
-namespace config
-{
 struct OspfRegistry : public Registry<OspfRegistry>
 {
     using ContextType = routing::ospf::OspfProcess;

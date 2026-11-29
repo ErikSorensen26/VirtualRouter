@@ -164,7 +164,6 @@ void ReliableTransport::processHello(RTPInfo& info, bool unicast)
             if (opt.length >= 8)
             {
                 info.neighbor->holdTime.store(utils::read<uint16_t>(opt.value + 6), std::memory_order_relaxed);
-                info.neighbor->publish();
             }
 
             parametersFound = true;
@@ -228,7 +227,6 @@ bool ReliableTransport::validateSeqNum(RTPInfo& info, uint32_t recvSeq)
     }
 
     info.neighbor->lastSeqRecv.store(recvSeq, std::memory_order_relaxed);
-    info.neighbor->publish();
     return true;
 }
 
@@ -362,7 +360,6 @@ void ReliableTransport::processAck(Neighbor& neighbor, const uint32_t seq)
         {
             auto [nseq, multicast] = neighbor.reliableQueue.front();
             neighbor.reliableQueue.pop_front();
-            neighbor.publish();
 
             if (multicast)
             {

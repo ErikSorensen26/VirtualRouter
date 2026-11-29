@@ -10,7 +10,10 @@ import pexpect
 
 DEFAULT_HOSTNAME = "router"
 
-_PROMPT_SUFFIX_RE = r"[\w.-]*(?:\([\w-]*\))?[#>]\s*$"
+# Terminal control sequences; the router colours its output, so one can follow the prompt.
+_ANSI_RE = r"\x1b\[[0-9;?]*[A-Za-z]"
+
+_PROMPT_SUFFIX_RE = r"[\w.-]*(?:\([\w-]*\))?[#>](?:\s|" + _ANSI_RE + r")*$"
 
 # The pager VirtualRouter emits on long output (CliSession.cpp, "--More--").
 _MORE_RE = r"--More--"
@@ -167,7 +170,7 @@ class VirtualRouterSession(object):
             )
 
         text: str = "".join(collected)
+        text = re.sub(_ANSI_RE, "", text)
         if initial:
-            text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", text)
             text = re.sub(_BANNER_RE, "", text)
         return text

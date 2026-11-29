@@ -5,8 +5,8 @@
  *
  * Mirrors ConfigTraits.hpp: split out because ActionRegistry.hpp needs these
  * and ActionBuilder.hpp includes ActionRegistry.hpp, so declaring them there
- * instead would be a cycle. An enum with no @ref ActionGroup specialization
- * fails the detection below instead of resolving quietly.
+ * instead would be a cycle. @ref ActionGroup is left undefined for an enum that
+ * declares no registry, so such an enum cannot resolve quietly.
  */
 
 #ifndef ACTION_TRAITS_HPP
@@ -18,6 +18,10 @@
 
 namespace action
 {
+/// @brief A terminal action taking no extra argument.
+template <typename T>
+using SimpleActionFn = void (*)(T&);
+
 /// @brief What a tag declares about its registry: the context its handlers take and the namespace holding them.
 template <typename TAG>
 struct ActionGroup;
@@ -30,12 +34,6 @@ struct ActionRegistryOf; ///< Maps a group enum to the ActionRegistry type holdi
 
 template <typename ENUM>
 using ActionRegistryOfT = typename ActionRegistryOf<ENUM>::type;
-
-/// @brief True when @p ENUM has an @ref ActionGroup specialization declaring its handlers namespace.
-template <typename ENUM, typename = void>
-inline constexpr bool hasActionGroupV = false;
-template <typename ENUM>
-inline constexpr bool hasActionGroupV<ENUM, std::void_t<decltype(ActionGroup<ENUM>::ns)>> = true;
 
 template <typename ENUM, typename = void>
 inline constexpr bool hasActionHashesV = false;

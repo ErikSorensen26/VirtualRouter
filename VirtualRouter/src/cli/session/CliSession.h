@@ -12,6 +12,7 @@
 #include <cstddef>
 
 #include "cli/terminal/Console.h"
+#include "cli/session/OutputFilter.h"
 #include "cli/session/Token.hpp"
 #include "cli/modes/Mode.hpp"
 #include "cli/modes/Context.hpp"
@@ -49,7 +50,7 @@ class ConfigLoader;
  * - Tokenizing and resolving user input against the compiled command tree
  * - Driving tab-completion and inline help (`?`)
  * - Tracking the active CLI mode and navigating the mode stack
- * - Dispatching resolved token lists to the active mode parser
+ * - Dispatching resolved token lists to the executor
  * - Paginating command output through the terminal
  *
  * ## Architectural Role
@@ -82,8 +83,8 @@ public:
     /**
      * @brief Constructs a session and enters the initial UserExec mode.
      *
-     * Registers the session with the engine's command tree, sets up the
-     * console, and prints the initialization banner. The session is ready
+     * Takes the engine's command tree, sets up
+     * the console, and prints the initialization banner. The session is ready
      * to accept input immediately after construction.
      *
      * @param engine      The shared CLI engine (command tree, global state).
@@ -103,6 +104,7 @@ public:
     CliSession& operator=(CliSession&&) = delete;
 
     show::JsonBuilder* showJson = nullptr; ///< When set, a show command renders its structure into this document instead of printing text.
+    bool showUnservedArgument = false;     ///< Set when a show's line carried values its format never read; the line is then refused.
     bool showUnavailable = false;          ///< Set by a show for a feature this router lacks, so an API front end can answer with a status instead of the printed text.
 
     /**
@@ -123,9 +125,9 @@ public:
     void handlePrompt();
 
     /**
-     * @brief Reads one line of input and executes the resulting command.
+     * @brief Reads one line of input and executes the resulting command, or pages output that is waiting.
      * @param input  Optional injected input (for testing); empty = real terminal.
-     * @return true if the command executed successfully.
+     * @return False when the command was refused or its output is now being paged; true otherwise.
      */
     bool handleInput(std::string input = "");
 
@@ -147,18 +149,10 @@ public:
 
     // PUBLIC STATE (read by command handlers after execution)
 
-    /// @brief A `| include|exclude|begin <regex>` suffix the line being run carried; the suffix is cut off the line before it is parsed.
-    struct OutputFilter
-    {
-        enum class Mode { NONE, INCLUDE, EXCLUDE, BEGIN };
-        Mode mode = Mode::NONE;
-        std::string pattern;
-    };
+    using OutputFilter = cli::OutputFilter;
 
     OutputFilter outputFilter;              ///< The line being run's output filter; Mode::NONE when it has none.
-    std::vector<std::string> typedWords;    ///< The words of the line being run, minus any output filter.
 
-    bool  showNamedArgument  = false; ///< Set by a show whose line carried a two-word value (an interface, a prefix).
     bool  textLine           = false; ///< Set when the last command contained a LINE-pattern token.
     bool  isModeChanged      = false; ///< Set when the last command caused a mode transition.
 
@@ -184,7 +178,7 @@ private:
             INVALID,    ///< Bad token — print caret at markerCommand position.
             AMBIGUOUS,  ///< Ambiguous token — print message.
             INCOMPLETE, ///< Valid prefix but command not finished.
-            GLOBAL_CMD, ///< Standalone ? or vk_tab — already handled.
+            GLOBAL_CMD, ///< Handled like a finished line; nothing produces it.
             DO_COMMAND, ///< "do <rest>" — re-execute in privileged mode.
         };
 
@@ -195,7 +189,7 @@ private:
 
         /**
          * @brief Index of the first token matched against a pattern node rather than a
-         * command name -- where the command's argument begins. NO_VALUE when the
+         * command name -- where the command's argument begins. tree::CommandTree::NPOS when the
          * command is all names, like a bool toggle.
          *
          * Indexes @ref tokens, which still carries any leading "no"/"default".
@@ -210,6 +204,8 @@ private:
          * any negate/default prefix, so the slice is taken here where the two
          * agree. Callers working from a span that already dropped the prefix
          * would otherwise have to subtract it back out.
+         *
+         * @return The slice of the line's tokens holding its arguments.
          */
         std::span<Token> valueTokens()
         {
@@ -228,7 +224,7 @@ private:
         // Ambiguous path
         std::string ambiguousToken;
 
-        // GlobalCmd path
+        // GlobalCmd path (unused)
         std::string globalToken;
 
         // DoCommand path
@@ -240,7 +236,7 @@ private:
     /**
      * @brief Parses `rawInput` against the current command tree.
      *
-     * @param rawInput The line as typed; may be rewritten in place (e.g. by tab completion).
+     * @param rawInput The line as typed; not modified.
      * @return What to do with the line, plus everything @ref executeCommand needs to do it.
      */
     ParseResult parseInput(std::string& rawInput);
@@ -266,7 +262,8 @@ private:
     bool tryDoCommand(const std::string& remainder);
 
     /**
-     * @brief Re-attempts a failed command in GlobalConfiguration, then restores the previous mode.
+     * @brief Re-attempts a failed command in GlobalConfiguration, then restores the previous mode. A command that
+     *        entered another mode leaves the session there instead.
      *
      * @param rawInput The line that failed in the current mode.
      * @return True if GlobalConfiguration accepted it.
@@ -281,21 +278,20 @@ private:
     // DISPLAY
 
     /**
-     * @brief Begins paginating @p list, printing as many entries fit before the first page break.
+     * @brief Queues @p list for paging in @ref paginationList; @ref handlePagination does the printing.
      *
-     * Takes ownership of @p list into @ref paginationList; @ref handlePagination
-     * advances through the remainder on each subsequent keypress.
+     * @param list Commands to page through; copied.
      */
     void displayCommands(std::vector<tree::Command>& list);
 
     /**
      * @brief Prints the next page of @ref paginationList, or ends pagination.
      *
-     * Called with `'\0'` right after @ref displayCommands queues the list (no
-     * key pressed yet, nothing to print), and again on each subsequent
-     * keypress to advance; space pages forward, any other key ends it.
+     * Called with `'\0'` for the first page, after @ref displayCommands queues the list,
+     * and again on each keypress; space pages forward, any other key ends it.
      *
      * @param ch Key that triggered the call, or '\0' for the initial call.
+     * @return False when a key other than space cancelled pagination; true otherwise.
      */
     bool handlePagination(char ch = '\0');
 
@@ -303,7 +299,7 @@ private:
 
     // CONFIG-TREE TRACKING
 
-    tree::Command prevConfig; ///< Command-tree root before the last tryGlobalCommand detour.
+    tree::Command prevConfig; ///< Unused.
     tree::CommandTree& commandTree; ///< The engine's compiled command tree.
     TreeNavigator nav;
 
@@ -315,9 +311,9 @@ private:
 
     std::vector<tree::Command> paginationList; ///< Remaining commands to display; non-empty while paging.
     size_t  maxNameLength = 0; ///< Widest name in paginationList, used to align descriptions.
-    void*   previousMode = nullptr; ///< Pointer to the previous config object.
+    void*   previousMode = nullptr; ///< Unused.
 
-    std::vector<std::string> executionHistory; ///< Resolved command strings for commands that mutate list-type config.
+    std::vector<std::string> executionHistory; ///< Unused.
 
 };
 } // namespace cli

@@ -32,6 +32,62 @@ inline uint8_t hexVal(char c)
                         static_cast<uint8_t>(c - 'a' + 10);
 }
 
+// Writes @p v in decimal at @p out (no terminator) and returns the end; @p v is at most 255 for every caller.
+inline char* writeDecimal(char* out, unsigned v)
+{
+    if (v >= 100) *out++ = static_cast<char>('0' + v / 100);
+    if (v >= 10) *out++ = static_cast<char>('0' + v / 10 % 10);
+    *out++ = static_cast<char>('0' + v % 10);
+    return out;
+}
+
+// Writes dotted-quad text for @p a at @p out (at most 15 characters, no terminator) and returns the end.
+inline char* writeIPv4(char* out, uint32_t a)
+{
+    out = writeDecimal(out, (a >> 24) & 0xFF);
+    *out++ = '.';
+    out = writeDecimal(out, (a >> 16) & 0xFF);
+    *out++ = '.';
+    out = writeDecimal(out, (a >> 8) & 0xFF);
+    *out++ = '.';
+    return writeDecimal(out, a & 0xFF);
+}
+
+// Writes the compressed IPv6 text of @p addr at @p out (at most 39 characters, no terminator) and returns the end.
+char* writeIPv6(char* out, __uint128_t addr)
+{
+    static constexpr char DIGITS[] = "0123456789abcdef";
+
+    const V6Groups v6 = v6Groups(addr);
+
+    char* const begin = out;
+    for (int i = 0; i < 8; )
+    {
+        if (i == v6.zeroStart)
+        {
+            *out++ = ':';
+            *out++ = ':';
+            i += v6.zeroLength;
+            continue;
+        }
+        if (out != begin && out[-1] != ':') *out++ = ':';
+        const unsigned g = v6.groups[i];
+        if (g >= 0x1000) *out++ = DIGITS[g >> 12];
+        if (g >= 0x100) *out++ = DIGITS[(g >> 8) & 0xF];
+        if (g >= 0x10) *out++ = DIGITS[(g >> 4) & 0xF];
+        *out++ = DIGITS[g & 0xF];
+        ++i;
+    }
+    return out;
+}
+
+// Writes "/<length>" at @p out and returns the end.
+inline char* writeLength(char* out, uint8_t length)
+{
+    *out++ = '/';
+    return writeDecimal(out, length);
+}
+
 bool ipv4(std::string_view s, uint32_t& addr)
 {
     const char* p = s.data();
@@ -892,7 +948,7 @@ IPv4Prefix::IPv4Prefix(const uint8_t* bytes, uint8_t prefix, bool maintainAddres
     }
     else
     {
-        addr = utils::read<uint32_t>(bytes, (prefix + 7) / 8);
+        addr = prefix ? utils::read<uint32_t>(bytes, (prefix + 7) / 8) : 0;
         addPrefixLen(prefix);
     }
 }
@@ -1061,7 +1117,7 @@ IPv6Prefix::IPv6Prefix(const uint8_t* bytes, uint8_t prefix, bool maintainAddres
     }
     else
     {
-        addr = utils::read<__uint128_t>(bytes, (prefix + 7) / 8);
+        addr = prefix ? utils::read<__uint128_t>(bytes, (prefix + 7) / 8) : 0;
         addPrefixLen(prefix);
     }
 }
@@ -1092,6 +1148,7 @@ bool IPv6Prefix::contains(const IPv6Address& ip) const
 
 void IPv6Prefix::addPrefixLen(uint8_t newPrefixLen)
 {
+    prefixLength = newPrefixLen;
     addr = newPrefixLen == 0
         ? (__uint128_t)0 : addr & ((__uint128_t)(-1) << (128 - newPrefixLen));
 }
@@ -1186,71 +1243,38 @@ bool IPv6Prefix::operator>=(const IPPrefix& o) const
 
 std::string IPv4Address::toString() const
 {
-    const uint32_t a = addr;
-    return std::to_string((a >> 24) & 0xFF) + "." + std::to_string((a >> 16) & 0xFF) + "." +
-           std::to_string((a >> 8) & 0xFF) + "." + std::to_string(a & 0xFF);
+    char text[16];
+    return std::string(text, writeIPv4(text, addr));
 }
 
 std::string IPv6Address::toString() const
 {
-    uint16_t groups[8];
-    for (int i = 0; i < 8; ++i)
-        groups[i] = static_cast<uint16_t>((addr >> ((7 - i) * 16)) & 0xFFFF);
-
-    int bestStart = -1, bestLen = 0;
-    int runStart = -1, runLen = 0;
-    for (int i = 0; i < 8; ++i)
-    {
-        if (groups[i] == 0)
-        {
-            if (runStart < 0) runStart = i;
-            ++runLen;
-            if (runLen > bestLen) { bestLen = runLen; bestStart = runStart; }
-        }
-        else
-        {
-            runStart = -1;
-            runLen = 0;
-        }
-    }
-    if (bestLen < 2) bestStart = -1; // A lone zero group is spelled out, not compressed.
-
-    std::string out;
-    for (int i = 0; i < 8; )
-    {
-        if (i == bestStart)
-        {
-            out += "::";
-            i += bestLen;
-            continue;
-        }
-        if (!out.empty() && out.back() != ':') out += ':';
-        char buf[8];
-        std::snprintf(buf, sizeof(buf), "%x", groups[i]);
-        out += buf;
-        ++i;
-    }
-    return out;
+    char text[40];
+    return std::string(text, writeIPv6(text, addr));
 }
 
 std::string IPAddress::toString() const
 {
-    return isIPv4() ? IPv4Address(v4()).toString() : IPv6Address(v6()).toString();
+    char text[40];
+    return std::string(text, isIPv4() ? writeIPv4(text, v4()) : writeIPv6(text, v6()));
 }
 
 std::string IPv4Prefix::toString() const
 {
-    return IPv4Address(addr).toString() + "/" + std::to_string(static_cast<unsigned>(prefixLength));
+    char text[20];
+    return std::string(text, writeLength(writeIPv4(text, addr), prefixLength));
 }
 
 std::string IPv6Prefix::toString() const
 {
-    return IPv6Address(addr).toString() + "/" + std::to_string(static_cast<unsigned>(prefixLength));
+    char text[44];
+    return std::string(text, writeLength(writeIPv6(text, addr), prefixLength));
 }
 
 std::string IPPrefix::toString() const
 {
-    return isIPv4() ? IPv4Prefix(*this).toString() : IPv6Prefix(*this).toString();
+    char text[44];
+    return std::string(text, writeLength(isIPv4() ? writeIPv4(text, v4()) : writeIPv6(text, v6()), prefixLength));
 }
 
 

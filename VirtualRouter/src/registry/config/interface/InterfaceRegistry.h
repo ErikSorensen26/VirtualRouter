@@ -13,28 +13,29 @@
 #ifndef INTERFACE_REGISTRY_H
 #define INTERFACE_REGISTRY_H
 
-#include <IPAddress.h>
-#include <Mac.h>
+#include "types/IPAddress.h"
+#include "types/Mac.h"
 
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/config/ConfigBuilder.hpp"
-#include "registry/TupleSchema.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/config/Placeholders.hpp"
+#include "registry/schema/TupleSchema.hpp"
 #include "registry/config/router/OspfInterfaceRegistry.h"
 #include "interface/configs/InterfaceType.hpp"
 
-#include "ArpRegistry.h"
-#include "NdpRegistry.h"
+#include "registry/config/interface/ArpRegistry.h"
+#include "registry/config/interface/NdpRegistry.h"
 
 #undef IP_MTU
 #undef IPV6_MTU
 
-struct IncompleteIf {};
 
-namespace interface { struct InterfaceKey; }
+namespace interface { struct InterfaceKey; class Interface; }
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] InterfaceSecondaryAddress
+struct [[= schema::TupleSchema{}]] InterfaceSecondaryAddress
 {
     types::IPv4Prefix prefix{};
     std::string vrf{};
@@ -44,7 +45,7 @@ struct [[= config::TupleSchema{}]] InterfaceSecondaryAddress
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] InterfaceHelperAddress
+struct [[= schema::TupleSchema{}]] InterfaceHelperAddress
 {
     types::IPv4Address address{};
     bool global{};
@@ -55,12 +56,12 @@ struct [[= config::TupleSchema{}]] InterfaceHelperAddress
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] InterfaceIPv6Address
+struct [[= schema::TupleSchema{}]] InterfaceIPv6Address
 {
     types::IPv6Address address{};
     std::string prefixName{};
-    IGNOR(bool) eui64{};
-    IGNOR(bool) anycast{};
+    IgnoreCompare<bool> eui64{};
+    IgnoreCompare<bool> anycast{};
     bool operator==(const InterfaceIPv6Address&) const = default;
 };
 }
@@ -70,6 +71,7 @@ namespace config
 {
 struct InterfaceRegistry : public Registry<InterfaceRegistry>
 {
+    using ContextType = interface::Interface;
     ValueField<std::string> AAA_CONNECTION_INFO;
     RegistryContainer<ArpRegistry> ARP;
     AtomicField<uint32_t> BANDWIDTH{100000};
@@ -83,7 +85,7 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     ValueField<std::string> BFD_TEMPLATE;
     AtomicField<bool> CDP{true};
     OptionalAtomicField<uint8_t> CHANNEL_GROUP;
-    OptionalAtomicField<IncompleteIf> CRYPTO;
+    OptionalAtomicField<Incomplete> CRYPTO;
     AtomicField<uint8_t> DAMPENING_HALF_LIFE{5};
     AtomicField<uint16_t> DAMPENING_REUSE{1000};
     AtomicField<uint16_t> DAMPENING_THRESHOLD{2000};
@@ -92,24 +94,25 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     AtomicField<uint32_t> DELAY{0};
     ValueField<std::string> DESCRIPTION;
     AtomicField<uint16_t> DOT1Q_TUNNELING_ETHERNET{0x8100};
-    OptionalAtomicField<IncompleteIf> FLOW_SAMPLER;
-    OptionalAtomicField<IncompleteIf> GLBP;
-    OptionalAtomicField<IncompleteIf> HISTORY_BPS;
-    OptionalAtomicField<IncompleteIf> HISTORY_PPS;
+    OptionalAtomicField<Incomplete> FLOW_SAMPLER;
+    OptionalAtomicField<Incomplete> GLBP;
+    OptionalAtomicField<Incomplete> HISTORY_BPS;
+    OptionalAtomicField<Incomplete> HISTORY_PPS;
     AtomicField<uint32_t> HOLD_QUEUE_LENGTH{40};
-    OptionalAtomicField<IncompleteIf> IP_ACCESS_GROUP;
+    AtomicField<uint32_t> HOLD_QUEUE_IN{75};
+    OptionalAtomicField<Incomplete> IP_ACCESS_GROUP;
     [[= config::CB{}]] OptionalAtomicField<types::IPv4Prefix> IP_ADDRESS;
     [[= config::CB{}]] ListField<InterfaceSecondaryAddress> IP_ADDRESS_SECONDARY;
     [[= config::CB{}]] AtomicField<bool> IP_ADDRESS_DHCP{false};
     AtomicField<bool> IP_BFD_FAST_EXTERNAL_FALLOVER{false};
     AtomicField<bool> IP_CEF_ACCOUNTING_NON_RECURSIVE{false};
-    OptionalAtomicField<IncompleteIf> IP_DHCP;
-    OptionalAtomicField<IncompleteIf> IP_DIRECT_BROADCAST;
+    OptionalAtomicField<Incomplete> IP_DHCP;
+    OptionalAtomicField<Incomplete> IP_DIRECT_BROADCAST;
     AtomicField<bool> IP_FLOW_INGRESS{false};
     AtomicField<bool> IP_FLOW_EGRESS{false};
-    OptionalAtomicField<IncompleteIf> IP_FLOW_MONITOR;
+    OptionalAtomicField<Incomplete> IP_FLOW_MONITOR;
     ListField<InterfaceHelperAddress> IP_HELPER_ADDRESS;
-    OptionalAtomicField<IncompleteIf> IP_IGMP;
+    OptionalAtomicField<Incomplete> IP_IGMP;
     OptionalAtomicField<::interface::InterfaceKey> IP_LISP_SOURCE_LOCATOR;
     AtomicField<bool> IP_LOAD_SHARING_PER_DESTINATION{true};
     AtomicField<bool> IP_LOAD_SHARING_PER_PACKET{false};
@@ -120,41 +123,41 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     AtomicField<bool> IP_MFIB_FORWARDING_INPUT{false};
     AtomicField<bool> IP_MFIB_FORWARDING_OUTPUT{false};
     AtomicField<uint16_t> IP_MTU{1500};
-    OptionalAtomicField<IncompleteIf> IP_MULTICAST;
+    OptionalAtomicField<Incomplete> IP_MULTICAST;
     AtomicField<bool> IP_NAT_INSIDE{false};
     AtomicField<bool> IP_NAT_OUTSIDE{false};
     AtomicField<bool> IP_NBAR_PROTOCOL_DISCOVER_IP{false};
     AtomicField<bool> IP_NBAR_PROTOCOL_DISCOVER_IPV6{false};
     RegistryContainer<OspfGlobalInterfaceRegistry> IP_OSPF;
-    OptionalAtomicField<IncompleteIf> IP_PIM;
+    OptionalAtomicField<Incomplete> IP_PIM;
     ValueField<std::string> IP_POLICY_ROUTE_MAP;
     AtomicField<bool> IP_PROXY_ARP{true};
     AtomicField<bool> IP_REDIRECTS{true};
-    OptionalAtomicField<IncompleteIf> IP_RIP;
+    OptionalAtomicField<Incomplete> IP_RIP;
     AtomicField<bool> IP_ROUTE_CACHE{true};
     AtomicField<bool> IP_ROUTE_CACHE_CEF{true};
     AtomicField<bool> IP_ROUTE_CACHE_FLOW{false};
     AtomicField<bool> IP_ROUTE_CACHE_POLICY{false};
     AtomicField<bool> IP_ROUTE_CACHE_SAME_INTERFACE{false};
-    OptionalAtomicField<IncompleteIf> IP_RSVP;
+    OptionalAtomicField<Incomplete> IP_RSVP;
     AtomicField<uint16_t> IP_RTP_COMPRESSION_CONNECTIONS{16};
-    OptionalAtomicField<IncompleteIf> IP_RTP_HEADER_COMPRESSION;
+    OptionalAtomicField<Incomplete> IP_RTP_HEADER_COMPRESSION;
     AtomicField<uint16_t> IP_TCP_ADJUST_MSS{0};
     AtomicField<uint16_t> IP_TCP_COMPRESSION_CONNECTIONS{16};
-    OptionalAtomicField<IncompleteIf> IP_TCP_HEADER_FORMAT;
+    OptionalAtomicField<Incomplete> IP_TCP_HEADER_FORMAT;
     ValueField<std::string> IP_TRAFFIC_EXPORT_APPLY;
     AtomicField<uint32_t> IP_VERIFY_UNICAST_NOTIFICATION_DROP_RATE{0};
-    OptionalAtomicField<IncompleteIf> IP_VERIFY_UNICAST_REVERSE_PATH;
-    OptionalAtomicField<IncompleteIf> IP_VERIFY_UNICAST_REVERSE_PATH_ALLOW_SELF_PING;
-    OptionalAtomicField<IncompleteIf> IP_VERIFY_UNICAST_SOURCE_REACHABLE_VIA;
-    OptionalAtomicField<IncompleteIf> IP_VRF;
+    OptionalAtomicField<Incomplete> IP_VERIFY_UNICAST_REVERSE_PATH;
+    OptionalAtomicField<Incomplete> IP_VERIFY_UNICAST_REVERSE_PATH_ALLOW_SELF_PING;
+    OptionalAtomicField<Incomplete> IP_VERIFY_UNICAST_SOURCE_REACHABLE_VIA;
+    OptionalAtomicField<Incomplete> IP_VRF;
     OptionalAtomicField<types::IPv6Address> IPV6_ADDRESS_LL;
     ListField<InterfaceIPv6Address> IPV6_ADDRESS;
     AtomicField<bool> IPV6_ADDRESS_AUTOCONFIG{false};
     AtomicField<bool> IPV6_ADDRESS_AUTOCONFIG_DEFAULT{false};
-    OptionalAtomicField<IncompleteIf> IPV6_ADDRESS_DHCP;
+    OptionalAtomicField<Incomplete> IPV6_ADDRESS_DHCP;
     AtomicField<bool> IPV6_CEF{true};
-    OptionalAtomicField<IncompleteIf> IPV6_DHCP;
+    OptionalAtomicField<Incomplete> IPV6_DHCP;
     AtomicField<bool> IPV6_FLOW_MONITOR{false};
     OptionalAtomicField<::interface::InterfaceKey> IPV6_LIST_SOURCE_LOCATOR;
     AtomicField<bool> IPV6_MFIB_CEF_INPUT{true};
@@ -163,18 +166,18 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     AtomicField<bool> IPV6_MFIB_FORWARDING_OUTPUT{false};
     AtomicField<bool> IPV6_MFIB_FORWARDING{false};
     AtomicField<uint16_t> IPV6_MTU{1500};
-    OptionalAtomicField<IncompleteIf> IPV6_MULTICAST;
+    OptionalAtomicField<Incomplete> IPV6_MULTICAST;
     RegistryContainer<NdpRegistry> IPV6_ND;
     RegistryContainer<OspfGlobalInterfaceRegistry> IPV6_OSPF;
-    OptionalAtomicField<IncompleteIf> IPV6_PIM;
+    OptionalAtomicField<Incomplete> IPV6_PIM;
     ValueField<std::string> IPV6_POLICY_ROUTE_MAP;
     AtomicField<bool> IPV6_REDIRECTS{true};
-    OptionalAtomicField<IncompleteIf> IPV6_RIP;
+    OptionalAtomicField<Incomplete> IPV6_RIP;
     ValueField<std::string> IPV6_TRAFFIC_FILTER_IN;
     ValueField<std::string> IPV6_TRAFFIC_FILTER_OUT;
     AtomicField<bool> IPV6_VERIFY_UNICAST_REVERSE_PATH{false};
-    OptionalAtomicField<IncompleteIf> IPV6_VERIFY_UNICAST_REVERSE_PATH_ACCESS_LIST;
-    OptionalAtomicField<IncompleteIf> IPV6_VERIFY_UNICAST_SOURCE_REACHABLE_VIA;
+    OptionalAtomicField<Incomplete> IPV6_VERIFY_UNICAST_REVERSE_PATH_ACCESS_LIST;
+    OptionalAtomicField<Incomplete> IPV6_VERIFY_UNICAST_SOURCE_REACHABLE_VIA;
     AtomicField<bool> KEEPALIVE{true};
     AtomicField<uint32_t> KEEPALIVE_PERIOD{10};
     ValueField<std::string> LAN_NAME;
@@ -182,14 +185,14 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     AtomicField<bool> LOOPBACK_DRIVER{false};
     AtomicField<bool> LOOPBACK_MAC{false};
     OptionalAtomicField<types::Mac> MAC_ADDRESS;
-    OptionalAtomicField<IncompleteIf> MPLS;
+    OptionalAtomicField<Incomplete> MPLS;
     AtomicField<uint16_t> MTU{1500};
     AtomicField<bool> NEGOTIATION_AUTO{true};
-    OptionalAtomicField<IncompleteIf> NTP;
+    OptionalAtomicField<Incomplete> NTP;
     RegistryContainer<OspfGlobalInterfaceRegistry> OSPFV3_DEFAULT;
     [[= config::CB{}]] OwnedListField<OspfInterfaceAfRegistry, uint16_t> OSPFV3;
-    OptionalAtomicField<IncompleteIf> RATE_LIMIT;
-    OptionalAtomicField<IncompleteIf> RMON;
+    OptionalAtomicField<Incomplete> RATE_LIMIT;
+    OptionalAtomicField<Incomplete> RMON;
     ValueField<std::string> SERVICE_POLICY_INPUT;
     ValueField<std::string> SERVICE_POLICY_OUTPUT;
     ValueField<std::string> SERVICE_POLICY_CONTROL;
@@ -199,11 +202,11 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     AtomicField<bool> SNMP_TRAP_IP_VERIFY_DROP_RATE{false};
     AtomicField<bool> SNMP_TRAP_LINK_STATUS{true};
     AtomicField<bool> SNMP_TRAP_LINK_STATUS_PERMIT_DUPLICATES{false};
-    ValueField<IncompleteIf> STANDBY;
+    ValueField<Incomplete> STANDBY;
     AtomicField<uint32_t> TIMEOUT_ABSOLUTE_LIFETIME{0};
-    OptionalAtomicField<IncompleteIf> VLAN_ID_DOT1Q;
+    OptionalAtomicField<Incomplete> VLAN_ID_DOT1Q;
     ValueField<std::string> VRF_FORWARDING;
-    OptionalAtomicField<IncompleteIf> VRRP;
+    OptionalAtomicField<Incomplete> VRRP;
 };
 }
 

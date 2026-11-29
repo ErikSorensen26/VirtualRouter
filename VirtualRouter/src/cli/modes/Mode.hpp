@@ -1,11 +1,7 @@
 /**
  * @file Mode.hpp
  * @brief CLI mode definitions: mode hierarchy, prompts, and navigation paths.
- *
- * Defines all operational modes in the CLI (User Exec, Privileged Exec,
- * Global Configuration, Interface, EIGRP, OSPF, etc.) along with prompt
- * strings and mode navigation paths. Mode hierarchy determines which
- * commands are available at each level.
+ * @ingroup CLI_MODES
  */
 
 /**
@@ -76,7 +72,7 @@ namespace cli
  * ## Mode Structure
  * - **Exec modes**: UserExec (limited), PrivilegedExec (full access)
  * - **Global Config**: GlobalConfiguration (config-wide settings)
- * - **Protocol modes**: EIGRP (named, classic, AF), OSPF, interface, ACL
+ * - **Protocol and sub-configuration modes**: EIGRP (named, classic, AF), OSPF, BGP, interface, ACL, DHCP, flow, class and policy maps
  * - **None**: placeholder for inactive/uninitialized mode
  *
  * @see getPrompt(), getPath()
@@ -135,6 +131,9 @@ constexpr std::string_view getPrompt(CliMode mode)
  * every configuration mode prompt starts "(config", and the two EXEC prompts are
  * ">" and "#". A separate flag column in the table would be a second place to
  * state the same thing, free to disagree with the first.
+ *
+ * @param mode Mode to classify.
+ * @return True for a configuration mode.
  */
 constexpr bool isConfigurationMode(CliMode mode)
 {

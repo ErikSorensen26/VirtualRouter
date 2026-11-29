@@ -5,6 +5,11 @@
  */
 
 /**
+ * @defgroup CLI Command Line Interface
+ * @brief Command parsing, execution and the interactive session.
+ */
+
+/**
  * @defgroup CLI_RUNTIME CLI Runtime
  * @ingroup CLI
  * @brief Session management, engine, console, and configuration I/O.
@@ -16,8 +21,7 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <Json.hpp>
-#include <Time.h>
+#include "utils/text/Json.hpp"
 #include <condition_variable>
 #include <Mock.hpp>
 #include "core/StartupFiles.hpp"
@@ -60,29 +64,20 @@ enum class RoutingMode
  * @class CliEngine
  * @brief Centralized command-tree manager and multi-session orchestration layer for the CLI subsystem.
  *
- * Owns the global command tree (compiled from grammar JSON into a binary
- * format and mmap'd at runtime), the lifecycle of every active `CliSession`,
- * and the integration points with the router's persistent configuration and
- * boot-up sequence (`StartupFiles`, `recoverState()`). Sessions reach
- * `CommandProcessor` and the `Mode` subsystem through the tree this engine
- * loads, so it is the authoritative root of all CLI structural information.
+ * Holds a reference to the command tree, owns every active `CliSession`, and ties the CLI into the router's
+ * persistent configuration and boot sequence (`StartupFiles`, `recoverState()`). Sessions reach the `Mode`
+ * subsystem through that tree.
  *
  * ## Ownership & Lifecycle
- * Owns the dynamically allocated `CliSession` objects, destroyed in
- * `clearSessions()` or the destructor -- every session created must be
- * tracked in `sessions` so neither path leaks one. Also owns a memory-mapped
- * `CommandTree`, compiled once from grammar sources and cached in
- * `Commands.bin`; its content hash is checked against the grammar source
- * hash, and a mismatch regenerates it automatically. The tree is immutable
- * and memory-mapped for the rest of the process's life, which is what lets
- * `getCommandTree()` and `getCommandPathIndex()` hand out bare references:
- * nothing after initialization ever invalidates them.
+ * Owns the dynamically allocated `CliSession` objects, destroyed by `destroySession()`, `clearSessions()` or the
+ * destructor -- every session created must be tracked in `sessions` so no path leaks one. The command tree belongs
+ * to whoever constructed the engine and must outlive it. The engine never changes it after applying the port
+ * counts, which is what lets `getCommandTree()` and `getCommandPathIndex()` hand out bare references.
  *
  * ## Concurrency Model
  * Sessions may read the command tree concurrently once it is loaded; nothing
- * mutates it afterward. `recoverState()` runs sequentially during engine
- * initialization, before any session is active, so it needs no locking of
- * its own. `stateCondition` is reserved for future cross-subsystem
+ * mutates it afterward. `recoverState()` runs sequentially during startup, before any interactive session
+ * exists, so it needs no locking of its own. `stateCondition` is reserved for future cross-subsystem
  * synchronization and is not yet exercised by anything in this class.
  */
 class CliEngine
@@ -94,7 +89,7 @@ public:
 
     size_t paginationCount = 20; ///< Maximum number of entries displayed before pagination is triggered.
 
-    std::vector<CliSession*> sessions; ///< All active CLI session owned by the engine.
+    std::vector<CliSession*> sessions; ///< All active CLI sessions, owned by the engine.
 
     core::Global& global; ///< Reference to the system wide global instance.
 
@@ -174,6 +169,8 @@ public:
      * same "immutable after initialization" property that lets
      * @ref getCommandTree return a bare reference applies here too, so
      * nothing after the first call re-walks the tree.
+     *
+     * @return The index.
      */
     config::serializer::CommandPathIndex& getCommandPathIndex();
 

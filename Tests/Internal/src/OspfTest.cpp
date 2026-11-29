@@ -54,7 +54,7 @@
 #include <registry/config/FieldAccessor.hpp>
 #include <types/IPAddress.h>
 #include "processing/Encapsulation.h"
-#include "registry/show/global/OspfShow.h"
+#include "registry/show/stats/ospf/OspfShow.h"
 
 #include "mocks/MockInterface.hpp"
 #include "mocks/MockFileSystem.hpp"
@@ -991,7 +991,7 @@ protected:
 
             body.buildBody(buf + offset + packet::Ospfv2LSAHeader::fixedSize, bodyLen);
 
-            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 2328 §C.4
+            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 2328 §12.1.7
             routing::ospf::ChecksumFletcher check;
             check.addBytes(buf + offset + 2, lsaLen - 2);
             lsaHdr.setChecksum(check.finalize());
@@ -1226,7 +1226,7 @@ protected:
 
             body.buildBody(buf + offset + packet::Ospfv3LSAHeader::fixedSize, bodyLen);
 
-            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 5340 §A.3
+            // Fletcher checksum over bytes [2, lsaLen) (skips Age field), per RFC 5340 §A.4.2
             routing::ospf::ChecksumFletcher check;
             check.addBytes(buf + offset + 2, lsaLen - 2);
             lsaHdr.setChecksum(check.finalize());
@@ -1764,7 +1764,7 @@ TEST_F(Internal_OspfTest, Hello_From_Self_Router_Id_Is_Discarded)
     uint32_t mask = ospfInterface->interfaceAddress.getMask();
     uint32_t selfRid = ospfInstance->getRouterId();
 
-    // Hello whose router ID matches our own — must be discarded per RFC 2328 §8.2.
+    // A Hello carrying our own router ID is our own packet and must be discarded (RFC 2328 §8.2 bars locally originated packets).
     buildHelloV2(testPacket, selfRid, ospfInterface->getAreaId(),
                   helloInterval, deadInterval, mask, 1, 0, 0, {});
     deliverV2(testPacket, types::IPv4Address{0xC0A80102});
@@ -2687,7 +2687,7 @@ TEST_F(Internal_OspfTest, CompareLSASummary_True_When_Incoming_Is_MaxAge_And_Sto
     routing::ospf::LsaHeader incoming;
     incoming.sequence = routing::OSPF_INITIAL_SEQUENCE;
     incoming.checksum = 0x1234;
-    incoming.age = routing::OSPF_MAX_AGE; // MaxAge instance is always more recent (RFC 2328 §13.1)
+    incoming.age = routing::OSPF_MAX_AGE; // At equal sequence and checksum the MaxAge instance is more recent (RFC 2328 §13.1)
 
     EXPECT_TRUE(compareLSASummary(incoming, key));
 }
@@ -7203,7 +7203,7 @@ TEST_F(Internal_OspfTest, AreaRange_DiscardRoute_Installed_While_Range_Active)
     area1.enqueueSyncRanges();
     wait();
 
-    // Range sync installs the covering discard route via an async postAfter timer; poll for it.
+    // Range sync installs the covering discard route asynchronously; poll for it.
     auto* discardRoute = getRib().lookup(rangePfx);
     for (int i = 0; i < 50 && !discardRoute; ++i)
     {
@@ -8286,7 +8286,7 @@ TEST_F(Internal_OspfTest, GracefulRestart_ReceivedRestartBitWithoutGraceLsa_Does
     deliverV2(testPacket, types::IPv4Address{0xC0A80102}, false /* unicast */, nullptr, 12 /* LLS block size */);
     wait();
 
-    // Per RFC 3623 SS3, the LLS restart bit alone must not trigger helper mode.
+    // Helper mode is entered on receiving a grace-LSA (RFC 3623 §3.1), so the LLS restart bit alone must not trigger it.
     EXPECT_FALSE(nbr->helpingRestart.load());
 }
 
@@ -10280,39 +10280,39 @@ std::string fetchProp(Row& row, std::string_view name)
 
 TEST_F(Internal_OspfTest, Stat_ProcessCarriesItsIdentity)
 {
-    EXPECT_EQ(ospfInstance->stat.family, "IPv4");
-    EXPECT_EQ(ospfInstance->stat.process_id, 1u);
-    EXPECT_EQ(ospfInstance->stat.router_id(), show::dotted(ospfInstance->getRouterId()));
+    EXPECT_EQ(fetchProp(ospfInstance->stat, "family"), "IPv4");
+    EXPECT_EQ(fetchProp(ospfInstance->stat, "process_id"), "1");
+    EXPECT_EQ(ospfInstance->stat.router_id().addr, ospfInstance->getRouterId());
     EXPECT_EQ(fetchProp(ospfInstance->stat, "router_type"), "internal");
-    EXPECT_EQ(ospfv3Instance->stat.family, "IPv6");
+    EXPECT_EQ(fetchProp(ospfv3Instance->stat, "family"), "IPv6");
 }
 
 TEST_F(Internal_OspfTest, Stat_InterfaceRowExistsWithNoPeers)
 {
-    auto rows = ospfInstance->stat.interfaces.items();
+    auto rows = ospfInstance->stat.interfaces();
     ASSERT_EQ(rows.size(), 1u);
-    const auto& row = **rows.begin();
-    EXPECT_EQ(row.if_name, mockInterface->configs.key.toString());
-    EXPECT_EQ(row.if_area, "0.0.0.0");
+    auto& row = rows.begin()->get();
+    EXPECT_EQ(fetchProp(row, "if_name"), mockInterface->configs.key.toString());
+    EXPECT_EQ(fetchProp(row, "if_area"), "0.0.0.0");
     EXPECT_EQ(row.if_peers(), 0u);
     EXPECT_EQ(row.if_cost(), ospfInterface->getCost());
     EXPECT_EQ(row.if_priority(), ospfInterface->getPriority());
 }
 
-TEST_F(Internal_OspfTest, Stat_NeighborIsPublishedDownWhenCreated)
+TEST_F(Internal_OspfTest, Stat_NeighborRowAppearsDownWhenCreated)
 {
     types::IPAddress nbrIp(types::IPv4Address{0xC0A80102});
     getNTable(ospfInterface).createNeighbor(neighborRouterId, nbrIp);
 
-    auto rows = ospfInstance->stat.neighbors.items();
+    auto rows = ospfInstance->stat.neighbors();
     ASSERT_EQ(rows.size(), 1u);
-    auto& row = **rows.begin();
-    EXPECT_EQ(row.neighbor_address, "192.168.1.2");
-    EXPECT_EQ(row.neighbor_router_id, "192.168.1.2");
-    EXPECT_EQ(row.neighbor_area, "0.0.0.0");
-    EXPECT_EQ(row.neighbor_interface, mockInterface->configs.key.toString());
+    auto& row = rows.begin()->get();
+    EXPECT_EQ(fetchProp(row, "neighbor_address"), "192.168.1.2");
+    EXPECT_EQ(fetchProp(row, "neighbor_router_id"), "192.168.1.2");
+    EXPECT_EQ(fetchProp(row, "neighbor_area"), "0.0.0.0");
+    EXPECT_EQ(fetchProp(row, "neighbor_interface"), mockInterface->configs.key.toString());
     EXPECT_EQ(fetchProp(row, "neighbor_state"), "DOWN");
-    EXPECT_EQ(fetchProp(row, "neighbor_role"), "NONE");
+    EXPECT_EQ(fetchProp(row, "neighbor_role"), "none");
 }
 
 TEST_F(Internal_OspfTest, Stat_InterfaceCountsItsNeighbors)
@@ -10322,23 +10322,23 @@ TEST_F(Internal_OspfTest, Stat_InterfaceCountsItsNeighbors)
     getNTable(ospfInterface).createNeighbor(neighborRouterId, a);
     getNTable(ospfInterface).createNeighbor(neighborRouterId2, b);
 
-    EXPECT_EQ((*ospfInstance->stat.interfaces.items().begin())->if_peers(), 2u);
+    EXPECT_EQ(ospfInstance->stat.interfaces().begin()->get().if_peers(), 2u);
 
     getNTable(ospfInterface).deleteNeighbor(neighborRouterId, false);
-    EXPECT_EQ((*ospfInstance->stat.interfaces.items().begin())->if_peers(), 1u);
-    EXPECT_EQ(ospfInstance->stat.neighbors.items().size(), 1u);
+    EXPECT_EQ(ospfInstance->stat.interfaces().begin()->get().if_peers(), 1u);
+    EXPECT_EQ(ospfInstance->stat.neighbors().size(), 1u);
 }
 
-TEST_F(Internal_OspfTest, Stat_StateChangesArePublished)
+TEST_F(Internal_OspfTest, Stat_RowReadsTheNeighborStateLive)
 {
     types::IPAddress nbrIp(types::IPv4Address{0xC0A80102});
     auto* nbr = getNTable(ospfInterface).createNeighbor(neighborRouterId, nbrIp);
 
     ASSERT_TRUE(nbr->setState(routing::ospf::Neighbor::State::INIT));
-    EXPECT_EQ((*ospfInstance->stat.neighbors.items().begin())->neighbor_state(), "INIT");
+    EXPECT_EQ(ospfInstance->stat.neighbors().begin()->get().neighbor_state(), "INIT");
 }
 
-TEST_F(Internal_OspfTest, Stat_PriorityDrAndBdrArePublishedOnPublish)
+TEST_F(Internal_OspfTest, Stat_RowReadsPriorityDrBdrAndRoleLive)
 {
     types::IPAddress nbrIp(types::IPv4Address{0xC0A80102});
     auto* nbr = getNTable(ospfInterface).createNeighbor(neighborRouterId, nbrIp);
@@ -10348,23 +10348,140 @@ TEST_F(Internal_OspfTest, Stat_PriorityDrAndBdrArePublishedOnPublish)
     nbr->bdr.store(selfRouterId);
     nbr->setRole(routing::ospf::Neighbor::Role::MASTER);
 
-    auto& row = **ospfInstance->stat.neighbors.items().begin();
+    auto rows = ospfInstance->stat.neighbors();
+    auto& row = rows.begin()->get();
     EXPECT_EQ(fetchProp(row, "neighbor_priority"), "5");
     EXPECT_EQ(fetchProp(row, "neighbor_dr"), "192.168.1.2");
     EXPECT_EQ(fetchProp(row, "neighbor_bdr"), "192.168.1.1");
-    EXPECT_EQ(fetchProp(row, "neighbor_role"), "MASTER");
+    EXPECT_EQ(fetchProp(row, "neighbor_role"), "master");
 }
 
-TEST_F(Internal_OspfTest, Stat_NamesMatchTheProtocolEnums)
+// The stat casts the protocol's enums to its own by value, so both must declare the same members in the same order.
+TEST_F(Internal_OspfTest, Stat_EnumsMirrorTheProtocolEnums)
 {
     using N = routing::ospf::Neighbor;
-    EXPECT_EQ(show::ospf::names::pick(show::ospf::names::state, static_cast<uint8_t>(N::State::TWOWAY)), "2WAY");
-    EXPECT_EQ(show::ospf::names::pick(show::ospf::names::state, static_cast<uint8_t>(N::State::FULL)), "FULL");
-    EXPECT_EQ(show::ospf::names::pick(show::ospf::names::role, static_cast<uint8_t>(N::Role::SLAVE)), "SLAVE");
-    EXPECT_EQ(show::ospf::names::pick(show::ospf::names::role, static_cast<uint8_t>(N::Role::NONE)), "NONE");
-    EXPECT_EQ(show::ospf::names::pick(show::ospf::names::network, static_cast<uint8_t>(config::OspfNetworkType::POINT_TO_POINT)),
-              "POINT_TO_POINT");
-    EXPECT_EQ(show::ospf::names::state.size(), static_cast<size_t>(N::State::FULL) + 1);
+    EXPECT_EQ(static_cast<uint8_t>(N::Role::SLAVE), static_cast<uint8_t>(show::ospf::Role::SLAVE));
+    EXPECT_EQ(static_cast<uint8_t>(N::Role::MASTER), static_cast<uint8_t>(show::ospf::Role::MASTER));
+    EXPECT_EQ(static_cast<uint8_t>(N::Role::NONE), static_cast<uint8_t>(show::ospf::Role::NONE));
+    EXPECT_EQ(static_cast<uint8_t>(config::OspfNetworkType::POINT_TO_POINT), static_cast<uint8_t>(show::ospf::NetworkType::POINT_TO_POINT));
+    EXPECT_EQ(static_cast<uint8_t>(config::OspfNetworkType::BROADCAST), static_cast<uint8_t>(show::ospf::NetworkType::BROADCAST));
+}
+
+namespace
+{
+// Every area's LS type groups, in the order the process registry lists the areas; each group holds the guard over its rows.
+struct AreaTypeGroups
+{
+    std::vector<uint32_t> areaOf;               // the area id of each group, by index
+    std::vector<show::ospfdb::TypeStat> groups;
+};
+
+AreaTypeGroups collectAreaTypeGroups(show::ospf::Ospf& stat)
+{
+    AreaTypeGroups out;
+    for (show::ospfdb::TypeStat& group : stat.areas())
+    {
+        out.areaOf.push_back(group.area.addr);
+        out.groups.push_back(std::move(group));
+    }
+    return out;
+}
+
+// The listed row for one LSA, or null; the caller keeps groups alive while it reads the row.
+const show::ospfdb::LsaStat* findLsaRow(const AreaTypeGroups& groups, const char* type, uint32_t lsid, uint32_t adv)
+{
+    for (const auto& group : groups.groups)
+        for (const show::ospfdb::LsaStat& row : group.lsas)
+            if (row.ls_type() == type && row.link_state_id().addr == lsid && row.advertising_router().addr == adv)
+                return &row;
+    return nullptr;
+}
+}
+
+TEST_F(Internal_OspfTest, Stat_AnInstalledLsaIsListedWithItsHeader)
+{
+    routing::ospf::LsaKey key(OSPFV2_LSA_NETWORK, 0x0A000001, neighborRouterId);
+    routing::ospf::LsaHeader hdr;
+    hdr.sequence = 0x80000005;
+    hdr.age = 100;
+    hdr.checksum = 0xBEEF;
+    hdr.length = 32;
+    hdr.options = 0x02;
+    {
+        std::lock_guard lock(getSchedulerLock());
+        routing::ospf::IncomingLsaContext ctx{key, hdr};
+        getLsdb().upsertMeta(ctx, routing::ospf::LsaRecordFlags::NONE);
+    }
+
+    const auto areas = collectAreaTypeGroups(ospfInstance->stat);
+    const auto* row = findLsaRow(areas, "Network Links", 0x0A000001, neighborRouterId);
+    ASSERT_NE(row, nullptr);
+    EXPECT_EQ(row->ls_age(), 100u);
+    EXPECT_FALSE(row->maxage());
+    EXPECT_EQ(row->ls_seq_number(), 0x80000005u);
+    EXPECT_EQ(row->checksum(), 0xBEEFu);
+    EXPECT_EQ(row->length(), 32u);
+    EXPECT_EQ(row->options(), 0x02u);
+    EXPECT_EQ(row->options_names(), "E");
+
+    bool grouped = false;
+    for (size_t i = 0; i < areas.groups.size(); ++i)
+        for (const show::ospfdb::LsaStat& r : areas.groups[i].lsas)
+            if (&r == row) grouped = areas.areaOf[i] == 0 && areas.groups[i].lsa_type_name == "Net Link States";
+    EXPECT_TRUE(grouped);
+}
+
+TEST_F(Internal_OspfTest, Stat_AReinstallShowsTheNewHeaderAndAFlushUnlistsIt)
+{
+    routing::ospf::LsaKey key(OSPFV2_LSA_NETWORK, 0x0A000002, neighborRouterId);
+    routing::ospf::LsaHeader hdr;
+    hdr.sequence = 0x80000001;
+    {
+        std::lock_guard lock(getSchedulerLock());
+        routing::ospf::IncomingLsaContext ctx{key, hdr};
+        getLsdb().upsertMeta(ctx, routing::ospf::LsaRecordFlags::NONE);
+    }
+    {
+        const auto areas = collectAreaTypeGroups(ospfInstance->stat);
+        ASSERT_NE(findLsaRow(areas, "Network Links", 0x0A000002, neighborRouterId), nullptr);
+    }
+
+    hdr.sequence = 0x80000002;
+    {
+        std::lock_guard lock(getSchedulerLock());
+        routing::ospf::IncomingLsaContext ctx{key, hdr};
+        getLsdb().upsertMeta(ctx, routing::ospf::LsaRecordFlags::NONE);
+    }
+    {
+        const auto areas = collectAreaTypeGroups(ospfInstance->stat);
+        const auto* row = findLsaRow(areas, "Network Links", 0x0A000002, neighborRouterId);
+        ASSERT_NE(row, nullptr);
+        EXPECT_EQ(row->ls_seq_number(), 0x80000002u);
+    }
+
+    {
+        std::lock_guard lock(getSchedulerLock());
+        ASSERT_TRUE(getLsdb().erase(key));
+    }
+    const auto areas = collectAreaTypeGroups(ospfInstance->stat);
+    EXPECT_EQ(findLsaRow(areas, "Network Links", 0x0A000002, neighborRouterId), nullptr);
+}
+
+TEST_F(Internal_OspfTest, Stat_AgingMovesTheListedAge)
+{
+    routing::ospf::LsaKey key(OSPFV2_LSA_NETWORK, 0x0A000003, neighborRouterId);
+    routing::ospf::LsaHeader hdr;
+    hdr.age = 100;
+    {
+        std::lock_guard lock(getSchedulerLock());
+        routing::ospf::IncomingLsaContext ctx{key, hdr};
+        getLsdb().upsertMeta(ctx, routing::ospf::LsaRecordFlags::NONE);
+        getLsdb().ageAll(10, routing::OSPF_MAX_AGE, false);
+    }
+    const auto areas = collectAreaTypeGroups(ospfInstance->stat);
+    const auto* row = findLsaRow(areas, "Network Links", 0x0A000003, neighborRouterId);
+    ASSERT_NE(row, nullptr);
+    EXPECT_EQ(row->ls_age(), 110u);
 }
 
 #pragma endregion

@@ -5,6 +5,7 @@
  * Mirrors InterAreaPrefixLsa.hpp with types::IPv4Prefix in place of
  * types::IPv6Prefix. Prefix padding is still to 32-bit word boundaries, but
  * an IPv4 prefix never exceeds 4 bytes (one word) versus IPv6's up to 16.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 #ifndef INTER_AREA_PREFIX_LSA_V4_HPP
@@ -85,7 +86,7 @@ struct InterAreaPrefixLsaV4
         uint8_t prefixWords = (prefix.prefixLength + 31) / 32;
         uint8_t prefixBytes = prefixWords * 4;
         if (8 + prefixBytes > len) return false;
-        utils::write<__uint128_t>(buf + 8, prefix.addr, prefixBytes);
+        utils::write<uint32_t>(buf + 8, prefix.addr, prefixBytes);
 
         return true;
     }
@@ -100,15 +101,24 @@ struct InterAreaPrefixLsaV4
     /// Folds this LSA body's fields into @p check for OSPF LSA checksum computation.
     void appendChecksum(ChecksumFletcher& check) const
     {
+        check.add(0);
         check.addU24(metric);
         check.add(prefix.prefixLength);
         check.add(options);
+        check.addU16(0);
 
         uint8_t prefixBytes = ((prefix.prefixLength + 31) / 32) * 4;
         for (size_t i = 0; i < prefixBytes; ++i)
         {
             check.add(prefix.raw()[i]);
         }
+    }
+
+    bool operator==(const InterAreaPrefixLsaV4& rhs) const noexcept
+    {
+        return metric == rhs.metric &&
+               options == rhs.options &&
+               prefix == rhs.prefix;
     }
 };
 

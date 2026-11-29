@@ -9,8 +9,8 @@
 
 #include <memory>
 
-#include "registry/show/Statistic.hpp"
-#include "registry/show/global/BgpShow.h"
+#include "registry/show/data/Statistic.hpp"
+#include "registry/show/stats/bgp/BgpShow.h"
 #include "BgpTypes.hpp"
 #include "af/DirtyState.hpp"
 #include "attributes/AttributeManager.hpp"
@@ -41,20 +41,19 @@ class BgpScope;
  * The BGP config registry (@ref config::BgpRegistry) applies against this object,
  * not against individual scopes — registry appliers cast their config-apply
  * context to `BgpProcess*` (see `BgpRegistry.cpp`'s "Process-level" appliers).
- * Each `enqueue*` method is the fan-out point from that single config-apply
- * event to every affected `BgpScope`.
+ * The per-scope `enqueue*` methods fan that single
+ * config-apply event out to every affected `BgpScope`.
  *
  * ## Lifecycle & Ownership
  * `scopes` is keyed by VRF name and populated lazily: @ref enqueueAddressFamily
- * creates a `BgpScope` the first time an AF is enabled for a given VRF, and
- * erases it once its last AF is disabled. Peer groups, session templates, and
+ * creates a `BgpScope` the first time an AF is enabled for a given VRF. A disable waits for the scope to run it,
+ * then erases the scope if no AF is left. Peer groups, session templates, and
  * policy templates (`peerTemplates`) are process-wide — shared across every VRF
  * this AS runs in, not duplicated per scope.
  *
  * ## Concurrency Model
- * BgpProcess itself has no scheduler of its own. Each `enqueue*` method posts
- * work onto the scheduler of the affected `BgpScope`(s), so the actual mutation
- * happens on that scope's own thread, not on the caller's. `scopes` and
+ * BgpProcess itself has no scheduler of its own. The `enqueue*` methods that change a `BgpScope` post onto that scope's scheduler,
+ * so that mutation happens on the scope's own thread; the peer-group and template syncs change `peerTemplates` directly on the caller's thread. `scopes` and
  * `peerTemplates` are read here directly (not posted), so `enqueue*` calls and
  * anything that creates/destroys a scope must run on the same thread — normally
  * the CLI/config-apply thread.
@@ -63,6 +62,7 @@ class BgpScope;
  */
 class BgpProcess
 {
+    friend struct ::show::bgp::Bgp; // reads scopes for `show bgp`
 public:
     /**
      * @brief Constructs the process for the given AS.
@@ -79,9 +79,8 @@ public:
     /**
      * @brief Destructs the process, tearing down every owned BgpScope.
      *
-     * Resets the config context, then clears `scopes`. Each BgpScope destructor
-     * runs its own ordered teardown (stop listener, cancel timers, notify peers,
-     * destroy sessions and address families) before this returns.
+     * Resets the config context, then clears `scopes`. Each BgpScope destructor waits for its queue,
+     * releases it, then destroys its sessions, neighbor table and address families.
      */
     ~BgpProcess();
 

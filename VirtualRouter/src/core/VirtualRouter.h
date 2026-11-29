@@ -1,6 +1,7 @@
 /**
  * @file VirtualRouter.h
  * @brief Per-VRF routing instance owning protocols, RIB, and interface namespace.
+ * @ingroup CORE
  */
 
 /**
@@ -19,6 +20,8 @@
 #include "tcp/Tcp.h"
 #include "routing/RoutingTable.h"
 #include "interface/InterfaceManager.h"
+#include "registry/show/data/Statistic.hpp"
+#include "registry/show/stats/vrf/VrfShow.h"
 
 namespace config { struct VrfRegistry; struct GlobalRegistry; struct EigrpRegistry; struct OspfRegistry; struct BgpRegistry; }
 
@@ -67,8 +70,8 @@ class ControlScheduler;
  * - Owned and created by the `Global` object.
  * - Interfaces are not owned by VirtualRouter; they are globally allocated (by `Global`)
  *   and merely *attached* to a VRF through `ifaceMgr`.
- * - EIGRP autonomous systems (raw-pointer `eigrpList` entries) and OSPFv2/v3 process
- *   instances (`ospfList`/`ospfv3List`, held by value) are owned by the VirtualRouter.
+ * - EIGRP autonomous systems (`eigrpList`) and OSPFv2/v3 process instances (`ospfList`/`ospfv3List`),
+ *   all held by value, are owned by the VirtualRouter.
  * - @ref stopRoutingProtocols tears down every owned protocol instance without touching
  *   attached interfaces or `ifaceMgr`; the destructor calls it and does nothing else --
  *   interface detachment from this VRF is the caller's responsibility beforehand
@@ -110,33 +113,35 @@ public:
     bool empty();
 
     /**
-     * @brief Calculates a default Router ID from this VRF's interfaces: the highest loopback IPv4 address, else the highest Ethernet IPv4 address.
+     * @brief Calculates a default Router ID: the highest primary IPv4 address of an up loopback, else of any up interface.
      *
      * @note Not reserved once calculated: if the address a Router ID was taken from still exists when another
      * process calculates its own, the two can collide. Set the Router ID explicitly on a process to avoid this.
-     * A Router ID calculated this way does not change afterward even if the interfaces that fed it do.
      *
-     * @param[out] rid Set to the calculated Router ID.
-     * @return False when no IPv4 address exists to calculate one from, leaving @p rid unset.
+     * @param[out] rid Set to the calculated Router ID, or to 0 when there is none.
+     * @return False when no up interface has an IPv4 address.
      */
     bool calculateRID(uint32_t& rid);
 
     /**
      * @brief Set of enabled address families (IPv4, IPv6).
      *
-     * Determines which protocol stacks are available in this VRF.
-     * Protocols will not initialize for disabled AFs.
+     * Global::getRoutingInstance filters on it
+     * when asked for a family.
      */
     std::set<types::AddressFamily> enabledAddressFamilies;
+
+    [[= ::show::Statistic{}]] ::show::vrf::Vrf stat; ///< What `show vrf` reads for this instance, through Global's stat.
 
     // EIGRP AUTONOMOUS SYSTEM
 
     /**
-     * @brief Creates and registers an EIGRP classic autonomous system for address family @p af.
-     * @param reg Registry to bind the new process to.
+     * @brief The EIGRP classic autonomous system for address family @p af, created if it does not exist.
+     * @param reg Registry a new process is bound to.
      * @param id  Autonomous system number.
      * @param af  Address family (IPv4 or IPv6) this instance serves.
-     * @return Reference to the newly created process.
+     * @return Reference to the process.
+     * @throws std::runtime_error if @p af is neither IPv4 nor IPv6.
      */
     routing::eigrp::Eigrp& addEigrpAutonomousSystem(config::EigrpRegistry& reg, uint16_t id, types::AddressFamily af);
 
@@ -152,17 +157,17 @@ public:
      * @brief Tears down and unregisters an EIGRP classic autonomous system.
      * @param id Autonomous system number.
      * @param af Address family (IPv4 or IPv6) of the instance to remove.
-     * @return `true` if a matching process was found and removed.
+     * @return `true` if the AS has an entry and @p af is IPv4 or IPv6, even when that family had no process.
      */
     bool removeEigrpAutonomousSystem(uint16_t id, types::AddressFamily af);
 
     // OSPF PROCESS
 
     /**
-     * @brief Creates and registers an OSPFv2 process.
-     * @param reg Registry to bind the new process to.
+     * @brief The OSPFv2 process @p id, created if it does not exist.
+     * @param reg Registry a new process is bound to.
      * @param id  OSPF process ID.
-     * @return Reference to the newly created process.
+     * @return Reference to the process.
      */
     routing::ospf::OspfProcess& addOspf(config::OspfRegistry& reg, uint16_t id);
 
@@ -183,11 +188,12 @@ public:
     // OSPFv3 PROCESS
 
     /**
-     * @brief Creates and registers an OSPFv3 process for address family @p af.
-     * @param reg Registry to bind the new process to.
+     * @brief The OSPFv3 process for address family @p af, created if it does not exist.
+     * @param reg Registry a new process is bound to.
      * @param id  OSPF process ID.
      * @param af  Address family (IPv4 or IPv6) this instance serves.
-     * @return Reference to the newly created process.
+     * @return Reference to the process.
+     * @throws std::runtime_error if @p af is neither IPv4 nor IPv6.
      */
     routing::ospf::OspfProcess& addOspfv3(config::OspfRegistry& reg, uint16_t id, types::AddressFamily af);
 
@@ -203,7 +209,7 @@ public:
      * @brief Tears down and unregisters an OSPFv3 process.
      * @param id OSPF process ID.
      * @param af Address family (IPv4 or IPv6) of the instance to remove.
-     * @return `true` if a matching process was found and removed.
+     * @return `true` if the ID has an entry and @p af is IPv4 or IPv6, even when that family had no process.
      */
     bool removeOspfv3(uint16_t id, types::AddressFamily af);
 
@@ -213,6 +219,8 @@ public:
      * Used by the hardware RX path to find which (locally-significant,
      * never carried on the wire) OSPF process owns the interface a received
      * packet arrived on, since a VRF may run more than one `router ospf N`.
+     *
+     * @param fn Called once per OSPFv2 process.
      *
      * @note Out-of-line in VirtualRouter.cpp, not a template: `OspfProcess` is
      *       only forward-declared here, and a template body's non-dependent
@@ -250,6 +258,8 @@ public:
      *
      * The @ref interface::InterfaceManager tracks which interfaces belong to this
      * VRF and exposes iteration and lookup over that set.
+     *
+     * @return The interface manager.
      */
     interface::InterfaceManager& getInterfaceManager() { return ifaceMgr; }
 
@@ -257,6 +267,8 @@ public:
      * @brief Returns the per-VRF configuration registry.
      *
      * The @ref config::VrfRegistry holds all configs belonging to this VRF.
+     *
+     * @return The VRF registry.
      */
     config::VrfRegistry& getConfigs();
 
@@ -264,6 +276,8 @@ public:
      * @brief Returns the global configuration registry.
      *
      * The @ref config::GlobalRegistry holds all configs belonging to the global scope.
+     *
+     * @return The global registry.
      */
     config::GlobalRegistry& getGlobalConfigs();
 
@@ -277,6 +291,8 @@ public:
      *
      * Protocols install and withdraw routes here. The RIB in turn updates the
      * FIB and notifies any registered @ref RouteWatcher observers.
+     *
+     * @return The routing table.
      */
     RoutingTable& getRib() { return routingTable; }
 
@@ -288,6 +304,8 @@ public:
      *
      * Used by BGP and other TCP-based protocols to open and accept connections
      * scoped to this VRF's address space.
+     *
+     * @return The TCP stack.
      */
     transport::tcp::Tcp& getTcp() { return tcpManager; }
 
@@ -296,6 +314,8 @@ public:
      *
      * Protocols use this to obtain @ref ProcessQueue instances for serialized,
      * timer-aware task scheduling.
+     *
+     * @return The shared scheduler.
      */
     ControlScheduler& getControlScheduler();
     

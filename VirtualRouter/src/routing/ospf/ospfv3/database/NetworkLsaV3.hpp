@@ -1,6 +1,7 @@
 /**
  * @file NetworkLsaV3.hpp
  * @brief OSPFv3 Network LSA body: routers attached to a multi-access network segment.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 #ifndef NETWORK_LSA_V3_HPP
@@ -71,6 +72,7 @@ struct NetworkLsaV3
     {
         if (len < 4) return false;
 
+        buf[0] = 0;
         utils::write<uint32_t, 3>(buf + 1, options);
         size_t off = 4;
 
@@ -94,6 +96,7 @@ struct NetworkLsaV3
     /// Folds this LSA body's fields into @p check for OSPF LSA checksum computation.
     void appendChecksum(ChecksumFletcher& check) const
     {
+        check.add(0);
         check.addU24(options);
         for (const auto& router : attachedRouters)
             check.addU32(router);

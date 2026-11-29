@@ -113,9 +113,11 @@ void Ndp::clear()
 
 uint8_t* Ndp::getMac(uint8_t* out, types::IPv6Address ip)
 {
-    if (ndpTable.findAndWrite<48>(ip, out))
-        return out;
-    return nullptr;
+    const std::optional<types::Mac> mac = ndpTable.get(ip);
+    if (!mac)
+        return nullptr;
+    utils::write<uint64_t, 6>(out, mac->mac);
+    return out;
 }
 
 void Ndp::completeNdpEntry(types::IPv6Address targetIp, NdpCacheEntry& entry, types::Mac mac)
@@ -132,7 +134,7 @@ void Ndp::completeNdpEntry(types::IPv6Address targetIp, NdpCacheEntry& entry, ty
     entry.state      = NudState::REACHABLE;
     entry.retries    = 0;
 
-    ndpTable.insert(targetIp, mac);
+    ndpTable.insertOrAssign(targetIp, mac);
 
     auto refreshPeriod = configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::NUD_REFRESH_PERIOD>();
     if (refreshPeriod.hasValue())
@@ -168,7 +170,7 @@ void Ndp::addNdpEntry(types::IPv6Address targetIp, types::Mac targetMac, bool pr
         ndpCache[targetIp] = std::move(entry);
 
         // Add to table
-        ndpTable.insert(targetIp, targetMac);
+        ndpTable.insertOrAssign(targetIp, targetMac);
     }
 }
 
@@ -529,7 +531,7 @@ void Ndp::receiveRouteAdvertisement(const packet::Icmpv6Header& receivedRA, type
     {
         auto mode = configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::HOST_MODE_STRICT>().load();
 
-        if (!mode) return; // BLOCK_ALL when strict
+        if (!mode) return; // With the guard on and strict host mode off, every RA is dropped
 
         if (!raGuardAllowedMacs.count(sourceMac))
         {
@@ -681,7 +683,7 @@ void Ndp::receiveRedirectMessage(const packet::Icmpv6Header& redirect, types::IP
 
 void Ndp::sendNeighborAdvertisement(types::Mac destMac, types::IPv6Address targetIp)
 {
-    if (configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::HOST_MODE_STRICT>().load()) return; // suppressNA
+    if (configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::HOST_MODE_STRICT>().load()) return; // Strict host mode suppresses this advertisement
 
     auto now     = std::chrono::steady_clock::now();
     auto& lastTime = lastUnsolicitedNaTime[targetIp];
@@ -983,7 +985,11 @@ void Ndp::preformDad(interface::InterfaceConfigs::IPv6State::IPv6Address& addr)
 
         entry->second.timerId = scheduler.postAfter(
             std::chrono::steady_clock::now() + delay,
-            [this, &addr](uint32_t) { preformDad(addr); }
+            [this, pending = &addr](uint32_t) {
+                // The address may have been removed while this retry waited.
+                if (iface.configs.ipv6.holds(pending))
+                    preformDad(*pending);
+            }
         );
     }
 

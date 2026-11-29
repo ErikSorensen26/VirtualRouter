@@ -1,6 +1,6 @@
 // TreeCompiler.cpp
 
-#include <utils/Json.hpp>
+#include "utils/text/Json.hpp"
 #include "TreeCompiler.h"
 #include "CommandTree.h"
 #include "nodes/Command.h"
@@ -137,6 +137,7 @@ uint32_t propertyFlag(std::string_view p)
     if (p == "recurse_show_all")     return CommandNode::RECURSE_SHOW_ALL;
     if (p == "mode_exit")            return CommandNode::MODE_EXIT;
     if (p == "carries_scope")        return CommandNode::MODE_CHANGE_CARRIES_SCOPE;
+    if (p == "traverse_all")         return CommandNode::TRAVERSE_ALL;
     throw std::runtime_error("cli::grammar: unknown property '" + std::string(p) + "'");
 }
 
@@ -496,7 +497,7 @@ struct TreeEmitter
             action::RegistryEntries{}, reg, static_cast<uint16_t>(parent.enumIndex()),
             ::utils::tokenHash(key.member));
 
-        if (memberIdx == config::TUPLE_NOT_FOUND)
+        if (memberIdx == schema::TUPLE_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names tuple member '" + std::string(key.member)
                 + "' of '" + std::string(key.registry) + "::" + std::string(key.field)
@@ -516,7 +517,7 @@ struct TreeEmitter
     }
 
     // Binds the two-part "Schema::member" spelling; false when the first token is not an ambiguous-eligible schema
-    // (DEFINE_CONFIG_TUPLE_SCHEMA_AMBIGUOUS). A schema stored by several fields (distribute-list IN/OUT) leaves the field open:
+    // (schema::AmbiguousTuple). A schema stored by several fields (distribute-list IN/OUT) leaves the field open:
     // regId holds the schema's type hash and resolveAmbiguousTuples settles it at execution against a concrete write on the line.
     bool bindTupleSchema(CommandNode& n, const RegKey& key,
                          const std::string& emitName)
@@ -531,7 +532,7 @@ struct TreeEmitter
             config::RegistryEntries{}, found.registry, found.field,
             ::utils::tokenHash(key.field));
 
-        if (memberIdx == config::TUPLE_NOT_FOUND)
+        if (memberIdx == schema::TUPLE_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names member '" + std::string(key.field) + "', which '"
                 + std::string(key.registry) + "' does not declare");
@@ -597,7 +598,7 @@ struct TreeEmitter
                 config::RegistryEntries{}, reg, fieldIdx,
                 ::utils::tokenHash(key.member));
 
-            if (memberIdx == config::TUPLE_NOT_FOUND)
+            if (memberIdx == schema::TUPLE_NOT_FOUND)
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' names tuple member '" + std::string(key.member)
                     + "' of '" + std::string(key.registry) + "::"
@@ -675,21 +676,21 @@ struct TreeEmitter
         config::EnumResolution res = config::resolveEnumAt(
             config::RegistryEntries{},
             n.fieldRegistryId(), static_cast<uint16_t>(n.enumIndex()),
-            onTupleMember ? n.regExt : config::TUPLE_NOT_FOUND,
+            onTupleMember ? n.regExt : schema::TUPLE_NOT_FOUND,
             ::utils::tokenHash(ek.registry), ::utils::tokenHash(ek.field));
 
         if (!res.fieldIsEnum)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names enum '" + en + "' but its "
                 + (onTupleMember ? "tuple member" : "field") + " '"
-                + cfgKeyText + "' is not a registered enum type");
+                + cfgKeyText + "' is not an enum type");
 
         if (!res.typeMatched)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names enum type '" + std::string(ek.registry)
                 + "' but its field is '" + std::string(res.fieldTypeName) + "'");
 
-        if (res.index == registry::ENUM_NOT_FOUND)
+        if (res.index == schema::ENUM_NOT_FOUND)
             throw std::runtime_error("cli::grammar: '" + emitName
                 + "' names member '" + std::string(ek.field)
                 + "', which '" + std::string(res.fieldTypeName) + "' does not declare");
@@ -919,17 +920,25 @@ struct TreeEmitter
         // A show format name; renders against the caller's current scope, binds no field.
         if (const std::string* fmt = keyValue(KEY_SHOW))
         {
-            if (n.hasConfig() || n.hasAction() || n.hasTraverse())
+            // A traversal may carry its show: regId stays the field it rescopes into, and the format's hash rides in reserved.
+            if (n.hasAction() || (n.hasConfig() && !isTraverseKey))
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' names " + std::string(KEY_SHOW) + " alongside "
-                    + std::string(KEY_CONFIG) + ", " + std::string(KEY_ACTION) + " or "
-                    + std::string(KEY_TRAVERSE) + "; regId holds one binding");
+                    + std::string(KEY_CONFIG) + " or " + std::string(KEY_ACTION) + "; regId holds one binding");
 
             if (fmt->empty())
                 throw std::runtime_error("cli::grammar: '" + emitName
                     + "' has an empty " + std::string(KEY_SHOW));
 
-            bindShow(n, *fmt);
+            if (isTraverseKey)
+            {
+                n.reserved = ::utils::tokenHash(*fmt);
+                n.flags |= CommandNode::SHOW;
+            }
+            else
+            {
+                bindShow(n, *fmt);
+            }
         }
 
         const bool configDropped = argUnbound && !n.hasConfig() && !n.hasAction();
@@ -952,6 +961,12 @@ struct TreeEmitter
 
         if (const std::string* key = keyValue(KEY_RESOLVER); key && !configDropped)
             bindResolver(n, *key, emitName);
+
+        if ((n.flags & CommandNode::TRAVERSE_ALL) && !n.hasResolver() && !isTraverseKey)
+            throw std::runtime_error("cli::grammar: '" + emitName
+                + "' has property 'traverse_all' but names no " + std::string(KEY_RESOLVER)
+                + " or " + std::string(KEY_TRAVERSE)
+                + "; traverse_all only qualifies a resolver or a traversal");
 
         if (const std::string* csv = keyValue(KEY_RECURSE_EXCLUDE))
             bindRecurseExclude(n, *csv, emitName, false);
@@ -1023,6 +1038,11 @@ struct TreeEmitter
                 n.flags |= CommandNode::TRAVERSE;
                 expect = scope.registry;
             }
+
+            if ((n.flags & CommandNode::SHOW) && !(n.flags & CommandNode::TRAVERSE))
+                throw std::runtime_error("cli::grammar: '" + emitName
+                    + "' names " + std::string(KEY_SHOW) + " beside a deferred " + std::string(KEY_TRAVERSE)
+                    + "; only a plain traversal can carry a show");
         }
 
         return member(src, KEY_SUBCOMMANDS);

@@ -17,10 +17,14 @@
 #include <registry/config/router/BgpRegistry.h>
 #include <registry/config/router/EigrpRegistry.h>
 #include <registry/config/router/OspfRegistry.h>
-#include <registry/serializer/CommandPath.hpp>
-#include <registry/serializer/ConfigSerializer.hpp>
+#include <registry/serializer/CommandPathIndex.h>
+#include <registry/serializer/RunningConfig.h>
+#include <registry/config/ConfigFieldResolver.hpp>
+#include <registry/config/RegistryIds.hpp>
 #include <registry/serializer/ConfigWriter.hpp>
-#include <registry/serializer/ValueFormat.hpp>
+#include <utils/text/ValueText.hpp>
+#include <registry/serializer/ConfigWriter.hpp>
+#include <utils/text/ValueText.hpp>
 
 namespace
 {
@@ -90,30 +94,7 @@ cli::tree::CommandTree buildModes(std::initializer_list<std::string> modeFiles)
     return cli::tree::CommandTree(cli::tree::compiler::flattenDir(dir.path()));
 }
 
-uint32_t deepestTupleNode(const config::serializer::CommandPathIndex& index,
-                          uint32_t fieldId, std::initializer_list<uint16_t> members)
-{
-    uint32_t best = config::NO_COMMAND_INDEX;
-    size_t bestDepth = 0;
-
-    for (uint16_t member : members)
-    {
-        config::serializer::CommandWords words = index.lookupTupleMember(fieldId, member);
-        if (!words.node) continue;
-
-        const size_t depth = words.node.depth();
-
-        if (best == config::NO_COMMAND_INDEX || depth > bestDepth)
-        {
-            best = words.node.nodeIndex();
-            bestDepth = depth;
-        }
-    }
-
-    return best;
-}
-
-// The node at @p path below the first mode's root, by name; children are sorted, so a test names its path rather than counting.
+// The node at path below the first mode's root, by name; children are sorted, so a test names its path rather than counting.
 uint32_t nodeByPath(const cli::tree::CommandTree& tree, std::initializer_list<std::string_view> path)
 {
     cli::tree::Command at = tree.modeEntry(0).commands();
@@ -191,7 +172,7 @@ TEST(Internal_ConfigWriterTest, BlankLineInsertion)
 {
     config::serializer::ConfigWriter writer;
     writer.line("router ospf 1");
-    writer.blank();
+    writer.line("");
     writer.line("router bgp 65000");
 
     EXPECT_EQ(writer.str(), "router ospf 1\n\nrouter bgp 65000\n");
@@ -267,56 +248,59 @@ TEST(Internal_ConfigWriterTest, DeepNestedScopes)
 
 TEST(Internal_ValueFormatTest, FormatIntegers)
 {
-    EXPECT_EQ(config::serializer::formatValue(uint32_t(42)), "42");
-    EXPECT_EQ(config::serializer::formatValue(uint32_t(0)), "0");
-    EXPECT_EQ(config::serializer::formatValue(int32_t(-42)), "-42");
-    EXPECT_EQ(config::serializer::formatValue(uint8_t(255)), "255");
-    EXPECT_EQ(config::serializer::formatValue(int8_t(-128)), "-128");
-    EXPECT_EQ(config::serializer::formatValue(uint16_t(1234)), "1234");
+    EXPECT_EQ(utils::formatValue(uint32_t(42)), "42");
+    EXPECT_EQ(utils::formatValue(uint32_t(0)), "0");
+    EXPECT_EQ(utils::formatValue(int32_t(-42)), "-42");
+    EXPECT_EQ(utils::formatValue(uint8_t(255)), "255");
+    EXPECT_EQ(utils::formatValue(int8_t(-128)), "-128");
+    EXPECT_EQ(utils::formatValue(uint16_t(1234)), "1234");
 }
 
 TEST(Internal_ValueFormatTest, FormatString)
 {
-    EXPECT_EQ(config::serializer::formatValue(std::string("hello")), "hello");
+    EXPECT_EQ(utils::formatValue(std::string("hello")), "hello");
     std::string_view sv = "test";
-    EXPECT_EQ(config::serializer::formatValue(sv), "test");
+    EXPECT_EQ(utils::formatValue(sv), "test");
 }
 
 TEST(Internal_ValueFormatTest, FormatIPv4Address)
 {
-    EXPECT_EQ(config::serializer::formatValue(types::IPv4Address(0xC0A80101)), "192.168.1.1");
-    EXPECT_EQ(config::serializer::formatValue(types::IPv4Address(uint32_t{0})), "0.0.0.0");
-    EXPECT_EQ(config::serializer::formatValue(types::IPv4Address(~uint32_t{0})), "255.255.255.255");
+    EXPECT_EQ(utils::formatValue(types::IPv4Address(0xC0A80101)), "192.168.1.1");
+    EXPECT_EQ(utils::formatValue(types::IPv4Address(uint32_t{0})), "0.0.0.0");
+    EXPECT_EQ(utils::formatValue(types::IPv4Address(~uint32_t{0})), "255.255.255.255");
 }
 
 TEST(Internal_ValueFormatTest, FormatIPv4Prefix)
 {
-    EXPECT_EQ(config::serializer::formatValue(types::IPv4Prefix(0x0A000000, 8)), "10.0.0.0/8");
-    EXPECT_EQ(config::serializer::formatValue(types::IPv4Prefix(0xC0A80101, 32)), "192.168.1.1/32");
+    EXPECT_EQ(utils::formatValue(types::IPv4Prefix(0x0A000000, 8)), "10.0.0.0/8");
+    EXPECT_EQ(utils::formatValue(types::IPv4Prefix(0xC0A80101, 32)), "192.168.1.1/32");
 }
+
+template <typename T>
+concept HasValueText = requires(const T& v) { utils::formatValue(v); };
 
 TEST(Internal_ValueFormatTest, FormatBoolIsDeleted)
 {
-    EXPECT_FALSE(config::serializer::SerializableScalar<bool>);
-    EXPECT_TRUE(config::serializer::SerializableScalar<uint32_t>);
+    EXPECT_FALSE(HasValueText<bool>);
+    EXPECT_TRUE(HasValueText<uint32_t>);
 }
 
 TEST(Internal_ValueFormatTest, FormatInterfaceKey)
 {
     interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, 0.0f);
-    EXPECT_EQ(config::serializer::formatValue(key), "GigabitEthernet 0");
+    EXPECT_EQ(utils::formatValue(key), "GigabitEthernet 0");
 }
 
 TEST(Internal_ValueFormatTest, FormatInterfaceKeySubInterface)
 {
     interface::InterfaceKey key(interface::InterfaceType::GIGABIT_ETHERNET, 0.5f);
-    EXPECT_EQ(config::serializer::formatValue(key), "GigabitEthernet 0.5");
+    EXPECT_EQ(utils::formatValue(key), "GigabitEthernet 0.5");
 }
 
 TEST(Internal_ValueFormatTest, FormatEnumMember)
 {
-    EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::STUB), "STUB");
-    EXPECT_EQ(config::serializer::formatValue(config::OspfAreaType::NORMAL), "NORMAL");
+    EXPECT_EQ(utils::formatValue(config::OspfAreaType::STUB), "STUB");
+    EXPECT_EQ(utils::formatValue(config::OspfAreaType::NORMAL), "NORMAL");
 }
 
 TEST(Internal_CommandPathIndexTest, LookupUnknownFieldReturnsEmpty)
@@ -379,11 +363,9 @@ TEST(Internal_ConfigSerializerTest, SkipsUnoverriddenFields)
     ])");
 
     config::OspfRegistry reg;
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 TEST(Internal_ConfigSerializerTest, SerializesOverriddenScalar)
@@ -399,11 +381,9 @@ TEST(Internal_ConfigSerializerTest, SerializesOverriddenScalar)
     config::OspfRegistry reg;
     reg.get<&config::OspfRegistry::ROUTER_ID>().set(16843009u); // 1.1.1.1 packed as a plain uint32_t
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "router-id 16843009\n");
+    EXPECT_EQ(out, "router-id 16843009\n");
 }
 
 TEST(Internal_ConfigSerializerTest, UnsetOptionalFieldPrintsItsNoForm)
@@ -419,11 +399,9 @@ TEST(Internal_ConfigSerializerTest, UnsetOptionalFieldPrintsItsNoForm)
     config::OspfRegistry reg;
     reg.get<&config::OspfRegistry::PROCESS_ID>().setDefault(); // what `no process-id` / `default process-id` does
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "no process-id\n");
+    EXPECT_EQ(out, "no process-id\n");
 }
 
 TEST(Internal_ConfigSerializerTest, StillInheritedOptionalFieldPrintsNothing)
@@ -438,11 +416,9 @@ TEST(Internal_ConfigSerializerTest, StillInheritedOptionalFieldPrintsNothing)
 
     config::OspfRegistry reg;
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 TEST(Internal_ConfigSerializerTest, BoolTrueOmitsNegation)
@@ -455,11 +431,9 @@ TEST(Internal_ConfigSerializerTest, BoolTrueOmitsNegation)
     config::OspfAreaRegistry area;
     area.get<&config::OspfAreaRegistry::NSSA_DEFAULT_ORIGINATE>().set(true);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(area);
+    const std::string out = config::serializer::renderRunningConfig(index, area);
 
-    EXPECT_EQ(writer.str(), "nssa-default-originate\n");
+    EXPECT_EQ(out, "nssa-default-originate\n");
 }
 
 TEST(Internal_ConfigSerializerTest, BoolFalsePrependsNo)
@@ -472,11 +446,9 @@ TEST(Internal_ConfigSerializerTest, BoolFalsePrependsNo)
     config::OspfAreaRegistry area;
     area.get<&config::OspfAreaRegistry::NSSA_DEFAULT_ORIGINATE>().set(false);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(area);
+    const std::string out = config::serializer::renderRunningConfig(index, area);
 
-    EXPECT_EQ(writer.str(), "no nssa-default-originate\n");
+    EXPECT_EQ(out, "no nssa-default-originate\n");
 }
 
 TEST(Internal_ConfigSerializerTest, MultipleBoolFieldsAllSerializeIndependently)
@@ -495,11 +467,8 @@ TEST(Internal_ConfigSerializerTest, MultipleBoolFieldsAllSerializeIndependently)
     area.get<&config::OspfAreaRegistry::NSSA_NO_REDISTRIBUTION>().set(false);
     area.get<&config::OspfAreaRegistry::NO_SUMMARY>().set(true);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(area);
+    const std::string out = config::serializer::renderRunningConfig(index, area);
 
-    const std::string out = writer.str();
     EXPECT_NE(out.find("nssa-default-originate\n"), std::string::npos);
     EXPECT_NE(out.find("no nssa-no-redistribution\n"), std::string::npos);
     EXPECT_NE(out.find("no-summary\n"), std::string::npos);
@@ -518,11 +487,9 @@ TEST(Internal_ConfigSerializerTest, PlaceholderTypeFieldSkippedNotCrashed)
     config::OspfRegistry reg;
     reg.get<&config::OspfRegistry::REDISTRIBUTE>().set(nullptr);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 TEST(Internal_ConfigSerializerTest, EnumChangeNodePrintsBareKeyword)
@@ -545,11 +512,9 @@ TEST(Internal_ConfigSerializerTest, EnumChangeNodePrintsBareKeyword)
     config::OspfAreaRegistry area;
     area.get<&config::OspfAreaRegistry::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(area);
+    const std::string out = config::serializer::renderRunningConfig(index, area);
 
-    EXPECT_EQ(writer.str(), "area stub\n");
+    EXPECT_EQ(out, "area stub\n");
 }
 
 TEST(Internal_ConfigSerializerTest, BitMapPrintsEverySetMemberOnOneLine)
@@ -573,11 +538,9 @@ TEST(Internal_ConfigSerializerTest, BitMapPrintsEverySetMemberOnOneLine)
     bits.set(config::EigrpStub::SUMMARY);
     reg.get<&config::EigrpRegistry::STUB>().set(bits);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::EigrpRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "stub connected summary\n");
+    EXPECT_EQ(out, "stub connected summary\n");
 }
 
 TEST(Internal_ConfigSerializerTest, BitMapSingleMemberPrintsOneLine)
@@ -597,11 +560,9 @@ TEST(Internal_ConfigSerializerTest, BitMapSingleMemberPrintsOneLine)
     bits.set(config::EigrpStub::RECEIVE_ONLY);
     reg.get<&config::EigrpRegistry::STUB>().set(bits);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::EigrpRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "stub receive-only\n");
+    EXPECT_EQ(out, "stub receive-only\n");
 }
 
 constexpr const char* AREA_RANGE_GRAMMAR = R"([
@@ -639,19 +600,15 @@ TEST(Internal_ConfigSerializerTest, TupleListPrintsOneLinePerEntry)
     config::OspfAreaRegistry bare;
     bare.get<&config::OspfAreaRegistry::RANGE>().add(
         config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::nullopt},
-        deepestTupleNode(index, fieldId, { config::findTupleMember<config::OspfAreaRange>(utils::tokenHash("prefix")) }));
+        nodeByPath(*tree, { "range", "A.B.C.D/nn" }));
 
     config::OspfAreaRegistry chained;
     chained.get<&config::OspfAreaRegistry::RANGE>().add(
         config::OspfAreaRange{types::IPv4Prefix(0xC0A80000, 16), true, std::optional<uint32_t>{100}},
         nodeByPath(*tree, { "range", "A.B.C.D/nn", "not-advertise", "cost", "<0-16777215>" }));
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(bare);
-    ser.serialize<config::OspfAreaRegistry>(chained);
+    const std::string out = config::serializer::renderRunningConfig(index, bare) + config::serializer::renderRunningConfig(index, chained);
 
-    const std::string out = writer.str();
     EXPECT_NE(out.find("range 10.0.0.0/8\n"), std::string::npos);
     EXPECT_NE(out.find("range 192.168.0.0/16 not-advertise cost 100\n"), std::string::npos);
 }
@@ -663,18 +620,15 @@ TEST(Internal_ConfigSerializerTest, TupleListOmitsUnsetOptionalMember)
     const uint16_t regId = config::registryIdV<config::OspfAreaRegistry>;
     const uint32_t fieldId = cli::tree::CommandNode::packConfig(
         regId, static_cast<uint32_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>));
-    const uint32_t cmdIdx = deepestTupleNode(index, fieldId,
-        { config::findTupleMember<config::OspfAreaRange>(utils::tokenHash("prefix")) });
+    const uint32_t cmdIdx = nodeByPath(*tree, { "range", "A.B.C.D/nn" });
 
     config::OspfAreaRegistry area;
     area.get<&config::OspfAreaRegistry::RANGE>().add(
         config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::nullopt}, cmdIdx);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(area);
+    const std::string out = config::serializer::renderRunningConfig(index, area);
 
-    EXPECT_EQ(writer.str(), "range 10.0.0.0/8\n");
+    EXPECT_EQ(out, "range 10.0.0.0/8\n");
 }
 
 TEST(Internal_ConfigSerializerTest, TupleListOmitsFalseBoolMember)
@@ -684,18 +638,15 @@ TEST(Internal_ConfigSerializerTest, TupleListOmitsFalseBoolMember)
     const uint16_t regId = config::registryIdV<config::OspfAreaRegistry>;
     const uint32_t fieldId = cli::tree::CommandNode::packConfig(
         regId, static_cast<uint32_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>));
-    const uint32_t cmdIdx = deepestTupleNode(index, fieldId,
-        { config::findTupleMember<config::OspfAreaRange>(utils::tokenHash("cost")) });
+    const uint32_t cmdIdx = nodeByPath(*tree, { "range", "A.B.C.D/nn", "cost", "<0-16777215>" });
 
     config::OspfAreaRegistry area;
     area.get<&config::OspfAreaRegistry::RANGE>().add(
         config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::optional<uint32_t>{50}}, cmdIdx);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(area);
+    const std::string out = config::serializer::renderRunningConfig(index, area);
 
-    EXPECT_EQ(writer.str(), "range 10.0.0.0/8 cost 50\n");
+    EXPECT_EQ(out, "range 10.0.0.0/8 cost 50\n");
 }
 
 TEST(Internal_ConfigSerializerTest, TupleListEmptyListPrintsNothing)
@@ -704,11 +655,9 @@ TEST(Internal_ConfigSerializerTest, TupleListEmptyListPrintsNothing)
 
     config::OspfAreaRegistry area;
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfAreaRegistry>(area);
+    const std::string out = config::serializer::renderRunningConfig(index, area);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 constexpr const char* QUEUE_DEPTH_GRAMMAR = R"([
@@ -728,17 +677,14 @@ TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaPrintsMembersOnOneLine)
     const uint16_t regId = config::registryIdV<config::OspfRegistry>;
     const uint32_t fieldId = cli::tree::CommandNode::packConfig(
         regId, static_cast<uint32_t>(config::refl::fieldIndexV<config::OspfRegistry, &config::OspfRegistry::HELLO_QUEUE_DEPTH>));
-    const uint32_t cmdIdx = deepestTupleNode(index, fieldId,
-        { config::findTupleMember<config::OspfQueueDepth>(utils::tokenHash("depth")) });
+    const uint32_t cmdIdx = nodeByPath(*tree, { "hello-queue-depth", "<1-4294967295>" });
 
     config::OspfRegistry reg;
     reg.get<&config::OspfRegistry::HELLO_QUEUE_DEPTH>().set(config::OspfQueueDepth{false, 500}, cmdIdx);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "hello-queue-depth 500\n");
+    EXPECT_EQ(out, "hello-queue-depth 500\n");
 }
 
 TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaBoolMemberPrintsOnItsOwn)
@@ -748,17 +694,14 @@ TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaBoolMemberPrintsOnItsOwn)
     const uint16_t regId = config::registryIdV<config::OspfRegistry>;
     const uint32_t fieldId = cli::tree::CommandNode::packConfig(
         regId, static_cast<uint32_t>(config::refl::fieldIndexV<config::OspfRegistry, &config::OspfRegistry::HELLO_QUEUE_DEPTH>));
-    const uint32_t cmdIdx = deepestTupleNode(index, fieldId,
-        { config::findTupleMember<config::OspfQueueDepth>(utils::tokenHash("unlimited")) });
+    const uint32_t cmdIdx = nodeByPath(*tree, { "hello-queue-depth", "unlimited" });
 
     config::OspfRegistry reg;
     reg.get<&config::OspfRegistry::HELLO_QUEUE_DEPTH>().set(config::OspfQueueDepth{true, 0}, cmdIdx);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "hello-queue-depth unlimited\n");
+    EXPECT_EQ(out, "hello-queue-depth unlimited\n");
 }
 
 TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaNotOverriddenPrintsNothing)
@@ -767,11 +710,9 @@ TEST(Internal_ConfigSerializerTest, ScalarTupleSchemaNotOverriddenPrintsNothing)
 
     config::OspfRegistry reg;
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 constexpr const char* OSPF_PROCESS_GRAMMAR = R"([
@@ -826,11 +767,9 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithNoOwnModePrintsFlatRestatingKey
     auto* area1 = reg.get<&config::OspfRegistry::AREA_CONFIGS>().emplaceBack(1);
     area1->get<&config::OspfAreaRegistry::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "area 1 stub\nrouter-id 16843009\n");
+    EXPECT_EQ(out, "area 1 stub\nrouter-id 16843009\n");
 }
 
 TEST(Internal_ConfigSerializerTest, OwnedListWithNoOwnModePrintsEveryChildOnItsOwnLine)
@@ -842,11 +781,9 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithNoOwnModePrintsEveryChildOnItsO
     area0->get<&config::OspfAreaRegistry::AREA_TYPE>().set(config::OspfAreaType::STUB);
     reg.get<&config::OspfRegistry::AREA_CONFIGS>().emplaceBack(1); // left at defaults: contributes no line at all
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "area 0 stub\n");
+    EXPECT_EQ(out, "area 0 stub\n");
 }
 
 TEST(Internal_ConfigSerializerTest, OwnedListEmptyKeyDoesNotLeaveATrailingSpace)
@@ -866,11 +803,9 @@ TEST(Internal_ConfigSerializerTest, OwnedListEmptyKeyDoesNotLeaveATrailingSpace)
     config::EigrpNamedRegistry reg;
     reg.get<&config::EigrpNamedRegistry::V4_INSTANCES>().emplaceBack("")->get<&config::EigrpRegistry::SHUTDOWN>().set(true);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::EigrpNamedRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "address-family ipv4 shutdown\n");
+    EXPECT_EQ(out, "address-family ipv4 shutdown\n");
 }
 
 TEST(Internal_ConfigSerializerTest, OwnedListWithOwnModeStillPrintsNestedScope)
@@ -894,11 +829,9 @@ TEST(Internal_ConfigSerializerTest, OwnedListWithOwnModeStillPrintsNestedScope)
     auto* area1 = reg.get<&config::OspfRegistry::AREA_CONFIGS>().emplaceBack(1);
     area1->get<&config::OspfAreaRegistry::AREA_TYPE>().set(config::OspfAreaType::STUB);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "area 1\n stub\n");
+    EXPECT_EQ(out, "area 1\n stub\n");
 }
 
 TEST(Internal_ConfigSerializerTest, OwnedListEmptyPrintsNothing)
@@ -907,11 +840,9 @@ TEST(Internal_ConfigSerializerTest, OwnedListEmptyPrintsNothing)
 
     config::OspfRegistry reg;
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 TEST(Internal_ConfigSerializerTest, RegistryContainerRecursesIntoOverriddenChildField)
@@ -927,11 +858,9 @@ TEST(Internal_ConfigSerializerTest, RegistryContainerRecursesIntoOverriddenChild
     config::NdpRegistry reg;
     reg.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::CACHE_EXPIRE>().set(7200);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::NdpRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "cache-expire 7200\n");
+    EXPECT_EQ(out, "cache-expire 7200\n");
 }
 
 TEST(Internal_ConfigSerializerTest, RegistryContainerWithNothingOverriddenPrintsNothing)
@@ -946,11 +875,9 @@ TEST(Internal_ConfigSerializerTest, RegistryContainerWithNothingOverriddenPrints
 
     config::NdpRegistry reg; // BASE is always allocated, but CACHE_EXPIRE is left at its default
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::NdpRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 TEST(Internal_ConfigSerializerTest, OptionalRegistryContainerNeverAllocatedPrintsNothing)
@@ -972,11 +899,9 @@ TEST(Internal_ConfigSerializerTest, OptionalRegistryContainerNeverAllocatedPrint
 
     config::BgpAfVrfRegistry reg; // IPV4_UNICAST never entered
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::BgpAfVrfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "");
+    EXPECT_EQ(out, "");
 }
 
 TEST(Internal_ConfigSerializerTest, OptionalRegistryContainerAllocatedPrintsNestedScope)
@@ -1001,11 +926,9 @@ TEST(Internal_ConfigSerializerTest, OptionalRegistryContainerAllocatedPrintsNest
     reg.get<&config::BgpAfVrfRegistry::IPV4_UNICAST>().get()
        .get<&config::BgpAddressFamilyRegistry::MAXIMUM_PATHS_EBGP>().set(4);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::BgpAfVrfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(), "address-family ipv4\n maximum-paths 4\n");
+    EXPECT_EQ(out, "address-family ipv4\n maximum-paths 4\n");
 }
 
 TEST(Internal_ConfigSerializerTest, PlainValueListPrintsOneLinePerElement)
@@ -1027,11 +950,8 @@ TEST(Internal_ConfigSerializerTest, PlainValueListPrintsOneLinePerElement)
     reg.get<&config::OspfRegistry::PASSIVE_INTERFACES>().add(
         interface::InterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, 1.0f));
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    const std::string out = writer.str();
     EXPECT_NE(out.find("passive-interface GigabitEthernet 0\n"), std::string::npos);
     EXPECT_NE(out.find("passive-interface GigabitEthernet 1\n"), std::string::npos);
 }
@@ -1071,8 +991,7 @@ TEST(Internal_ConfigSerializerTest, FullOspfProcessRoundTripsToExpectedText)
     const uint16_t areaRegId = config::registryIdV<config::OspfAreaRegistry>;
     const uint32_t rangeFieldId = cli::tree::CommandNode::packConfig(
         areaRegId, static_cast<uint32_t>(config::refl::fieldIndexV<config::OspfAreaRegistry, &config::OspfAreaRegistry::RANGE>));
-    const uint32_t rangeCmdIdx = deepestTupleNode(index, rangeFieldId,
-        { config::findTupleMember<config::OspfAreaRange>(utils::tokenHash("cost")) });
+    const uint32_t rangeCmdIdx = nodeByPath(*tree, { "area", "<0-4294967295>", "range", "A.B.C.D/nn", "cost", "<0-16777215>" });
 
     config::OspfRegistry reg;
     reg.get<&config::OspfRegistry::ROUTER_ID>().set(33686018u); // 2.2.2.2 packed as a plain uint32_t
@@ -1082,11 +1001,9 @@ TEST(Internal_ConfigSerializerTest, FullOspfProcessRoundTripsToExpectedText)
     area1->get<&config::OspfAreaRegistry::RANGE>().add(
         config::OspfAreaRange{types::IPv4Prefix(0x0A000000, 8), false, std::optional<uint32_t>{10}}, rangeCmdIdx);
 
-    config::serializer::ConfigWriter writer;
-    config::serializer::ConfigSerializer ser(index, writer);
-    ser.serialize<config::OspfRegistry>(reg);
+    const std::string out = config::serializer::renderRunningConfig(index, reg);
 
-    EXPECT_EQ(writer.str(),
+    EXPECT_EQ(out,
         "area 1 stub\n"
         "area 1 range 10.0.0.0/8 cost 10\n"
         "router-id 33686018\n");

@@ -1,15 +1,15 @@
 // InterfaceRegistry.cpp
 
-#include "InterfaceRegistry.h"
+#include "registry/config/interface/InterfaceRegistry.h"
 
 #undef IP_MTU
 #undef IPV6_MTU
 #undef IPV6_NEXTHOP
 
-#include <VirtualRouter.h>
+#include "core/VirtualRouter.h"
 #include "interface/Interface.h"
-#include "ospf/OspfProcess.h"
-#include "ospf/interface/InterfaceId.hpp"
+#include "routing/ospf/OspfProcess.h"
+#include "routing/ospf/interface/InterfaceId.hpp"
 
 namespace config
 {

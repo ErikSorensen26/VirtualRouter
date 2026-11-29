@@ -1,6 +1,7 @@
 /**
  * @file InterfaceManager.h
  * @brief OSPF interface registry: creation, removal, and process-wide queries.
+ * @ingroup OSPF_INTERFACE
  */
 
 #ifndef OSPF_INTERFACE_MANAGER_H
@@ -29,8 +30,8 @@ struct LsaRecordRef;
  * @ingroup OSPF_INTERFACE
  *
  * `InterfaceManager` is the authoritative registry for `OspfInterfaceBase` objects
- * within an `OspfProcess`. It maps the composite `OspfInterfaceId` key (hardware
- * index + area) to the corresponding `OspfInterfaceBase` and provides the query
+ * within an `OspfProcess`. It maps the composite `OspfInterfaceId` key (an interface id, which is the primary IPv4 address
+ * for OSPFv2 and the hardware interface key for OSPFv3, plus the area) to the corresponding `OspfInterfaceBase` and provides the query
  * helpers that the SPF engine, flooding logic, and packet dispatcher use to
  * locate interfaces by address or area reachability.
  *
@@ -43,9 +44,8 @@ struct LsaRecordRef;
  * ## Lifecycle & Ownership
  * Constructed and owned by `OspfProcess`. `createInterface` inserts a new
  * `OspfInterfaceBase` into `ospfInterfaceList` in-place; `removeInterface` erases
- * and destroys it. `deactivateAll` shuts down every interface without removing
- * them (used during graceful process stop). `~InterfaceManager` calls
- * `deactivateAll` before the map is destroyed.
+ * and destroys it. `deactivateAll` destroys every interface and virtual link; ~OspfProcess calls
+ * it. The destructor itself does nothing beyond destroying the maps.
  *
  * @warning `removeInterface` must not be called from within a callback that
  * holds a pointer to the interface being removed — doing so invalidates the
@@ -68,23 +68,18 @@ public:
     explicit InterfaceManager(OspfProcess& process);
 
     /**
-     * @brief Destroys the manager and deactivates all remaining interfaces.
-     *
-     * Stops Hello timers and tears down all neighbor adjacencies before the
-     * interface map is cleared.
+     * @brief Destroys the manager and whatever interfaces and virtual links are still in its maps.
      */
     ~InterfaceManager();
 
     /**
-     * @brief Creates an `OspfInterfaceBase` for the given hardware interface and area.
+     * @brief The interface for @p id, created for the given hardware interface if it does not exist.
      *
-     * Inserts the interface into `ospfInterfaceList` keyed by @p id and returns
-     * a reference to the newly constructed object. If an interface with the
-     * same key already exists it is replaced.
+     * A new one gets its show row and originates its LSAs.
      *
      * @param interface  The hardware interface to run OSPF on.
-     * @param id         Composite key (hardware index + area).
-     * @return Reference to the newly created `OspfInterfaceBase`.
+     * @param id         Composite key (interface id + area).
+     * @return Reference to the new or existing interface.
      */
     OspfInterfaceBase& createInterface(interface::Interface& interface, const OspfInterfaceId& id);
 
@@ -98,7 +93,7 @@ public:
      * @param interface Physical interface this OSPFv3 slot belongs to.
      * @param id        Composite key (hardware index + area) for this interface.
      * @param cfg       Registry slot to bind the new OspfInterface to.
-     * @return Reference to the newly-constructed OspfInterfaceBase.
+     * @return Reference to the new interface, or to the existing one for @p id.
      */
     OspfInterfaceBase& createInterface(interface::Interface& interface, const OspfInterfaceId& id, const config::OspfGlobalInterfaceRegistry& cfg);
 
@@ -134,10 +129,8 @@ public:
     void removeInterface(interface::Interface& interface);
 
     /**
-     * @brief Removes and destroys the interface identified by @p id.
-     *
-     * Stops all timers and tears down any active neighbor adjacencies before
-     * erasing the entry from `ospfInterfaceList`.
+     * @brief Removes and destroys the interface identified by @p id; a non-backbone area left without interfaces is
+     *        removed too.
      *
      * @param id  Key of the interface to remove.
      */
@@ -163,11 +156,7 @@ public:
     void syncVirtualLinks();
 
     /**
-     * @brief Stops all interfaces without removing them from the map.
-     *
-     * Used during graceful OSPF process shutdown: Hello timers and
-     * retransmission timers are cancelled, and all neighbors are transitioned
-     * to Down, but the interface objects remain allocated for potential restart.
+     * @brief Destroys every interface and virtual link.
      */
     void deactivateAll();
 
@@ -181,21 +170,21 @@ public:
     void syncNeighbors();
 
     /**
-     * @brief Tears down and restarts the adjacencies on every managed interface.
+     * @brief Tears down and restarts the adjacencies on one area's interfaces and virtual links.
      *
-     * Fans out `OspfInterfaceBase::resetNeighbors()` across the whole interface
-     * list: each neighbor drops to Down and is rediscovered via the normal
-     * Hello exchange.  Called during area and process resets so no adjacency
-     * state survives an LSDB flush.
+     * Each neighbor drops to Down and is rediscovered via the normal Hello exchange. Called by an area reset so no
+     * adjacency state survives its LSDB flush.
+     *
+     * @param areaId Area whose adjacencies are reset.
      */
-    void resetNeighbors();
+    void resetNeighbors(uint32_t areaId);
 
     /**
-     * @brief Checks whether a specific interface is active in a given area.
+     * @brief Checks whether a managed interface with a given id belongs to an area; its state is not checked.
      *
      * @param area  OSPF area ID.
-     * @param id    Hardware interface index.
-     * @return True if the interface exists, is up, and belongs to @p area.
+     * @param id    Interface id to look for.
+     * @return True if one exists in @p area.
      */
     bool isInterfaceReachable(uint32_t area, uint32_t id);
 
@@ -212,9 +201,8 @@ public:
     /**
      * @brief Looks up a const OSPF interface by one of its IP addresses.
      *
-     * Searches all tracked interfaces for one whose primary or secondary
-     * address matches @p addr. Used by the packet dispatcher to route
-     * incoming unicast packets to the correct interface.
+     * Searches the tracked interfaces, virtual links excluded, for
+     * one whose OSPF interface address matches @p addr.
      *
      * @param addr  IP address to search for.
      * @return Pointer to the matching `OspfInterfaceBase`, or `nullptr`.
@@ -236,13 +224,13 @@ public:
     const VirtualLink* getVirtualLink(uint32_t remoteRid) const;
 
     /**
-     * @brief Returns the IP addresses of all interfaces reachable within an area.
+     * @brief Returns the OSPF interface addresses of every managed interface in an area.
      *
      * Used by the SPF engine to enumerate intra-area transit links when
      * building the shortest-path tree.
      *
      * @param area  OSPF area ID to filter by.
-     * @return Vector of interface IP addresses active in the given area.
+     * @return The addresses of the interfaces in the area.
      */
     std::vector<types::IPAddress> getReachableInterfaces(uint32_t area);
 
@@ -257,6 +245,7 @@ public:
      * friended individually.
      *
      * @param iface The interface whose base config is requested.
+     * @return The interface's global configuration registry.
      */
     const config::OspfGlobalInterfaceRegistry& getGlobalInterfaceConfigs(const OspfInterface& iface) const;
 
@@ -266,16 +255,18 @@ public:
      * Same friend-mediation pattern as @ref getGlobalInterfaceConfigs.
      *
      * @param iface The interface whose config is requested.
+     * @return The interface's version-specific configuration registry.
      */
     const config::OspfInterfaceBaseRegistry& getInterfaceConfigs(const OspfInterfaceBase& iface) const;
 
     /**
      * @brief Returns an interface's neighbor table for read-only inspection.
      *
-     * Same friend-mediation pattern as @ref getInterfaceBaseConfigs; used by
+     * Same friend-mediation pattern as @ref getInterfaceConfigs; used by
      * the route managers to resolve SPF next hops to neighbor addresses.
      *
      * @param iface The interface whose neighbor table is requested.
+     * @return The interface's neighbor table.
      */
     const NeighborTable& getNTable(const OspfInterfaceBase& iface) const;
 
@@ -286,8 +277,8 @@ public:
      *
      * For each managed interface belonging to @p area (skipping those with
      * `database-filter all out` configured): on broadcast segments the batch
-     * is sent once as a multicast reliable LS Update; on all other network
-     * types it is sent per-neighbor as unicast.  Reliable delivery
+     * is sent once as a multicast reliable LS Update; on all other network types it is sent per-neighbor as unicast to neighbors
+     * at Exchange or later. For the backbone it also goes to virtual-link neighbors.  Reliable delivery
      * (retransmission until acknowledged) is handled by each interface's
      * packet dispatcher.
      *
@@ -321,6 +312,9 @@ public:
      * Iteration wrapper over the interface map so collaborators can walk all
      * interfaces without touching the container.  `fn` must not create or
      * remove interfaces during iteration.
+     *
+     * @param fn Callable given each interface's id and the interface; one returning bool stops the walk of the
+     *        current list by returning true.
      */
     template <typename Fn>
     void forEach(Fn&& fn);

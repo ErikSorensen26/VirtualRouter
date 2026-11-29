@@ -1,6 +1,7 @@
 /**
  * @file ShowDefines.h
  * @brief Expands <define> and <use> in a show format before it is compiled.
+ * @ingroup COMMAND_SHOW
  */
 
 #ifndef SHOW_DEFINES_HPP
@@ -12,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include <utils/Xml.hpp>
+#include "utils/text/Xml.hpp"
 
 namespace show::compiler
 {
@@ -46,6 +47,9 @@ Defines takeDefines(Source& root, const std::string& file);
  *
  * A use that carries a condition keeps it on a neutral <section indent="0"> around the blocks.
  * @param stack the names being expanded, to catch a define that uses itself.
+ * @param e Element whose subtree is expanded in place.
+ * @param defs Looks a definition up by name.
+ * @param file Source file name, for errors.
  */
 void expandUses(Source& e, const DefineLookup& defs, std::vector<std::string>& stack, const std::string& file);
 }

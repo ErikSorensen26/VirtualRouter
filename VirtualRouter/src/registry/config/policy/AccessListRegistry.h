@@ -13,12 +13,13 @@
 #ifndef ACCESS_LIST_REGISTRY_HPP
 #define ACCESS_LIST_REGISTRY_HPP
 
-#include <IPAddress.h>
-#include <EnumBitMap.hpp>
+#include "types/IPAddress.h"
+#include "types/EnumBitMap.hpp"
 #include <variant>
 
-#include "registry/config/ConfigBuilder.hpp"
-#include "registry/TupleSchema.hpp"
+#include "registry/config/RegistryContainer.hpp"
+#include "registry/config/FieldAccessor.hpp"
+#include "registry/schema/TupleSchema.hpp"
 
 namespace config
 {
@@ -51,7 +52,7 @@ enum class Igmp { HQ, HR, PIM };
  * @brief TCP control flag bits used in extended ACE TCP matching.
  * @ingroup CONFIG_POLICY
  */
-enum class TcpFlag { ACK, FIN, PSH, RST, SYN, URG, COUNT };
+enum class TcpFlag { ACK, FIN, PSH, RST, SYN, URG };
 
 using MatchIcmp = uint8_t;
 
@@ -78,13 +79,12 @@ using ProtocolMatch = std::variant<
 }
 }
 
+namespace config
+{
 /**
  * @brief Fields for a single standard ACL entry (permit/deny a source prefix).
  * @ingroup CONFIG_POLICY
  */
-
-namespace config
-{
 struct StandardACERegistry : public Registry<StandardACERegistry>
 {
     AtomicField<bool> PERMIT{true};
@@ -93,13 +93,12 @@ struct StandardACERegistry : public Registry<StandardACERegistry>
 };
 }
 
+namespace config
+{
 /**
  * @brief Fields for a named standard access-list (ordered sequence of StandardACEs).
  * @ingroup CONFIG_POLICY
  */
-
-namespace config
-{
 struct StandardACLRegistry : public Registry<StandardACLRegistry>
 {
     OwnedListField<config::StandardACERegistry, uint32_t> SEQUENCE;
@@ -108,7 +107,7 @@ struct StandardACLRegistry : public Registry<StandardACLRegistry>
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] AclEndpointMatch
+struct [[= schema::TupleSchema{}]] AclEndpointMatch
 {
     config::policy::acl::AclMatchType kind{};
     std::variant<types::IPPrefix, std::string> value{};
@@ -118,7 +117,7 @@ struct [[= config::TupleSchema{}]] AclEndpointMatch
 
 namespace config
 {
-struct [[= config::TupleSchema{}]] AclTtlMatch
+struct [[= schema::TupleSchema{}]] AclTtlMatch
 {
     config::policy::acl::Operation op{};
     std::vector<uint8_t> values{};
@@ -126,13 +125,12 @@ struct [[= config::TupleSchema{}]] AclTtlMatch
 };
 }
 
+namespace config
+{
 /**
  * @brief Fields for a single extended ACL entry (full 5-tuple + option matching).
  * @ingroup CONFIG_POLICY
  */
-
-namespace config
-{
 struct ExtendedACERegistry : public Registry<ExtendedACERegistry>
 {
     AtomicField<uint8_t> PROTOCOL{0};
@@ -153,13 +151,12 @@ struct ExtendedACERegistry : public Registry<ExtendedACERegistry>
 };
 }
 
+namespace config
+{
 /**
  * @brief Fields for a named extended access-list (ordered sequence of ExtendedACEs).
  * @ingroup CONFIG_POLICY
  */
-
-namespace config
-{
 struct ExtendedACLRegistry : public Registry<ExtendedACLRegistry>
 {
     OwnedListField<config::ExtendedACERegistry, uint32_t> SEQUENCES;
