@@ -60,7 +60,7 @@ struct Interface : StatRoot<Interface, config::InterfaceRegistry>
     types::IPPrefix if_ipv4_address() const;  ///< Primary IPv4 address with its mask length; unspecified when unassigned.
     bool if_ip_enabled() const;               ///< True when the interface has an IPv4 address.
     types::IPAddress if_broadcast_address() const; ///< The limited broadcast address, when IPv4 is enabled.
-    bool if_proxy_arp() const;                ///< True when the interface answers ARP for routes it can reach.
+    bool if_proxy_arp() const;                ///< The global `ip arp proxy` setting; false when the interface has no VRF.
     std::string if_icmp_redirects() const;    ///< "always sent" when redirects are sent, otherwise "never sent".
     LinkState if_admin_state() const;         ///< Down when the interface is shut down.
     bool if_admin_up() const;                 ///< True unless the interface is shut down.
@@ -80,7 +80,7 @@ struct Interface : StatRoot<Interface, config::InterfaceRegistry>
     StatView<&config::InterfaceRegistry::HOLD_QUEUE_IN> if_input_queue_max; ///< Packets.
     StatView<&config::InterfaceRegistry::HOLD_QUEUE_LENGTH> if_output_queue_max; ///< Packets.
     StatView<&config::InterfaceRegistry::LOOPBACK_DRIVER> if_loopback;          ///< True when the loopback driver is set.
-    uint16_t if_vlan_id() const;              ///< 0 when the interface is untagged.
+    uint16_t if_vlan_id() const;              ///< Always 0.
     uint64_t if_packets_input() const;
     uint32_t if_reliability() const;     ///< Out of 255: 255 scaled down by the share of packets with errors.
     uint32_t if_txload() const;          ///< Out of 255: output rate over bandwidth, at least 1.

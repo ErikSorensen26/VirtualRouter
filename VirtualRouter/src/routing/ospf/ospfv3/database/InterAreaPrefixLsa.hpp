@@ -1,6 +1,7 @@
 /**
  * @file InterAreaPrefixLsa.hpp
  * @brief OSPFv3 Inter-Area-Prefix LSA format.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 #ifndef INTER_AREA_PREFIX_LSA_HPP
@@ -61,6 +62,7 @@ struct InterAreaPrefixLsa
         lsa.options = buf[5];
         if (utils::read<uint16_t>(buf + 6) != 0) return std::nullopt;
 
+        if (prefixLen > 128) return std::nullopt;
         uint8_t prefixWords = (prefixLen + 31) / 32;
         uint8_t prefixBytes = prefixWords * 4;
 
@@ -86,7 +88,7 @@ struct InterAreaPrefixLsa
      * @param len Buffer size.
      * @return True on success, false if buffer too small.
      *
-     * @warning Padding beyond prefix length is not explicitly zeroed.
+     * @warning Padding is copied from the address, so it is zero only when the prefix is masked.
      */
     bool buildBody(uint8_t* buf, uint16_t len) const
     {
@@ -130,9 +132,11 @@ struct InterAreaPrefixLsa
      */
     void appendChecksum(ChecksumFletcher& check) const
     {
+        check.add(0);
         check.addU24(metric);
         check.add(prefix.prefixLength);
         check.add(options);
+        check.addU16(0);
 
         uint8_t prefixBytes = ((prefix.prefixLength + 31) / 32) * 4;
         for (size_t i = 0; i < prefixBytes; ++i)

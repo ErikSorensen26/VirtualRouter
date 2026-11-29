@@ -44,7 +44,7 @@ struct LsaStat : StatBase<LsaStat>
     uint32_t ls_seq_number() const;         ///< LS sequence number.
     uint16_t checksum() const;              ///< LS checksum.
     uint16_t length() const;                ///< Bytes, header included.
-    const bool donotage = false;            ///< The router never originates or keeps DoNotAge LSAs.
+    const bool donotage = false;            ///< Always false; the row does not decode the DoNotAge bit.
 
     /// @brief True once the age has reached MaxAge.
     bool maxage() const { return ls_age() >= MAX_AGE; }

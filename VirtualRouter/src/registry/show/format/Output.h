@@ -20,8 +20,8 @@ namespace show::formatter
  * @brief One rendered output line, as a view into the Output that holds it.
  *
  * A wrapped composition or a multi-line raw block produces several lines that share one @c record, so a consumer can
- * tell which lines belong together (JSON list elements, say) without re-parsing the text. The view is valid for as
- * long as its Output is, and is not changed by adding lines to a Builder.
+ * tell which lines belong together (JSON list elements, say) without re-parsing the text. The view is valid until
+ * its Output is modified or destroyed.
  */
 struct Line
 {

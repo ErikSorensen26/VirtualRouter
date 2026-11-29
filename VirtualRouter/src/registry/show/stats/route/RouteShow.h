@@ -102,7 +102,7 @@ public:
         : net_network(network), net_variably_subnetted(masks > 1), net_subnets(static_cast<uint32_t>(routes.size())),
           net_masks(masks), net_routes(std::move(routes)) {}
 
-    const std::optional<types::IPPrefix> net_network; ///< The classful network when the subnets differ in length, else their common prefix; unset for the bare default route.
+    const std::optional<types::IPPrefix> net_network; ///< The classful network when the subnets differ in length, else the first subnet's prefix; unset for the bare default route.
     const bool net_variably_subnetted;
     const uint32_t net_subnets;
     const uint32_t net_masks;           ///< Distinct prefix lengths among the subnets.

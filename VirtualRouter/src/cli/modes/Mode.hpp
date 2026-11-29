@@ -72,7 +72,7 @@ namespace cli
  * ## Mode Structure
  * - **Exec modes**: UserExec (limited), PrivilegedExec (full access)
  * - **Global Config**: GlobalConfiguration (config-wide settings)
- * - **Protocol modes**: EIGRP (named, classic, AF), OSPF, interface, ACL
+ * - **Protocol and sub-configuration modes**: EIGRP (named, classic, AF), OSPF, BGP, interface, ACL, DHCP, flow, class and policy maps
  * - **None**: placeholder for inactive/uninitialized mode
  *
  * @see getPrompt(), getPath()

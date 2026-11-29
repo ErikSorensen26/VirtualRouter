@@ -67,7 +67,7 @@ struct InterfaceCreation
  * @ingroup INTERFACE
  *
  * The Interface class integrates:
- * - Hardware bring-up/bring-down (via qos::TxQueueManager, RxQueueManager, and HwManager)
+ * - Hardware bring-up/bring-down (via qos::TxQueueManager, RxQueueManager, and hardware::HardwareManager)
  * - L2 neighbor discovery (ARP for IPv4, NDP for IPv6)
  * - IP configuration management for IPv4 and IPv6
  * - Packet ingress and egress pipelines

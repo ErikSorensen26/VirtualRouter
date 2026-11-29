@@ -158,6 +158,9 @@ private:
      * cannot be written until the block ends, but it must not outlive it
      * either: the members named one scope's entry, and by the next command
      * that scope is gone.
+     *
+     * @param staged Tuple member tokens staged so far; emptied.
+     * @return False if any staged tuple failed; true when nothing was staged.
      */
     bool commitStaged(std::vector<Token*>& staged);
 
@@ -183,6 +186,8 @@ private:
      * Mode changes go last because they are the one move that outlives the
      * line. Anything after one would be written in the entered mode rather than
      * the mode the line was typed in, so there is nothing that may follow.
+     *
+     * @param toks The line's paired tokens; reordered in place.
      */
     void orderByScope(std::vector<Token*>& toks);
 
@@ -208,6 +213,10 @@ private:
      * ctx.ctx already, and the binding below has to be resolved against that
      * moved pointer while the return frame has to hold the one the line started
      * on -- see @ref RegistryScope::release.
+     *
+     * @param toks The run that binds the mode's field, with any key for it.
+     * @param retTo Write scope that `exit` returns to.
+     * @return False if nothing in the run binds a mode or the mode was not entered.
      */
     bool handleModeChange(std::span<Token*> toks, Scope retTo);
 
@@ -223,6 +232,9 @@ private:
      * rather than at the bottom of the stack. Which of the two this is comes
      * from the command's name rather than a flag: both are the same kind of node
      * to the tree, and the grammar has one spelling for each.
+     *
+     * @param t The `exit` or `end` token; null is treated as `end`.
+     * @return For `exit`, whether a mode was popped; true for `end`.
      */
     bool handleModeExit(Token* t);
 
@@ -292,6 +304,9 @@ private:
      * owned list needs a key to pick an instance -- but it stops there. The mode
      * stack and the grammar cursor are untouched, so the session stays where it
      * was standing and only the write scope moves.
+     *
+     * @param toks The traverse run.
+     * @return False if nothing in the run traverses or the scope was not moved.
      */
     bool handleTraverse(std::span<Token*> toks);
 
@@ -308,6 +323,7 @@ private:
      *
      * @param run  The run of show tokens; nextBound's span in execute().
      * @param line Every token of the line once its deferred words are paired, in typed order.
+     * @return False if @p run is empty; otherwise what execution::handleShow reports.
      */
     bool handleShow(std::span<Token*> run, std::span<Token*> line);
 
@@ -317,6 +333,9 @@ private:
      * The run is resolved through its first token, since every token in it
      * binds the same field by construction; the rest contribute only their
      * members.
+     *
+     * @param toks The run of flag tokens.
+     * @return True once the flags are applied; false otherwise.
      */
     bool handleBitMapFlags(std::span<Token*> toks);
 
@@ -327,6 +346,9 @@ private:
      * such as an address and its mask, binds only on the first and reads the
      * second from the run behind it -- which token count a field wants is a
      * property of its type, so only the visit below can decide it.
+     *
+     * @param toks The run of value tokens.
+     * @return True if the field was written; false otherwise.
      */
     bool handleValueChange(std::span<Token*> toks);
 

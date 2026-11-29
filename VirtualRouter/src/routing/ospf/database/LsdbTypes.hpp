@@ -1,6 +1,7 @@
 /**
  * @file LsdbTypes.hpp
  * @brief OSPF Link State Database: LSA storage and retrieval.
+ * @ingroup OSPF_DATABASE
  */
 
 /**
@@ -314,17 +315,16 @@ struct PolicyV3
  * ## Lifecycle & Ownership
  * Records are owned by `O_LSDB` (the ordered primary store inside
  * `LsdbTable`).  Pointers into the map are valid as long as the record is not
- * erased; `LsaRecordRef` should be used whenever a pointer must survive a
- * potential erase by decrementing the ref count on destruction and signalling
- * to the LSDB that the record may be freed.
+ * erased; `LsaRecordRef` should be used whenever a pointer must survive a potential erase: while its count is held the
+ * LSDB keeps the erased record, and frees it on a later erase or clear once the count is zero.
  *
- * @warning Do not erase a record whose `refCnt` is non-zero without first
- * draining all outstanding `LsaRecordRef` holders.
+ * @warning A raw pointer without an `LsaRecordRef` (or, for a
+ * show, an RCU guard) does not keep an erased record alive.
  */
 struct LsaRecord final
 {
-    std::chrono::steady_clock::time_point installTime;    ///< When this instance was first installed.
-    std::chrono::steady_clock::time_point lastRefreshTime; ///< When the age was last reset (self-originated refresh).
+    std::chrono::steady_clock::time_point installTime;    ///< When the record was first inserted.
+    std::chrono::steady_clock::time_point lastRefreshTime; ///< When upsertMeta or touchRefresh last ran for it.
 
     mutable std::atomic<uint32_t> refCnt; ///< Outstanding LsaRecordRef holders; record must not be freed while non-zero.
 

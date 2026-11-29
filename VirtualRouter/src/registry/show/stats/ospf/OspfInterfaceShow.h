@@ -46,7 +46,7 @@ struct Interface : StatBase<Interface>
     /// @brief Describes the interface @p owner, which must outlive the stat.
     explicit Interface(routing::ospf::OspfInterfaceBase& owner) : owner(owner) {}
 
-    interface::InterfaceKey if_name() const;   ///< Empty for a virtual link.
+    interface::InterfaceKey if_name() const;   ///< The transmit interface; empty for a virtual link with no resolved transit path.
     types::IPPrefix if_address() const;        ///< The transmit address with its prefix length.
     types::IPv4Address if_area() const;
     NetworkType if_network_type() const;

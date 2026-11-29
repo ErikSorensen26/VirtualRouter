@@ -1,6 +1,7 @@
 /**
  * @file ExternalLsaV3.hpp
  * @brief OSPFv3 AS-External LSA format and parsing.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 #ifndef EXTERNAL_LSA_V3_HPP
@@ -45,7 +46,7 @@ struct ExternalLsaV3
      *
      * Decodes fixed fields, then conditionally parses optional fields
      * based on option flags. Prefix length is validated and converted
-     * to byte length for extraction.
+     * to its length in whole 32-bit words for extraction.
      *
      * @param buf Input buffer.
      * @param len Buffer length.
@@ -67,13 +68,12 @@ struct ExternalLsaV3
 
         if (prefixLen > 128) return std::nullopt;
 
-        uint8_t prefixBytes = (prefixLen + 7) / 8;
+        uint8_t prefixBytes = (prefixLen + 31) / 32 * 4;
         uint16_t off = 8;
 
         if (off + prefixBytes > len) return std::nullopt;
 
         lsa.prefix = types::IPv6Prefix(buf + 8, prefixLen);
-        lsa.prefix.prefixLength = prefixLen;
 
         off += prefixBytes;
 
@@ -125,7 +125,7 @@ struct ExternalLsaV3
         buf[5] = options;
         utils::write<uint16_t>(buf + 6, referencedLsType);
 
-        uint8_t prefixBytes = (prefix.prefixLength + 7) / 8;
+        uint8_t prefixBytes = (prefix.prefixLength + 31) / 32 * 4;
         uint16_t off = 8;
 
         if (off + prefixBytes > len) return false;
@@ -161,14 +161,14 @@ struct ExternalLsaV3
     /**
      * @brief Compute serialized size of the LSA body.
      *
-     * Includes fixed header, prefix bytes, and any optional
+     * Includes fixed header, the word-padded prefix, and any optional
      * forwarding address, route tag, or referenced LSA fields.
      *
      * @return Total size in bytes.
      */
     inline uint16_t size() const
     {
-        size_t len = 8 + (prefix.prefixLength + 7) / 8;
+        size_t len = 8 + (prefix.prefixLength + 31) / 32 * 4;
         if (forwardingAddress.has_value())
             len += 16;
         if (routeTag.has_value())
@@ -193,11 +193,13 @@ struct ExternalLsaV3
         if (forwardingAddress.has_value()) extOpts |= 0x02;
         if (routeTag.has_value()) extOpts |= 0x01;
 
+        check.add(extOpts);
         check.addU24(metric);
         check.add(prefix.prefixLength);
-        check.addU16(options);
+        check.add(options);
+        check.addU16(referencedLsType);
 
-        uint8_t prefixBytes = (prefix.prefixLength + 7) / 8;
+        uint8_t prefixBytes = (prefix.prefixLength + 31) / 32 * 4;
         check.addBytes(prefix.raw(), prefixBytes);
 
         if (extOpts & 0x02)

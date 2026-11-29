@@ -72,7 +72,7 @@ private:
     std::vector<Entry> entries;
 };
 
-/// @brief How to read one plain-member prop straight from a child stat, without making a Value for it.
+/// @brief How to read one data-member or getter prop straight from a child stat, without making a Value for it.
 struct PropReaders
 {
     using Reader = void (*)(const void* child, std::string& out);

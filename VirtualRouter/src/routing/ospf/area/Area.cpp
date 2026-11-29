@@ -824,7 +824,6 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
     {
         out.newLsa = true;
 
-        // Missing + MaxAge -> flood and ACK (RFC 2328 §13 step 4)
         if (isMaxAge(ctx.header, OSPF_MAX_AGE))
         {
             out.action = InstallAction::FLUSH_MAX_AGE;
@@ -855,13 +854,13 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
             return out;
         case LsaCompareResult::NEWER:
         {
-            // MinLSArrival check (RFC 2328 §13 step 5b) — rate-limit acceptance
+            // MinLSArrival: a newer copy arriving too soon is discarded without an acknowledgment (RFC 2328 §13 step 5a).
             auto minArrivalMs = area.process.configs.get<&config::OspfRegistry::LSA_ARRIVAL>().load();
             auto minArrival = existing->lastRefreshTime + std::chrono::milliseconds(minArrivalMs);
             if (std::chrono::steady_clock::now() < minArrival)
             {
                 out.action = InstallAction::IGNORE_DUPLICATE;
-                out.shouldAck = true;
+                out.shouldAck = false;
                 out.shouldFlood = false;
                 return out;
             }

@@ -28,7 +28,7 @@ namespace show
  */
 namespace binding
 {
-/// @brief The children a list member holds, in a form the binder can iterate: a vector or view as is, a StatList as a fresh guarded view.
+/// @brief The children a list member holds, in a form the binder can iterate: a vector or StatRefs view, as is.
 template <typename C>
 std::vector<C>& kidsOf(std::vector<C>& kids) { return kids; }
 

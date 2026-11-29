@@ -1,6 +1,7 @@
 /**
  * @file InterfaceConfigs.h
  * @brief Per-interface address, MTU, and protocol configuration state.
+ * @ingroup INTERFACE_CONFIGS
  */
 
 /**
@@ -79,12 +80,14 @@ public:
     ~InterfaceConfigs();
 
     /**
-     * @brief Returns true if the interface currently holds the given IPv4 address and prefix.
+     * @brief Returns true if the interface currently holds the given address and prefix.
      *
-     * Checks both primary and secondary IPv4 addresses.
+     * Checks the primary and secondary IPv4 addresses; when neither matches, the same pointer is read again as an
+     * IPv6 address and checked against the IPv6 lists, so it must have 16 readable bytes.
      *
-     * @param address  Network-order IPv4 address bytes.
+     * @param address  Network-order address bytes.
      * @param len      Prefix length in bits.
+     * @return True if an address list holds it.
      */
     bool hasAddress(const uint8_t* address, uint8_t len);
     /**
@@ -92,6 +95,7 @@ public:
      *
      * @param address  128-bit IPv6 address in host byte order.
      * @param len      Prefix length in bits.
+     * @return True if an IPv6 address list holds it.
      */
     bool hasAddress(__uint128_t address, uint8_t len);
 
@@ -288,6 +292,7 @@ public:
          * @param maintainAddress  When true, each prefix retains the host bits of
          *                         the assigned address rather than being masked to
          *                         network address form.
+         * @return The secondary prefixes.
          */
         std::vector<types::IPv4Prefix> getSecondaryPrefixList(bool maintainAddress = false) const;
 
@@ -298,6 +303,7 @@ public:
          * @brief Returns the set of secondary prefixes.
          *
          * @param maintainAddress  See @ref getSecondaryPrefixList.
+         * @return The secondary prefixes as a set.
          */
         std::unordered_set<types::IPv4Prefix> getSecondaryPrefixSet(bool maintainAddress = false) const;
 
@@ -571,6 +577,7 @@ public:
          * @brief Returns the list of routable (non-link-local) prefixes.
          *
          * @param maintainAddress  When true, host bits are preserved in the returned prefixes.
+         * @return The global list's prefixes followed by the unique-local list's.
          */
         std::vector<types::IPv6Prefix> getRoutablePrefixList(bool maintainAddress = false) const;
 
@@ -578,6 +585,7 @@ public:
          * @brief Returns the list of global unicast prefixes.
          *
          * @param maintainAddress  When true, host bits are preserved in the returned prefixes.
+         * @return The global list's prefixes.
          */
         std::vector<types::IPv6Prefix> getGlobalPrefixList(bool maintainAddress = false) const;
 
@@ -585,6 +593,7 @@ public:
          * @brief Returns the list of unique-local prefixes.
          *
          * @param maintainAddress  When true, host bits are preserved in the returned prefixes.
+         * @return The unique-local list's prefixes.
          */
         std::vector<types::IPv6Prefix> getLocalPrefixList(bool maintainAddress = false) const;
 

@@ -44,7 +44,7 @@ struct BindingStat : StatBase<BindingStat>
     const ::interface::InterfaceKey interface{};           ///< Empty: the lease store does not record the interface.
 };
 
-/// @brief The leases of every DHCP scope of a DHCP server, read from the lease stores on every fetch; built per command.
+/// @brief The leases of every DHCP scope of a DHCP server, read from the lease stores on every fetch.
 class Stat : public StatBase<Stat>
 {
 public:

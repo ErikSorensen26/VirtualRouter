@@ -1,6 +1,7 @@
 /**
  * @file InterfaceManager.h
  * @brief OSPF interface registry: creation, removal, and process-wide queries.
+ * @ingroup OSPF_INTERFACE
  */
 
 #ifndef OSPF_INTERFACE_MANAGER_H
@@ -244,6 +245,7 @@ public:
      * friended individually.
      *
      * @param iface The interface whose base config is requested.
+     * @return The interface's global configuration registry.
      */
     const config::OspfGlobalInterfaceRegistry& getGlobalInterfaceConfigs(const OspfInterface& iface) const;
 
@@ -253,6 +255,7 @@ public:
      * Same friend-mediation pattern as @ref getGlobalInterfaceConfigs.
      *
      * @param iface The interface whose config is requested.
+     * @return The interface's version-specific configuration registry.
      */
     const config::OspfInterfaceBaseRegistry& getInterfaceConfigs(const OspfInterfaceBase& iface) const;
 
@@ -263,6 +266,7 @@ public:
      * the route managers to resolve SPF next hops to neighbor addresses.
      *
      * @param iface The interface whose neighbor table is requested.
+     * @return The interface's neighbor table.
      */
     const NeighborTable& getNTable(const OspfInterfaceBase& iface) const;
 
@@ -308,6 +312,9 @@ public:
      * Iteration wrapper over the interface map so collaborators can walk all
      * interfaces without touching the container.  `fn` must not create or
      * remove interfaces during iteration.
+     *
+     * @param fn Callable given each interface's id and the interface; one returning bool stops the walk of the
+     *        current list by returning true.
      */
     template <typename Fn>
     void forEach(Fn&& fn);

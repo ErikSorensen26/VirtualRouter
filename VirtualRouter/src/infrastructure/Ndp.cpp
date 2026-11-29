@@ -531,7 +531,7 @@ void Ndp::receiveRouteAdvertisement(const packet::Icmpv6Header& receivedRA, type
     {
         auto mode = configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::HOST_MODE_STRICT>().load();
 
-        if (!mode) return; // BLOCK_ALL when strict
+        if (!mode) return; // With the guard on and strict host mode off, every RA is dropped
 
         if (!raGuardAllowedMacs.count(sourceMac))
         {
@@ -683,7 +683,7 @@ void Ndp::receiveRedirectMessage(const packet::Icmpv6Header& redirect, types::IP
 
 void Ndp::sendNeighborAdvertisement(types::Mac destMac, types::IPv6Address targetIp)
 {
-    if (configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::HOST_MODE_STRICT>().load()) return; // suppressNA
+    if (configs.get<&config::NdpRegistry::BASE>().get().get<&config::NdpBaseRegistry::HOST_MODE_STRICT>().load()) return; // Strict host mode suppresses this advertisement
 
     auto now     = std::chrono::steady_clock::now();
     auto& lastTime = lastUnsolicitedNaTime[targetIp];

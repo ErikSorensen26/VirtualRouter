@@ -234,7 +234,7 @@ std::vector<std::array<uint8_t, 16>> Interface::getTentativeAddress()
         utils::write<__uint128_t>(tentative.back().data(), configs.ipv6.linkLocalAddress->prefix.addr);
     }
 
-    // core::Global unicast
+    // Global unicast
     for (const auto& addr : configs.ipv6.globalAddresses)
     {
         if (addr->tentative)
@@ -400,7 +400,7 @@ void Interface::processIngress(uint8_t* packet, size_t size)
 
 void Interface::startThreads()
 {
-    // Add the interface to the TX Queue manager
+    // Start TX and RX for this interface
     core::VirtualRouter* vrf = getVRF();
     vrf->getGlobal().txManager.start(this);
     vrf->getGlobal().rxManager.start(this);
@@ -411,7 +411,7 @@ void Interface::startThreads()
 
 void Interface::stopThreads() 
 {
-    // Add the interface to the TX Queue manager
+    // Stop TX and RX for this interface
     core::VirtualRouter* vrf = getVRF();
     vrf->getGlobal().txManager.stop(this);
     vrf->getGlobal().rxManager.stop(this);

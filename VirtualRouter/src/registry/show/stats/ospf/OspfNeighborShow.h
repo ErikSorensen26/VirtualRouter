@@ -38,7 +38,7 @@ struct Neighbor : StatBase<Neighbor>
     types::IPAddress neighbor_address() const;
     types::IPv4Address neighbor_router_id() const;
     types::IPv4Address neighbor_area() const;
-    interface::InterfaceKey neighbor_interface() const; ///< Empty for a virtual link.
+    interface::InterfaceKey neighbor_interface() const; ///< The transmit interface; empty for a virtual link with no resolved transit path.
     uint32_t neighbor_mtu() const;                      ///< Bytes, as advertised in its DBD packets.
     std::string neighbor_state() const;                 ///< The adjacency state as a show spells it ("2WAY" cannot be an enumerator).
     Role neighbor_role() const;

@@ -19,10 +19,10 @@
 
 namespace action::refl
 {
-/// @brief The suffix every generated handler carries; it is the whole registration.
+/// @brief The suffix every handler carries; it is the whole registration.
 inline constexpr std::string_view handlerSuffix = "_FN";
 
-/// @brief True when @p name is the identifier of a generated handler.
+/// @brief True when @p name is the identifier of a handler.
 consteval bool isHandlerName(std::string_view name)
 {
     return name.size() > handlerSuffix.size() &&

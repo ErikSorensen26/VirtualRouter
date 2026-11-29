@@ -1,6 +1,7 @@
 /**
  * @file RouterLsaV3.hpp
  * @brief OSPFv3 Router LSA body and per-link descriptor.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 /**
@@ -170,6 +171,7 @@ struct RouterLsaV3
         for (const auto& link : links)
         {
             check.add(link.type);
+            check.add(0);
             check.addU16(link.metric);
             check.addU32(link.interfaceId);
             check.addU32(link.neighborInterfaceId);

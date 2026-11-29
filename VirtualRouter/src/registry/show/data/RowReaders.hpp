@@ -183,7 +183,7 @@ template <typename Child, std::size_t I>
 }
 
 /**
- * @brief True when prop @p I of @p Child has a plain reader.
+ * @brief True when prop @p I of @p Child can be read by row.
  *
  * Answered from the declaration rather than by comparing what @ref readersOf returns against empty: under the
  * undefined sanitizer a function-pointer comparison is not a constant expression, and this asks the same question.
@@ -203,7 +203,7 @@ constexpr bool hasReader()
     }
 }
 
-/// @brief The readers of prop @p I of @p Child: only a prop that has one (a plain member) gets them, and only that is instantiated.
+/// @brief The readers of prop @p I of @p Child: a value data member or a no-parameter getter that returns no list gets them, and only for those are they instantiated.
 template <typename Child, std::size_t I>
 constexpr PropReaders readersOf()
 {
@@ -215,7 +215,7 @@ constexpr PropReaders readersOf()
     else return PropReaders{};
 }
 
-/// @brief The readers of the prop named by @p tok of a child of type @p Child; empty when it is not a plain member.
+/// @brief The readers of the prop named by @p tok of a child of type @p Child; empty when it has none.
 template <typename Child>
 PropReaders findReaders(uint32_t tok)
 {

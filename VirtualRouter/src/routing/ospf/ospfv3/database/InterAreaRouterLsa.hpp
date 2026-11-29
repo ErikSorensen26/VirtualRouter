@@ -1,6 +1,7 @@
 /**
  * @file InterAreaRouterLsa.hpp
  * @brief OSPFv3 Inter-Area-Router LSA format.
+ * @ingroup OSPF_V3_DATABASE
  */
 
 #ifndef INTER_AREA_ROUTER_LSA_HPP
@@ -101,7 +102,9 @@ struct InterAreaRouterLsa
      */
     void appendChecksum(ChecksumFletcher& check) const
     {
+        check.add(0);
         check.addU24(options);
+        check.add(0);
         check.addU24(metric);
         check.addU32(destinationRouterId);
     }

@@ -92,7 +92,7 @@ bool tryShowOn(cli::Context& ctx, uint32_t formatHash, std::span<const uint32_t>
  * @brief Renders the show format a "show" node names, against the stat of the scope the line runs in.
  *
  * One target: whatever registry ctx.ctxRegistry names, and that object's stat. Nothing searches or descends; a stat
- * that needs its children declares them as list props (StatList/Traverse), and the format's `${...}` names decide
+ * that needs its children declares them as list props (vector, StatRefs or StatTraverse), and the format's `${...}` names decide
  * whether they are read. Defined in ShowExecutor.cpp because the body needs CliSession.h, which includes Executor.hpp
  * and so this header.
  *

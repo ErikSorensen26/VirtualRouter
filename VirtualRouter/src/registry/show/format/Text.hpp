@@ -206,7 +206,7 @@ public:
     /// @brief The plain text, with no style information.
     const std::string& text() const noexcept { return content; }
 
-    /// @brief The style runs, in the order applyStyle() and append() have added them.
+    /// @brief The style runs, in ascending position.
     const std::vector<StyleRun>& runs() const noexcept { return styleRuns; }
 
     /// @brief Byte length of the text; columns on screen only when it is single-byte characters, per the class note.
@@ -236,7 +236,7 @@ public:
             styleRuns.push_back({run.begin + offset, run.end + offset, run.style});
     }
 
-    /// @brief Adds one style run over text that is already here.
+    /// @brief Adds one style run over text already here, which must lie past every earlier run.
     void addRun(const StyleRun& run) { styleRuns.push_back(run); }
 
     /// @brief Empties the text and its runs but keeps their capacity, so a scratch value can be reused without allocating.
@@ -333,7 +333,7 @@ public:
 
 private:
     std::string content;                ///< The plain text.
-    std::vector<StyleRun> styleRuns;     ///< Style runs over @c content, in no particular order.
+    std::vector<StyleRun> styleRuns;     ///< Style runs over @c content, in ascending position.
 };
 
 /// @brief Pads @p line with spaces up to column @p target and moves @p cursor there; past it, writes one space so cells never touch.

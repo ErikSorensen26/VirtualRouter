@@ -32,7 +32,7 @@ inline uint8_t hexVal(char c)
                         static_cast<uint8_t>(c - 'a' + 10);
 }
 
-/// @brief Writes @p v in decimal at @p out (no terminator) and returns the end; @p v is at most 255 for every caller.
+// Writes @p v in decimal at @p out (no terminator) and returns the end; @p v is at most 255 for every caller.
 inline char* writeDecimal(char* out, unsigned v)
 {
     if (v >= 100) *out++ = static_cast<char>('0' + v / 100);
@@ -41,7 +41,7 @@ inline char* writeDecimal(char* out, unsigned v)
     return out;
 }
 
-/// @brief Writes dotted-quad text for @p a at @p out (at most 15 characters, no terminator) and returns the end.
+// Writes dotted-quad text for @p a at @p out (at most 15 characters, no terminator) and returns the end.
 inline char* writeIPv4(char* out, uint32_t a)
 {
     out = writeDecimal(out, (a >> 24) & 0xFF);
@@ -53,7 +53,7 @@ inline char* writeIPv4(char* out, uint32_t a)
     return writeDecimal(out, a & 0xFF);
 }
 
-/// @brief Writes the compressed IPv6 text of @p addr at @p out (at most 39 characters, no terminator) and returns the end.
+// Writes the compressed IPv6 text of @p addr at @p out (at most 39 characters, no terminator) and returns the end.
 char* writeIPv6(char* out, __uint128_t addr)
 {
     static constexpr char DIGITS[] = "0123456789abcdef";
@@ -81,7 +81,7 @@ char* writeIPv6(char* out, __uint128_t addr)
     return out;
 }
 
-/// @brief Writes "/<length>" at @p out and returns the end.
+// Writes "/<length>" at @p out and returns the end.
 inline char* writeLength(char* out, uint8_t length)
 {
     *out++ = '/';
@@ -948,7 +948,7 @@ IPv4Prefix::IPv4Prefix(const uint8_t* bytes, uint8_t prefix, bool maintainAddres
     }
     else
     {
-        addr = utils::read<uint32_t>(bytes, (prefix + 7) / 8);
+        addr = prefix ? utils::read<uint32_t>(bytes, (prefix + 7) / 8) : 0;
         addPrefixLen(prefix);
     }
 }
@@ -1117,7 +1117,7 @@ IPv6Prefix::IPv6Prefix(const uint8_t* bytes, uint8_t prefix, bool maintainAddres
     }
     else
     {
-        addr = utils::read<__uint128_t>(bytes, (prefix + 7) / 8);
+        addr = prefix ? utils::read<__uint128_t>(bytes, (prefix + 7) / 8) : 0;
         addPrefixLen(prefix);
     }
 }
@@ -1148,6 +1148,7 @@ bool IPv6Prefix::contains(const IPv6Address& ip) const
 
 void IPv6Prefix::addPrefixLen(uint8_t newPrefixLen)
 {
+    prefixLength = newPrefixLen;
     addr = newPrefixLen == 0
         ? (__uint128_t)0 : addr & ((__uint128_t)(-1) << (128 - newPrefixLen));
 }

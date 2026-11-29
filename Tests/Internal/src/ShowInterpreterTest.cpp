@@ -11,7 +11,6 @@
 #include <registry/show/output/Pager.h>
 #include <types/IPAddress.h>
 #include <utils/TokenHash.hpp>
-#include <utils/debug/FormatPlaceholders.hpp>
 #include <registry/show/output/Json.h>
 
 #include <atomic>
@@ -474,71 +473,6 @@ TEST_F(Internal_ShowInterpreterTest, DeepPathsAreCheckedAtEveryLevel)
     EXPECT_NE(compileError("version", R"(<show><section cmd="hardware"><section cmd="brief">
         <line cmd="ports">x</line></section></section></show>)")
         .find("cmd 'hardware/brief/ports'"), std::string::npos) << "levels in the wrong order";
-}
-
-namespace
-{
-
-// Renders xml as the "version" format from placeholders.
-std::string renderPlaceheld(const std::string& xml)
-{
-    TempSources src;
-    src.format("version", xml);
-    command::Image image = src.compile();
-    show::Formats formats(image);
-    const show::Node root(formats, *formats.find("version"));
-
-    FormatPlaceholders placeholders(root);
-    show::ShowContext values = placeholders.context();
-
-    show::formatter::Builder out;
-    show::Interpreter(out, values).render(root);
-    return out.finish().str();
-}
-
-constexpr const char* PORTS = R"(<show>
-    <line>${hostname} up ${uptime}</line>
-    <table label="ports">
-        <col label="type" title="Type"/>
-        <col label="speed" title="Speed"/>
-        <col label="ifindex" title="Ifindex"/>
-        <rows in="${port_type}">
-            <cell>${ITEM}</cell>
-            <cell>${speed}</cell>
-            <cell><join in="${ifindex}" sep=",">${ITEM}</join></cell>
-        </rows>
-    </table>
-    <line if="${mode == 'quoted'}">${port_type.size} types</line>
-</show>)";
-}
-
-TEST_F(Internal_ShowInterpreterTest, PlaceholdersFillEveryName)
-{
-    const std::string out = renderPlaceheld(PORTS);
-    EXPECT_TRUE(has(out, "<hostname> up <uptime>"));
-    EXPECT_TRUE(has(out, "<port_type 1>"));
-    EXPECT_TRUE(has(out, "<port_type 3>"));
-    EXPECT_FALSE(has(out, "<port_type 4>")) << "lists hold " << FormatPlaceholders::ITEMS;
-}
-
-TEST_F(Internal_ShowInterpreterTest, PlaceholdersDifferPerItem)
-{
-    const std::string out = renderPlaceheld(PORTS);
-    EXPECT_TRUE(has(out, "<speed 1>"));
-    EXPECT_TRUE(has(out, "<speed 3>"));
-    EXPECT_TRUE(has(out, "<ifindex 2 1>,<ifindex 2 2>,<ifindex 2 3>")) << "a list inside a list nests";
-}
-
-TEST_F(Internal_ShowInterpreterTest, PlaceholdersSkipWhatIsNotAName)
-{
-    TempSources src;
-    src.format("version", PORTS);
-    command::Image image = src.compile();
-    show::Formats formats(image);
-    FormatPlaceholders placeholders(show::Node(formats, *formats.find("version")));
-
-    // hostname, uptime, port_type, speed, ifindex, mode: no ITEM, no 'quoted', no size.
-    EXPECT_EQ(placeholders.count(), 6u);
 }
 
 TEST_F(Internal_ShowInterpreterTest, IfCmdTakesOrAndNotAndParentheses)

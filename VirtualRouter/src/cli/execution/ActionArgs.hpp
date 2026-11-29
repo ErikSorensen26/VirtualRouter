@@ -98,9 +98,8 @@ bool writeActionTupleMember(const C& ctx, Node& staging, cli::Token* value, cli:
 /**
  * @brief Builds one tuple Arg from the tuple-member tokens on its line.
  *
- * Members the line did not name keep the tuple's default. A member that was
- * named but could not be translated fails the whole tuple, mirroring
- * @ref fillTuple's all-or-nothing rule.
+ * Members the line did not name keep the tuple's default. Every named member is attempted: one that cannot be
+ * translated does not stop or undo the others.
  *
  * @param ctx The action's context.
  * @param staging Tuple being filled.
@@ -134,8 +133,8 @@ bool fillActionTuple(const C& ctx, Node& staging, std::span<cli::Token*> members
  * @brief Fills a tuple-typed Arg from the tuple-member tokens on the line.
  *
  * The whole token span after the action word is consumed, because an action may spell several members of its one
- * tuple Arg (`range A.B.C.D cost 100` names two). Unlike a config field, they are collected here and filled in one go
- * rather than staged across a block and committed at its end.
+ * tuple Arg (`range A.B.C.D cost 100` names two). Unlike a config field, they are collected here and filled in one go rather than staged across a block and committed
+ * at its end. The result of the fill is ignored, so the action runs even when a member could not be translated.
  *
  * @param toks The rest of the line; consumed.
  * @param args Tuple Arg to fill.

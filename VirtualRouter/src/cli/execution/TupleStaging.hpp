@@ -93,15 +93,14 @@ bool writeTupleMember(cli::Context& ctx, Node& staging, Token* value, Token* ext
 }
 
 /**
- * @brief Builds one tuple from a field's staged members.
+ * @brief Writes a field's staged members into one tuple.
  *
- * Members the line did not name keep the tuple's default. A member that was
- * named but could not be translated fails the whole tuple, because a partly
- * filled entry is worse than none: it would differ from the intended one in a
- * way nothing downstream can detect. Two members naming the same slot fails
- * it the same way, unless they are the adjacent two-word pair below --
- * ambiguous and concrete writes can land on one tuple from several places in
- * the grammar, and nothing upstream of here has checked they do not collide.
+ * Members the line did not name keep what @p staging already held. A member that was named but could not be
+ * translated fails the whole tuple, because a partly filled entry is worse than none: it would differ from the
+ * intended one in a way nothing downstream can detect. Two members naming the same slot fails it the same way,
+ * unless they are the adjacent two-word pair below -- ambiguous and concrete writes can land on one tuple from
+ * several places in the grammar, and nothing upstream of here has checked they do not collide. A duplicate is not
+ * looked for when the earlier member names an enum value, since several of those may build one bitmap.
  *
  * @param ctx Execution context.
  * @param staging Tuple being filled.
@@ -186,19 +185,14 @@ inline Token* deepestMember(std::span<Token*> members)
 bool commitOneTuple(cli::Context& ctx, std::span<Token*> members);
 
 /**
- * @brief Resolves every ambiguous tuple write in @p staged against a concrete
- * sibling of the same schema, so grouping by field can proceed uniformly.
+ * @brief Resolves every ambiguous tuple write in @p staged against a concrete sibling of the same schema, so grouping
+ *        by field can proceed uniformly.
  *
- * A "Schema::member" write names no field of its own -- it is grammar-valid
- * as long as some other write on the same line names a concrete field
- * storing that same schema, which is what actually decides the field. There
- * may be any number of each kind, in any mix, as long as at least one is
- * concrete: several ambiguous writes may share one concrete anchor (`range
- * A.B.C.D cost 100` naming both members through one anchor would be typical
- * shape), and several concrete writes of different fields cannot appear
- * alongside one ambiguous write with nothing to tell them apart -- that is
- * left to fillTuple's own duplicate-member check once grouped, along with
- * a line naming only ambiguous writes and no anchor at all.
+ * A "Schema::member" write names no field of its own, so another write on the same line must name a concrete field
+ * storing that schema, and that decides the field. Several ambiguous writes may share one such anchor. Each takes
+ * the field of the first concrete write storing its schema, so concrete writes of different fields with one schema
+ * are not told apart. A line with no anchor for an ambiguous write, including one made only of ambiguous writes, is
+ * rejected.
  *
  * @param staged Every staged tuple token; ambiguous ones get a resolved field id.
  * @return False if an ambiguous write has no concrete sibling of its schema.
@@ -234,10 +228,10 @@ inline bool resolveAmbiguousTuples(std::vector<Token*>& staged)
 }
 
 /**
- * @brief Writes each staged field's members as one list entry.
+ * @brief Writes each staged field's members as one tuple: a list entry, or a value field's value.
  *
  * Members of the same field are gathered into a single staging tuple and
- * inserted once. Anything not named on the line keeps the tuple's default,
+ * inserted once. Anything not named on the line keeps the tuple's default (for a value field that is already set, its stored value),
  * which is what makes `range A.B.C.D` and `range A.B.C.D cost 100` differ
  * only in the cost rather than in how many entries they leave behind.
  *
