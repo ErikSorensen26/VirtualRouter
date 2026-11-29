@@ -281,8 +281,11 @@ something absent from the table is an error even when a mode file for it exists.
 ```
 
 Names a show format by the name its `<show name="...">` root declares (see
-`SHOW_BUILDER.md`). Binds no field — `config`, `action`, and `traverse` are
-mutually exclusive with `show` on the same node, same as with each other.
+`SHOW_BUILDER.md`). Binds no field — `config` and `action` are mutually exclusive
+with `show` on the same node, same as with each other. A plain `traverse` may sit
+beside it: the traversal runs first and the show renders in the scope it entered
+(`show ip ospf neighbor` rescopes into each OSPF process, then shows). A deferred
+`traverse` cannot carry a show.
 
 Unlike `config`/`action`, the name cannot be resolved while the grammar tree
 is being flattened: the show-format table is built from `show/` XML by a
@@ -337,6 +340,7 @@ the double-write warning.
 | `multi_use` | Within a `recursive` set, this child is not spent when used |
 | `recurse_exclude_all` | Within a `recursive` set, using this member ends the set outright — only `<cr>` remains |
 | `recurse_hide` | Within a `recursive` set, this member drops out of the re-offer once any other sibling has been used |
+| `traverse_all` | On a `traverse` or a `resolver`: an unnamed show covers every entry of the list (every VRF, say) instead of only the default entry. A traversal carries it directly; a resolver applies it to the traversal it pairs with |
 | `recurse_show_all` | Within a `recursive` set, using this member waives every sibling's `recurse_hide` for the rest of the line |
 | `mode_exit` | Leaves the current mode, as `exit` does |
 

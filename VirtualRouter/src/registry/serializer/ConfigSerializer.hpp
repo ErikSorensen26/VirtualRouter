@@ -24,7 +24,7 @@
 #include "registry/TupleSchema.hpp"
 #include "registry/serializer/CommandPath.hpp"
 #include "registry/serializer/ConfigWriter.hpp"
-#include "registry/serializer/ValueFormat.hpp"
+#include "registry/ValueFormat.hpp"
 #include "registry/config/policy/PolicyHelpers.hpp"
 
 namespace config::serializer

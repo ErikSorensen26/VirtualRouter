@@ -1,6 +1,6 @@
 /**
  * @file NdpActions.h
- * @brief Actions bound from the IPv6 ND/neighbor `clear`, `show` and `debug` grammar branches.
+ * @brief Actions bound from the IPv6 ND/neighbor `clear` and `debug` grammar branches.
  * @ingroup ACTION
  */
 
@@ -15,7 +15,6 @@
 #include "registry/action/ActionBuilder.hpp"
 #include "registry/TupleSchema.hpp"
 #include "cli/modes/Context.hpp"
-#include "registry/show/ShowRenderer.h"
 #include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
 
@@ -52,12 +51,6 @@ struct [[= config::TupleSchema{}]] ClearIpv6Neighbors
     /* debug ipv6 nd */ \
     SIMPLE_ACTION(X, T, DEBUG_IPV6_ND) \
     SIMPLE_ACTION(X, T, DEBUG_IPV6_ND_HA_PROFILING) \
-    \
-    /* show ipv6 neighbors */ \
-    SHOW_ACTION(X, T, SHOW_IPV6_NEIGHBORS, "ipv6-neighbors") \
-    SHOW_ACTION(X, T, SHOW_IPV6_ND_DESTINATION, "ipv6-nd-destination") \
-    SHOW_ACTION(X, T, SHOW_IPV6_ND_ON_LINK_PREFIX, "ipv6-nd-on-link-prefix") \
-    SHOW_ACTION(X, T, SHOW_IPV6_ND_INTERFACE_VRF, "ipv6-nd-interface-vrf") \
 
 DEFINE_ACTION_REGISTRY(NdpActions, cli::Context, NDP_ACTION_LIST)
 #undef NDP_ACTION_LIST

@@ -146,11 +146,16 @@ public:
     using InterfaceKey = std::pair<interface::InterfaceType, float>;
 
     friend class ::Internal_EigrpTest;
+    friend struct ::show::eigrp::Eigrp; // reads the router id, VRF and topology for `show eigrp`
 
     const uint32_t asNumber;                  ///< Autonomous System number. Immutable after construction.
     const types::AddressFamily addressFamily; ///< Address family (IPv4 or IPv6). Immutable after construction.
     const bool namedMode = false;             ///< True when running in named mode. Immutable after construction.
     [[= ::show::Statistic{}]] ::show::eigrp::Eigrp stat; ///< What `show eigrp` reads; must stay public for show::statOf.
+
+    /// @brief The handle the next adjacency to come up takes, counting from 0; process thread only.
+    // TODO this should not be public
+    uint32_t nextNeighborHandle() { return priv.neighborHandles++; }
 
     /**
      * @brief Constructs an EIGRP process for the given AS number and address family.
@@ -299,18 +304,9 @@ private:
     void waitIdle() const noexcept { scheduler.waitIdle(); }
 
     /**
-     * @brief Router ID value and its configuration origin.
-     */
-    struct RouterID
-    {
-        uint32_t id = 0;          ///< 32-bit Router ID (stored as host-byte-order IPv4).
-        bool isStatic = false;    ///< True if set by the operator; false if auto-selected.
-    };
-
-    /**
      * @brief Returns the current Router ID in host byte order.
      */
-    uint32_t routerID() const { return priv.rid.id; }
+    uint32_t routerID() const { return priv.rid.load(std::memory_order_relaxed); }
 
     inline uint16_t getVirtualRouterID() const { return priv.virtualRouterID; }
 
@@ -318,12 +314,12 @@ private:
      * @brief Sets a static Router ID, suppressing automatic selection.
      * @param id Host-byte-order 32-bit Router ID value.
      */
-    void setRouterID(uint32_t id) { priv.rid.id = id; priv.rid.isStatic = true; }
+    void setRouterID(uint32_t id) { priv.rid.store(id, std::memory_order_relaxed); priv.ridStatic = true; }
 
     /**
      * @brief Clears the static Router ID and triggers automatic recalculation.
      */
-    void clearRouterID() { priv.rid.isStatic = false; calculateRID(); }
+    void clearRouterID() { priv.ridStatic = false; calculateRID(); }
 
     /**
      * @brief Selects a Router ID for this process from active interface addresses.
@@ -405,9 +401,6 @@ private:
      */
     void enableStub(bool isStub, bool advertiseConnected = true, bool advertiseStatic = true, bool advertiseSummary = true, bool advertiseRedistributed = true);
 
-    /// @brief Copies the topology table and router id on this process's scheduler; blocks until it has (EigrpSnapshot.cpp).
-    ::show::eigrp::Topology snapshotTopology(); // snapshot
-
     GlobalAggregator& getAggregator() { return priv.aggregator; }
     EigrpTopology& getTopology() { return priv.topology; }
 
@@ -449,7 +442,9 @@ private:
         InterfaceManager ifaceMgr;  ///< Manages per-interface EIGRP state.
         GlobalAggregator aggregator; ///< Process-level route summarization.
 
-        RouterID rid;                       ///< Current Router ID and its origin.
+        std::atomic<uint32_t> rid{0};       ///< Router id in host byte order; atomic because `show eigrp` reads it from another thread.
+        uint32_t neighborHandles = 0;       ///< Next adjacency handle; `show eigrp neighbors` prints it as H.
+        bool ridStatic = false;             ///< True if the router id was set by the operator; false if auto-selected.
         uint16_t virtualRouterID = 0x0000;  ///< Virtual Router ID carried in EIGRP packets.
 
         /**

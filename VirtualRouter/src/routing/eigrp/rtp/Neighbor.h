@@ -16,8 +16,7 @@
 
 #include "ReliablePacket.hpp"
 #include "packet/headers/EigrpHeader.hpp"
-
-namespace show::eigrp { struct Neighbor; }
+#include "registry/show/global/EigrpNeighborShow.h"
 
 namespace routing::eigrp
 {
@@ -50,7 +49,7 @@ enum class TLVType : uint16_t
  * timers, and @ref NeighborTable creates and destroys neighbors and routes down-events to the DUAL layer.
  *
  * Constructed by @ref NeighborTable::createNeighbor; not copyable or movable, since it is constructed in place in a
- * `std::unordered_map` and timer callbacks hold raw pointers. Fields that other threads read are `std::atomic`;
+ * node of a thread-safe map and timer callbacks hold raw pointers. Fields that other threads read are `std::atomic`;
  * `reliablePackets`, `reliableQueue`, `activeConditions` and `receivedConditions` are unlocked and belong to the EIGRP
  * interface scheduler thread.
  *
@@ -119,14 +118,6 @@ public:
 
     State getState() const noexcept { return state.load(std::memory_order_relaxed); }
     void setState(State newState);
-
-    /**
-     * @brief Copies this neighbor's timers, sequence and queue depth into its published show row.
-     *
-     * A no-op while the neighbor is not UP, since only an established adjacency has a row. Called from the process
-     * thread, wherever one of those values changes.
-     */
-    void publish();
 
     // RELIABLE PACKET MANAGEMENT
 
@@ -237,6 +228,9 @@ public:
     std::unordered_set<uint32_t> activeConditions; ///< Sequence numbers for which this neighbor is listed in a conditional-receive HELLO.
     std::unordered_map<uint32_t, bool> receivedConditions; ///< Tracks which conditional-receive sequence numbers this neighbor has responded to.
 
+    /// What `show eigrp neighbors` reads. It lives and dies with the neighbor; `mutable` because a show only ever holds a const neighbor.
+    [[= ::show::Statistic{}]] mutable ::show::eigrp::Neighbor stat{*this};
+
 private:
     /**
      * @brief Selects the TLV capability version to use with this neighbor,
@@ -246,8 +240,6 @@ private:
     static TLVType getTLVType(EigrpInterface& iface, Version v);
 
     std::atomic<State> state{State::DOWN};
-    std::shared_ptr<::show::eigrp::Neighbor> row; ///< This adjacency's row in the process stat; set while UP.
-
     std::deque<uint32_t> ackQueue;         ///< Pending ACKs to be piggybacked; bounded to avoid unbounded growth.
     std::unordered_set<uint32_t> outstandingAcks;    ///< Tracks ACKs already in `ackQueue` to prevent duplicates.
 

@@ -68,6 +68,7 @@ struct CommandNode
         TRAVERSE            = 1u << 25, // regId names a container field to rescope into; writes nothing itself. See hasTraverse().
         AMBIGUOUS_TUPLE     = 1u << 26, // Qualifies TUPLE_CHANGE: regId holds the schema's raw type hash.
         SHOW                = 1u << 27, // regExt names a show format; writes nothing itself. See hasShow().
+        TRAVERSE_ALL        = 1u << 28, // On a resolver or a traversal: an unnamed show covers every entry of the list, not only the default one. See hasTraverseAll().
     };
 
     /**
@@ -117,7 +118,7 @@ struct CommandNode
     uint16_t deferKeyId = REGISTRY_EXT_NONE;
     uint16_t recurseExcludeId = STR_NONE; ///< CSV of sibling names; dropped, or kept when RECURSE_INCLUDE qualifies it.
     uint32_t expanded = 1;            ///< Nodes in this subtree counting itself, as if no subtree were shared; numbers the tree's virtual indices.
-    uint32_t reserved = 0;            ///< Growth slot.
+    uint32_t reserved = 0;            ///< The show format hash of a node that both traverses and shows, where regId is the traversed field; otherwise a growth slot.
 
     bool has(Property o) const { return flags & o; }
 
@@ -165,9 +166,23 @@ struct CommandNode
     bool hasShow() const { return (flags & SHOW) && regId != REGISTRY_NONE; }
 
     /**
-     * @brief Token hash of the show format name this command renders; only with hasShow().
+     * @brief True when an unnamed show covers every entry of the list this node widens, not only the default entry.
+     *
+     * A show that traverses an owned list without naming an entry reads the list's default entry (the VRF `""`, say).
+     * A traversal carrying this property covers every entry instead, and a resolver carrying it, such as `all`, does
+     * the same for the traversal it pairs with. The flattener accepts it on either;
+     * cli::execution::utils::mergeDeferredResolver copies it from a resolver onto the line, and
+     * Executor::handleTraverse reads the traversal node's own flag as well.
      */
-    uint32_t showFormatHash() const { return regId; }
+    bool hasTraverseAll() const { return flags & TRAVERSE_ALL; }
+
+    /**
+     * @brief Token hash of the show format name this command renders; only with hasShow().
+     *
+     * A node that only shows keeps the hash in regId. A traversal that also shows needs regId for the field it
+     * rescopes into, so its hash is in reserved.
+     */
+    uint32_t showFormatHash() const { return (flags & TRAVERSE) ? reserved : regId; }
 
     /**
      * @brief True when every <cr> reachable from here ends on a config write.

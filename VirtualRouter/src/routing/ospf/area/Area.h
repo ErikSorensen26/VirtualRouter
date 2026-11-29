@@ -12,7 +12,7 @@
 #ifndef OSPF_AREA_H
 #define OSPF_AREA_H
 
-#include "ospf/database/LsdbRow.hpp"
+#include "registry/show/global/OspfDatabaseShow.h"
 #include <optional>
 
 #include "ospf/database/LsdbTable.h"
@@ -184,9 +184,6 @@ public:
      */
     ~Area();
 
-    /// @brief Copies the header of every LSA in this area's database; call on the process's scheduler.
-    std::vector<LsdbRow> snapshotLsdb() const;
-
     // PUBLIC GETTERS
 
     config::OspfAreaType getType() const { return priv.type.load(std::memory_order_relaxed); }
@@ -238,6 +235,7 @@ public:
 
     OspfProcess& process; ///< Reference pointing to the root process.
     const uint32_t areaId; ///< 32-bit OSPF area identifier (host byte order); immutable after construction.
+    [[= ::show::Statistic{}]] ::show::ospfdb::Area stat; ///< What `show ip ospf database` reads for this area, through the process registry's area list; must stay public for show::statOf.
 
 private:
     friend class OspfRib;
@@ -249,6 +247,7 @@ private:
     friend class OriginatorContext;
     friend class GracefulRestartManager;
     friend struct RouteManagerUtility;
+    friend struct ::show::ospfdb::Area;
 
     // FLOODING
 

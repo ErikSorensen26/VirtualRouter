@@ -1,8 +1,7 @@
 /**
  * @file SystemShow.h
- * @brief The small stats of `show clock`, `show ipv6 interface brief` and `show vrf`, each built per command.
- *
- * Each is its own root rather than a list on Global's one stat, for the reason @ref show::interfaces::Stat is.
+ * @brief The rows Global's stat lists for `show vrf`, `show ip prefix-list` and the config shows, the DHCP binding stat, and the stat of a show the router has no feature for.
+ * @ingroup SHOW_GLOBAL
  */
 
 #ifndef SHOW_SYSTEM_SHOW_H
@@ -10,13 +9,16 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include <IPAddress.h>
+#include "interface/configs/InterfaceType.hpp"
 #include "registry/show/ShowBuilder.hpp"
 
 namespace core
 {
-class Global;
+class VirtualRouter;
 }
 
 namespace services::dhcp
@@ -25,188 +27,124 @@ class DhcpServer;
 class IPv4LeaseManager;
 }
 
-namespace show::clock
-{
-/// @brief The wall clock as `show clock` prints it.
-class Stat : public StatRoot<Stat, core::Global>
-{
-public:
-    explicit Stat(core::Global& global);
-
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("clock"); }
-
-    std::string time() const { return time_; }
-    std::string timezone() const { return "UTC"; }
-    std::string weekday() const { return weekday_; }
-    std::string month() const { return month_; }
-    std::string day() const { return day_; }
-    std::string year() const { return year_; }
-    /// @brief The router has no time source, so its clock is never authoritative.
-    std::string synchronized() const { return "false"; }
-
-private:
-    std::string time_, weekday_, month_, day_, year_;
-};
-}
-
-namespace show::ipv6
-{
-/// @brief One interface as `show ipv6 interface brief` reads it.
-struct InterfaceStat : StatBase<InterfaceStat>
-{
-    InterfaceStat() = default;
-
-    std::string interface;
-    std::string admin_state; ///< "up" or "administratively down".
-    std::string line_state;  ///< "up" or "down".
-    std::string admin_up;    ///< "true" or "false".
-    std::string line_up;     ///< "true" or "false".
-    std::string addresses;   ///< Comma-separated; empty when the interface has none.
-};
-
-/// @brief Every interface of every VRF with its IPv6 addresses.
-class Stat : public StatRoot<Stat, core::Global>
-{
-public:
-    explicit Stat(core::Global& global);
-
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("ipv6-interface-brief"); }
-
-    std::vector<InterfaceStat> interfaces() const { return rows_; }
-
-private:
-    std::vector<InterfaceStat> rows_;
-};
-}
-
 namespace show::vrf
 {
-/// @brief One VRF as `show vrf` reads it.
-struct VrfStat : StatBase<VrfStat>
+/**
+ * @brief One VRF as `show vrf` reads it; member names are the ones vrf.xml spells.
+ *
+ * The routing instance owns it and Global's stat lists it; each prop reads the live instance when a format asks.
+ */
+struct Vrf : StatBase<Vrf>
 {
-    VrfStat() = default;
+    /// @param owner The routing instance that holds this stat.
+    explicit Vrf(core::VirtualRouter& owner) : owner(owner) {}
 
-    std::string name;
-    std::string default_rd;        ///< Empty: the router has no route distinguishers.
-    std::string protocols;         ///< "ipv4,ipv6".
-    std::string interface;         ///< The first interface.
-    std::string extra_interfaces;  ///< One interface per line, for the rest.
-};
-
-/// @brief Every VRF, the default first.
-class Stat : public StatRoot<Stat, core::Global>
-{
-public:
-    explicit Stat(core::Global& global);
-
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("vrf"); }
-
-    std::vector<VrfStat> vrfs() const { return rows_; }
+    std::string vrf_name() const;
+    const std::string vrf_default_rd{};                 ///< Empty: the router has no route distinguishers.
+    std::string vrf_protocols() const;                  ///< The enabled address families, comma-separated, e.g. "ipv4,ipv6".
+    interface::InterfaceKey vrf_interface() const;      ///< The first interface by name; empty when the VRF has none.
+    std::string vrf_extra_interfaces() const;           ///< One interface per line, for the rest.
 
 private:
-    std::vector<VrfStat> rows_;
+    // The VRF's interfaces in name order, read from the interface registries.
+    std::vector<interface::InterfaceKey> interfaceNames() const;
+
+    core::VirtualRouter& owner;
 };
 }
 
 namespace show::dhcp
 {
-/// @brief One DHCP binding as `show ip dhcp binding` reads it.
+/// @brief How a binding was made, printed by its label.
+enum class BindingType : uint8_t { AUTOMATIC [[= show::Label{"Automatic"}]], COUNT };
+
+/// @brief Where a binding stands, printed by its label.
+enum class BindingState : uint8_t { ACTIVE [[= show::Label{"Active"}]], COUNT };
+
+/// @brief One DHCP binding as `show ip dhcp binding` reads it; built per fetch from the lease store, so immutable.
 struct BindingStat : StatBase<BindingStat>
 {
-    BindingStat() = default;
+    BindingStat(types::IPv4Address address, std::string client_id, std::string lease_expiration)
+        : address(address), client_id(std::move(client_id)), lease_expiration(std::move(lease_expiration)) {}
 
-    std::string address;
-    std::string client_id;
-    std::string lease_expiration;  ///< Wall-clock time the lease ends.
-    std::string type = "Automatic";
-    std::string state = "Active";
-    std::string interface;         ///< The lease store does not record the interface; empty.
+    const types::IPv4Address address;
+    const std::string client_id;                           ///< The client identifier the lease store keeps, as received.
+    const std::string lease_expiration;                    ///< Wall-clock time the lease ends.
+    const BindingType type = BindingType::AUTOMATIC;       ///< The server only hands out automatic bindings.
+    const BindingState state = BindingState::ACTIVE;       ///< The lease store keeps only live leases.
+    const ::interface::InterfaceKey interface{};           ///< Empty: the lease store does not record the interface.
 };
 
-/// @brief The leases of every DHCP scope of a DHCP server, if there is one; built per command.
-class Stat : public StatRoot<Stat, core::Global>
+/// @brief The leases of every DHCP scope of a DHCP server, read from the lease stores on every fetch; built per command.
+class Stat : public StatBase<Stat>
 {
 public:
     /// @param server The server to read, normally Global's; null when none is running.
-    Stat(core::Global& global, services::dhcp::DhcpServer* server);
+    explicit Stat(services::dhcp::DhcpServer* server) : server(server) {}
 
-    /// @brief Reads the given lease stores directly, one per scope.
-    Stat(core::Global& global, const std::vector<const services::dhcp::IPv4LeaseManager*>& scopes);
+    /// @param scopes The lease stores to read directly, one per scope; they must outlive the stat.
+    explicit Stat(std::vector<const services::dhcp::IPv4LeaseManager*> scopes) : scopes(std::move(scopes)) {}
 
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("ip-dhcp-binding"); }
-
-    std::vector<BindingStat> bindings() const { return rows_; }
+    /// @brief Every lease of every scope, read now.
+    std::vector<BindingStat> bindings() const;
 
 private:
-    void read(const std::vector<const services::dhcp::IPv4LeaseManager*>& scopes);
-
-    std::vector<BindingStat> rows_;
+    services::dhcp::DhcpServer* server = nullptr;                     ///< Read when set.
+    std::vector<const services::dhcp::IPv4LeaseManager*> scopes;       ///< Read when no server is set.
 };
 }
 
 namespace show::prefixlist
 {
-/// @brief One entry of a prefix list.
+/// @brief What an entry does with a matching prefix, printed by its label.
+enum class Action : uint8_t
+{
+    PERMIT [[= show::Label{"permit"}]],
+    DENY [[= show::Label{"deny"}]],
+    COUNT
+};
+
+/// @brief One entry of a prefix list; built per fetch from the registry, so immutable.
 struct EntryStat : StatBase<EntryStat>
 {
-    EntryStat() = default;
+    EntryStat(uint32_t sequence, Action action, types::IPPrefix prefix, uint8_t ge, uint8_t le)
+        : entry_sequence(sequence), entry_action(action), entry_prefix(prefix), entry_ge(ge), entry_le(le) {}
 
-    std::string sequence;
-    std::string action;   ///< "permit" or "deny".
-    std::string prefix;
-    std::string ge;       ///< Empty when the entry has no lower length bound.
-    std::string le;       ///< Empty when it has no upper one.
+    const uint32_t entry_sequence;
+    const Action entry_action;
+    const types::IPPrefix entry_prefix;
+    const uint8_t entry_ge;     ///< Prefix length; 0 when the entry has no lower length bound.
+    const uint8_t entry_le;     ///< Prefix length; 0 when it has no upper one.
 };
 
 /// @brief One named prefix list with its entries in sequence order.
 struct ListStat : StatBase<ListStat>
 {
-    ListStat() = default;
+    ListStat(std::string name, std::vector<EntryStat> entries)
+        : pl_name(std::move(name)), pl_entry_count(static_cast<uint32_t>(entries.size())), pl_entries(std::move(entries)) {}
 
-    std::string name;
-    uint32_t entry_count = 0;
-    std::vector<EntryStat> entries;
-};
-
-/// @brief The IPv4 prefix lists of the configuration; built per command.
-class Stat : public StatRoot<Stat, core::Global>
-{
-public:
-    /// @param only When set, just the list of that name.
-    explicit Stat(core::Global& global, const std::string& only = {});
-
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("ip-prefix-list"); }
-
-    std::vector<ListStat> prefix_lists() const { return rows_; }
-
-private:
-    std::vector<ListStat> rows_;
+    const std::string pl_name;
+    const uint32_t pl_entry_count;
+    const std::vector<EntryStat> pl_entries;
 };
 }
 
-namespace show::history
+namespace show::runningconfig
 {
-/// @brief One command a terminal session recorded.
-struct CommandStat : StatBase<CommandStat>
+/// @brief One line of the running configuration.
+struct RunningLine : StatBase<RunningLine>
 {
-    CommandStat() = default;
-    explicit CommandStat(std::string text) : command(std::move(text)) {}
+    explicit RunningLine(std::string text) : running_line(std::move(text)) {}
 
-    std::string command;
+    const std::string running_line;
 };
 
-/// @brief The commands a terminal session recorded, oldest first; built per command.
-class Stat : public StatRoot<Stat, core::Global>
+/// @brief One line of the saved configuration.
+struct StartupLine : StatBase<StartupLine>
 {
-public:
-    Stat(core::Global& global, const std::vector<std::string>& commands);
+    explicit StartupLine(std::string text) : startup_line(std::move(text)) {}
 
-    static constexpr bool serves(uint32_t h) { return h == ::utils::tokenHash("history"); }
-
-    std::vector<CommandStat> history() const { return rows_; }
-
-private:
-    std::vector<CommandStat> rows_;
+    const std::string startup_line;
 };
 }
 
@@ -218,12 +156,8 @@ namespace show::none
  * It has no props, so every `${...}` of the format reads empty and every list is empty: the format prints the state it
  * defines for having nothing to show ("No ... configured") instead of the command being refused.
  */
-class Stat : public StatRoot<Stat, core::Global>
+struct Stat : StatBase<Stat>
 {
-public:
-    explicit Stat(core::Global& global) : StatRoot(global) {}
-
-    static constexpr bool serves(uint32_t) { return true; }
 };
 }
 

@@ -216,7 +216,6 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
     if (info.neighbor->priority.load(std::memory_order_relaxed) != hdr.getPriority())
     {
         info.neighbor->priority.store(hdr.getPriority(), std::memory_order_release);
-        info.neighbor->publish();
     }
 
     if (multiAccess)
@@ -230,7 +229,6 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
         info.neighbor->priority.store(newPriority, std::memory_order_relaxed);
         info.neighbor->dr.store(newDr, std::memory_order_relaxed);
         info.neighbor->bdr.store(newBdr, std::memory_order_relaxed);
-        info.neighbor->publish();
 
         uint32_t currentDr = static_cast<OspfInterface*>(&iface)->getDrRid();
         uint32_t currentBdr = static_cast<OspfInterface*>(&iface)->getBdrRid();

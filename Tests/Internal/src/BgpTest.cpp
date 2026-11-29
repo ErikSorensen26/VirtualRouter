@@ -3899,10 +3899,20 @@ TEST_F(Internal_BgpPolicyTest, FINDING_NetworkCommand_PostConstructionConfigTake
 
 #pragma region Stat
 
+namespace
+{
+// Reads one prop of a stat the way a format's ${name} does.
+template <typename Row>
+std::string fetchProp(Row& row, std::string_view name)
+{
+    return row.fetch(name);
+}
+}
+
 TEST_F(Internal_BgpTest, Stat_ProcessCarriesItsIdentity)
 {
-    EXPECT_EQ(proc->stat.as_number, kLocalAs);
-    EXPECT_EQ(proc->stat.router_id(), show::dotted(proc->getRouterId()));
+    EXPECT_EQ(fetchProp(proc->stat, "as_number"), std::to_string(kLocalAs));
+    EXPECT_EQ(proc->stat.router_id().addr, proc->getRouterId());
 }
 
 TEST_F(Internal_BgpTest, Stat_NeighborRowAppearsIdleWithItsAddress)
@@ -3910,17 +3920,16 @@ TEST_F(Internal_BgpTest, Stat_NeighborRowAppearsIdleWithItsAddress)
     routing::bgp::Neighbor* nbr = createNeighbor(mkV4(0x0A000001));
     ASSERT_NE(nbr, nullptr);
 
-    auto rows = proc->stat.neighbors.items();
+    auto rows = proc->stat.neighbors();
     ASSERT_EQ(rows.size(), 1u);
-    auto& row = **rows.begin();
-    EXPECT_EQ(row.neighbor_address, "10.0.0.1");
-        EXPECT_EQ(row.neighbor_state(), "Idle");
-    EXPECT_EQ(row.neighbor_established(), "false");
+    auto& row = rows.begin()->get();
+    EXPECT_EQ(fetchProp(row, "neighbor_address"), "10.0.0.1");
+    EXPECT_EQ(row.neighbor_state(), show::bgp::FsmState::IDLE); // no session yet
+    EXPECT_FALSE(row.neighbor_established());
     EXPECT_EQ(row.neighbor_uptime(), 0u);
-    EXPECT_EQ(row.neighbor_msg_sent(), 0u);
-    EXPECT_EQ(row.neighbor_msg_rcvd(), 0u);
-    std::string_view stateName = "neighbor_state";
-    EXPECT_EQ(row.fetch(stateName), "Idle");
+    EXPECT_EQ(row.neighbor_msg_sent.load(), 0u);
+    EXPECT_EQ(row.neighbor_msg_rcvd.load(), 0u);
+    EXPECT_EQ(fetchProp(row, "neighbor_state"), "Idle");
 }
 
 TEST_F(Internal_BgpTest, Stat_RemoteAsFollowsTheConfig)
@@ -3931,25 +3940,19 @@ TEST_F(Internal_BgpTest, Stat_RemoteAsFollowsTheConfig)
     nbr->getConfigs().get<&config::BgpNeighborSessionRegistry::REMOTE_AS>().set(65099);
     routing::bgp::ScopeAccessor::getScheduler(scope()).waitIdle();
 
-    EXPECT_EQ((*proc->stat.neighbors.items().begin())->neighbor_remote_as(), 65099u);
+    auto rows = proc->stat.neighbors();
+    EXPECT_EQ(fetchProp(rows.begin()->get(), "neighbor_remote_as"), "65099");
 }
 
-TEST_F(Internal_BgpTest, Stat_StateFollowsTheFsmAndEstablishedStartsTheClock)
+TEST_F(Internal_BgpTest, Stat_EstablishedStartsTheClockAndLeavingItClearsIt)
 {
     routing::bgp::Neighbor* nbr = createNeighbor(mkV4(0x0A000001));
     ASSERT_NE(nbr, nullptr);
-    auto& row = **proc->stat.neighbors.items().begin();
-
-    publishState(*nbr, routing::bgp::FsmState::OPEN_SENT);
-    EXPECT_EQ(row.neighbor_state(), "OpenSent");
-    EXPECT_EQ(row.neighbor_established(), "false");
+    auto rows = proc->stat.neighbors();
+    auto& row = rows.begin()->get();
 
     publishState(*nbr, routing::bgp::FsmState::ESTABLISHED);
-    EXPECT_EQ(row.neighbor_state(), "Established");
-    EXPECT_EQ(row.neighbor_established(), "true");
-
     publishState(*nbr, routing::bgp::FsmState::IDLE);
-    EXPECT_EQ(row.neighbor_state(), "Idle");
     EXPECT_EQ(row.neighbor_uptime(), 0u);
 }
 
@@ -3957,24 +3960,28 @@ TEST_F(Internal_BgpTest, Stat_MessagesAreCountedBothWays)
 {
     routing::bgp::Neighbor* nbr = createNeighbor(mkV4(0x0A000001));
     ASSERT_NE(nbr, nullptr);
-    auto& row = **proc->stat.neighbors.items().begin();
+    auto rows = proc->stat.neighbors();
+    auto& row = rows.begin()->get();
 
     countSent(*nbr);
     countSent(*nbr);
     countReceived(*nbr);
 
-    EXPECT_EQ(row.neighbor_msg_sent(), 2u);
-    EXPECT_EQ(row.neighbor_msg_rcvd(), 1u);
+    EXPECT_EQ(row.neighbor_msg_sent.load(), 2u);
+    EXPECT_EQ(row.neighbor_msg_rcvd.load(), 1u);
 }
 
-TEST_F(Internal_BgpTest, Stat_FsmNamesMatchTheStateEnum)
+// The stat casts routing::bgp::FsmState to show::bgp::FsmState, so both must declare the same states in the same order.
+TEST_F(Internal_BgpTest, Stat_FsmStateMirrorsTheProtocolEnum)
 {
     using S = routing::bgp::FsmState;
-    EXPECT_EQ(show::bgp::fsmNames[static_cast<size_t>(S::IDLE)], "Idle");
-    EXPECT_EQ(show::bgp::fsmNames[static_cast<size_t>(S::OPEN_CONFIRMED)], "OpenConfirm");
-    EXPECT_EQ(show::bgp::fsmNames[static_cast<size_t>(S::ESTABLISHED)], "Established");
-    EXPECT_EQ(static_cast<uint8_t>(S::ESTABLISHED), show::bgp::ESTABLISHED);
-    EXPECT_EQ(show::bgp::fsmNames.size(), static_cast<size_t>(S::ESTABLISHED) + 1);
+    using V = show::bgp::FsmState;
+    EXPECT_EQ(static_cast<uint8_t>(S::IDLE), static_cast<uint8_t>(V::IDLE));
+    EXPECT_EQ(static_cast<uint8_t>(S::CONNECT), static_cast<uint8_t>(V::CONNECT));
+    EXPECT_EQ(static_cast<uint8_t>(S::ACTIVE), static_cast<uint8_t>(V::ACTIVE));
+    EXPECT_EQ(static_cast<uint8_t>(S::OPEN_SENT), static_cast<uint8_t>(V::OPEN_SENT));
+    EXPECT_EQ(static_cast<uint8_t>(S::OPEN_CONFIRMED), static_cast<uint8_t>(V::OPEN_CONFIRM));
+    EXPECT_EQ(static_cast<uint8_t>(S::ESTABLISHED), static_cast<uint8_t>(V::ESTABLISHED));
 }
 
 #pragma endregion

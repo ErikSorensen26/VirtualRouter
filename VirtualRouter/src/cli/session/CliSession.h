@@ -103,6 +103,7 @@ public:
     CliSession& operator=(CliSession&&) = delete;
 
     show::JsonBuilder* showJson = nullptr; ///< When set, a show command renders its structure into this document instead of printing text.
+    bool showUnservedArgument = false;     ///< Set when a show's line carried values its format never read; the line is then refused.
     bool showUnavailable = false;          ///< Set by a show for a feature this router lacks, so an API front end can answer with a status instead of the printed text.
 
     /**
@@ -156,9 +157,7 @@ public:
     };
 
     OutputFilter outputFilter;              ///< The line being run's output filter; Mode::NONE when it has none.
-    std::vector<std::string> typedWords;    ///< The words of the line being run, minus any output filter.
 
-    bool  showNamedArgument  = false; ///< Set by a show whose line carried a two-word value (an interface, a prefix).
     bool  textLine           = false; ///< Set when the last command contained a LINE-pattern token.
     bool  isModeChanged      = false; ///< Set when the last command caused a mode transition.
 

@@ -30,7 +30,6 @@ bool Executor::execute(std::span<Token> tokens)
     const bool ok = executeOnce(tokens);
     if (ok || !lookupOnly || (unnamedEntries.empty() && !unnamedListEmpty)) return ok;
 
-    // A show that did not say which entry of a list it means covers each of them, in turn.
     if (unnamedEntries.empty())
     {
         // An API client gets the empty document, which already says there is nothing.
@@ -103,6 +102,17 @@ bool Executor::executeOnce(std::span<Token> tokens)
                 i = utils::nextBound(toks, i, &Token::isTraverse);
                 scope.arm();
                 if (!handleTraverse(std::span<Token*>(toks.data() + start, i - start))) return false;
+
+                // A traversal that carries its show (`show ip ospf neighbor`): the show runs in the scope it just entered.
+                if (tok.isShow())
+                {
+                    const size_t showEnd = utils::nextBound(toks, start, &Token::isShow);
+                    i = std::max(i, showEnd);
+
+                    const bool deeperShow = std::any_of(toks.begin() + static_cast<std::ptrdiff_t>(i), toks.end(),
+                                                        [](const Token* t) { return t && t->isShow(); });
+                    if (!deeperShow && !handleShow(std::span<Token*>(toks.data() + start, showEnd - start), toks)) return false;
+                }
             }
             else if (tok.isShow())
             {
@@ -114,7 +124,7 @@ bool Executor::executeOnce(std::span<Token> tokens)
                                                     [](const Token* t) { return t && t->isShow(); });
                 if (deeperShow) continue;
 
-                if (!handleShow(std::span<Token*>(toks.data() + start, i - start))) return false;
+                if (!handleShow(std::span<Token*>(toks.data() + start, i - start), toks)) return false;
             }
             else if (tok.deferredWrite)
             {
@@ -361,9 +371,11 @@ bool Executor::handleTraverse(std::span<Token*> toks)
                         {
                             target = pinnedEntry.first;
                         }
-                        else if (entries.size() == 1)
+                        else if (const auto fallback = (binding->traverseAll || bound.hasTraverseAll()) ? entries.end()
+                                                                                                       : entries.find(Key{});
+                                 fallback != entries.end())
                         {
-                            target = static_cast<void*>(entries.begin()->second);
+                            target = static_cast<void*>(fallback->second);
                         }
                         else
                         {
@@ -412,20 +424,50 @@ bool Executor::handleTraverse(std::span<Token*> toks)
         return ok;
     }
 
-bool Executor::handleShow(std::span<Token*> toks)
+bool Executor::handleShow(std::span<Token*> run, std::span<Token*> line)
 {
-        if (toks.empty() || !toks[0]) return false;
+        if (run.empty() || !run[0]) return false;
 
-        const tree::CommandNode& bound = toks[0]->node.node();
+        const tree::CommandNode& bound = run[0]->node.node();
 
         std::vector<uint32_t> words;
-        words.reserve(toks.size());
-        for (Token* t : toks)
-            if (t) words.push_back(::utils::tokenHash(t->value));
+        std::vector<std::string> typedValues;
+        const Token* previousWord = nullptr; // The keyword just before, which a number may complete into an interface name.
+        for (auto it = std::find(line.begin(), line.end(), run[0]); it != line.end(); ++it)
+        {
+            const Token* t = *it;
+            if (!t || !t->node.valid()) continue;
 
-        ctx.terminal.showNamedArgument = utils::carriesDoubleValue(toks);
+            if (t->pattern != P_NONE)
+            {
+                // An interface is two tokens, its type word and its number; a show takes the pair as one value.
+                if (previousWord && !words.empty() && interface::InterfaceKey(previousWord->value, t->value).getId() != 0)
+                {
+                    words.pop_back();
+                    typedValues.emplace_back(std::string(previousWord->value) + ' ' + std::string(t->value));
+                }
+                else
+                {
+                    typedValues.emplace_back(t->value);
+                }
+                previousWord = nullptr;
+            }
+            else
+            {
+                words.push_back(::utils::tokenHash(t->value));
+                previousWord = t;
+            }
+        }
 
-        return execution::handleShow(ctx, bound, words);
+        std::string text;
+        for (const Token* t : line)
+            if (t && t->node.valid())
+            {
+                if (!text.empty()) text += ' ';
+                text += t->value;
+            }
+
+        return execution::handleShow(ctx, bound, words, typedValues, text);
     }
 
 bool Executor::handleBitMapFlags(std::span<Token*> toks)

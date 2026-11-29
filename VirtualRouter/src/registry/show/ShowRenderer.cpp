@@ -14,7 +14,7 @@
 #include "registry/show/ShowInterpreter.h"
 #include "registry/show/ShowEngine.h"
 #include "registry/show/ShowJson.h"
-#include "registry/show/global/VersionShow.h"
+#include "registry/show/global/GlobalShow.h"
 
 namespace
 {
@@ -66,14 +66,34 @@ private:
 };
 }
 
-namespace action
+namespace show
 {
 namespace
 {
-void renderShow(cli::Context& ctx, const show::Formats& formats, const show::Element& root,
-                 show::ShowContext& values, std::span<const uint32_t> cmdWords)
+bool renderShow(cli::Context& ctx, const show::Formats& formats, const show::Element& root,
+                show::ShowContext& values, std::span<const uint32_t> cmdWords, std::span<const std::string> typedValues)
 {
     auto& controller = ctx.terminal.controller;
+
+    // The values typed on the line are what a format's `@N` names.
+    values.setArguments(typedValues);
+
+    // A stat serves a format only if the sections the typed words select read nothing it lacks. Render once into a
+    // scratch builder to find out; the props that render fetched stay cached for the one that follows.
+    if (values.requiresKnownNames())
+    {
+        show::formatter::Builder scratch;
+        show::Interpreter probe(scratch, values);
+        probe.render(show::Node(formats, root), cmdWords);
+        if (values.unserved()) return false;
+
+        // Values typed on the line that no prop of the format was called with would be silently ignored: refuse them.
+        if (!typedValues.empty() && !values.argumentsUsed())
+        {
+            ctx.terminal.showUnservedArgument = true;
+            return false;
+        }
+    }
 
     show::formatter::Builder out;
     show::Interpreter interpreter(out, values);
@@ -82,7 +102,7 @@ void renderShow(cli::Context& ctx, const show::Formats& formats, const show::Ele
         // An API front end wants the structure the format declares, not the text.
         interpreter.emitJson(ctx.terminal.showJson);
         interpreter.render(show::Node(formats, root), cmdWords);
-        return;
+        return true;
     }
     interpreter.render(show::Node(formats, root), cmdWords);
     const show::formatter::Output result = out.finish();
@@ -131,31 +151,34 @@ void renderShow(cli::Context& ctx, const show::Formats& formats, const show::Ele
         else pending += seg.text;
     }
     if (!pending.empty()) controller.print(pending, pendingStyle);
+    return true;
 }
 }
 
-void runShow(cli::Context& ctx, std::string_view format, show::ShowContext& values, std::span<const uint32_t> cmdWords)
+bool runShow(cli::Context& ctx, std::string_view format, show::ShowContext& values, std::span<const uint32_t> cmdWords,
+             std::span<const std::string> typedValues)
 {
     const show::Formats* formats = ctx.terminal.engine.global.getShowFormats();
     const show::Element* root = formats ? formats->find(format) : nullptr;
     if (!root)
     {
         ctx.terminal.controller.print("% No show format '" + std::string(format) + "'\r\n");
-        return;
+        return false;
     }
-    renderShow(ctx, *formats, *root, values, cmdWords);
+    return renderShow(ctx, *formats, *root, values, cmdWords, typedValues);
 }
 
-void runShow(cli::Context& ctx, uint32_t formatHash, show::ShowContext& values, std::span<const uint32_t> cmdWords)
+bool runShow(cli::Context& ctx, uint32_t formatHash, show::ShowContext& values, std::span<const uint32_t> cmdWords,
+             std::span<const std::string> typedValues)
 {
     const show::Formats* formats = ctx.terminal.engine.global.getShowFormats();
     const show::Element* root = formats ? formats->find(formatHash) : nullptr;
     if (!root)
     {
         ctx.terminal.controller.print("% No show format for that command\r\n");
-        return;
+        return false;
     }
-    renderShow(ctx, *formats, *root, values, cmdWords);
+    return renderShow(ctx, *formats, *root, values, cmdWords, typedValues);
 }
 
 void runShow(cli::Context& ctx, std::string_view format, std::span<const uint32_t> words)

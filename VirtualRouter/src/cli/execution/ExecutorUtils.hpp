@@ -76,6 +76,9 @@ inline size_t nextSegment(std::span<Token*> toks, size_t start, size_t end)
  * Token::node is a cursor at one existing node, never a synthesis, so the merge works only when one side is a
  * strict superset of the other; any disagreement refuses it rather than guess.
  *
+ * A resolver that carries `traverse_all` also marks @p tok, so a show that traverses an owned list covers every entry of
+ * it instead of only the default one (see Executor::handleTraverse).
+ *
  * @param tok The deferred token.
  * @param r   Its candidate resolver.
  * @return True when @p tok now stands for both, so the caller must not also walk @p r.
@@ -111,6 +114,9 @@ inline bool mergeDeferredResolver(Token& tok, Token& r)
         tok.pattern = r.pattern;
         tok.value = r.value;
     }
+
+    if (rn.hasTraverseAll())
+        tok.traverseAll = true;
 
     tok.nodeIdx = r.nodeIdx;
 

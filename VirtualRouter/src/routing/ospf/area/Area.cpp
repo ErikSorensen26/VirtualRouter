@@ -17,28 +17,10 @@
 
 namespace routing::ospf
 {
-std::vector<LsdbRow> Area::snapshotLsdb() const
-{
-    std::vector<LsdbRow> out;
-    lsdb.forEach([&](const LsaKey& key, const LsaRecord& record) {
-        LsdbRow row;
-        row.areaId = areaId;
-        row.lsaType = key.lsaType;
-        row.linkStateId = key.linkStateId;
-        row.advertisingRouter = key.advertisingRouter;
-        row.age = record.header.age;
-        row.options = record.header.options;
-        row.sequence = record.header.sequence;
-        row.checksum = record.header.checksum;
-        row.length = record.header.length;
-        out.push_back(row);
-    });
-    return out;
-}
-
 Area::Area(OspfProcess& base, uint32_t id)
     : process(base),
       areaId(id),
+      stat(*this),
       spfMgr(*this, process.rib),
       flags(base.isV3),
       floodMgr(*this),
@@ -139,7 +121,7 @@ void Area::resetCommon()
 
     for (auto& [key, record] : lsdb.getIterableLSDB())
     {
-        record.header.age = OSPF_MAX_AGE;
+        storeAge(record.header, OSPF_MAX_AGE);
         FloodInfo info{FloodReason::FLUSH};
         floodMgr.enqueueFlood(LsaRecordRef{key, record}, info);
     }
@@ -163,7 +145,7 @@ void Area::flushNeighborLsas(uint32_t neighborRid)
         LsaRecord* record = lsdb.find(key);
         if (!record) continue;
 
-        record->header.age = OSPF_MAX_AGE;
+        storeAge(record->header, OSPF_MAX_AGE);
         FloodInfo info{FloodReason::FLUSH};
         floodMgr.enqueueFlood(LsaRecordRef{key, *record}, info);
     }

@@ -7,6 +7,7 @@
 #define OSPF_LSDB_TABLE_H
 
 #include <utility>
+#include <RCU.hpp>
 #include "LsdbTypes.hpp"
 
 namespace routing::ospf
@@ -40,7 +41,10 @@ namespace routing::ospf
  * ## Concurrency Model
  * All public methods must be called from the area's single-threaded
  * `ProcessQueue`.  There is no internal locking; the OSPF scheduler enforces
- * the single-writer invariant.
+ * the single-writer invariant.  The one exception is @ref forEachShown, which a
+ * show calls from its own thread: it walks the lock-free `U_LSDB` index under
+ * an RCU guard, records are retired through RCU rather than freed in place, and
+ * installed headers are written with @ref storeHeader / @ref storeAge.
  *
  * @warning Move construction and assignment are deleted.  Do not attempt to
  * move an `LsdbTable` after construction; pointer indexes would be dangling.
@@ -64,12 +68,8 @@ public:
     // CAPACITY
 
     /**
-     * @brief Pre-allocates bucket capacity in the primary unordered index.
-     *
-     * Useful at startup when the expected LSA count is known, to avoid rehash
-     * overhead during initial database synchronization.
-     *
-     * @param n Number of entries to reserve capacity for.
+     * @brief Kept for callers sizing the table up front; a no-op, since the lock-free index grows without rehashing.
+     * @param n Number of entries expected.
      */
     void reserve(size_t n);
     size_t size() const noexcept;
@@ -179,6 +179,18 @@ public:
     void forEach(Fn&& fn) const;
 
     /**
+     * @brief Invokes `fn` for every installed record, from any thread; the only method a show may call.
+     *
+     * Walks the lock-free index; the caller must hold a `utils::RCU::Guard` for as long as it keeps any reference it
+     * was handed, and must read headers through @ref loadHeader.
+     *
+     * @tparam Fn Callable with signature `void(const LsaKey&, const LsaRecord&)`.
+     * @param fn  Callable invoked once per installed record.
+     */
+    template <typename Fn>
+    void forEachShown(Fn&& fn) const;
+
+    /**
      * @brief Invokes `fn` for every record with the given advertiser key (type + advertising router).
      *
      * Uses the `A_LSDB` secondary index for O(degree) iteration without
@@ -255,22 +267,26 @@ private:
     std::vector<O_LSDB::node_type> pendingRemoval; ///< Extracted `dbStorage` nodes awaiting `refCnt == 0` before being freed by @ref reapPending.
 
 private:
-    using Iterator = decltype(db.begin());
-    using ConstIterator = decltype(db.cbegin());
-
-    Iterator findIt(const LsaKey& key);
-    ConstIterator findIt(const LsaKey& key) const;
+    /// Removes @p key from `db`, `advDb` and `typeDb`; `dbStorage` is left to @ref retireStorage.
+    void unindex(const LsaKey& key);
 
     /**
-     * @brief Removes @p key's node from `dbStorage`, freeing it immediately if
+     * @brief Removes @p key's node from `dbStorage`, retiring it through RCU if
      * unreferenced or moving it to @ref pendingRemoval otherwise.
      *
      * Keeps outstanding `LsaRecordRef` holders valid across an index-level
-     * erase instead of leaving them dangling.
+     * erase instead of leaving them dangling, and a show still reading the
+     * record under its RCU guard keeps it alive.
      */
     void retireStorage(const LsaKey& key);
 
-    /// Frees any @ref pendingRemoval node whose `refCnt` has since dropped to zero.
+    /// @brief Same as @ref retireStorage for the node at @p it. @return The node after it.
+    O_LSDB::iterator retireAt(O_LSDB::iterator it);
+
+    /// @brief Hands extracted node @p node to RCU, which frees it once no show can still be reading it.
+    static void retireNode(O_LSDB::node_type&& node);
+
+    /// Retires any @ref pendingRemoval node whose `refCnt` has since dropped to zero.
     void reapPending();
 
     /**
@@ -314,9 +330,17 @@ inline Body& LsdbTable::emplaceBody(LsaRecord& rec)
 template <typename Fn>
 inline void LsdbTable::forEach(Fn&& fn) const
 {
-    for (auto& kv : db)
-        if (kv.second)
-            fn(kv.first, *kv.second);
+    // The owning store, not the lock-free index: the writer's own walk needs no RCU guard, and fn may erase.
+    for (auto& kv : dbStorage)
+        fn(kv.first, const_cast<LsaRecord&>(kv.second));
+}
+
+template <typename Fn>
+inline void LsdbTable::forEachShown(Fn&& fn) const
+{
+    for (const auto& entry : db)
+        if (const LsaRecord* rec = entry.value.load(std::memory_order_acquire))
+            fn(entry.key, *rec);
 }
 
 template <typename Fn>
@@ -343,22 +367,12 @@ template <typename Pred>
 inline size_t LsdbTable::purgeIf(Pred&& pred)
 {
     size_t removed = 0;
-    for (auto it = db.begin(); it != db.end();)
+    for (auto it = dbStorage.begin(); it != dbStorage.end();)
     {
-        if (pred(it->first, *it->second))
+        if (pred(it->first, it->second))
         {
-            LsaKey key = it->first;
-            it = db.erase(it);
-
-            auto& adv = advDb[key];
-            adv.erase(key.linkStateId);
-            if (adv.empty()) advDb.erase(key);
-
-            auto& type = typeDb[key.lsaType];
-            type.erase(key);
-            if (type.empty()) typeDb.erase(key.lsaType);
-
-            retireStorage(key);
+            unindex(it->first);
+            it = retireAt(it);
             ++removed;
         }
         else

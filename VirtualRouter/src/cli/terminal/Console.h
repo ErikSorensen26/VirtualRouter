@@ -118,7 +118,7 @@ public:
     /// @brief The starting column of the current command on its terminal line.
     size_t getInitialLineLength() { return initialLineLength; }
 
-    std::vector<std::string> getHistory() { return history; }
+    const std::vector<std::string>& getHistory() const { return history; }
 
     /**
      * @brief Updates the terminal display width used for line-wrap calculations.

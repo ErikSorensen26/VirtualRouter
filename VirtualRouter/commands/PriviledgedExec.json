@@ -16754,7 +16754,7 @@
                 {
                     "description": "ARP table",
                     "name": "arp",
-                    "action": "PrivExec::SHOW_ARP",
+                    "show": "arp",
                     "subcommands": [
                         {
                             "description": "",
@@ -17948,7 +17948,7 @@
                 {
                     "description": "Display the system clock",
                     "name": "clock",
-                    "action": "PrivExec::SHOW_CLOCK",
+                    "show": "clock",
                     "subcommands": [
                         {
                             "description": "Display detailed information",
@@ -24697,7 +24697,7 @@
                 {
                     "description": "Display the session command history",
                     "name": "history",
-                    "action": "PrivExec::SHOW_HISTORY",
+                    "show": "history",
                     "subcommands": [
                         {
                             "description": "Display the full command history as in crashinfo",
@@ -25438,12 +25438,12 @@
                 {
                     "description": "Interface status and configuration",
                     "name": "interfaces",
-                    "action": "PrivExec::SHOW_INTERFACES",
+                    "show": "interfaces",
                     "subcommands": [
                         {
                             "description": "Interface description",
                             "name": "description",
-                            "action": "PrivExec::SHOW_INTERFACES",
+                            "show": "interfaces-description",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -25951,7 +25951,7 @@
                         {
                             "description": "IP ARP table",
                             "name": "arp",
-                            "action": "PrivExec::SHOW_ARP",
+                            "show": "arp",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -26022,7 +26022,7 @@
                                 {
                                     "description": "DHCP address bindings",
                                     "name": "binding",
-                                    "action": "PrivExec::SHOW_IP_DHCP_BINDING",
+                                    "show": "ip-dhcp-binding",
                                     "subcommands": [
                                         {
                                             "description": "IP address in dotted-decimal notation",
@@ -27097,7 +27097,7 @@
                         {
                             "description": "IP interface status and configuration",
                             "name": "interface",
-                            "action": "PrivExec::SHOW_IP_INTERFACE",
+                            "show": "ip-interface-detail",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -27106,7 +27106,7 @@
                                 {
                                     "description": "Brief summary of IP status and configuration",
                                     "name": "brief",
-                                    "action": "PrivExec::SHOW_IP_INTERFACE_BRIEF",
+                                    "show": "ip-interface-brief",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -28809,6 +28809,7 @@
                             "description": "OSPF information",
                             "name": "ospf",
                             "traverse": "Global::VRF_CONFIGS",
+                            "deferred": "SHOW_VRF",
                             "subcommands": [
                                 {
                                     "description": "Process ID number",
@@ -30625,10 +30626,25 @@
                                 {
                                     "description": "Border and Boundary Router Information",
                                     "name": "border-routers",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfBorderRouters>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-border-routers"
@@ -30636,6 +30652,7 @@
                                 {
                                     "description": "Database summary",
                                     "name": "database",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "show": "ospf-database",
                                     "subcommands": [
                                         {
@@ -30973,12 +30990,27 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ]
                                 },
                                 {
                                     "description": "OSPF event information",
                                     "name": "events",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "properties": [
                                         "recursive"
                                     ],
@@ -30986,6 +31018,20 @@
                                         {
                                             "description": "",
                                             "name": "<ShowOspfEvents>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-events"
@@ -30993,6 +31039,7 @@
                                 {
                                     "description": "LFA FastReroute information",
                                     "name": "fast-reroute",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "Prefix protection statistic",
@@ -31211,6 +31258,20 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-fast-reroute"
@@ -31218,10 +31279,25 @@
                                 {
                                     "description": "Flex-Algo information",
                                     "name": "flex-algo",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf"
@@ -31229,10 +31305,25 @@
                                 {
                                     "description": "Link state flood list",
                                     "name": "flood-list",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfInterface>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf"
@@ -31240,6 +31331,7 @@
                                 {
                                     "description": "Interface information",
                                     "name": "interface",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "show": "ospf-interfaces",
                                     "subcommands": [
                                         {
@@ -31249,16 +31341,45 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ]
                                 },
                                 {
                                     "description": "LS distribution information",
                                     "name": "ls-distribution",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-ls-distribution"
@@ -31266,6 +31387,7 @@
                                 {
                                     "description": "Max-metric origination information",
                                     "name": "max-metric",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "Multicast Topology Name",
@@ -31291,6 +31413,20 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-max-metric"
@@ -31298,10 +31434,25 @@
                                 {
                                     "description": "MPLS related information",
                                     "name": "mpls",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfMpls>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-mpls-ldp-interface"
@@ -31309,10 +31460,25 @@
                                 {
                                     "description": "Multi-area interfaces information",
                                     "name": "multi-area",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf"
@@ -31320,6 +31486,7 @@
                                 {
                                     "description": "Neighbor list",
                                     "name": "neighbor",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "show": "ospf-neighbors",
                                     "subcommands": [
                                         {
@@ -31329,16 +31496,45 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ]
                                 },
                                 {
                                     "description": "Non-stop forwarding state information",
                                     "name": "nsf",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-nsf"
@@ -31346,10 +31542,25 @@
                                 {
                                     "description": "Link state request list",
                                     "name": "request-list",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfRequestList>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf"
@@ -31357,10 +31568,25 @@
                                 {
                                     "description": "Link state retransmission list",
                                     "name": "retransmission-list",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfRequestList>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf"
@@ -31368,6 +31594,7 @@
                                 {
                                     "description": "Routing Information Base (RIB)",
                                     "name": "rib",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "Network prefix",
@@ -31465,6 +31692,20 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-rib"
@@ -31472,6 +31713,7 @@
                                 {
                                     "description": "Segment-Routing information",
                                     "name": "segment-routing",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "Adjacency SID",
@@ -31797,6 +32039,20 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-segment-routing"
@@ -31804,10 +32060,25 @@
                                 {
                                     "description": "Sham link information",
                                     "name": "sham-links",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-sham-links"
@@ -31815,10 +32086,25 @@
                                 {
                                     "description": "Various OSPF Statistics",
                                     "name": "statistics",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfStatistics>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-statistics"
@@ -31826,10 +32112,25 @@
                                 {
                                     "description": "Summary-address redistribution Information",
                                     "name": "summary-address",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfDatabaseAdvRouter>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-summary-address"
@@ -31865,6 +32166,7 @@
                                 {
                                     "description": "Topology database information",
                                     "name": "topology",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "Specify algorithm number",
@@ -32286,6 +32588,20 @@
                                         {
                                             "description": "",
                                             "name": "<Show>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-topology"
@@ -32293,10 +32609,25 @@
                                 {
                                     "description": "Topology Info",
                                     "name": "topology-info",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfDatabaseAdvRouter>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-topology-info"
@@ -32304,10 +32635,25 @@
                                 {
                                     "description": "Traffic related statistics",
                                     "name": "traffic",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfInterface>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-traffic"
@@ -32315,10 +32661,25 @@
                                 {
                                     "description": "Virtual link information",
                                     "name": "virtual-links",
+                                    "traverse": "Vrf::ROUTER_OSPF",
                                     "subcommands": [
                                         {
                                             "description": "",
                                             "name": "<ShowOspfVirtualLinks>"
+                                        },
+                                        {
+                                            "description": "Show information for all VRFs",
+                                            "name": "all",
+                                            "resolver": "SHOW_VRF",
+                                            "properties": [
+                                                "traverse_all"
+                                            ],
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
                                         }
                                     ],
                                     "show": "ip-ospf-virtual-links"
@@ -32516,7 +32877,7 @@
                         {
                             "description": "List IP prefix lists",
                             "name": "prefix-list",
-                            "action": "PrivExec::SHOW_IP_PREFIX_LIST",
+                            "show": "ip-prefix-list",
                             "subcommands": [
                                 {
                                     "description": "Name of a prefix list",
@@ -32895,7 +33256,7 @@
                         {
                             "description": "IP routing table",
                             "name": "route",
-                            "action": "PrivExec::SHOW_IP_ROUTE",
+                            "show": "ip-route",
                             "properties": [
                                 "recursive"
                             ],
@@ -32929,7 +33290,7 @@
                                 {
                                     "description": "Border Gateway Protocol (BGP)",
                                     "name": "bgp",
-                                    "action": "PrivExec::SHOW_IP_ROUTE",
+                                    "show": "ip-route",
                                     "properties": [
                                         "recurse_exclude_all"
                                     ],
@@ -32947,7 +33308,7 @@
                                 {
                                     "description": "Connected",
                                     "name": "connected",
-                                    "action": "PrivExec::SHOW_IP_ROUTE",
+                                    "show": "ip-route",
                                     "properties": [
                                         "recurse_exclude_all"
                                     ],
@@ -32978,7 +33339,7 @@
                                 {
                                     "description": "Enhanced Interior Gateway Routing Protocol (EIGRP)",
                                     "name": "eigrp",
-                                    "action": "PrivExec::SHOW_IP_ROUTE",
+                                    "show": "ip-route",
                                     "properties": [
                                         "recurse_exclude_all"
                                     ],
@@ -33150,7 +33511,7 @@
                                 {
                                     "description": "Open Shortest Path First (OSPF)",
                                     "name": "ospf",
-                                    "action": "PrivExec::SHOW_IP_ROUTE",
+                                    "show": "ip-route",
                                     "properties": [
                                         "recurse_exclude_all"
                                     ],
@@ -33205,7 +33566,7 @@
                                 {
                                     "description": "Routing Information Protocol (RIP)",
                                     "name": "rip",
-                                    "action": "PrivExec::SHOW_IP_ROUTE",
+                                    "show": "ip-route",
                                     "properties": [
                                         "recurse_exclude_all"
                                     ],
@@ -33234,7 +33595,7 @@
                                 {
                                     "description": "Static routes",
                                     "name": "static",
-                                    "action": "PrivExec::SHOW_IP_ROUTE",
+                                    "show": "ip-route",
                                     "properties": [
                                         "recurse_exclude_all"
                                     ],
@@ -33252,7 +33613,7 @@
                                 {
                                     "description": "Summary of all routes",
                                     "name": "summary",
-                                    "action": "PrivExec::SHOW_IP_ROUTE_SUMMARY",
+                                    "show": "ip-route-summary",
                                     "properties": [
                                         "recurse_exclude_all"
                                     ],
@@ -37614,7 +37975,7 @@
                                 {
                                     "description": "Brief summary of IPv6 status and configuration",
                                     "name": "brief",
-                                    "action": "PrivExec::SHOW_IPV6_INTERFACE_BRIEF",
+                                    "show": "ipv6-interface-brief",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -38782,7 +39143,7 @@
                         {
                             "description": "Show IPv6 route table entries",
                             "name": "route",
-                            "action": "PrivExec::SHOW_IPV6_ROUTE",
+                            "show": "ipv6-route",
                             "subcommands": [
                                 {
                                     "description": "",
@@ -57176,7 +57537,7 @@
                 {
                     "description": "Current operating configuration",
                     "name": "running-config",
-                    "action": "PrivExec::SHOW_RUNNING_CONFIG",
+                    "show": "running-config",
                     "subcommands": [
                         {
                             "description": "",
@@ -60531,7 +60892,7 @@
                 {
                     "description": "Contents of startup configuration",
                     "name": "startup-config",
-                    "action": "PrivExec::SHOW_STARTUP_CONFIG",
+                    "show": "startup-config",
                     "subcommands": [
                         {
                             "description": "",
@@ -61705,7 +62066,7 @@
                 {
                     "description": "System hardware and software status",
                     "name": "version",
-                    "action": "PrivExec::SHOW_VERSION",
+                    "show": "version",
                     "subcommands": [
                         {
                             "description": "",
@@ -61742,7 +62103,7 @@
                             "name": "<Show>"
                         }
                     ],
-                    "action": "PrivExec::SHOW_VRF"
+                    "show": "vrf"
                 },
                 {
                     "description": "VRRP information",

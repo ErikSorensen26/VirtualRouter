@@ -12,8 +12,9 @@
 #ifndef RIB_HPP
 #define RIB_HPP
 
-#include <unordered_map>
 #include <ControlScheduler.h>
+
+#include "types/lockfree/UnorderedMap.hpp"
 
 #include "routing/fib/Fib.hpp"
 #include "RibBucket.hpp"
@@ -81,7 +82,7 @@ class Rib
     }
 
     std::atomic<size_t> siz{};
-    std::unordered_map<PrefixKey<AddrType>, RibBucket<AddrType>*, PrefixHash<AddrType>> table; ///< Prefix-to-bucket map.
+    types::lockfree::UnorderedMap<PrefixKey<AddrType>, RibBucket<AddrType>*, PrefixHash<AddrType>> table; ///< Prefix-to-bucket map; written on the scheduler, read lock-free by shows and lookupBucket().
     ProcessQueue            scheduler;    ///< Serialises all RIB mutations.
     Fib<AddrType>           fib;          ///< Forwarding table updated after each best-path run.
     RouteWatcher<AddrType>  routeWatcher; ///< Subscription manager for route-change callbacks.
@@ -271,31 +272,61 @@ public:
         scheduler.post([this]() {
             fib.clear();
 
-            for (auto& kv : table)
-                delete kv.second;
-
+            std::vector<RibBucket<AddrType>*> gone;
+            for (auto& [prefix, b] : table) gone.push_back(b.load(std::memory_order_relaxed));
             table.clear();
+
+            // Retired, not deleted: a show or lookupBucket() may still be reading a bucket under its guard.
+            auto deleter = [](void* b) { delete reinterpret_cast<RibBucket<AddrType>*>(b); };
+            for (RibBucket<AddrType>* b : gone)
+                utils::RCU::retire(deleter, b);
 
             routeWatcher.announceAllGone();
         });
     }
 
     /**
-     * @brief Copies out the best route of every prefix, on the scheduler that owns the table.
+     * @brief The best route of every prefix as pointers into the RIB, kept alive by the object's own RCU guard.
      *
-     * For a show: the table is only safe to walk on the scheduler thread, so this blocks until it has.
+     * Each pointer is a bucket's published FIB entry, the copy the data plane reads. Such a copy is only ever freed
+     * through utils::RCU (replaced, withdrawn or cleared), so none can be freed while the guard is held, which is for
+     * the object's whole life. Nothing is copied but the pointers.
      *
-     * @warning Deadlocks if called from a task already running on this RIB's queue.
+     * @warning Create, use and destroy it on one thread, and retire nothing on that thread while it lives.
      */
-    std::vector<RibEntry<AddrType>> snapshot()
+    class BestRoutes
     {
-        std::vector<RibEntry<AddrType>> out;
-        scheduler.postAndWait([&] {
-            out.reserve(table.size());
-            for (auto& kv : table)
-                if (RibEntry<AddrType>* best = kv.second->bestEntry())
-                    out.push_back(*best);
-        });
+    public:
+        BestRoutes() = default;
+        BestRoutes(BestRoutes&&) noexcept = default;
+        BestRoutes(const BestRoutes&) = delete;
+        BestRoutes& operator=(const BestRoutes&) = delete;
+        BestRoutes& operator=(BestRoutes&&) = delete;
+
+        size_t size() const noexcept { return entries.size(); }
+        bool empty() const noexcept { return entries.empty(); }
+        auto begin() const noexcept { return entries.begin(); }
+        auto end() const noexcept { return entries.end(); }
+
+    private:
+        friend class Rib;
+
+        utils::RCU::Guard guard;                         ///< Declared first: held before any entry is read, released after the last.
+        std::vector<const RibEntry<AddrType>*> entries;
+    };
+
+    /**
+     * @brief The best route of every prefix, borrowed in place from any thread; see BestRoutes.
+     *
+     * Weakly consistent: a route installed or withdrawn while the table is walked may or may not be listed.
+     */
+    BestRoutes bestRoutes() const
+    {
+        BestRoutes out;
+        out.entries.reserve(table.size());
+        for (auto& [prefix, b] : table)
+            if (const RibEntry<AddrType>* best = b.load(std::memory_order_acquire)->fibEntry.load(std::memory_order_acquire))
+                out.entries.push_back(best);
         return out;
     }
 
@@ -335,9 +366,7 @@ public:
      */
     RibBucket<AddrType>* lookupBucket(PrefixKey<AddrType>& prefixKey) const
     {
-        if (auto bucket = table.find(prefixKey); bucket != table.end())
-            return bucket->second;
-        return nullptr;
+        return table.get(prefixKey).value_or(nullptr);
     }
 
     /**
@@ -365,20 +394,20 @@ private:
     {
         PrefixKey key{ mask(e->prefix, e->length), e->length };
 
-        auto it = table.find(key);
-        if (it == table.end())
+        RibBucket<AddrType>* existing = table.get(key).value_or(nullptr);
+        if (!existing)
         {
             RibBucket<AddrType>* b = new RibBucket<AddrType>();
             b->addRoute(e);
             fib.insert(key.prefix, key.length, &b->fibEntry);
-            table.emplace(key, b);
+            table.insert(key, b);
             routeWatcher.announceRouteChange(key.prefix, key.length, *b);
         }
         else
         {
             utils::RCU::Guard g;
-            if (it->second->addRoute(e))
-                routeWatcher.announceRouteChange(key.prefix, key.length, *it->second);
+            if (existing->addRoute(e))
+                routeWatcher.announceRouteChange(key.prefix, key.length, *existing);
         }
     }
 
@@ -393,17 +422,19 @@ private:
     {
         PrefixKey key{ mask(prefix, length), length };
 
-        auto it = table.find(key);
-        if (it == table.end()) return;
+        RibBucket<AddrType>* b = table.get(key).value_or(nullptr);
+        if (!b) return;
 
-        RibBucket<AddrType>* b = it->second;
         b->removeRoute(src, pid);
+
+        // Unlinked before the guard is taken: the map retires its node, which must not happen under a guard.
+        const bool gone = b->empty();
+        if (gone) table.erase(key);
 
         utils::RCU::Guard g;
 
-        if (b->empty())
+        if (gone)
         {
-            table.erase(it);
             fib.erase(key.prefix, key.length);
             routeWatcher.announceRouteChange(key.prefix, key.length, *b);
             auto deleter = [](void* b) { delete reinterpret_cast<RibBucket<AddrType>*>(b); };

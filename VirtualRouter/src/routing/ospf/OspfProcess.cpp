@@ -1,6 +1,5 @@
 // OspfProcess.cpp
 
-#include "registry/show/Dotted.hpp"
 #include "registry/show/global/OspfShow.h"
 #include <Global.h>
 #include <VirtualRouter.h>
@@ -26,7 +25,7 @@ OspfProcess::OspfProcess(config::OspfRegistry& reg, bool isV3, uint16_t procId, 
     : isV3(isV3),
       procId(procId),
       af(af),
-      stat(af == types::AddressFamily::IPv4 ? "IPv4" : "IPv6", ::show::vrfLabel(vrf->getName()), procId),
+      stat(*this, reg),
       routingInstance(*vrf),
       rib(*this),
       scheduler(vrf->getControlScheduler().create()),
@@ -38,7 +37,6 @@ OspfProcess::OspfProcess(config::OspfRegistry& reg, bool isV3, uint16_t procId, 
       priv(*this)
 {
     configs.context().set(this);
-    stat.setLsdbReader([this] { return snapshotLsdb(); });
     calculateRID();
 
     // Subscribe to interface lifecycle events so the interface list stays
@@ -166,30 +164,11 @@ void OspfProcess::enqueueSyncSummaries()
     });
 }
 
-std::vector<LsdbRow> OspfProcess::snapshotLsdb()
-{
-    std::vector<LsdbRow> out;
-    scheduler.postAndWait([&] {
-        for (auto& [id, area] : priv.areas)
-        {
-            auto rows = area.snapshotLsdb();
-            out.insert(out.end(), rows.begin(), rows.end());
-        }
-    });
-    return out;
-}
-
-void OspfProcess::publishStat()
-{
-    stat.publish(priv.rid.load(std::memory_order_acquire), priv.abr, priv.asbr);
-}
-
 bool OspfProcess::calculateRID()
 {
     uint32_t rid;
     bool calculated = routingInstance.calculateRID(rid);
     priv.rid.store(rid, std::memory_order_release);
-    publishStat();
     return calculated;
 }
 
@@ -235,7 +214,6 @@ void OspfProcess::setASBR(bool val)
     if (current == val) return;
 
     priv.asbr = val;
-    publishStat();
 
     // Refresh default routes
     for (auto& [id, area] : priv.areas)
@@ -250,7 +228,6 @@ void OspfProcess::setABR(bool val)
     if (current == val) return;
 
     priv.abr = val;
-    publishStat();
 
     // Refresh ranges
     for (auto& [id, area] : priv.areas)

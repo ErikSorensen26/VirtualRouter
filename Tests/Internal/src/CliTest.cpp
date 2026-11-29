@@ -9,6 +9,9 @@ class Internal_CliTest;
 #include <core/StartupFiles.hpp>
 #include <cli/modes/Mode.hpp>
 #include <core/Global.h>
+#include <command/Manager.h>
+#include <filesystem>
+#include <unistd.h>
 #include <registry/config/global/GlobalRegistry.h>
 #include <registry/config/interface/InterfaceRegistry.h>
 
@@ -25,6 +28,8 @@ public:
     static utils::FileSystem* realFileSystem;
     static cli::CliEngine* engine;
     static core::Global* global;
+    static command::Manager* commands;
+    static std::string commandBin;
     static cli::tree::CommandTree* commandTree;
 protected:
 
@@ -71,8 +76,11 @@ protected:
         props.enableDummies = false;
         props.enableRouting = true;
         props.threadPoolCapacity = (1 << 8);
-        commandTree = new cli::tree::CommandTree(COMMAND_TREE, COMMAND_BIN);
+        commandBin = (std::filesystem::temp_directory_path() / ("cli-test-" + std::to_string(::getpid()) + ".bin")).string();
+        commands = new command::Manager(COMMAND_TREE, SHOW_FORMATS, commandBin);
+        commandTree = &commands->tree();
         props.tree = commandTree;
+        props.formats = &commands->formats();
 
         global = new core::Global(props);
 
@@ -107,7 +115,9 @@ protected:
         delete realFileSystem;
         delete mockFileSystem;
         delete global;
-        delete commandTree;
+        delete commands;
+        std::error_code ec;
+        std::filesystem::remove(commandBin, ec);
     }
 
     // Other functions
@@ -241,6 +251,8 @@ cli::CliEngine* Internal_CliTest::engine = nullptr;
 utils::FileSystem* Internal_CliTest::realFileSystem = nullptr;
 cli::MockFileSystem* Internal_CliTest::mockFileSystem = nullptr;
 core::Global* Internal_CliTest::global = nullptr;
+command::Manager* Internal_CliTest::commands = nullptr;
+std::string Internal_CliTest::commandBin;
 cli::tree::CommandTree* Internal_CliTest::commandTree = nullptr;
 std::string Internal_CliTest::commandTreeString;
 std::string Internal_CliTest::configSchemaString;
@@ -430,7 +442,7 @@ TEST_F(Internal_CliTest, DoCommand_FromSubMode_ShouldExecuteCommandWithinSubMode
     bool result2 = handleInput(doCommand);
     EXPECT_TRUE(result2);
 
-    EXPECT_EQ(mockConsole->getCapturedOutput(), "interface GigabitEthernet 1\r\nrouter(config-if)#do show history all\r\n% 'show history all' is not supported by this router\r\n\r\nrouter(config-if)#");
+    EXPECT_EQ(mockConsole->getCapturedOutput(), "interface GigabitEthernet 1\r\nrouter(config-if)#do show history all\r\n% That view of the command history is not supported by this router\r\n\r\nrouter(config-if)#");
 }
 
 TEST_F(Internal_CliTest, GlobalSwap_UnknownInSubMode_ShouldExecuteInGlobalConfig)

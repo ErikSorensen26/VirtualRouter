@@ -85,6 +85,8 @@ public:
                 configs.ipv4.addSecondaryAddress(ip);
             else
                 configs.ipv4.setPrimaryAddress(ip);
+            // As the real setIPv4 does: the interface's own address is a row of its ARP table.
+            arp.addStaticArpEntry(types::IPv4Address(ip.addr), configs.getMac());
             return true;
         }));
         EXPECT_CALL(*this, setIPv6).Times(::testing::AnyNumber()).WillRepeatedly(::testing::Invoke([this](const types::IPv6Prefix& addr, bool eui64) -> bool {

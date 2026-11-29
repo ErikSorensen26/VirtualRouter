@@ -62,6 +62,20 @@ namespace show { DEFINE_PROP_TREE(version, VERSION_PROPS, core::Global) }
 - Under a list parent, values come back one per item. `repeat`, `rows`, `list` and `join` iterate them, and `${ITEM}` is the current item.
 - Lookups are memoised per render, so a fetcher runs once however often a format reads it.
 
+### Props that take a value
+
+A stat function may take one parameter, and a format hands it a typed value with `@N`: `${networks(@1)}` calls
+`networks` with the first value typed after the show word. Only pattern tokens count, so keywords never shift the
+numbering, and `@1` is the first value, `@2` the second.
+
+- A **pointer** parameter that was not typed is passed null, so the function still answers (all routes, say).
+- Any **other** parameter (a value, a reference, an `std::optional`) needs the value: when `@N` was not typed, or the text
+  is not that type, the function is not called and shows nothing.
+- The text is parsed as the parameter's type: a type with `tryParse`, an `std::string`, or an integer.
+- The rows of a list prop are found under the prop's name, called or not, so `networks(@1)` and `networks` are one list.
+- A call is made for the whole render: if a format reads a prop plain and later with `@N`, what was read first is read
+  again with the argument.
+
 ## Elements
 
 The full table is in `show/nodes.txt`. In short:

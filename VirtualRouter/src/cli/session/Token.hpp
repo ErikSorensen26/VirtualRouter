@@ -104,6 +104,7 @@ struct Token
     uint32_t nodeIdx;  ///< Copy of node.node().nodeIndex(); kept alongside @ref node for fast equality/ordering checks.
     uint32_t resolvedRegId = tree::CommandNode::REGISTRY_NONE; ///< Override regId for an ambiguous tuple write; see @ref effectiveRegId.
     bool deferredWrite = false; ///< Set by pairDeferredTokens() (ExecutorUtils.hpp) when this deferred token is paired with a resolver that itself binds no field, so this token's own write must still run.
+    bool traverseAll = false;   ///< Set by mergeDeferredResolver() (ExecutorUtils.hpp) when the resolver paired with this deferred traversal carries `traverse_all`: a show covers every entry of the list, not only its default.
 
     /// @brief True when this token is the collapsed LINE argument (see the class doc).
     bool isLine()     const { return pattern == P_LINE; }

@@ -20,6 +20,7 @@
 #include <IPAddress.h>
 #include <Mac.h>
 #include <optional>
+#include <mutex>
 
 #include "InterfaceType.hpp"
 

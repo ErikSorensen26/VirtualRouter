@@ -7,10 +7,7 @@
 
 namespace routing::ospf
 {
-void LsdbTable::reserve(size_t n)
-{
-    db.reserve(n);
-}
+void LsdbTable::reserve(size_t) {}
 
 size_t LsdbTable::size() const noexcept
 {
@@ -24,29 +21,28 @@ bool LsdbTable::empty() const noexcept
 
 bool LsdbTable::contains(const LsaKey& key) const
 {
-    return db.find(key) != db.end();
-}
-
-LsdbTable::Iterator LsdbTable::findIt(const LsaKey& key)
-{
-    return db.find(key);
-}
-
-LsdbTable::ConstIterator LsdbTable::findIt(const LsaKey& key) const
-{
-    return db.find(key);
+    return db.contains(key);
 }
 
 LsaRecord* LsdbTable::find(const LsaKey& key)
 {
-    auto it = findIt(key);
-    return (it == db.end()) ? nullptr : it->second;
+    return db.get(key).value_or(nullptr);
 }
 
 const LsaRecord* LsdbTable::find(const LsaKey& key) const
 {
-    auto it = findIt(key);
-    return (it == db.end()) ? nullptr : it->second;
+    return db.get(key).value_or(nullptr);
+}
+
+void LsdbTable::unindex(const LsaKey& key)
+{
+    db.erase(key);
+    auto& adv = advDb[key];
+    adv.erase(key.linkStateId);
+    if (adv.empty()) advDb.erase(key);
+    auto& type = typeDb[key.lsaType];
+    type.erase(key);
+    if (type.empty()) typeDb.erase(key.lsaType);
 }
 
 bool LsdbTable::erase(const LsaKey& key)
@@ -54,14 +50,7 @@ bool LsdbTable::erase(const LsaKey& key)
     if (dbStorage.find(key) == dbStorage.end())
         return false;
 
-    db.erase(key);
-    auto& adv = advDb[key];
-    adv.erase(key.linkStateId);
-    auto& type = typeDb[key.lsaType];
-    type.erase(key);
-    if (adv.empty()) advDb.erase(key);
-    if (type.empty()) typeDb.erase(key.lsaType);
-
+    unindex(key);
     retireStorage(key);
     reapPending();
     return true;
@@ -74,57 +63,54 @@ void LsdbTable::clear()
     typeDb.clear();
 
     for (auto it = dbStorage.begin(); it != dbStorage.end();)
-    {
-        if (it->second.refCnt.load(std::memory_order_acquire) == 0)
-        {
-            it = dbStorage.erase(it);
-        }
-        else
-        {
-            auto node = dbStorage.extract(it++);
-            pendingRemoval.push_back(std::move(node));
-        }
-    }
+        it = retireAt(it);
 
     reapPending();
+}
+
+void LsdbTable::retireNode(O_LSDB::node_type&& node)
+{
+    utils::RCU::retireObject(new O_LSDB::node_type(std::move(node)));
+}
+
+O_LSDB::iterator LsdbTable::retireAt(O_LSDB::iterator it)
+{
+    auto next = std::next(it);
+    const bool unreferenced = it->second.refCnt.load(std::memory_order_acquire) == 0;
+    auto node = dbStorage.extract(it);
+    if (unreferenced)
+        retireNode(std::move(node));
+    else
+        pendingRemoval.push_back(std::move(node));
+    return next;
 }
 
 void LsdbTable::retireStorage(const LsaKey& key)
 {
     auto it = dbStorage.find(key);
-    if (it == dbStorage.end())
-        return;
-
-    if (it->second.refCnt.load(std::memory_order_acquire) == 0)
-    {
-        dbStorage.erase(it);
-    }
-    else
-    {
-        auto node = dbStorage.extract(it);
-        pendingRemoval.push_back(std::move(node));
-    }
+    if (it != dbStorage.end())
+        retireAt(it);
 }
 
 void LsdbTable::reapPending()
 {
-    if (pendingRemoval.empty())
-        return;
-
-    pendingRemoval.erase(
-        std::remove_if(pendingRemoval.begin(), pendingRemoval.end(),
-            [](const O_LSDB::node_type& node) {
-                return node.mapped().refCnt.load(std::memory_order_acquire) == 0;
-            }),
-        pendingRemoval.end());
+    for (auto it = pendingRemoval.begin(); it != pendingRemoval.end();)
+    {
+        if (it->mapped().refCnt.load(std::memory_order_acquire) == 0)
+        {
+            retireNode(std::move(*it));
+            it = pendingRemoval.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 }
 
 void LsdbTable::releaseMemory()
 {
-    db.clear();
-    advDb.clear();
-    typeDb.clear();
-    dbStorage.clear();
+    clear();
 }
 
 LsaRecord& LsdbTable::upsertMeta(const IncomingLsaContext& lsa, LsaRecordFlags flags)
@@ -134,7 +120,7 @@ LsaRecord& LsdbTable::upsertMeta(const IncomingLsaContext& lsa, LsaRecordFlags f
     auto [it, inserted] = dbStorage.try_emplace(lsa.key);
     if (inserted)
     {
-        db[lsa.key] = &it->second;
+        db.insert(lsa.key, &it->second);
         advDb[lsa.key][lsa.key.linkStateId] = &it->second;
         typeDb[lsa.key.lsaType][lsa.key] = &it->second;
     }
@@ -142,7 +128,7 @@ LsaRecord& LsdbTable::upsertMeta(const IncomingLsaContext& lsa, LsaRecordFlags f
     LsaRecord& rec = it->second;
 
     // Meta update is allocation free.
-    rec.header = lsa.header;
+    storeHeader(rec.header, lsa.header);
     rec.flags = flags;
     rec.incomingInterface = lsa.incomingInterface;
     rec.incomingNeighbor = lsa.incomingNeighbor;
@@ -158,21 +144,21 @@ LsaRecord& LsdbTable::upsertMeta(const IncomingLsaContext& lsa, LsaRecordFlags f
 
 bool LsdbTable::touchRefresh(const LsaKey& key)
 {
-    auto it = db.find(key);
-    if (it == db.end())
+    LsaRecord* rec = find(key);
+    if (!rec)
         return false;
 
-    it->second->lastRefreshTime = std::chrono::steady_clock::now();
+    rec->lastRefreshTime = std::chrono::steady_clock::now();
     return true;
 }
 
 bool LsdbTable::setFlags(const LsaKey& key, LsaRecordFlags flags)
 {
-    auto it = db.find(key);
-    if (it == db.end())
+    LsaRecord* rec = find(key);
+    if (!rec)
         return false;
 
-    it->second->flags = flags;
+    rec->flags = flags;
     return true;
 }
 
@@ -193,7 +179,7 @@ size_t LsdbTable::ageAll(uint16_t deltaAge, uint16_t maxAge, bool eraseExpired)
         {
             LsaHeader& h = kv.second.header;
             if (h.age & 0x8000) continue;
-            h.age = saturatingAddAge(h.age, deltaAge, maxAge);
+            storeAge(h, saturatingAddAge(h.age, deltaAge, maxAge));
             if (h.age >= maxAge)
                 ++expired;
         }
@@ -208,18 +194,12 @@ size_t LsdbTable::ageAll(uint16_t deltaAge, uint16_t maxAge, bool eraseExpired)
             ++it;
             continue;
         }
-        h.age = saturatingAddAge(h.age, deltaAge, maxAge);
+        storeAge(h, saturatingAddAge(h.age, deltaAge, maxAge));
 
         if (h.age >= maxAge)
         {
-            db.erase(it->first);
-            auto& adv = advDb[it->first];
-            adv.erase(it->first.linkStateId);
-            auto& type = typeDb[it->first.lsaType];
-            type.erase(it->first);
-            if (adv.empty()) advDb.erase(it->first);
-            if (type.empty()) typeDb.erase(it->first.lsaType);
-            it = dbStorage.erase(it);
+            unindex(it->first);
+            it = retireAt(it);
             ++expired;
         }
         else
@@ -228,6 +208,7 @@ size_t LsdbTable::ageAll(uint16_t deltaAge, uint16_t maxAge, bool eraseExpired)
         }
     }
 
+    reapPending();
     return expired;
 }
 

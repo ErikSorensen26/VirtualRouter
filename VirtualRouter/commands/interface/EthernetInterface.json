@@ -1145,6 +1145,43 @@
             ]
         },
         {
+            "description": "Set hold queue depth",
+            "name": "hold-queue",
+            "subcommands": [
+                {
+                    "description": "Queue length",
+                    "name": "<0-240000>",
+                    "deferred": "HQ",
+                    "subcommands": [
+                        {
+                            "description": "Input queue",
+                            "name": "in",
+                            "config": "Interface::HOLD_QUEUE_IN",
+                            "resolver": "HQ",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Output queue",
+                            "name": "out",
+                            "config": "Interface::HOLD_QUEUE_LENGTH",
+                            "resolver": "HQ",
+                            "subcommands": [
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
             "support":false,
             "description": "Interface Internet Protocol config commands",
             "name": "ip",

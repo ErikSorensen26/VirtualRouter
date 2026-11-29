@@ -7,13 +7,14 @@
 #ifndef SHOW_BUILDER_HPP
 #define SHOW_BUILDER_HPP
 
+#include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <meta>
-#include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -21,11 +22,12 @@
 #include <vector>
 
 #include "utils/TokenHash.hpp"
-#include "registry/show/Statistic.hpp"
-#include "registry/serializer/ValueFormat.hpp"
+#include "registry/show/Annotations.hpp" // IWYU pragma: keep
+#include "registry/ValueFormat.hpp"
 #include "registry/config/ConfigTypes.hpp"
-#include "registry/config/ConfigReference.hpp"
 #include <Any.hpp>
+#include <RCU.hpp>
+#include <lockfree/UnorderedMap.hpp>
 
 namespace show
 {
@@ -67,80 +69,203 @@ StatType<T>& statOf(T& owner)
     return StatSlotOf<T>::get(owner.[: statMetaOf<T>() :]);
 }
 
-/// @brief True when stat @p S can answer the format named by @p formatHash: it lists the formats it is spelled for, or lists none.
-template <typename S>
-constexpr bool statServes(uint32_t formatHash)
+/// @brief The class a pointer-to-member belongs to; the registry a StatTraverse/StatView member names a field of.
+template <typename M>
+struct MemberOwner;
+template <typename C, typename F>
+struct MemberOwner<F C::*>
 {
-    if constexpr (requires { S::serves(formatHash); }) return S::serves(formatHash);
-    else return true;
+    using type = C;
+};
+
+/// @brief The registry a StatTraverse/StatView marker's field belongs to.
+template <auto T>
+using MemberRegistry = typename MemberOwner<decltype(T)>::type;
+
+/// @brief The protocol object owning registry @p Reg, as that registry's context records it; null while the registry has no live owner.
+template <typename Reg>
+typename Reg::ContextType* travOwner(Reg& reg)
+{
+    return utils::Any::cast<typename Reg::ContextType*>(reg.context());
 }
 
 /**
- * @brief A table of child stats the protocol publishes for a show to read.
+ * @brief The child stats behind a config registry field: the stat of every child registry the field holds.
  *
- * The table is replaced whole, never edited in place: a writer builds the next list and swaps it in, a reader takes
- * one pointer to the list as it stood and iterates that. Entries are shared, so one removed while a show is reading
- * stays alive until that show lets go of it, which is what makes the iteration safe against the writer dropping a row.
- * Writers take a mutex among themselves; readers take nothing.
+ * A StatRoot member names a field of the stat's own registry, e.g.
+ * `StatTraverse<&config::GlobalRegistry::INTERFACE> interfaces;`. The binding calls get(registry()), so the children
+ * are read live from the registries the field owns and the stat stores no pointers of its own. A field holding a list
+ * of registries is a list prop; a field holding one registry folds that child's props into this stat's scope, since
+ * there is no list to narrow. A child whose registry has no live owner yet, or an unset optional child, is skipped.
+ *
+ * Only valid inside a StatRoot: @p T names a field of its registry, and get() needs that registry to read through.
+ *
+ * @tparam T Pointer to a field of the stat's registry holding one child registry or a list of them.
+ */
+template <auto T>
+struct StatTraverse
+{
+    using Registry = MemberRegistry<T>;                     ///< The registry @p T is a field of.
+    using Field = typename Registry::template FieldType<T>; ///< The field @p T names.
+    static_assert(config::IsRefContainer<Field> || config::IsOptionalRefContainer<Field> || config::IsOwnedListField<Field>,
+                  "a StatTraverse names a registry ref or an owned list of registries");
+    using Child = typename Field::type;                     ///< The registry the field holds.
+    using Owner = typename Child::ContextType;              ///< The object owning a child registry.
+    static_assert(show::HasStat<Owner>, "a StatTraverse field's registry context must carry a [[= show::Statistic{}]] member");
+    using Stat = show::StatType<Owner>;                     ///< The stat the owning object publishes.
+
+    /// @brief True when the field holds a list of child registries rather than one.
+    static constexpr bool isList = config::IsOwnedListField<Field>;
+
+    /**
+     * @brief The stats of every child the field holds, in registry order; empty while an optional child is unset.
+     * @param r The stat's registry, normally @c registry().
+     * @return The child stats; at most one when the field holds a single registry.
+     */
+    template <typename R>
+    std::vector<Stat*> get(R& r) const
+    {
+        static_assert(std::is_same_v<std::remove_cvref_t<R>, Registry>, "a StatTraverse names a field of the stat's own registry");
+
+        std::vector<Stat*> out;
+        auto&& field = r.template get<T>();
+        if constexpr (isList)
+        {
+            for (auto& [key, child] : field.get())
+                if (auto* owner = travOwner(*child)) out.push_back(&show::statOf(*owner));
+        }
+        else
+        {
+            if constexpr (config::IsOptionalRefContainer<Field>)
+            {
+                if (!field.hasValue()) return out;
+            }
+            if (auto* owner = travOwner(field.get())) out.push_back(&show::statOf(*owner));
+        }
+        return out;
+    }
+};
+
+/**
+ * @brief A prop read out of one config registry field: the registry's own handle on that value.
+ *
+ * A StatRoot member names a field of the stat's own registry, e.g.
+ * `StatView<&config::InterfaceRegistry::MTU> if_mtu;`. get(registry()) returns exactly what the registry's get()
+ * returns, so the value is read live and the stat stores nothing; an unset optional field reads as empty.
+ *
+ * Only valid inside a StatRoot: get() needs the stat's registry to read through.
+ *
+ * @tparam T Pointer to a field of the stat's registry.
+ */
+template <auto T>
+struct StatView
+{
+    using Registry = MemberRegistry<T>;                     ///< The registry @p T is a field of.
+    using Field = typename Registry::template FieldType<T>; ///< The field @p T names.
+
+    /**
+     * @brief The registry's handle on the field @p T names.
+     * @param r The stat's registry, normally @c registry().
+     * @return An accessor by value, or the field itself for a child registry.
+     */
+    template <typename R>
+    decltype(auto) get(R& r) const
+    {
+        static_assert(std::is_same_v<std::remove_cvref_t<R>, Registry>, "a StatView names a field of the stat's own registry");
+        return r.template get<T>();
+    }
+};
+
+template <typename T>
+struct IsStatTraverseT : std::false_type {};
+template <auto T>
+struct IsStatTraverseT<StatTraverse<T>> : std::true_type {};
+
+/// @brief True when @p T is a StatTraverse member marker.
+template <typename T>
+inline constexpr bool IsStatTraverse = IsStatTraverseT<std::remove_cvref_t<T>>::value;
+
+template <typename T>
+struct IsStatViewMarkerT : std::false_type {};
+template <auto T>
+struct IsStatViewMarkerT<StatView<T>> : std::true_type {};
+
+/// @brief True when @p T is a StatView member marker.
+template <typename T>
+inline constexpr bool IsStatViewMarker = IsStatViewMarkerT<std::remove_cvref_t<T>>::value;
+
+/// @brief A non-null reference: an element only buildable from a C&, unwrapping to one. A container cannot hold C& itself.
+template <typename C>
+class StatRef
+{
+public:
+    /// @param item The stat; it must outlive the reference.
+    explicit StatRef(C& item) : target(&item) {}
+
+    /// @brief The stat referred to.
+    C& get() const { return *target; }
+
+    operator C&() const { return *target; }
+
+private:
+    C* target;
+};
+
+template <typename T>
+struct IsStatRefT : std::false_type {};
+template <typename C>
+struct IsStatRefT<StatRef<C>> : std::true_type {};
+
+/// @brief True when @p T is the non-null reference a borrowed view holds.
+template <typename T>
+inline constexpr bool IsStatRef = IsStatRefT<std::remove_cvref_t<T>>::value;
+
+/**
+ * @brief The child stats a prop borrows in place: references, never copies.
+ *
+ * The view holds an RCU read guard for its whole life, so a protocol that unlists a child and retires it through
+ * utils::RCU cannot free it while a show still reads it. Build it from the protocol's lock-free index, sort it if the
+ * format wants an order, and return it; the guard moves with it.
+ *
+ * @warning Must be created, used and destroyed on one thread (the guard's rule), and the thread must not retire
+ *          anything while it holds one.
  *
  * @tparam C The child stat type.
  */
 template <typename C>
-class StatList
+class StatRefs
 {
 public:
-    using Items = std::vector<std::shared_ptr<C>>;
-
-    /// @brief The table as it stood when taken; keeps every entry alive while held.
-    struct View
-    {
-        std::shared_ptr<const Items> keep;
-
-        size_t size() const { return keep->size(); }
-        auto begin() const { return keep->begin(); }
-        auto end() const { return keep->end(); }
-    };
-
-    /// @brief The table as it stands now.
-    View items() const { return View{list.load()}; }
+    StatRefs() = default;
+    StatRefs(StatRefs&&) noexcept = default;
+    StatRefs& operator=(StatRefs&&) noexcept = default;
+    StatRefs(const StatRefs&) = delete;
+    StatRefs& operator=(const StatRefs&) = delete;
 
     /**
-     * @brief Publishes @p item as the newest entry.
-     * @return The order @p item arrived in, counting from 0.
+     * @brief Lists @p item; it must stay alive until an RCU grace period after the protocol unlists it.
+     * @param item The child stat.
      */
-    uint32_t push_front(std::shared_ptr<C> item)
+    void push_back(C& item) { items.emplace_back(item); }
+
+    /**
+     * @brief Orders the items, leaving every child where it lives.
+     * @param less Strict weak order on `const C*`.
+     */
+    template <typename Less>
+    void sort(Less less)
     {
-        std::lock_guard<std::mutex> lock(writers);
-        std::shared_ptr<const Items> cur = list.load();
-        auto next = std::make_shared<Items>();
-        next->reserve(cur->size() + 1);
-        next->push_back(std::move(item));
-        next->insert(next->end(), cur->begin(), cur->end());
-        list.store(std::shared_ptr<const Items>(std::move(next)));
-        return arrivals++;
+        std::ranges::sort(items, [&less](const StatRef<C>& a, const StatRef<C>& b) { return less(&a.get(), &b.get()); });
     }
 
-    /// @brief Withdraws @p item; a no-op when it is not published.
-    void remove(const std::shared_ptr<C>& item)
-    {
-        std::lock_guard<std::mutex> lock(writers);
-        std::shared_ptr<const Items> cur = list.load();
-        auto next = std::make_shared<Items>();
-        next->reserve(cur->size());
-        for (const auto& entry : *cur)
-            if (entry != item) next->push_back(entry);
-        if (next->size() == cur->size()) return;
-        list.store(std::shared_ptr<const Items>(std::move(next)));
-    }
+    size_t size() const { return items.size(); }
+    auto begin() const { return items.begin(); }
+    auto end() const { return items.end(); }
 
 private:
-    std::atomic<std::shared_ptr<const Items>> list{std::make_shared<const Items>()};
-    std::mutex writers;
-    uint32_t arrivals = 0;
+    utils::RCU::Guard guard; ///< Declared first: held before any child is read and released after the last.
+    std::vector<StatRef<C>> items;
 };
-
-template <typename R, auto FIELD>
-struct Traverse;
 
 template <typename T>
 struct IsAtomicT : std::false_type {};
@@ -152,64 +277,30 @@ struct IsAtomicT<std::atomic<T>> : std::true_type {};
 template <typename T>
 inline constexpr bool IsAtomic = IsAtomicT<T>::value;
 
-/// @brief The protocol object owning registry @p Reg, as that registry's context records it; null while the registry has no live owner.
-template <typename Reg>
-typename Reg::ContextType* travOwner(Reg& reg)
-{
-    return utils::Any::cast<typename Reg::ContextType*>(reg.context());
-}
+template <typename T>
+struct IsOptionalT : std::false_type {};
+
+template <typename T>
+struct IsOptionalT<std::optional<T>> : std::true_type {};
 
 /**
- * @brief The child stats behind config field @p FIELD of registry @p R.
+ * @brief The text a format reads for one prop value.
  *
- * A stat names the field, not the walk: the field already says whether it holds one child registry or a list of
- * them, and the child registry already says where its stat lives. Both cases read through entries(), so a show
- * does not care which one it found.
+ * A bool reads "true" or "false", which a format's `if=` tests; config::serializer::formatValue refuses bools on
+ * purpose, since a config bool is written as a keyword. An unset std::optional reads as empty text, which `if=` tests
+ * as false: a prop with nothing to report (no gateway, no next hop) is absent, not an unspecified address. Everything
+ * else is formatValue's text.
  *
- * @tparam R     The registry the field belongs to.
- * @tparam FIELD The field id, e.g. `config::Eigrp::NEIGHBOR`.
+ * @param v The prop's value.
+ * @return Its text.
  */
-template <typename R, auto FIELD>
-struct Traverse
+template <typename V>
+std::string propText(const V& v)
 {
-    using Field = typename R::template FieldType<FIELD>;
-    static_assert(config::IsRefContainer<Field> || config::IsOptionalRefContainer<Field> ||
-                  config::IsOwnedListField<Field>,
-        "a Traverse names a registry ref or an owned list of registries");
-    using Child = typename Field::type;
-    using Owner = typename Child::ContextType;
-    static_assert(HasStat<Owner>,
-                  "a Traverse field's registry context must be a protocol with a [[= show::Statistic{}]] member");
-    using Stat = StatType<Owner>;
-
-    /// @brief True when the field holds a list of child registries rather than one.
-    static constexpr bool isList = config::IsOwnedListField<Field>;
-
-    static std::vector<Stat*> entries(R& reg)
-    {
-        std::vector<Stat*> out;
-        // A registry exists from the moment its command is typed, but its owner only while the protocol object is up.
-        if constexpr (isList)
-        {
-            for (auto& [key, child] : reg.template get<FIELD>().get())
-                if (auto* owner = travOwner(*child)) out.push_back(&statOf(*owner));
-        }
-        else
-        {
-            if (auto* owner = travOwner(reg.template get<FIELD>().get())) out.push_back(&statOf(*owner));
-        }
-        return out;
-    }
-};
-
-template <typename T>
-struct IsTraverseT : std::false_type {};
-template <typename R, auto FIELD>
-struct IsTraverseT<Traverse<R, FIELD>> : std::true_type {};
-
-/// @brief True when @p T walks child registries rather than holding a value.
-template <typename T>
-inline constexpr bool IsTraverse = IsTraverseT<T>::value;
+    if constexpr (std::is_same_v<std::remove_cvref_t<V>, bool>) return v ? "true" : "false";
+    else if constexpr (IsOptionalT<std::remove_cvref_t<V>>::value) return v ? propText(*v) : std::string{};
+    else return config::serializer::formatValue(v);
+}
 
 /// @brief Empty base marking a type as a show stat, so a binding can detect one without naming its registry.
 struct StatFlag {};
@@ -221,32 +312,26 @@ concept IsStat = std::derived_from<T, StatFlag>;
 /**
  * @brief The child stats a list prop yields, for the two ways a stat can express one.
  *
- * A Traverse reads them out of the registry field it names; an external member function returns them, which is how a
- * protocol publishes a list of things that are not registries (a neighbor table, a port table).
+ * A StatTraverse member reads them out of the registry field it names (see IsStatTraverse); a container member or an
+ * external member function holds or returns them, which is how a protocol publishes a list of things that are not
+ * registries (a neighbor table, a port table).
  */
 template <typename M>
 struct StatListT { static constexpr bool isList = false; };
-
-template <typename R, auto FIELD>
-struct StatListT<Traverse<R, FIELD>>
-{
-    static constexpr bool isList = true;
-    using Child = typename Traverse<R, FIELD>::Stat;
-};
 
 template <typename C>
 struct StatListT<std::vector<C>> { static constexpr bool isList = IsStat<C>; using Child = C; };
 
 template <typename C>
-struct StatListT<StatList<C>> { static constexpr bool isList = IsStat<C>; using Child = C; };
+struct StatListT<StatRefs<C>> { static constexpr bool isList = IsStat<C>; using Child = C; };
 
 /// @brief True when @p M names a list of child stats rather than a value.
 template <typename M>
-inline constexpr bool IsStatList = StatListT<M>::isList;
+inline constexpr bool IsStatList = StatListT<std::remove_cvref_t<M>>::isList;
 
 /// @brief The child stat type a list prop @p M yields.
 template <typename M>
-using StatListChild = typename StatListT<M>::Child;
+using StatListChild = typename StatListT<std::remove_cvref_t<M>>::Child;
 
 /**
  * @brief The name -> hash -> member lookup a stat's formats read through, derived from the stat itself.
@@ -259,23 +344,138 @@ using StatListChild = typename StatListT<M>::Child;
  */
 namespace refl
 {
-/// @brief The props @p T declares: its own public data members and its own nullary, non-void member functions.
+/// @brief The type member function @p M returns, without qualifiers.
+template <std::meta::info M>
+using ReturnOf = std::remove_cvref_t<typename [: std::meta::return_type_of(M) :]>;
+
+/// @brief The type of the one parameter member function @p M takes, without qualifiers; a pointer stays a pointer.
+template <std::meta::info M>
+using ParamOf = std::remove_cvref_t<typename [: std::meta::type_of(std::meta::parameters_of(M)[0]) :]>;
+
+/**
+ * @brief Reads @p text as a @p P, for a prop that takes the value of an `@N` the format names.
+ *
+ * @return False when @p text is not a @p P.
+ */
+template <typename P>
+bool parseParam(std::string_view text, P& out)
+{
+    if constexpr (requires { P::tryParse(text, out); })
+    {
+        return P::tryParse(text, out);
+    }
+    else if constexpr (std::is_same_v<P, std::string>)
+    {
+        out = std::string(text);
+        return true;
+    }
+    else if constexpr (std::is_integral_v<P>)
+    {
+        const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out);
+        return error == std::errc() && end == text.data() + text.size();
+    }
+    else
+    {
+        return false;
+    }
+}
+
+/**
+ * @brief Calls prop @p M of @p self and hands what it returns to @p use.
+ *
+ * A prop that takes no parameter is called as it is. One that takes a parameter is handed the value of the `@N` the
+ * format wrote, parsed as the parameter's type (for a pointer or an optional, the type it points to or holds). A pointer
+ * parameter that got nothing is passed null, so the prop still answers; any other parameter, an optional included, that
+ * got nothing, or text that is not its type, means the prop is not called.
+ *
+ * @param text What the format's `@N` named, or nothing when it named none or that position was not typed.
+ * @return False when the prop was not called.
+ */
+template <std::meta::info M, typename Self, typename Use>
+bool callProp(Self& self, std::optional<std::string_view> text, Use&& use)
+{
+    if constexpr (std::meta::parameters_of(M).empty())
+    {
+        use(self.[:M:]());
+        return true;
+    }
+    else
+    {
+        using Param = ParamOf<M>;
+        if constexpr (IsOptionalT<Param>::value)
+        {
+            typename Param::value_type value{};
+            if (!text || !parseParam(*text, value)) return false;
+            use(self.[:M:](Param(value)));
+            return true;
+        }
+        else if constexpr (std::is_pointer_v<Param>)
+        {
+            std::remove_cv_t<std::remove_pointer_t<Param>> value{};
+            if (!text)
+            {
+                use(self.[:M:](nullptr));
+                return true;
+            }
+            if (!parseParam(*text, value)) return false;
+            use(self.[:M:](&value));
+            return true;
+        }
+        else
+        {
+            Param value{};
+            if (!text || !parseParam(*text, value)) return false;
+            use(self.[:M:](value));
+            return true;
+        }
+    }
+}
+
+/// @brief True when every real member of @p E carries a `[[= show::Label{...}]]` annotation; COUNT names no member.
+template <typename E>
+consteval bool labelledEnum()
+{
+    auto members = std::meta::enumerators_of(^^E);
+    if (!members.empty() && std::meta::identifier_of(members.back()) == "COUNT") members.pop_back();
+    for (std::meta::info member : members)
+        if (std::meta::annotations_of_with_type(member, ^^Label).empty()) return false;
+    return true;
+}
+
+/// @brief Refuses a prop whose type is an enum that does not label every member; an optional or atomic unwraps first.
+template <typename P>
+consteval void checkPropEnum()
+{
+    using V = std::remove_cvref_t<P>;
+    if constexpr (std::is_enum_v<V>)
+        static_assert(labelledEnum<V>(),
+                      "a stat prop's enum must label every member with [[= show::Label{...}]]");
+    else if constexpr (IsOptionalT<V>::value) checkPropEnum<typename V::value_type>();
+    else if constexpr (IsAtomic<V>) checkPropEnum<typename V::value_type>();
+}
+
+/// @brief The props @p T declares: its own public data members and its own non-void member functions that take no parameter or one.
 template <typename T>
 consteval std::vector<std::meta::info> propsOf()
 {
     std::vector<std::meta::info> out;
-    for (std::meta::info member : std::meta::members_of(^^T, std::meta::access_context::unchecked()))
+    template for (constexpr std::meta::info member :
+                  std::define_static_array(std::meta::members_of(^^T, std::meta::access_context::unchecked())))
     {
-        if (!std::meta::is_public(member)) continue;
-        if (!std::meta::has_identifier(member)) continue;
-        if (std::meta::is_nonstatic_data_member(member))
+        if constexpr (std::meta::is_public(member) && std::meta::has_identifier(member))
         {
-            out.push_back(member);
-            continue;
+            if constexpr (std::meta::is_nonstatic_data_member(member))
+            {
+                checkPropEnum<typename [: std::meta::type_of(member) :]>();
+                out.push_back(member);
+            }
+            else if constexpr (std::meta::is_function(member) && std::meta::parameters_of(member).size() <= 1 &&
+                               std::meta::return_type_of(member) != ^^void)
+            {
+                checkPropEnum<typename [: std::meta::return_type_of(member) :]>();
+                out.push_back(member);
+            }
         }
-        if (std::meta::is_function(member) && std::meta::parameters_of(member).empty() &&
-            std::meta::return_type_of(member) != ^^void)
-            out.push_back(member);
     }
     return out;
 }
@@ -283,9 +483,9 @@ consteval std::vector<std::meta::info> propsOf()
 /**
  * @brief True when every public data member of @p T is safe to read while the protocol writes it.
  *
- * A member is safe if nothing ever writes it after construction (const), if it is an atomic slot, or if
- * it is a published table (StatList). A plain mutable member is a data race with the protocol thread, so a stat that
- * wants the guarantee asserts this on itself and the compiler refuses the member that breaks it.
+ * A member is safe if nothing ever writes it after construction (const), if it is an atomic slot, or if it is a
+ * registry walk (StatTraverse) or a registry value (StatView). A plain mutable member is a data race with the protocol
+ * thread, so a stat that wants the guarantee asserts this on itself and the compiler refuses the member that breaks it.
  */
 template <typename T>
 consteval bool threadSafeMembers()
@@ -299,7 +499,7 @@ consteval bool threadSafeMembers()
         if (std::meta::has_template_arguments(type))
         {
             const std::meta::info tmpl = std::meta::template_of(type);
-            if (tmpl == ^^std::atomic || tmpl == ^^StatList || tmpl == ^^Traverse) continue;
+            if (tmpl == ^^std::atomic || tmpl == ^^StatTraverse || tmpl == ^^StatView) continue;
         }
         return false;
     }
@@ -341,14 +541,14 @@ constexpr bool reachesOne(uint32_t tok)
     // A spliced member function is only valid once called, so the kind comes from the reflection, not the type.
     if constexpr (std::meta::is_function(member))
     {
-        using Ret = std::remove_cvref_t<decltype(std::declval<T&>().[:member:]())>;
+        using Ret = ReturnOf<member>;
         if constexpr (IsStatList<Ret>) return reaches<StatListChild<Ret>>(tok);
         else return false;
     }
     else
     {
         using Member = decltype(std::declval<T&>().[:member:]);
-        if constexpr (IsTraverse<Member>) return reaches<typename Member::Stat>(tok);
+        if constexpr (IsStatTraverse<Member>) return reaches<typename Member::Stat>(tok);
         else if constexpr (IsStatList<Member>) return reaches<StatListChild<Member>>(tok);
         else return false;
     }
@@ -384,16 +584,28 @@ bool fetchOne(uint32_t tok, Self& self, std::string& out)
     if constexpr (std::meta::is_function(member))
     {
         // A list of child stats is not text: the name is this stat's, but its items belong to a binding.
-        if constexpr (IsStatList<std::remove_cvref_t<decltype(self.[:member:]())>>) return true;
-        else out = config::serializer::formatValue(self.[:member:]());
+        if constexpr (IsStatList<ReturnOf<member>>) return true;
+        else callProp<member>(self, std::nullopt, [&](auto&& result) { out = propText(result); });
     }
     else
     {
         using Member = decltype(self.[:member:]);
-        if constexpr (IsAtomic<Member>)
-            out = config::serializer::formatValue(self.[:member:].load());
-        else if constexpr (!IsTraverse<Member> && !IsStatList<Member>)
-            out = config::serializer::formatValue(self.[:member:]);
+        if constexpr (IsStatTraverse<Member>)
+        {
+            // A list of child stats is not text; its items belong to a binding.
+        }
+        else if constexpr (IsStatViewMarker<Member>)
+        {
+            auto&& value = self.[:member:].get(self.registry());
+            if constexpr (requires { value.hasValue(); })
+                out = value.hasValue() ? propText(value.load()) : std::string{};
+            else
+                out = propText(value.load());
+        }
+        else if constexpr (IsAtomic<Member>)
+            out = propText(self.[:member:].load());
+        else if constexpr (!IsStatList<Member>)
+            out = propText(self.[:member:]);
     }
     return true;
 }
@@ -461,9 +673,6 @@ class StatRoot : public StatBase<Derived>
 {
 public:
     using Registry = R;
-
-    /// @brief Names a traversal of @p FIELD without repeating the registry at each member.
-    template <auto FIELD> using Traverse = show::Traverse<R, FIELD>;
 
     explicit StatRoot(R& registry) : reg(registry) {}
 

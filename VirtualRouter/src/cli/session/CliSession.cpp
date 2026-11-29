@@ -436,12 +436,6 @@ bool CliSession::executeCommand(std::string& command, bool quiet)
         OutputFilter found = splitOutputFilter(command);
         if (found.mode != OutputFilter::Mode::NONE) outputFilter = std::move(found);
     }
-    typedWords.clear();
-    {
-        std::istringstream words(command);
-        std::string w;
-        while (words >> w) typedWords.push_back(w);
-    }
 
     ParseResult parsed = parseInput(command);
 

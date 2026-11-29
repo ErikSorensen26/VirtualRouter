@@ -12,7 +12,8 @@ namespace core
 {
 
 VirtualRouter::VirtualRouter(Global& g, const std::string& name, config::VrfRegistry& cfg)
-    : defaulted(name == DEFAULT_VRF),
+    : stat(*this),
+      defaulted(name == DEFAULT_VRF),
       configs(cfg),
       tcpManager(*this),
       routingTable(g.scheduler, ifaceMgr),

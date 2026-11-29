@@ -3,8 +3,6 @@
 #include <gtest/gtest.h>
 #include <command/Compiler.h>
 #include <command/show/Formats.h>
-#include <registry/action/global/PrivilegedActions.h>
-#include <registry/show/ShowViews.h>
 #include <utils/TokenHash.hpp>
 
 #include <atomic>
@@ -186,16 +184,3 @@ TEST_F(Internal_ShowFormatTest, RejectsMalformedFormats)
     EXPECT_NE(compileError("<show><kv>text</kv></show>").find("holds text"), std::string::npos);
     EXPECT_NE(compileError("<line/>").find("root must be <show>"), std::string::npos);
 }
-
-#if 0 // no longer needed: show::hasView (ShowViews.h) is disabled; see ShowViews.h for why.
-TEST(Internal_ShowViewsTest, EveryShowActionHasAView)
-{
-    constexpr size_t entries = static_cast<size_t>(action::PrivExec::COUNT);
-    for (size_t i = 0; i < entries; ++i)
-    {
-        const std::string_view format = action::showFormat(static_cast<action::PrivExec>(i));
-        if (format.empty()) continue;
-        EXPECT_TRUE(show::hasView(format)) << "show action " << i << " renders '" << format << "' but no view backs it";
-    }
-}
-#endif // 0

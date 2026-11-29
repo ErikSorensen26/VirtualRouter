@@ -12,12 +12,11 @@
 #ifndef OSPF_H
 #define OSPF_H
 
-#include "ospf/database/LsdbRow.hpp"
 #include <array>
 #include <memory>
 #include <vector>
 
-#include "registry/show/Statistic.hpp"
+#include "registry/show/Annotations.hpp"
 #include "registry/show/global/OspfShow.h"
 
 #include <ControlScheduler.h>
@@ -205,9 +204,6 @@ public:
     bool isABR() const;  ///< Returns true if this process is currently acting as an ABR.
     uint32_t getRouterId() const;
 
-    /// @brief Copies the header of every LSA of every area, on this process's scheduler; blocks until it has.
-    std::vector<LsdbRow> snapshotLsdb();
-
     InterfaceManager& getIfaceMgr() { return ifaceMgr; } ///< Accessor for config appliers (e.g. InterfaceRegistry) that live outside routing::ospf.
 
     /**
@@ -275,9 +271,6 @@ private:
      * has started advertising Hello packets.
      */
     bool calculateRID();
-
-    /// @brief Republishes the router id and ABR/ASBR roles to @ref stat; a no-op before the constructor has built it.
-    void publishStat();
 
     // AREAS
 

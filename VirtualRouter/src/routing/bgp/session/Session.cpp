@@ -149,7 +149,6 @@ void Session::buildLocalCapabilities()
 Neighbor& Session::activatePeer(uint32_t rid)
 {
     neighbor.rid = rid;
-    neighbor.publishRouterId();
     neighbor.session = this;
     return neighbor;
 }
@@ -157,7 +156,6 @@ Neighbor& Session::activatePeer(uint32_t rid)
 Neighbor& Session::deactivatePeer()
 {
     neighbor.rid = 0;
-    neighbor.publishRouterId();
     neighbor.session = nullptr;
     return neighbor;
 }

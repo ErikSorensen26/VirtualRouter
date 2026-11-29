@@ -20,7 +20,7 @@
 #include <registry/serializer/CommandPath.hpp>
 #include <registry/serializer/ConfigSerializer.hpp>
 #include <registry/serializer/ConfigWriter.hpp>
-#include <registry/serializer/ValueFormat.hpp>
+#include <registry/ValueFormat.hpp>
 
 namespace
 {

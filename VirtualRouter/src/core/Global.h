@@ -28,8 +28,8 @@
 #include "security/keys/KeyChainManager.h"
 #include "ControlScheduler.h"
 #include "AddressFamily.hpp"
-#include "registry/show/Statistic.hpp"
-#include "registry/show/global/VersionShow.h"
+#include "registry/show/Annotations.hpp"
+#include "registry/show/global/GlobalShow.h"
 
 #define DEFAULT_HOSTNAME "router"
 #define DEFAULT_VRF ""
@@ -296,10 +296,6 @@ public:
      */
     VirtualRouter* getRoutingInstance(const std::string& name = DEFAULT_VRF, types::AddressFamily ad = types::AddressFamily::NONE);
 
-    /// @brief Calls @p fn on every VRF; the VRF table is not locked while @p fn runs.
-    template <typename Fn>
-    void forEachRoutingInstance(const Fn&& fn);
-
     /**
      * @brief Erases the VirtualRouter for a VRF_CONFIGS key already removed
      *        from the registry.
@@ -423,7 +419,7 @@ public:
     bool routingEnabled = false; ///< Initial routing enable flag.
     bool testingMode = false;    ///< Testing mode flag.
 
-    [[= ::show::Statistic{}]] ::show::version::Stat stat; ///< What `show version` reads; built with the object.
+    [[= ::show::Statistic{}]] ::show::global::Global stat; ///< What the router-wide shows read, through the global registry's scope; built with the object.
 
     config::GlobalRegistry& getConfigs(); ///< Returns the global configuration registry.
 
@@ -448,19 +444,6 @@ public:
     qos::ingress::RxQueueManager rxManager;     ///< Hardware RX queue controller.
 };
 
-template <typename Fn>
-void Global::forEachRoutingInstance(const Fn&& fn)
-{
-    std::vector<VirtualRouter*> vrfs;
-    {
-        std::lock_guard<std::mutex> lock(routingInstanceMutex);
-        vrfs.reserve(routingInstances.size());
-        for (auto& [name, vrf] : routingInstances)
-            vrfs.push_back(&vrf);
-    }
-    for (VirtualRouter* vrf : vrfs)
-        fn(*vrf);
-}
 } // namespace core
 
 #endif // GLOBAL_H

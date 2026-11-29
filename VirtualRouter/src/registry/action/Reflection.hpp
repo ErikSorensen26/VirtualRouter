@@ -66,7 +66,7 @@ consteval std::size_t handlerCount()
     return handlerTable<NS>.size();
 }
 
-/// @brief The declared identifier of handler @p I, e.g. `SHOW_VERSION_FN`.
+/// @brief The declared identifier of handler @p I, e.g. `WRITE_MEMORY_FN`.
 template <std::meta::info NS, std::size_t I>
 consteval std::string_view handlerIdentifier()
 {
@@ -158,71 +158,9 @@ consteval bool namesMatch()
     return std::meta::identifier_of(enumerators[entries]) == "COUNT";
 }
 
-/// @brief The suffix a show entry's format accessor carries, e.g. `SHOW_VERSION_FORMAT`.
-inline constexpr std::string_view formatSuffix = "_FORMAT";
-
-/// @brief True when @p name is the identifier of a format accessor.
-consteval bool isFormatName(std::string_view name)
-{
-    return name.size() > formatSuffix.size() &&
-           name.substr(name.size() - formatSuffix.size()) == formatSuffix;
-}
-
-/// @brief Every format accessor @p ns declares, in declaration order.
-consteval std::vector<std::meta::info> formatFnsOf(std::meta::info ns)
-{
-    std::vector<std::meta::info> out;
-    for (std::meta::info member : std::meta::members_of(ns, std::meta::access_context::unchecked()))
-        if (std::meta::is_function(member) && std::meta::has_identifier(member) && isFormatName(std::meta::identifier_of(member)))
-            out.push_back(member);
-    return out;
-}
-
-/// @brief The format accessors of @p NS, materialized once.
-template <std::meta::info NS>
-inline constexpr auto formatTable = std::define_static_array(formatFnsOf(NS));
-
-/// @brief Files format accessor @p J under the handler it names, by the identifier both start with.
-template <std::meta::info NS, std::size_t J>
-consteval void assignFormat(std::array<std::string_view, handlerCount<NS>()>& out)
-{
-    const std::string_view id = std::meta::identifier_of(formatTable<NS>[J]);
-    const std::string_view name = id.substr(0, id.size() - formatSuffix.size());
-    for (std::size_t i = 0; i < out.size(); ++i)
-        if (handlerName<NS>(i) == name)
-        {
-            out[i] = [: formatTable<NS>[J] :]();
-            return;
-        }
-}
-
-template <std::meta::info NS, std::size_t... Js>
-consteval auto makeFormatsOver(std::index_sequence<Js...>)
-{
-    std::array<std::string_view, handlerCount<NS>()> out{};
-    (assignFormat<NS, Js>(out), ...);
-    return out;
-}
-
-/**
- * @brief The show formats of @p NS, one per handler in declaration order, empty for an entry that renders none.
- *
- * A format name is the one string reflection cannot read back off a constant, so each show entry declares it as a
- * `consteval` accessor beside its handler -- the accessor is a function, and a function can be spliced and called.
- */
-template <std::meta::info NS>
-consteval auto makeFormats()
-{
-    return makeFormatsOver<NS>(std::make_index_sequence<formatTable<NS>.size()>{});
-}
-
 /// @brief The entry-name hashes of @p NS, materialized once.
 template <std::meta::info NS>
 inline constexpr auto hashesOf = makeHashes<NS>();
-
-/// @brief The show formats of @p NS, materialized once.
-template <std::meta::info NS>
-inline constexpr auto formatsOf = makeFormats<NS>();
 }
 
 #endif // ACTION_REFLECTION_HPP

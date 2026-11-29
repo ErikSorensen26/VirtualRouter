@@ -19,6 +19,8 @@
 #include "tcp/Tcp.h"
 #include "routing/RoutingTable.h"
 #include "interface/InterfaceManager.h"
+#include "registry/show/Annotations.hpp"
+#include "registry/show/global/SystemShow.h"
 
 namespace config { struct VrfRegistry; struct GlobalRegistry; struct EigrpRegistry; struct OspfRegistry; struct BgpRegistry; }
 
@@ -128,6 +130,8 @@ public:
      * Protocols will not initialize for disabled AFs.
      */
     std::set<types::AddressFamily> enabledAddressFamilies;
+
+    [[= ::show::Statistic{}]] ::show::vrf::Vrf stat; ///< What `show vrf` reads for this instance, through Global's stat.
 
     // EIGRP AUTONOMOUS SYSTEM
 

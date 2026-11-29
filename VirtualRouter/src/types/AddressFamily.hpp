@@ -9,6 +9,8 @@
 
 #include <cstdint>
 
+#include "registry/show/Annotations.hpp"
+
 namespace types
 {
 
@@ -18,9 +20,9 @@ namespace types
  */
 enum class AddressFamily : uint8_t
 {
-    NONE = 0,   ///< No specific family; used as a wildcard/unset sentinel, e.g. "match any address family".
-    IPv4 = 4,   ///< IPv4 address family.
-    IPv6 = 16    ///< IPv6 address family.
+    NONE [[= show::Label{"none"}]] = 0,   ///< No specific family; used as a wildcard/unset sentinel, e.g. "match any address family".
+    IPv4 [[= show::Label{"IPv4"}]] = 4,   ///< IPv4 address family.
+    IPv6 [[= show::Label{"IPv6"}]] = 16    ///< IPv6 address family.
 };
 
 } // namespace types

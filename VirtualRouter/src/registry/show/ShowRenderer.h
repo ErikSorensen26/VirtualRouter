@@ -1,6 +1,6 @@
 /**
  * @file ShowRenderer.h
- * @brief The one handler every SHOW_ACTION entry runs.
+ * @brief Renders a show format against a resolved stat and prints it: the last step of the show executor.
  * @ingroup SHOW
  */
 
@@ -14,7 +14,7 @@
 #include "registry/show/ShowContext.hpp"
 #include "cli/modes/Context.hpp"
 
-namespace action
+namespace show
 {
 /**
  * @brief Keeps the lines of @p text that the running line's `| include|exclude|begin <regex>` lets through.
@@ -31,15 +31,20 @@ void runShow(cli::Context& ctx, std::string_view format, std::span<const uint32_
 /**
  * @brief Renders the show format @p format against an already-resolved @p values and prints it.
  *
- * For a format whose scope was already resolved by the action hierarchy that reached it (a protocol show narrowed
- * by vrf/AS/family) rather than built generically from the typed words.
+ * When @p values requires known names (ShowContext::requireKnownNames()), nothing is printed and false is returned if
+ * the sections @p cmdWords select read a name its stat does not declare: the stat does not serve the format.
+ *
+ * The stat behind @p values is the one the show executor found in the scope the line resolved to.
  *
  * @param ctx      Execution context the output goes to.
  * @param format   Name of the format to render.
  * @param values   The already-resolved values the format's `${...}` names read.
- * @param cmdWords Hashes of the typed words; they pick among the format's `cmd`/`if-cmd` sections.
+ * @param cmdWords Hashes of the typed keywords; they pick among the format's `cmd`/`if-cmd` sections.
+ * @param typedValues The values typed on the line, as typed; a format reads them as `${arg}` (see show::typed::Stat).
+ * @return False when the format was not rendered, because it was not found or its stat does not serve it.
  */
-void runShow(cli::Context& ctx, std::string_view format, show::ShowContext& values, std::span<const uint32_t> cmdWords);
+bool runShow(cli::Context& ctx, std::string_view format, show::ShowContext& values, std::span<const uint32_t> cmdWords,
+             std::span<const std::string> typedValues = {});
 
 /**
  * @brief Like the @p format overload above, but looks the format up by its name's hash.
@@ -50,9 +55,12 @@ void runShow(cli::Context& ctx, std::string_view format, show::ShowContext& valu
  * @param ctx        Execution context the output goes to.
  * @param formatHash Token hash of the format name.
  * @param values     The already-resolved values the format's `${...}` names read.
- * @param cmdWords   Hashes of the typed words; they pick among the format's `cmd`/`if-cmd` sections.
+ * @param cmdWords   Hashes of the typed keywords; they pick among the format's `cmd`/`if-cmd` sections.
+ * @param typedValues The values typed on the line, as typed; a format reads them as `${arg}` (see show::typed::Stat).
+ * @return False when the format was not rendered, because it was not found or its stat does not serve it.
  */
-void runShow(cli::Context& ctx, uint32_t formatHash, show::ShowContext& values, std::span<const uint32_t> cmdWords);
+bool runShow(cli::Context& ctx, uint32_t formatHash, show::ShowContext& values, std::span<const uint32_t> cmdWords,
+             std::span<const std::string> typedValues = {});
 }
 
 #endif // SHOW_RENDERER_H
