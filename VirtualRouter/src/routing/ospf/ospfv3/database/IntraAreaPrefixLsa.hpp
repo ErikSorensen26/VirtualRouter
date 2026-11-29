@@ -166,6 +166,14 @@ struct IntraAreaPrefixLsa
             check.addBytes(prefix.prefix.raw(), prefixBytes);
         }
     }
+
+    bool operator==(const IntraAreaPrefixLsa& rhs) const noexcept
+    {
+        return referencedLsaType == rhs.referencedLsaType &&
+               referencedLinkStateId == rhs.referencedLinkStateId &&
+               referencedAdvRouter == rhs.referencedAdvRouter &&
+               prefixes == rhs.prefixes;
+    }
 };
 } // namespace routing::ospf
 

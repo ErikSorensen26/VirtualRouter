@@ -6,7 +6,7 @@ from vrlib import textjson
 from vrlib.router import VirtualRouterError, VirtualRouterSession
 
 CWD = os.path.dirname(os.path.realpath(__file__))
-REPO_ROOT = os.path.abspath(os.path.join(CWD, "..", "..", "..", ".."))
+REPO_ROOT = os.path.abspath(os.path.join(CWD, "..", "..", "..", "..", ".."))
 BINARY = os.path.join(REPO_ROOT, "build", "VirtualRouterExec")
 
 requires_binary = pytest.mark.skipif(
@@ -54,6 +54,8 @@ def test_running_config_round_trips_through_textjson():
     session = _session()
     session.start()
     try:
+        session.cmd("enable")
+        session.cmd("configure terminal")
         session.cmd("hostname smoketest")
         session.cmd("interface gig 0")
         session.cmd("ip address 192.168.1.1/24")

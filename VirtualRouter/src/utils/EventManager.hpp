@@ -116,8 +116,8 @@ public:
     /**
      * @brief Removes the callback identified by @p id.
      *
-     * Safe to call even if the id has already been unregistered; the call is
-     * silently ignored in that case.
+     * An id that is not registered is ignored. Ids are recycled, so unregistering
+     * a stale one after a later registration reused it removes that newer callback.
      *
      * @param id  Handle returned by the corresponding registerCallback() call.
      */

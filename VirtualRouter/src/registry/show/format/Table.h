@@ -22,7 +22,7 @@ namespace show::formatter
  * @brief A table whose column widths are measured from its rows, then shrunk to fit the terminal when it flushes.
  * @ingroup SHOW
  *
- * Columns and column groups are declared first, then rows of cells. Every row is held in memory until flush(), which
+ * Columns and column groups are declared first, then rows of cells. Outside streaming mode (see beginStreaming()) every row is held in memory until flush(), which
  * measures the visible columns (respecting each ColSpec's width bounds and header), shrinks the widest shrinkable ones
  * until the table fits the builder's available width, and writes header and rows as records. flush() is idempotent but
  * is not called by the destructor, so a table that is never flushed renders nothing.
@@ -336,7 +336,7 @@ private:
     std::string pool;                   ///< The text of every cell, prefix, suffix and detail.
     std::vector<StyleRun> runPool;      ///< The style runs of everything in @c pool.
     StyledText lineScratch;             ///< The row being written, reused from row to row so a row allocates nothing.
-    bool anyNewline = false;            ///< Set by render(): true when any stored text holds a newline; until then no cell needs splitting.
+    bool anyNewline = false;            ///< True when any cell holds a newline; set before the layout is measured, and until then no cell needs splitting.
     bool inRow = false;                 ///< Whether a row is open and still accepting entries.
     bool flushed = false;               ///< Whether the table has already been written.
     bool measureOnly = false;           ///< Rows are measured and thrown away (see beginMeasuring()).

@@ -445,6 +445,7 @@ void appendQuoted(std::string& out, std::string_view text);
  * - A high surrogate followed by a `\u` escape that is not a low half consumes that second escape without
  *   emitting it, so its code point is lost.
  * - Unescaped control characters inside strings are accepted rather than rejected.
+ * - A number may have leading zeros, or stop right after a `.`, an `e` or its sign (`1.`, `1e+`).
  *
  * @param text A complete JSON document.
  * @return The root node.

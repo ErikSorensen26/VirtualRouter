@@ -254,11 +254,14 @@ public:
     }
 
     /**
-     * @brief Invokes field @p I's hook, then cascades to every derived registry masking against it.
+     * @brief Invokes field @p I's hook, if a context is set, then cascades a maskable field to the derived registries.
+     *
+     * The original call cascades to every directly derived registry, whether or not it overrides the field. A cascaded
+     * call passes on only to registries whose field is still inheriting.
      *
      * @tparam I   Index of the field being applied.
      * @param derivedCall True when this call is itself a cascade from a
-     *                    parent's runApplier, rather than the original call.
+     *                     parent's runApplier, rather than the original call.
      * @param args Arguments forwarded to the hook.
      */
     template <std::size_t I, typename... Args>
@@ -288,7 +291,7 @@ public:
      * @tparam I Index of the field being validated.
      * @param type Candidate value, passed by reference so the validator may
      *             normalize it in place as well as accept/reject it.
-     * @return True when there is no validator, or the validator accepts @p type.
+     * @return True when there is no validator, no context is set, or the validator accepts @p type.
      */
     template <std::size_t I, typename T>
     bool runValidator(T& type)
@@ -312,7 +315,7 @@ public:
         visitImpl(idx, std::forward<F>(f), std::make_index_sequence<fieldCount()>{});
     }
 
-    mutable std::mutex mu; ///< Synchronization mutex for concurrent field access.
+    mutable std::mutex mu; ///< Guards this registry's list fields.
 
     /// @brief The node whose value named this registry's own owning key, when it is an owned-list child.
     uint32_t keyCommandIndex = NO_COMMAND_INDEX;

@@ -20,7 +20,7 @@ namespace types
 {
 
 /**
- * @brief FNV-1a 64-bit hash of a string; not cryptographic.
+ * @brief FNV-1a style 64-bit hash of a string, with a starting value that is not the standard offset basis; not cryptographic.
  *
  * Used by DECLARE_ENUM_REGISTRY::fromString to match enum names in constant time.
  *

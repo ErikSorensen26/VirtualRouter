@@ -7,6 +7,7 @@
 #include <linux/if.h>
 #include <unistd.h>
 #include <poll.h>
+#include <mutex>
 #include <cerrno>
 #include <cstring>
 #include <cmath>
@@ -67,7 +68,6 @@ void HardwareManager::addHardware(const std::string& hwConfigFile, utils::FileSy
 
             if (addInterface(nic.c_str()))
             {
-                //bringDown(nic.c_str());
                 continue;
             }
 
@@ -351,11 +351,13 @@ bool HardwareManager::bringDown(const std::string& ifname)
 
 void HardwareManager::registerInterface(const HwIfaceInfo* info, interface::Interface* iface)
 {
+    std::lock_guard lock(registryMtx);
     registeredInterfaces[info->index].push_back(iface);
 }
 
 void HardwareManager::unregisterInterface(const HwIfaceInfo* info, interface::Interface* iface)
 {
+    std::lock_guard lock(registryMtx);
     auto it = registeredInterfaces.find(info->index);
     if (it == registeredInterfaces.end()) return;
     it->second.erase(std::remove(it->second.begin(), it->second.end(), iface), it->second.end());
@@ -368,6 +370,8 @@ void HardwareManager::unregisterInterface(const HwIfaceInfo* info, interface::In
 
 void HardwareManager::onLinkEvent(uint32_t index, bool carrierUp)
 {
+    // Held across the calls so an interface cannot be unregistered, and destroyed, while it is being notified.
+    std::lock_guard lock(registryMtx);
     auto it = registeredInterfaces.find(index);
     if (it == registeredInterfaces.end()) return;
     for (auto& iface : it->second)

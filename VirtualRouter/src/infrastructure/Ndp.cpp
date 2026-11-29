@@ -985,7 +985,11 @@ void Ndp::preformDad(interface::InterfaceConfigs::IPv6State::IPv6Address& addr)
 
         entry->second.timerId = scheduler.postAfter(
             std::chrono::steady_clock::now() + delay,
-            [this, &addr](uint32_t) { preformDad(addr); }
+            [this, pending = &addr](uint32_t) {
+                // The address may have been removed while this retry waited.
+                if (iface.configs.ipv6.holds(pending))
+                    preformDad(*pending);
+            }
         );
     }
 

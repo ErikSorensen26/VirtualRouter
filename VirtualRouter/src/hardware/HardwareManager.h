@@ -11,6 +11,7 @@
 #include <string>
 #include <optional>
 #include "utils/text/Json.hpp"
+#include <mutex>
 #include <thread>
 #include <atomic>
 #include <Mac.h>
@@ -60,10 +61,8 @@ struct HwIfaceInfo
  * - The netlink monitor thread is started inside @ref addHardware() and joined
  *   in the destructor.
  *
- * - @ref registeredInterfaces is accessed from both the netlink monitor thread
- *   (read during carrier events) and the control thread (writes during
- *   @ref registerInterface / @ref unregisterInterface); nothing in this
- *   class synchronises the two.
+ * - @ref registeredInterfaces is guarded by @c registryMtx: the netlink monitor thread holds it while notifying
+ *   interfaces of a carrier event, and @ref registerInterface / @ref unregisterInterface take it to change the map.
  * - @ref hwInfo and @ref physicalInterfaces are populated once during
  *   @ref addHardware() and treated as read-only thereafter.
  *
@@ -205,6 +204,7 @@ private:
      */
     bool createDummy(const char* ifname);
 
+    std::mutex registryMtx; ///< Guards @ref registeredInterfaces.
     std::unordered_map<uint32_t, std::vector<interface::Interface*>> registeredInterfaces;  ///< ifindex → registered logical interfaces.
     std::unordered_map<interface::InterfaceType, std::vector<uint32_t>> physicalInterfaces; ///< Type → list of kernel ifindices.
     std::unordered_map<uint32_t, HwIfaceInfo> hwInfo;                                       ///< ifindex → hardware metadata.

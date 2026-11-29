@@ -32,12 +32,12 @@ struct SectionState
  * @brief Collects one show's output line by line, wrapping, indenting and aligning it as it goes.
  * @ingroup SHOW
  *
- * Everything goes in through the emit helpers below and comes out of finish(); nothing is written to the terminal
- * directly. Indentation and key/value blocks nest in strict stack order, so each Push must be matched
+ * Everything goes in through the emit helpers below and comes out of finish(), or through the
+ * LineSink as lines become final when one is set; nothing is written to the terminal directly. Indentation and key/value blocks nest in strict stack order, so each Push must be matched
  * by its Pop before the next sibling begins: a kv block cannot span an indent change.
  *
  * Key/value blocks are held back until kvBlockEnd() so the keys at each indent level can be padded to the widest one;
- * a Table measures its own columns and writes its rows only when it flushes. Not thread-safe; one Builder renders one
+ * a Table measures its own columns and, unless it is streaming, writes its rows only when it flushes. Not thread-safe; one Builder renders one
  * show.
  */
 class Builder
@@ -215,7 +215,7 @@ public:
      * @brief Ends the show and takes the collected lines out, leaving the builder empty.
      *
      * Every kv block must be closed first.
-     * @return The rendered lines in emission order.
+     * @return The rendered lines in emission order; with a sink set they have all gone to it and the result is empty.
      */
     SHOW_ENGINE Output finish();
 

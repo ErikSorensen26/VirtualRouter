@@ -40,21 +40,15 @@ class Interface;
 // INTERFACE CONFIGS
 
 /**
- * @brief Holds all mutable configuration and address state for a single interface.
+ * @brief Holds the address state and config-registry binding of a single interface.
  * @ingroup INTERFACE_CONFIGS
  *
- * Stores the IPv4 and IPv6 address assignments (with DAD state for IPv6), QoS metrics (bandwidth, delay, load,
- * reliability), VLAN tag, MTU, and per-protocol sub-configuration (EIGRP, OSPF, DHCPv6). Aggregated inside
- * `Interface`, which adds the behavior (DAD timers, RX dispatch, NDP/ARP cache); protocol instances reach it via
+ * Holds the interface identity and hardware descriptor, the IPv4 and IPv6 address assignments (with DAD state for
+ * IPv6), the cached MAC and the DHCPv6 attachment; configurable parameters live in its
+ * config::InterfaceRegistry. Aggregated inside `Interface`, which adds the behavior; protocol instances reach it via
  * `Interface::configs` and keep their own per-interface objects (e.g. `EigrpInterface`) referring back to it.
  *
- * ## Concurrency Model
- * IPv4 addresses are guarded by `IPv4State::ipMutex` and IPv6 addresses by `IPv6State::ipMutex` (a shared_mutex).
- * The top-level `ipMutex` (also a shared_mutex) is for callers reading both families atomically. Atomic members
- * (`bandwidth`, `delay`, `load`, `reliability`, `ttl`, ...) are safe to read without a lock.
- *
- * @warning `Interface` and `MockInterface` are friends of the inner state structs; no other type should touch the
- * private address fields.
+ * Each of `IPv4State` and `IPv6State` has its own `std::mutex` for its address lists; there is no lock over both.
  *
  * @see Interface
  */
@@ -66,7 +60,7 @@ public:
      *
      * Computes the @ref key from @p type and @p id, hands the IPv6 state the owning interface's timer service for DAD
      * and address-lifetime timers, and binds to a pre-built @ref config::InterfaceRegistry (created by the INTERFACE
-     * applier via Global::createInterface) rather than creating one via `emplaceBack`.
+     * applier, which calls Global::addInterface) rather than creating one via `emplaceBack`.
      *
      * @param iface Interface that owns this configuration state.
      * @param type  Logical interface type (Ethernet, Loopback, etc.).
@@ -79,8 +73,8 @@ public:
     /**
      * @brief Destroys the interface configuration, cancelling any pending address timers.
      *
-     * The @ref IPv6State destructor cancels all in-flight DAD and lifetime timers
-     * before releasing address storage.
+     * The @ref IPv6State destructor cancels the address lifetime timers
+     * before releasing address storage; DAD timers belong to Ndp.
      */
     ~InterfaceConfigs();
 
@@ -179,22 +173,15 @@ public:
     /**
      * @brief Holds the primary and secondary IPv4 address assignments for the interface.
      *
-     * At most one primary address and any number of secondary addresses may be
-     * configured simultaneously. The primary address is stored atomically (address
-     * and mask as separate atomics); secondary addresses are kept in a vector
-     * guarded by the inner mutex.
-     *
-     * ## Concurrency Model
-     * All mutations and non-trivial reads are serialized under `ipMutex`. Atomic
-     * members (`address`, `mask`) may be sampled without the lock when only the
-     * primary address is needed and exact consistency with secondaries is not
-     * required.
+     * At most one primary address and any number of secondary addresses may be configured simultaneously. The secondary
+     * list is serialized under `ipMutex`; the primary address and mask are two separate atomics, written and read without
+     * it, so a reader can see one updated before the other.
      */
     struct IPv4State
     {
         IPv4State() : mask(0), address(0) {}
 
-        std::atomic<uint16_t> mtu{1500};      ///< IPv4 MTU; may differ from @ref InterfaceConfigs::globalMtu if locally overridden.
+        std::atomic<uint16_t> mtu{1500};      ///< IPv4 MTU.
         std::atomic<bool>     mtuLocal{false}; ///< True if the IPv4 MTU was explicitly configured rather than inherited.
 
         /**
@@ -226,7 +213,7 @@ public:
         void removeSecondaryAddress(types::IPv4Prefix prefix);
 
         /**
-         * @brief Removes all secondary address.
+         * @brief Removes all secondary addresses.
          */
         void clearSecondaryAddresses();
 
@@ -333,7 +320,7 @@ public:
         bool compareSecondaryAddress(types::IPv4Prefix prefix);
 
     private:
-        mutable std::mutex ipMutex;          ///< Guards secondary address vector and coordinated primary reads.
+        mutable std::mutex ipMutex;          ///< Guards the secondary address list.
         std::atomic<uint8_t>  mask{0};       ///< Primary address prefix length in bits.
         std::atomic<uint32_t> address;       ///< Primary IPv4 address in host byte order.
 
@@ -369,13 +356,13 @@ public:
          * @brief Constructs IPv6 state bound to @p tmgr for address lifetime management.
          * @ingroup INTERFACE_CONFIGS
          *
-         * @param tmgr  Timer service; used to schedule DAD retransmissions and
-         *              preferred/valid lifetime expiry events.
+         * @param tmgr Timer service holding the preferred
+         *              and valid lifetime timers, which this state cancels.
          */
         explicit IPv6State(core::TimeManager& tmgr);
 
         /**
-         * @brief Destroys IPv6 state and cancels all pending address timers.
+         * @brief Destroys IPv6 state and cancels the address lifetime timers.
          */
         ~IPv6State();
 
@@ -421,7 +408,7 @@ public:
         // ADD / REMOVE
 
         /**
-         * @brief Adds an IPv6 address, selecting global or link-local storage based on scope.
+         * @brief Adds an IPv6 address as the link-local one or to the global list, as @p local says; the scope is not checked.
          *
          * @param ip     Prefix to assign.
          * @param local  When true, treats the address as link-local.
@@ -430,7 +417,7 @@ public:
         IPv6Address* addAddress(const types::IPv6Prefix& ip, bool local);
 
         /**
-         * @brief Adds a Unique Local Address (FC00::/7 range).
+         * @brief Adds an address to the unique-local list; the range is not checked.
          *
          * @param ip  ULA prefix to assign.
          * @return Pointer to the newly created entry.
@@ -438,14 +425,14 @@ public:
         IPv6Address* addUniqueLocalAddress(const types::IPv6Prefix& ip);
 
         /**
-         * @brief Adds a global unicast address (outside link-local and ULA ranges).
+         * @brief Adds an address to the global list; the range is not checked.
          *
          * @param ip  Global unicast prefix to assign.
          * @return Pointer to the newly created entry.
          */
         IPv6Address* addGlobalAddress(const types::IPv6Prefix& ip);
 
-        /// @brief Removes the link-local address and cancels any associated DAD timers.
+        /// @brief Removes the link-local address; no timer is cancelled.
         void removeLocalAddress();
 
         /**
@@ -455,7 +442,10 @@ public:
          */
         void removeAddress(const types::IPv6Prefix& prefix);
 
-        /// @brief Removes all link-local, global unicast, and ULA addresses, cancelling their timers.
+        /// @brief True while @p entry is still one of this interface's address entries.
+        bool holds(const IPv6Address* entry) const;
+
+        /// @brief Removes every global and unique-local address, and the link-local one when @p local is true; no timer is cancelled.
         void removeAllAddresses(bool local = false);
 
         /**
@@ -482,28 +472,28 @@ public:
         uint8_t* getLocalAddress(uint8_t* out) const;
 
         /**
-         * @brief Writes the first valid global unicast address into @p out.
+         * @brief Writes the first address of the global list into @p out, whether or not it is valid.
          *
          * @param out  16-byte output buffer in network order.
-         * @return Pointer to @p out, or nullptr if no global unicast address is valid.
+         * @return Pointer to @p out, or nullptr if the global list is empty.
          */
         uint8_t* getGlobalUnicast(uint8_t* out) const;
 
         /**
-         * @brief Writes the first valid unique-local address into @p out.
+         * @brief Writes the first address of the unique-local list into @p out, whether or not it is valid.
          *
          * @param out  16-byte output buffer in network order.
-         * @return Pointer to @p out, or nullptr if no ULA is valid.
+         * @return Pointer to @p out, or nullptr if the unique-local list is empty.
          */
         uint8_t* getLocalUnicast(uint8_t* out) const;
 
         /// @brief Returns the link-local address (unspecified if none is assigned).
         types::IPv6Address getLocalAddress() const;
 
-        /// @brief Returns the first valid global unicast address (unspecified if none is valid).
+        /// @brief Returns the first address of the global list, valid or not (unspecified if the list is empty).
         types::IPv6Address getGlobalUnicast() const;
 
-        /// @brief Returns the first valid unique-local address (unspecified if none is valid).
+        /// @brief Returns the first address of the unique-local list, valid or not (unspecified if the list is empty).
         types::IPv6Address getLocalUnicast() const;
 
         /// @brief Returns true if the interface holds the given 16-byte network-order IPv6 address (any scope).
@@ -615,7 +605,7 @@ public:
         /// @brief Returns the set of ULA prefixes; host bits are preserved when @p maintainAddress is true.
         std::unordered_set<types::IPv6Prefix> getUniquePrefixSet(bool maintainAddress = false) const;
 
-        std::atomic<uint16_t> mtu{1500};       ///< IPv6 MTU; may differ from globalMtu if locally overridden.
+        std::atomic<uint16_t> mtu{1500};       ///< IPv6 MTU.
         std::atomic<bool>     mtuLocal{false};  ///< True if IPv6 MTU was explicitly configured.
 
     private:
@@ -627,7 +617,7 @@ public:
         std::vector<IPv6Address*> uniqueLocalAddresses{};       ///< Heap-allocated ULA entries.
 
         /**
-         * @brief Cancels any pending lifetime or DAD timers associated with @p addr.
+         * @brief Cancels the preferred and valid lifetime timers of @p addr.
          *
          * @param addr  Address whose timer IDs should be cancelled.
          */
@@ -657,7 +647,7 @@ public:
 private:
     friend class Interface;
 
-    config::InterfaceRegistry& configs; ///< Owning reference to the interface config registry; source of truth for all configurable parameters.
+    config::InterfaceRegistry& configs; ///< This interface's config registry, not owned; source of truth for all configurable parameters.
 
     std::atomic<types::Mac> macAddress; ///< Cached MAC address; updated by @ref syncMac when the config changes.
 };

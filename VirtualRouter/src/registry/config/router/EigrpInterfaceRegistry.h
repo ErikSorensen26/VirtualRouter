@@ -44,7 +44,7 @@ struct [[= schema::TupleSchema{}]] EigrpSummaryAddress
 namespace config
 {
 /**
- * @brief Per-interface EIGRP configuration fields (metric weights, timers, passive/summarization).
+ * @brief Per-interface EIGRP configuration fields (authentication, timers, dampening, passive, summarization).
  * @ingroup EIGRP
  */
 struct EigrpInterfaceRegistry : public Registry<EigrpInterfaceRegistry>

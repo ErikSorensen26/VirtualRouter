@@ -117,7 +117,7 @@ void Area::reset(config::OspfAreaType newType)
 void Area::resetCommon()
 {
     // Reset all neighbors on all interfaces in this area
-    process.ifaceMgr.resetNeighbors();
+    process.ifaceMgr.resetNeighbors(areaId);
 
     for (auto& [key, record] : lsdb.getIterableLSDB())
     {
@@ -559,11 +559,11 @@ bool Area::Private::preProcess(IncomingLsaContext& ctx, const LsaBody& body)
         area.configs.get<&config::OspfAreaRegistry::NO_SUMMARY>().load() &&
         ctx.key.linkStateId != 0) // RFC 3101 §2.1: the default-route summary is still admitted
         return false;
+    // ASBR summaries stay out of stub and NSSA areas (RFC 2328 §12.4.3.1, RFC 3101).
     if (std::holds_alternative<typename Policy::InterRouterLsa>(body) && type != config::OspfAreaType::NORMAL)
-        return true;
+        return false;
     if (std::holds_alternative<typename Policy::ExternalLsa>(body))
     {
-        //bool isRouteNssa = base.isNssaExternal<Policy>(ctx.header, std::get<typename Policy::ExternalLsa>(body));
         bool isRouteNssa = ctx.key.lsaType == Policy::NssaType;
         if (type == config::OspfAreaType::NORMAL)
         {
@@ -774,6 +774,7 @@ void Area::Private::startIgnoreTimer()
     auto expirationTime = std::chrono::steady_clock::now() + std::chrono::minutes(timeout);
     ignoreTid = area.scheduler.postAfter(expirationTime, [this](uint32_t)
     {
+        ignoreTid = 0;
         startResetTimer();
     });
 }
@@ -785,6 +786,7 @@ void Area::Private::startResetTimer()
     auto expirationTime = std::chrono::steady_clock::now() + std::chrono::minutes(timeout);
     resetTid = area.scheduler.postAfter(expirationTime, [this](uint32_t)
     {
+        resetTid = 0;
         area.process.enqueueReset();
     });
 }
@@ -900,6 +902,8 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
             return out;
         }
     }
+
+    return out;
 }
 
 LsaCompareResult Area::Private::compareLsaHeaders(const LsaHeader& a, const LsaHeader& b) const
@@ -926,7 +930,7 @@ LsaCompareResult Area::Private::compareLsaHeaders(const LsaHeader& a, const LsaH
 bool Area::Private::compareLsaBody(const LsaBody& a, const LsaBody& b)
 {
     if (a.index() != b.index())
-        return true;
+        return false;
 
     return std::visit(
         [](const auto& lhs, const auto& rhs) -> bool
@@ -934,7 +938,7 @@ bool Area::Private::compareLsaBody(const LsaBody& a, const LsaBody& b)
             if constexpr (requires { lhs == rhs; })
                 return lhs == rhs;
             else
-                return true;
+                return false;
         },
         a, b
     );

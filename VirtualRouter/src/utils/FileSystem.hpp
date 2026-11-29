@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <system_error>
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -69,10 +70,11 @@ public:
         return std::filesystem::exists(path);
     }
 
-    /// @brief Meant to delete @p path; the body is empty, so it currently does nothing.
+    /// @brief Deletes @p path; a missing file or a failed delete is ignored.
     MOCK void removeFile(const std::string& path)
     {
-
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
     }
 };
 } // namespace utils

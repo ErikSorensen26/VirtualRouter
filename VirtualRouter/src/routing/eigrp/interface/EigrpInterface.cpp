@@ -193,15 +193,11 @@ void EigrpInterface::setShutdown(bool shut)
 
 void EigrpInterface::setMulticast(bool state)
 {
-    if (state && !multicastEnabledFlag.load(std::memory_order_relaxed))
-    {
-        multicastEnabledFlag.store(true, std::memory_order_release);
-    }
-    else if (multicastEnabledFlag.load(std::memory_order_relaxed))
-    {
-        multicastEnabledFlag.store(false, std::memory_order_release);
+    if (multicastEnabledFlag.load(std::memory_order_relaxed) == state) return;
+
+    multicastEnabledFlag.store(state, std::memory_order_release);
+    if (!state)
         ntable.removeAllMulticast();
-    }
 }
 
 const uint8_t* EigrpInterface::multicastEnabled()

@@ -7203,7 +7203,7 @@ TEST_F(Internal_OspfTest, AreaRange_DiscardRoute_Installed_While_Range_Active)
     area1.enqueueSyncRanges();
     wait();
 
-    // Range sync installs the covering discard route via an async postAfter timer; poll for it.
+    // Range sync installs the covering discard route asynchronously; poll for it.
     auto* discardRoute = getRib().lookup(rangePfx);
     for (int i = 0; i < 50 && !discardRoute; ++i)
     {

@@ -91,14 +91,15 @@ void BgpProcess::enqueueAddressFamily(const AfiSafi& afiSafi, config::BgpAddress
     }
 
     BgpScope& scope = it->second;
-    scope.scheduler.post([&scope, cfgs, afiSafi]() {
-        if (cfgs)
-            scope.enableAddressFamily(afiSafi, *cfgs);
-        else
-            scope.disableAddressFamily(afiSafi);
-    });
+    if (cfgs)
+    {
+        scope.scheduler.post([&scope, cfgs, afiSafi]() { scope.enableAddressFamily(afiSafi, *cfgs); });
+        return;
+    }
 
-    if (!cfgs && it->second.addressFamilies.empty())
+    // The scope can only be judged empty once the disable has run.
+    scope.scheduler.postAndWait([&scope, afiSafi]() { scope.disableAddressFamily(afiSafi); });
+    if (scope.addressFamilies.empty())
         scopes.erase(it);
 }
 

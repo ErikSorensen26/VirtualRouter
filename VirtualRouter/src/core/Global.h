@@ -98,7 +98,7 @@ struct GlobalProperties
     bool txQdiscBypass = false;  ///< True bypasses the kernel qdisc layer on TX sockets; packets then will not appear in a capture tool.
     bool enableRouting = false;  ///< True enables packet routing; false is used by tests that only need config/CLI behavior.
     bool enableDummies = false;  ///< True allows dummy interfaces to be created dynamically.
-    bool test = false;           ///< Set when constructing a Global for tests, as opposed to a real router process.
+    bool test = false;           ///< Not read anywhere.
 };
 
 /**
@@ -137,9 +137,9 @@ struct GlobalProperties
  * Global is multi-threaded by design, with fine-grained locking rather than one global lock:
  *
  * - Hostname held in the global config registry (GlobalRegistry::HOSTNAME)
- * - interface::Interface list protected by a dedicated std::mutex
- * - Routing instance map protected by a dedicated std::mutex
- * - Atomic values for fast-path configuration flags (IPv6, AAA, NSF)
+ * - A mutex for the interface list, taken by getInterface; adding, removing and reset do not take it
+ * - A mutex for the routing instance map, taken by getRoutingInstance and removeEigrp; adding, removing and reset do not take it
+ * - Atomic values for the IPv6 and AAA flags
  * - utils::ThreadPool and core::TimeManager run protocol timers and async tasks
  *
  * ## Scope
@@ -178,31 +178,25 @@ public:
     // HOSTNAME MANAGEMENT
 
     /**
-     * @brief Set the system hostname.
+     * @brief Stores the system hostname in the global config registry.
      *
-     * This operation is thread-safe and affects all subsystems displaying or using the
-     * global hostname (CLI prompt, syslog, routing protocol identity in certain modes).
-     *
-     * @param name New hostname. Must be a valid CLI identifier.
+     * @param name New hostname.
      */
     void setHostname(const std::string& name);
 
     /**
-     * @brief Retrieve the current system hostname.
+     * @brief Reads the system hostname from the global config registry.
      *
-     * Read from the global config registry. Used by CLI engine, syslog-like output,
-     * DHCP servers, and various debugging messages.
-     *
-     * @return std::string Copy of current hostname.
+     * @return Copy of the current hostname.
      */
     std::string getHostname();
 
     // GLOBAL FEATURE FLAGS
 
     /**
-     * @brief Enable or disable IPv6 unicast routing globally.
+     * @brief Sets the global IPv6 unicast routing flag, which decides whether Interface::shutdown stops and starts NDP.
      *
-     * Set by the `ipv6 unicast-routing` command. Routing protocols check this flag before installing IPv6 routes.
+     * Only @ref reset calls this; no config command sets the flag.
      *
      * @param enable True to enable, false to disable.
      */
@@ -214,10 +208,7 @@ public:
     bool isIPv6UnicastRouting() { return ipv6RoutingUnicast.load(std::memory_order_relaxed); }
 
     /**
-     * @brief Enable or disable AAA processing globally.
-     *
-     * AAA controls how the CLI engine authenticates users and may affect management
-     * protocols or system access control.
+     * @brief Sets the global AAA flag. Only @ref reset calls this, and nothing outside this class reads the flag.
      *
      * @param enable True to enable AAA.
      */
@@ -284,9 +275,9 @@ public:
      * Called by the VRF_CONFIGS applier once the Executor (or startup-config
      * load) has created the registry slot.
      *
-     * @param name Unique VRF name; must not already have a live instance.
+     * @param name Unique VRF name.
      * @param cfg  Registry slot to bind the new VirtualRouter to.
-     * @return Pointer to the newly-constructed VirtualRouter.
+     * @return The new VirtualRouter, or nullptr if @p name already has one.
      */
     VirtualRouter* addRoutingInstance(const std::string& name, config::VrfRegistry& cfg);
 
@@ -303,7 +294,7 @@ public:
      * @brief Erases the VirtualRouter for a VRF_CONFIGS key already removed
      *        from the registry.
      *
-     * Called by the VRF_CONFIGS applier once the registry slot is gone.
+     * Called by the VRF_CONFIGS applier once the registry slot is gone. The default VRF is never erased.
      *
      * @param name VRF name whose runtime instance should be torn down.
      * @return True if an instance was found and erased.
@@ -322,7 +313,7 @@ public:
      *
      * @param reg Registry to bind the new process to.
      * @param as  BGP autonomous system number.
-     * @return Reference to the newly created process.
+     * @return The new process, or nullptr if one already exists.
      */
     routing::bgp::BgpProcess* addBgp(config::BgpRegistry& reg, uint32_t as);
 
@@ -401,11 +392,11 @@ private:
     std::atomic<bool> aaaEnabled = false;         ///< Global AAA enable flag.
 
     // INTERFACE TABLE
-    std::mutex interfaceMutex; ///< Guards interfaceList for all CRUD operations.
+    std::mutex interfaceMutex; ///< Taken by getInterface only; the writers of interfaceList do not take it.
     std::unordered_map<interface::InterfaceKey, interface::Interface> interfaceList; ///< All physical/logical interfaces. Owned by Global.
 
     // ROUTING INSTANCES
-    std::mutex routingInstanceMutex; ///< Guards routingInstances for all CRUD operations.
+    std::mutex routingInstanceMutex; ///< Taken by getRoutingInstance and removeEigrp; the writers of routingInstances do not take it.
     std::unordered_map<std::string, VirtualRouter> routingInstances; ///< All VRF instances. Owned by Global.
 
     // BGP PROCESSES
@@ -422,7 +413,7 @@ public:
     // PUBLIC SYSTEM COMPONENTS
 
     bool routingEnabled = false; ///< Initial routing enable flag.
-    bool testingMode = false;    ///< Testing mode flag.
+    bool testingMode = false;    ///< Not read or set anywhere.
 
     [[= ::show::Statistic{}]] ::show::global::Global stat; ///< What the router-wide shows read, through the global registry's scope; built with the object.
 

@@ -32,6 +32,12 @@ struct LinkLsaPrefix
 {
     uint8_t options;           ///< OSPFv3 prefix flags.
     types::IPv6Prefix prefix;  ///< IPv6 prefix with explicit length.
+
+    bool operator==(const LinkLsaPrefix& rhs) const noexcept
+    {
+        return options == rhs.options &&
+               prefix == rhs.prefix;
+    }
 };
 
 /**
@@ -168,6 +174,14 @@ struct LinkLsa
             uint8_t prefixBytes = (link.prefix.prefixLength + 7) / 8;
             check.addBytes(link.prefix.raw(), prefixBytes);
         }
+    }
+
+    bool operator==(const LinkLsa& rhs) const noexcept
+    {
+        return priority == rhs.priority &&
+               options == rhs.options &&
+               localLink.addr == rhs.localLink.addr &&
+               prefixes == rhs.prefixes;
     }
 };
 

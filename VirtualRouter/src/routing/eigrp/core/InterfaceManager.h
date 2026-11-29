@@ -29,9 +29,8 @@ class EigrpInterface;
  * `InterfaceManager` is the bridge between the system-level
  * @ref interface::Interface objects and the EIGRP-level @ref EigrpInterface
  * objects. The owning @ref Eigrp process subscribes to `IF_READY`/`IF_DOWN`
- * events on the per-VRF @ref interface::InterfaceManager; each event is
- * handled as a single, targeted create or destroy for the interface that
- * fired it -- there is no bulk sweep or reconciliation pass.
+ * events on the per-VRF @ref interface::InterfaceManager; each event is handled as a single, targeted create or destroy for the
+ * interface that fired it. The one sweep over every interface is in Eigrp::start.
  *
  * Owned by `Eigrp`. Does not perform packet I/O; that is the responsibility
  * of each `EigrpInterface`'s @ref ReliableTransport.

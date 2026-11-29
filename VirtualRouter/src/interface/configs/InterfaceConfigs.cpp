@@ -1,5 +1,6 @@
 // InterfaceConfigs.cpp
 
+#include <algorithm>
 #include <cmath>
 
 #include <Global.h>
@@ -417,12 +418,21 @@ void InterfaceConfigs::IPv6State::removeLocalAddress()
 void InterfaceConfigs::IPv6State::removeAddress(const types::IPv6Prefix& prefix)
 {
     std::lock_guard lock(ipMutex);
-    auto& list = (((prefix.addr >> 112) & 0xFFFF) == 0xFC00) ? uniqueLocalAddresses : globalAddresses;
-    std::erase_if(list, [&](const IPv6State::IPv6Address* addr) {
+    auto removeMatch = [&](const IPv6State::IPv6Address* addr) {
         bool match = prefix.addr == addr->prefix.addr && prefix.prefixLength == addr->prefix.prefixLength;
         if (match) delete addr;
         return match;
-    });
+    };
+    std::erase_if(globalAddresses, removeMatch);
+    std::erase_if(uniqueLocalAddresses, removeMatch);
+}
+
+bool InterfaceConfigs::IPv6State::holds(const IPv6Address* entry) const
+{
+    std::lock_guard lock(ipMutex);
+    return entry == linkLocalAddress ||
+           std::find(globalAddresses.begin(), globalAddresses.end(), entry) != globalAddresses.end() ||
+           std::find(uniqueLocalAddresses.begin(), uniqueLocalAddresses.end(), entry) != uniqueLocalAddresses.end();
 }
 
 void InterfaceConfigs::IPv6State::removeAllAddresses(bool local)
@@ -432,6 +442,10 @@ void InterfaceConfigs::IPv6State::removeAllAddresses(bool local)
         delete addr;
     for (auto& addr : uniqueLocalAddresses)
         delete addr;
+
+    // The lists must not keep the freed pointers.
+    globalAddresses.clear();
+    uniqueLocalAddresses.clear();
     if (linkLocalAddress && local)
     {
         delete linkLocalAddress;
