@@ -173,7 +173,7 @@ struct ExternalLsaV3
             len += 16;
         if (routeTag.has_value())
             len += 4;
-        if (referencedLsId.has_value())
+        if (referencedLsType != 0 && referencedLsId.has_value())
             len += 4;
         return static_cast<uint16_t>(len);
     }
@@ -206,7 +206,7 @@ struct ExternalLsaV3
             check.addBytes(forwardingAddress.value().raw(), 16);
         if (extOpts & 0x01)
             check.addU32(routeTag.value());
-        if (referencedLsType != 0)
+        if (referencedLsType != 0 && referencedLsId.has_value())
             check.addU32(referencedLsId.value());
     }
 };

@@ -153,10 +153,12 @@ protected:
             ospfv3Instance->insureArea(0);
         }
         ospfv3Instance->scheduler.waitScheduled();
+        // The OSPFV3 applier creates the interface on the process queue, so it must run before the lookup.
+        ospfv3Instance->ifaceMgr.addInterface(*mockInterface);
+        ospfv3Instance->scheduler.waitScheduled();
         {
             std::lock_guard lock(ospfv3Instance->scheduler.getLock());
             routing::ospf::OspfInterfaceId ospfv3Id(mKey.getId(), 0);
-            ospfv3Instance->ifaceMgr.addInterface(*mockInterface);
             ospfv3Interface = const_cast<routing::ospf::OspfInterface*>(static_cast<const routing::ospf::OspfInterface*>(
                 ospfv3Instance->ifaceMgr.getInterface(ospfv3Id)));
             ASSERT_NE(ospfv3Interface, nullptr);
@@ -485,10 +487,11 @@ protected:
         // See SetUp(): settle insureArea's group-pacing timers before createInterface touches the same originator state.
         p.scheduler.waitScheduled();
         routing::ospf::OspfInterface* ifacePtr = nullptr;
+        p.ifaceMgr.addInterface(*mockInterface);
+        p.scheduler.waitScheduled();
         {
             std::lock_guard lock(p.scheduler.getLock());
             routing::ospf::OspfInterfaceId ifId(mKey.getId(), 0);
-            p.ifaceMgr.addInterface(*mockInterface);
             ifacePtr = const_cast<routing::ospf::OspfInterface*>(static_cast<const routing::ospf::OspfInterface*>(p.ifaceMgr.getInterface(ifId)));
         }
         p.scheduler.waitScheduled();
@@ -4341,8 +4344,8 @@ TEST_F(Internal_OspfTest, AbrSummary_ReoriginateSummaries_From_NonZero_Area_Targ
     removeIface(iface1.id);
 }
 
-// Test: AbrSummary_ReoriginateSummaries_From_Area0_Skips_Area_Without_ExternalRouting
-TEST_F(Internal_OspfTest, AbrSummary_ReoriginateSummaries_From_Area0_Skips_Area_Without_ExternalRouting)
+// Test: AbrSummary_ReoriginateSummaries_From_Area0_Skips_TotallyStubby_Area
+TEST_F(Internal_OspfTest, AbrSummary_ReoriginateSummaries_From_Area0_Skips_TotallyStubby_Area)
 {
     auto& iface1 = createIface(
         *mockInterface, routing::ospf::OspfInterfaceId(0xC0A80201, 1));
@@ -4351,8 +4354,10 @@ TEST_F(Internal_OspfTest, AbrSummary_ReoriginateSummaries_From_Area0_Skips_Area_
 
     ASSERT_TRUE(ospfInstance->isABR());
 
-    // Disable external routing (e.g. stub area) on area 1.
-    getAreaFlags(&area1).setExternalRouting(false);
+    // `area 1 stub no-summary`.
+    getAreaConfigs(&area1).get<&config::OspfAreaRegistry::NO_SUMMARY>().set(true);
+    getAreaConfigs(&area1).get<&config::OspfAreaRegistry::AREA_TYPE>().set(config::OspfAreaType::STUB);
+    wait();
 
     std::vector<routing::ospf::OspfRouteChange> changes;
     routing::ospf::OspfRouteChange change{};
@@ -6907,11 +6912,17 @@ TEST_F(Internal_OspfTest, AreaRange_ContributorCount_Incremented_By_Covered_Intr
     // A Type-3 summary LSA for the range should now exist (contributorCount > 0).
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey summaryKey(OSPFV2_LSA_SUM_NET, rangePfx.v4(), selfRid);
-    auto* record = waitForLsa(summaryKey, &area1);
+    auto* record = waitForLsa(summaryKey, &getArea(0));
     ASSERT_NE(record, nullptr);
     EXPECT_NE(record->header.age, routing::OSPF_MAX_AGE);
+    // The range is never advertised back into its own area.
+    EXPECT_EQ(getLsdb(&area1).find(summaryKey), nullptr);
 
     removeIface(iface1.id);
+    wait();
+
+    // Removing the area withdraws the summary it left in the backbone.
+    EXPECT_NE(waitForLsa(summaryKey, [](const routing::ospf::LsaRecord& r) { return r.header.age == routing::OSPF_MAX_AGE; }, &getArea(0)), nullptr);
 }
 
 // Test: AreaRange_ComputedMetric_Is_Min_Of_Contributors
@@ -6953,7 +6964,7 @@ TEST_F(Internal_OspfTest, AreaRange_ComputedMetric_Is_Min_Of_Contributors)
 
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey summaryKey(OSPFV2_LSA_SUM_NET, rangePfx.v4(), selfRid);
-    auto* record = waitForLsa(summaryKey, &area1);
+    auto* record = waitForLsa(summaryKey, &getArea(0));
     ASSERT_NE(record, nullptr);
     auto* body = std::get_if<routing::ospf::SummaryNetworkLsa>(&record->body);
     ASSERT_NE(body, nullptr);
@@ -6994,7 +7005,7 @@ TEST_F(Internal_OspfTest, AreaRange_CostOverride_Takes_Precedence_Over_ComputedM
 
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey summaryKey(OSPFV2_LSA_SUM_NET, rangePfx.v4(), selfRid);
-    auto* record = waitForLsa(summaryKey, &area1);
+    auto* record = waitForLsa(summaryKey, &getArea(0));
     ASSERT_NE(record, nullptr);
     auto* body = std::get_if<routing::ospf::SummaryNetworkLsa>(&record->body);
     ASSERT_NE(body, nullptr);
@@ -7036,7 +7047,7 @@ TEST_F(Internal_OspfTest, AreaRange_NotAdvertise_Suppresses_Summary_Lsa)
     // No Type-3 summary LSA for the range should be originated.
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey summaryKey(OSPFV2_LSA_SUM_NET, rangePfx.v4(), selfRid);
-    auto* record = getLsdb(&area1).find(summaryKey);
+    auto* record = getLsdb(&getArea(0)).find(summaryKey);
     if (record != nullptr)
         EXPECT_EQ(record->header.age, routing::OSPF_MAX_AGE);
 
@@ -7075,7 +7086,7 @@ TEST_F(Internal_OspfTest, AreaRange_SyncRangeSuppression_Withdraws_When_Contribu
 
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey summaryKey(OSPFV2_LSA_SUM_NET, rangePfx.v4(), selfRid);
-    auto* record = waitForLsa(summaryKey, [](const routing::ospf::LsaRecord& r) { return r.header.age != routing::OSPF_MAX_AGE; }, &area1);
+    auto* record = waitForLsa(summaryKey, [](const routing::ospf::LsaRecord& r) { return r.header.age != routing::OSPF_MAX_AGE; }, &getArea(0));
     ASSERT_NE(record, nullptr);
     EXPECT_NE(record->header.age, routing::OSPF_MAX_AGE);
     uint32_t seqWithContributor = record->header.sequence;
@@ -7087,7 +7098,7 @@ TEST_F(Internal_OspfTest, AreaRange_SyncRangeSuppression_Withdraws_When_Contribu
     area1.enqueueSyncRanges();
     wait();
 
-    auto* afterRecord = waitForLsa(summaryKey, [seqWithContributor](const routing::ospf::LsaRecord& r) { return r.header.age == routing::OSPF_MAX_AGE && r.header.sequence > seqWithContributor; }, &area1);
+    auto* afterRecord = waitForLsa(summaryKey, [seqWithContributor](const routing::ospf::LsaRecord& r) { return r.header.age == routing::OSPF_MAX_AGE && r.header.sequence > seqWithContributor; }, &getArea(0));
     ASSERT_NE(afterRecord, nullptr);
     EXPECT_EQ(afterRecord->header.age, routing::OSPF_MAX_AGE);
     EXPECT_GT(afterRecord->header.sequence, seqWithContributor);
@@ -7126,7 +7137,7 @@ TEST_F(Internal_OspfTest, AreaRange_SuppressInterAreaPrefix_Immediate_Withdrawal
 
     uint32_t selfRid = ospfInstance->getRouterId();
     routing::ospf::LsaKey summaryKey(OSPFV2_LSA_SUM_NET, rangePfx.v4(), selfRid);
-    auto* record = waitForLsa(summaryKey, [](const routing::ospf::LsaRecord& r) { return r.header.age != routing::OSPF_MAX_AGE; }, &area1);
+    auto* record = waitForLsa(summaryKey, [](const routing::ospf::LsaRecord& r) { return r.header.age != routing::OSPF_MAX_AGE; }, &getArea(0));
     ASSERT_NE(record, nullptr);
     EXPECT_NE(record->header.age, routing::OSPF_MAX_AGE);
     uint32_t seqBefore = record->header.sequence;
@@ -7135,7 +7146,7 @@ TEST_F(Internal_OspfTest, AreaRange_SuppressInterAreaPrefix_Immediate_Withdrawal
     suppressInterAreaPrefix(rangePfx, &area1);
     wait();
 
-    auto* afterRecord = waitForLsa(summaryKey, [seqBefore](const routing::ospf::LsaRecord& r) { return r.header.age == routing::OSPF_MAX_AGE && r.header.sequence > seqBefore; }, &area1);
+    auto* afterRecord = waitForLsa(summaryKey, [seqBefore](const routing::ospf::LsaRecord& r) { return r.header.age == routing::OSPF_MAX_AGE && r.header.sequence > seqBefore; }, &getArea(0));
     ASSERT_NE(afterRecord, nullptr);
     EXPECT_EQ(afterRecord->header.age, routing::OSPF_MAX_AGE);
     EXPECT_GT(afterRecord->header.sequence, seqBefore);

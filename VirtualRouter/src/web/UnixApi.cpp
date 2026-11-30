@@ -198,7 +198,8 @@ void UnixApi::handleRead(int cfd)
                     nlohmann::json msg = nlohmann::json::parse(line);
                     handler(cfd, msg, *this);
                 }
-                catch (...) {}
+                catch (const std::exception& e) { std::cerr << "UnixApi handler error: " << e.what() << std::endl; }
+                catch (...) { std::cerr << "UnixApi handler error: unknown exception" << std::endl; }
             }
             continue;
         }

@@ -70,6 +70,19 @@ interface::Interface* VirtualLink::getTransmitInterface() const
     return &firstHop->iface;
 }
 
+void VirtualLink::prepareTransmitNeighbor()
+{
+    OspfInterface* firstHop = resolveTransitPath();
+    if (!firstHop || transmitAddress.addr == 0)
+        return;
+
+    if (ntable.lookup(remoteRouterId))
+        return;
+
+    types::IPAddress remote(transmitAddress, process.isV3 ? 128 : 32);
+    ntable.createNeighbor(remoteRouterId, remote, true);
+}
+
 std::optional<OspfNextHop> VirtualLink::getRoutingNextHop() const
 {
     OspfInterface* firstHop = resolveTransitPath();

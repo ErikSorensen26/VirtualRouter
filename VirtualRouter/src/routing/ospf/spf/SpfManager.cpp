@@ -4,6 +4,8 @@
 
 #include "ospf/area/Area.h"
 #include "SpfManager.h"
+#include <cstdio>
+#include <exception>
 #include "SpfEngine.h"
 #include "ospf/area/Area.h"
 #include "ospf/OspfProcess.h"
@@ -36,19 +38,44 @@ void SpfManager::onSpfTimer()
 {
     spfScheduled.store(false, std::memory_order_relaxed);
 
-    // Spf already running
+    // SPF already running: do not drop the request. The running pass will
+    // re-schedule once it observes `reschedule`; without this, an SPF
+    // triggered by a late LSA (e.g. the Network-LSA that makes an ABR
+    // reachable) can be lost and replay never runs.
     if (spfRunning.exchange(true))
+    {
+        reschedule.store(true, std::memory_order_release);
         return;
+    }
 
     requested.store(false, std::memory_order_release);
 
-    // Run SPF
-    area.process.isV3
-        ? runSpf<PolicyV3>()
-        : runSpf<PolicyV2>();
+    // Run SPF. A throw must never leave spfRunning latched true: the task
+    // runner swallows the exception, and every later request would then be
+    // silently dropped (adjacencies FULL but no routes ever installed).
+    bool failed = false;
+    try
+    {
+        area.process.isV3
+            ? runSpf<PolicyV3>()
+            : runSpf<PolicyV2>();
+    }
+    catch (const std::exception& e)
+    {
+        std::fprintf(stderr, "OSPF area %u: SPF failed: %s\n", area.areaId, e.what());
+        failed = true;
+    }
+    catch (...)
+    {
+        std::fprintf(stderr, "OSPF area %u: SPF failed: unknown exception\n", area.areaId);
+        failed = true;
+    }
 
-    lastSpfTime.store(std::chrono::steady_clock::now(), std::memory_order_release);
     spfRunning.store(false, std::memory_order_release);
+    lastSpfTime.store(std::chrono::steady_clock::now(), std::memory_order_release);
+
+    if (failed)
+        reschedule.store(true, std::memory_order_release);
 
     if (reschedule.exchange(false))
     {
@@ -77,8 +104,10 @@ void SpfManager::runSpf()
 {
     // Create graph
     SpfTopology<Policy> topo(*this);
-    // Run Dijkstra on graph
-    SpfResult spfRes = engine.run<Policy>(topo);
+    // Run a full Dijkstra. The incremental (ISPF) path could return a stale
+    // result when its edge index saw no change, leaving the SPF rooted with
+    // no confirmed vertices even though the LSDB had converged.
+    SpfResult spfRes = engine.runFresh<Policy>(topo);
 
     std::vector<std::pair<types::IPPrefix, OspfPath>> pathList;
 
@@ -91,6 +120,12 @@ void SpfManager::runSpf()
     area.syncRangeRuntime(pathList);
 
     area.getTopoTable().consumeSpfResult(area.areaId, spfRes);
+
+    // Summary LSAs can arrive before the ABR that advertises them has entered
+    // the reach table, in which case their derivation returned no route. Now
+    // that SPF has populated reachability, replay them.
+    area.replayInterAreaRoutes<Policy>();
+    area.replayExternalRoutes<Policy>();
 
     if (area.process.isABR())
     {

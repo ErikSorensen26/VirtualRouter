@@ -1,5 +1,8 @@
 // TopologyTable.cpp
 
+#include <algorithm>
+#include <limits>
+
 #include <Global.h>
 #include <VirtualRouter.h>
 
@@ -151,6 +154,23 @@ bool DualEngine::recalculateSuccessors(TopologyEntry* entry)
 
     if (trafMode == config::EigrpTrafficShareMode::MINIMUM && !entry->successors.empty())
         entry->successors = {entry->successors.front()};
+
+    // Keep the cheapest successors and honour maximum-paths. The route map is
+    // unordered, so sort by distance before truncating.
+    const uint8_t maxPaths = process.getConfigs().get<&config::EigrpRegistry::MAX_PATHS>().load();
+    std::sort(entry->successors.begin(), entry->successors.end(),
+        [entry](const types::IPAddress& a, const types::IPAddress& b)
+        {
+            auto fa = entry->routesBySource.find(a);
+            auto fb = entry->routesBySource.find(b);
+            const uint64_t da = fa == entry->routesBySource.end()
+                ? std::numeric_limits<uint64_t>::max() : fa->second.routeInfo.feasibleDistance;
+            const uint64_t db = fb == entry->routesBySource.end()
+                ? std::numeric_limits<uint64_t>::max() : fb->second.routeInfo.feasibleDistance;
+            return da < db;
+        });
+    if (maxPaths > 0 && entry->successors.size() > maxPaths)
+        entry->successors.resize(maxPaths);
 
     entry->state = TopologyEntry::State::PASSIVE;
 

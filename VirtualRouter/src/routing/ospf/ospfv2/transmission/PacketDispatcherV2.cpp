@@ -71,6 +71,11 @@ void PacketDispatcherV2::onDbdRetransmissionTimer(Neighbor& nbr)
 {
     auto* interface = iface.getTransmitInterface();
     if (!interface) return;
+    // A timer armed while the exchange was still open must not resend a
+    // stale initial DBD once the neighbor has moved past Exchange.
+    const Neighbor::State state = nbr.getState();
+    if (state != Neighbor::State::EXSTART && state != Neighbor::State::EXCHANGE)
+        return;
 
     processing::PacketBuilder retransmissionPacket(interface);
     infrastructure::ippacket::reserveIpv4(retransmissionPacket);
@@ -86,7 +91,6 @@ void PacketDispatcherV2::onDbdRetransmissionTimer(Neighbor& nbr)
 
     infrastructure::ippacket::buildIpv4(build);
 
-    const Neighbor::State state = nbr.getState();
     if (state == Neighbor::State::EXSTART || (state == Neighbor::State::EXCHANGE && nbr.getRole() == Neighbor::Role::MASTER))
         getTmgr().startDbdRetransmissionTimer(nbr);
 }

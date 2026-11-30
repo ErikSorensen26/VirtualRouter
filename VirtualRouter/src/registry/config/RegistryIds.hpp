@@ -44,7 +44,11 @@
     X(OspfArea, OspfAreaRegistry) \
     X(OspfInterface, OspfInterfaceRegistry) \
     X(Ospf, OspfRegistry) \
-    X(OspfGlobalInterface, OspfGlobalInterfaceRegistry)
+    X(OspfGlobalInterface, OspfGlobalInterfaceRegistry) \
+    X(OspfInterfaceAf, OspfInterfaceAfRegistry) \
+    X(OspfVirtualLink, OspfVirtualLinkRegistry) \
+    X(OspfInterfaceBase, OspfInterfaceBaseRegistry) \
+    X(OspfGlobalInterfaceBase, OspfGlobalInterfaceBaseRegistry)
 
 namespace config
 {

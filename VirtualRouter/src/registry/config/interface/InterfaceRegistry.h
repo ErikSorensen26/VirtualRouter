@@ -58,7 +58,7 @@ namespace config
 {
 struct [[= schema::TupleSchema{}]] InterfaceIPv6Address
 {
-    types::IPv6Address address{};
+    types::IPv6Prefix address{};
     std::string prefixName{};
     IgnoreCompare<bool> eui64{};
     IgnoreCompare<bool> anycast{};
@@ -152,7 +152,8 @@ struct InterfaceRegistry : public Registry<InterfaceRegistry>
     OptionalAtomicField<Incomplete> IP_VERIFY_UNICAST_SOURCE_REACHABLE_VIA;
     OptionalAtomicField<Incomplete> IP_VRF;
     OptionalAtomicField<types::IPv6Address> IPV6_ADDRESS_LL;
-    ListField<InterfaceIPv6Address> IPV6_ADDRESS;
+    [[= config::CB{}]] OptionalAtomicField<types::IPv6Prefix> IPV6_ADDRESS_PRIMARY;
+    [[= config::CB{}]] ListField<InterfaceIPv6Address> IPV6_ADDRESS;
     AtomicField<bool> IPV6_ADDRESS_AUTOCONFIG{false};
     AtomicField<bool> IPV6_ADDRESS_AUTOCONFIG_DEFAULT{false};
     OptionalAtomicField<Incomplete> IPV6_ADDRESS_DHCP;

@@ -21,6 +21,31 @@ std::string trim(const std::string& s)
     while (end > begin && std::isspace(static_cast<unsigned char>(s[end - 1]))) --end;
     return s.substr(begin, end - begin);
 }
+
+// A startup/config file is, by definition, configuration. Its session is
+// created at the unprivileged prompt, so the loader enters the privileged and
+// global-configuration modes once before applying any line. Mode-entry lines
+// that a hand-written file may still carry are redundant and skipped.
+bool enterConfigMode(cli::CliSession& session)
+{
+    return session.run("enable") && session.run("configure terminal");
+}
+
+// Defers config-dependent work until the whole file has been applied.
+struct LoadingGuard
+{
+    core::Global& global;
+    explicit LoadingGuard(core::Global& g) : global(g) { global.setConfigLoading(true); }
+    ~LoadingGuard() { global.setConfigLoading(false); global.finishConfigLoad(); }
+};
+
+bool isModeEntry(const std::string& line)
+{
+    std::string lowered = trim(line);
+    for (char& c : lowered)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return lowered == "enable" || lowered == "configure terminal" || lowered == "configure" || lowered == "conf t";
+}
 }
 
 namespace cli
@@ -68,6 +93,17 @@ bool ConfigLoader::loadText(const std::string& text)
 
     error.clear();
 
+    // Defer work that depends on the complete file (e.g. creating OSPF
+    // interfaces from `network` before a later `area ... nssa` line has been
+    // read), then run it once the whole file is applied.
+    LoadingGuard loadingGuard(engine.global);
+
+    if (!enterConfigMode(*session))
+    {
+        error = "failed to enter configuration mode";
+        return false;
+    }
+
     std::istringstream iss(text);
     std::string line;
     size_t lineno = 0;
@@ -76,6 +112,7 @@ bool ConfigLoader::loadText(const std::string& text)
         ++lineno;
         const std::string trimmed = trim(line);
         if (trimmed.empty() || trimmed[0] == '!') continue; // '!' marks a comment line in this config syntax
+        if (isModeEntry(trimmed)) continue;
 
         if (!executeLine(line))
         {
@@ -110,12 +147,21 @@ bool ConfigLoader::loadTextCollecting(const std::string& text, std::vector<std::
             return true;
     }
 
+    LoadingGuard loadingGuard(engine.global);
+
+    if (!enterConfigMode(*session))
+    {
+        failed.push_back("enable / configure terminal");
+        return false;
+    }
+
     std::istringstream iss(text);
     std::string line;
     while (std::getline(iss, line))
     {
         const std::string trimmed = trim(line);
         if (trimmed.empty() || trimmed[0] == '!') continue; // '!' marks a comment line in this config syntax
+        if (isModeEntry(trimmed)) continue;
 
         if (!executeLine(line))
             failed.push_back(trimmed);

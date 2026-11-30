@@ -97,6 +97,11 @@ void EigrpTopology::synchronizeConnected(EigrpInterface& iface)
     }
 
     dual.updateSuccessors(updates);
+    // The connected prefix is already in the RIB as a connected route, so a
+    // RIB-diff alone would not produce an EIGRP update. Publish the topology
+    // change explicitly so established neighbors receive it; without this a
+    // prefix learned locally after an adjacency came up never reaches them.
+    process.routeManager.synchronizeRoutes(updates);
 }
 
 void EigrpTopology::clearConnected(EigrpInterface& iface)

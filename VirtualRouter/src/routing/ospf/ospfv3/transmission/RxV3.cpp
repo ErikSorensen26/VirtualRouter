@@ -64,7 +64,9 @@ void PacketDispatcherV3::handleIncoming(const packet::Ospfv3Header& ospfHeader, 
 
     {
         uint16_t received = ospfHeader.getChecksum();
-        uint16_t size = ospfHeader.getPacketLen();
+        // The sender's checksum covers the trailing LLS block as well; the
+        // OSPF packet-length field excludes it. Verify over the same bytes.
+        uint16_t size = static_cast<uint16_t>(packet::Ospfv3Header::fixedSize + ospfHeader.getTrail().size());
         uint8_t ipVersion = static_cast<uint8_t>(ipHeader[0] >> 4);
 
         uint8_t pseudoHeader[40];
@@ -203,6 +205,17 @@ void PacketDispatcherV3::processHello(PacketDispatcher::HeaderInfo& info, bool u
     }
 
     getTmgr().startInactiveTimer(*info.neighbor);
+
+    // The Hello's Interface-ID identifies the sender's interface; OSPFv3
+    // transit links and Link-LSAs cross-reference it, so keep it current.
+    // Re-originate when it changes (or becomes known): a transit link built
+    // while the ID was still zero can never match the DR's Network-LSA, and
+    // the SPF graph then has no path to that router.
+    if (info.neighbor->neighborInterfaceId != hdr.getInterfaceID())
+    {
+        info.neighbor->neighborInterfaceId = hdr.getInterfaceID();
+        iface.refreshRouterLsa();
+    }
 
     // Update neighbor variables
     if (info.neighbor->priority.load(std::memory_order_relaxed) != hdr.getRouterPriority())
@@ -423,9 +436,7 @@ void PacketDispatcherV3::processLSRequest(PacketDispatcher::HeaderInfo& info)
 
         LsaKey key(static_cast<uint16_t>(lsrHdr.getType()), lsrHdr.getLsID(), lsrHdr.getAdvRouter());
         if (const LsaRecord* record = lsdb.find(key); record)
-        {
             records.push_back({{FloodReason::UPDATE}, {key, *record}});
-        }
     }
 
     sendReliableLsu(info.neighbor, records);
@@ -481,6 +492,10 @@ void PacketDispatcherV3::processLSUpdate(PacketDispatcher::HeaderInfo& info)
 
         info.offset += hdr.length;
 
+        // A corrupt LSA must never reach the LSDB or the body parsers: an
+        // unvalidated body can carry forged lengths that index past its bytes.
+        if (!checksumValid) continue;
+
         uint16_t bodyLen = hdr.length - packet::Ospfv3LSAHeader::fixedSize;
         auto body = buildLsaBody(key.lsaType, info.payload + off, bodyLen);
 
@@ -497,7 +512,7 @@ void PacketDispatcherV3::processLSUpdate(PacketDispatcher::HeaderInfo& info)
         };
 
         auto result = processLsa<PolicyV3>(context, body.value());
-        if (result.has_value() && checksumValid)
+        if (result.has_value())
             onRequestedLsaReceived(*info.neighbor, key);
         if (result.has_value() && result->decision.shouldAck)
             acks.push_back({context.key, *result->record});

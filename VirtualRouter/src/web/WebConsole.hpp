@@ -78,10 +78,11 @@ public:
     void moveCursorToStart() override {}
     void moveCursorLeft(size_t count) override {}
     void moveCursorRight(size_t count) override {}
-    void moveCursorUp(size_t count) override {}
-    void moveCursorDown(size_t count) override {}
-    /// Reports an unbounded terminal width so the CLI never wraps output lines.
-    size_t getTerminalWidth() override { return std::numeric_limits<size_t>::max(); }
+    void moveCursorUp(size_t count) {}
+    void moveCursorDown(size_t count) {}
+    /// Reports a very wide (but finite) terminal so the CLI never wraps in practice. Must stay
+    /// bounded: Console sizes its FrameBuffer as rows * width, and SIZE_MAX overflows that.
+    size_t getTerminalWidth() override { return 4096; }
     void beep() override {}
     void flush() override {}
     cli::CursorPosition getCursorPosition() override { return cli::CursorPosition{}; }
@@ -129,8 +130,10 @@ public:
      * @param str    Text to output.
      * @param color  Rendering hint that controls both color coding and routing logic.
      */
-    void print(const std::string& str, cli::Color color) override
+    using cli::ConsoleController::print;
+    void print(const std::string& str, cli::Style style) override
     {
+        const cli::Color color = style.color;
         if (color == cli::Color::TERMINAL) return;
         if (color == cli::Color::PROMPT) // Secret prompt option
         {
@@ -176,13 +179,14 @@ public:
      * @param id           Client ID string that identifies the session in the web protocol.
      * @param scroll       When true, instructs the web client to scroll to the bottom.
      */
-    void flushCommands(cli::CliSession& endSequence, const std::string& id, bool scroll = false)
+    void flushCommands(cli::CliSession& endSequence, const std::string& id, bool scroll = false,
+                       const std::string& preload = "")
     {
         std::string output;
         {
             std::lock_guard<std::mutex> lock(mu);
-            if (buffer.str().empty() && preBuffer.empty() && prompt.empty()) return;
-            output = buffer.str();
+            if (buffer.str().empty() && preBuffer.empty() && prompt.empty() && preload.empty()) return;
+            output = buffer.str() + preload; // preload: input to redisplay after help/tab
             buffer.str("");
             buffer.clear();
         }

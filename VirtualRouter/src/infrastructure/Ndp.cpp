@@ -277,7 +277,9 @@ void Ndp::sendQueuedPacket(processing::PacketBuilder& pkt, types::Mac mac)
     {
         //TODO add more headers
         case packet::HeaderType::ETHERNET:
-            ethernet::build(&iface, pkt, mac, ETHERNET_IPV4);
+            // Only IPv6 packets reach NDP's queue (queued by getDestinationMac
+            // after NDP resolution was triggered), so the ethertype is IPv6.
+            ethernet::build(&iface, pkt, mac, ETHERNET_IPV6);
             break;
         default:
             return;
@@ -1059,20 +1061,19 @@ void Ndp::neighborSolicitation(processing::PacketBuilder& packet, types::IPv6Add
     uint8_t* trail = icmp.getTrailData();
     utils::write<__uint128_t>(trail, targetIp.addr);
 
+    size_t icmpLen = packet::Icmpv6Header::fixedSize + 16;
     if (currentMac)
     {
         packet::TLV8BufferManager options(trail + 16, 8);
         uint8_t* buf = options.getNextValBuf(6);
         utils::write<uint64_t, 6>(buf, *currentMac);
         options.append(ICMPV6_OPTION_NDP_SOURCE, 1, nullptr, 6);
-        nextHeader->length = packet::Icmpv6Header::fixedSize + 16 + options.size();
-    }
-    else
-    {
-        nextHeader->length = packet::Icmpv6Header::fixedSize + 16;
+        icmpLen += options.size();
     }
 
-    packet.bufferOffset += nextHeader->length;
+    // Account for the fixed header and trailing options in both the build
+    // cursor and the frame length (slot->len), or the frame is truncated.
+    packet.addTLVSize(icmpLen);
 }
 
 void Ndp::neighborAdvertisement(processing::PacketBuilder& packet, types::Mac currentMac, types::IPv6Address* targetIp)
@@ -1103,8 +1104,7 @@ void Ndp::neighborAdvertisement(processing::PacketBuilder& packet, types::Mac cu
     utils::write<uint64_t, 6>(buf, currentMac);
     options.append(ICMPV6_OPTION_NDP_TARGET, 1, nullptr, 6);
 
-    nextHeader->length = packet::Icmpv6Header::fixedSize + 16 + options.size();
-    packet.bufferOffset += nextHeader->length;
+    packet.addTLVSize(packet::Icmpv6Header::fixedSize + 16 + options.size());
 }
 
 void Ndp::routeSolicitation(processing::PacketBuilder& packet, types::Mac currentMac)
@@ -1127,8 +1127,7 @@ void Ndp::routeSolicitation(processing::PacketBuilder& packet, types::Mac curren
     utils::write<uint64_t, 6>(buf, currentMac);
     options.append(ICMPV6_OPTION_NDP_SOURCE, 1, nullptr, 6);
 
-    nextHeader->length = packet::Icmpv6Header::fixedSize + options.size();
-    packet.bufferOffset += nextHeader->length;
+    packet.addTLVSize(packet::Icmpv6Header::fixedSize + options.size());
 }
 
 void Ndp::routeAdvertisement(processing::PacketBuilder& packet, types::Mac currentMac)
@@ -1199,8 +1198,7 @@ void Ndp::routeAdvertisement(processing::PacketBuilder& packet, types::Mac curre
         }
     }
 
-    nextHeader->length = packet::Icmpv6Header::fixedSize + 8 + options.size();
-    packet.bufferOffset += nextHeader->length;
+    packet.addTLVSize(packet::Icmpv6Header::fixedSize + 8 + options.size());
 }
 
 } // namespace infrastructure

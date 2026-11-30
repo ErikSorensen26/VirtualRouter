@@ -65,8 +65,11 @@ OspfInterface::OspfInterface(
       globalConfigs(cfgs),
       configs(cfgs.get<&config::OspfGlobalInterfaceRegistry::BASE>().get())
 {
-    configs.context().set(static_cast<OspfInterfaceBase*>(this));
-    globalConfigs.context().set(static_cast<OspfInterfaceBase*>(this));
+    // Callback slots cast utils::Any by exact type, and these registries'
+    // callbacks take OspfInterface& (cost, network type, passive, area, ...),
+    // so the context must be the concrete type, not the base.
+    configs.context().set(static_cast<OspfInterface*>(this));
+    globalConfigs.context().set(static_cast<OspfInterface*>(this));
     configsBase.context().set(static_cast<OspfInterfaceBase*>(this));
     globalConfigsBase.context().set(static_cast<OspfInterfaceBase*>(this));
 
@@ -121,6 +124,34 @@ void OspfInterface::enqueueSyncPrefixSuppression()
     getScheduler().post([this] {
         updateOriginations();
     });
+}
+
+void OspfInterface::enqueueSyncArea()
+{
+    getScheduler().post([this] {
+        syncArea();
+    });
+}
+
+void OspfInterface::syncArea()
+{
+    auto areaCfg = globalConfigs.get<&config::OspfGlobalInterfaceRegistry::AREA_ID>();
+    const uint32_t newArea = areaCfg.hasValue() ? areaCfg.load() : 0;
+    if (newArea == id.area)
+        return;
+
+    auto* hw = getTransmitInterface();
+    if (!hw)
+        return;
+
+    // Removing `this` destroys it, so capture everything needed first.
+    auto& cfg = globalConfigs;
+    const uint32_t hwId = id.interfaceId;
+    OspfProcess& proc = process;
+    const OspfInterfaceId oldId = id;
+
+    proc.ifaceMgr.removeInterface(oldId);
+    proc.ifaceMgr.createInterface(*hw, OspfInterfaceId{hwId, newArea}, cfg);
 }
 
 void OspfInterface::calculateCost()
@@ -361,6 +392,11 @@ void OspfInterface::syncNetworkType(config::OspfNetworkType ntype)
         std::memory_order_release
     );
     ntable.syncUnicast();
+}
+
+void OspfInterface::setPassive(bool passive)
+{
+    configs.get<&config::OspfInterfaceRegistry::PASSIVE>().set(passive);
 }
 
 void OspfInterface::syncPassive(bool passive)

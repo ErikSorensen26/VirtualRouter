@@ -23,10 +23,11 @@ void PacketDispatcherV3::transmit(processing::PacketBuilder& pkt, const types::I
     types::IPAddress destination;
     if (!dest)
     {
-        if (static_cast<OspfInterface&>(iface).getIsDr())
-            destination = types::IPAddress(OSPFV3_ALL_SPF_ROUTERS, types::AddressFamily::IPv6);
-        else
-            destination = types::IPAddress(OSPFV3_ALL_D_ROUTERS, types::AddressFamily::IPv6);
+        // Hellos and flooding go to AllSPFRouters (ff02::5). Only specific
+        // DR-directed messages use AllDRouters, and those pass an explicit
+        // destination. Sending a DROTHER's Hello to ff02::6 meant no peer
+        // ever heard it.
+        destination = types::IPAddress(OSPFV3_ALL_SPF_ROUTERS, types::AddressFamily::IPv6);
     }
     else
     {
@@ -74,6 +75,11 @@ void PacketDispatcherV3::onDbdRetransmissionTimer(Neighbor& nbr)
 {
     auto* interface = iface.getTransmitInterface();
     if (!interface) return;
+    // A timer armed while the exchange was still open must not resend a
+    // stale initial DBD once the neighbor has moved past Exchange.
+    const Neighbor::State state = nbr.getState();
+    if (state != Neighbor::State::EXSTART && state != Neighbor::State::EXCHANGE)
+        return;
 
     processing::PacketBuilder retransmissionPacket(interface);
     af == types::AddressFamily::IPv4
@@ -95,7 +101,6 @@ void PacketDispatcherV3::onDbdRetransmissionTimer(Neighbor& nbr)
 
     // The initial DBD is resent every retransmit interval while the negotiation is open, since the peer may not have been
     // ready for it yet, and the master keeps resending its DBD in flight until the slave answers it (RFC 2328 10.8).
-    const Neighbor::State state = nbr.getState();
     if (state == Neighbor::State::EXSTART || (state == Neighbor::State::EXCHANGE && nbr.getRole() == Neighbor::Role::MASTER))
         getTmgr().startDbdRetransmissionTimer(nbr);
 }

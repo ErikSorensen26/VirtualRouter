@@ -51,6 +51,12 @@ std::optional<OspfNextHop> RouteManagerUtility::resolveDirectNextHop(Area& area,
     const OspfInterfaceBase* iface = ifaceMgr.getInterface({pref.firstHopIfid, area.areaId});
     if (!iface) return std::nullopt;
 
+    // A transit network originated by this router (we are its DR) is
+    // directly attached: there is no neighbor object for ourselves, so the
+    // route is resolved on the local interface without a next-hop address.
+    if (rid == area.process.getRouterId())
+        return OspfNextHop{pref.firstHopIfid, types::IPAddress{}};
+
     const Neighbor* nbr = ifaceMgr.getNTable(*iface).lookup(rid);
     if (!nbr) return std::nullopt;
 

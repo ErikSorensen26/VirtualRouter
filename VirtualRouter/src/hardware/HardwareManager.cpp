@@ -162,7 +162,7 @@ const HwIfaceInfo* HardwareManager::getHwInfo(interface::InterfaceKey key) const
 
 std::optional<HwIfaceInfo> HardwareManager::extractHwInfo(int sock, struct ifreq& ifr)
 {
-    HwIfaceInfo info;
+    HwIfaceInfo info{}; // value-init: bandwidth stays 0 ("unknown") when ethtool has no speed
 
     info.ifname = ifr.ifr_name;
     uint32_t idx = ifnametoindex(ifr.ifr_name);
@@ -178,16 +178,15 @@ std::optional<HwIfaceInfo> HardwareManager::extractHwInfo(int sock, struct ifreq
     edata.cmd = ETHTOOL_GSET;
     ifr.ifr_data = reinterpret_cast<char*>(&edata);
 
+    // Link speed is optional: virtual NICs (netshim, dummy, veth) often have no ethtool support or report
+    // SPEED_UNKNOWN. Keep the default bandwidth then -- never drop the MAC read above, or every such port
+    // ends up with MAC 0000.0000.0000 and peers discard each other's frames as their own.
     if (ioctl(sock, SIOCETHTOOL, &ifr) == 0)
     {
         unsigned int mbps = ethtool_cmd_speed(&edata);
-        if (mbps != (unsigned int)-1)
+        if (mbps != 0 && mbps != (unsigned int)-1)
             info.bandwidth = mbps * 1000;
-        else
-            return std::nullopt;
     }
-    else
-        return std::nullopt;
 
     return info;
 }

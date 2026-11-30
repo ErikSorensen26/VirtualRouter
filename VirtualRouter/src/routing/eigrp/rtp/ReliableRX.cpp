@@ -245,6 +245,12 @@ void ReliableTransport::checkInit(Neighbor& neighbor)
     {
         neighbor.setState(Neighbor::State::UP);
         neighbor.initComplete.store(true, std::memory_order_release);
+
+        // The session is only usable from this point. A dump attempted while
+        // it was initialising may predate a prefix this router added since;
+        // reset the latch and send one full dump now that it is UP.
+        neighbor.fullSent.store(false, std::memory_order_release);
+        sendFullTopology(neighbor);
     }
 }
 

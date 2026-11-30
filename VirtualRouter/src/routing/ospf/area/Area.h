@@ -218,6 +218,12 @@ public:
      */
     void enqueueSyncRanges();
 
+    /// Schedules an SPF recompute for this area (thread-safe request).
+    void requestSpf() { spfMgr.requestSpf(); }
+
+    /// The most recent SPF result for this area (used to resolve ABRs live).
+    const SpfResult& getSpfResult() const { return spfMgr.spfResult; }
+
     /**
      * @brief Aggregated result returned after processing an incoming LSA.
      * @ingroup OSPF_AREA
@@ -297,6 +303,30 @@ private:
      */
     template <typename Policy>
     void processSummaries(std::unordered_map<LsaKey, LsaBody>& summaries);
+
+    /**
+     * @brief Re-derive inter-area routes from the installed summary LSAs.
+     *
+     * Summary LSAs may arrive before the ABR advertising them has entered the
+     * reach table (SPF has not run yet), so their first derivation produced no
+     * route. The SPF manager calls this after each run to install them now
+     * that reachability exists.
+     */
+    template <typename Policy>
+    void replayInterAreaRoutes();
+
+    /**
+     * @brief Re-derive external and NSSA routes from the installed type-5/7 LSAs.
+     *
+     * An external may arrive before SPF has put its advertising ASBR into the
+     * reach table, so its first derivation produced no route. This is called
+     * after each SPF run, mirroring replayInterAreaRoutes().
+     */
+    template <typename Policy>
+    void replayExternalRoutes();
+
+    /// @brief Re-originates this area's LSAs and type-dependent defaults.
+    void refreshOriginations();
 
     /**
      * @brief Processes a received AS-External or NSSA-External LSA.
@@ -506,6 +536,9 @@ private:
     const config::OspfAreaRegistry& configs; ///< Area-level OSPF configuration reference.
 
     // ORIGINATOR HELPERS
+
+    /// @brief Where this area's range summaries are originated: the backbone, or this area if it is the backbone or there is none.
+    OriginatorContext& rangeSummaryContext();
 
     InterOriginator& getInterOriginator();
     ExternalOriginator& getExternalOriginator();

@@ -12,6 +12,7 @@
 #include "area/IntraOriginator.h"
 #include "registry/config/FieldAccessor.hpp"
 #include "interface/OspfInterface.h"
+#include "interface/Interface.h"
 #include "interface/OspfInterfaceBase.h"
 #include "ospfv2/transmission/PacketDispatcherV2.h"
 #include "ospfv3/transmission/PacketDispatcherV3.h"
@@ -152,8 +153,43 @@ void OspfProcess::enqueueSyncNeighbor()
 
 void OspfProcess::enqueueSyncNetworks()
 {
+    if (routingInstance.getGlobal().isConfigLoading())
+    {
+        pendingConfigSync.store(true, std::memory_order_release);
+        return;
+    }
+
     scheduler.post([this] {
         ifaceMgr.refreshInterfaceList();
+    });
+}
+
+void OspfProcess::flushConfigSyncs()
+{
+    if (isV3)
+    {
+        scheduler.post([this] { ifaceMgr.syncOspfV3Interfaces(); });
+        return;
+    }
+
+    if (pendingConfigSync.exchange(false, std::memory_order_acq_rel))
+        enqueueSyncNetworks();
+}
+
+void OspfProcess::enqueueSetPassive(const ::interface::InterfaceKey& key, bool passive)
+{
+    scheduler.post([this, key, passive] {
+        ifaceMgr.forEach([&](OspfInterfaceId, OspfInterfaceBase& base)
+        {
+            auto* iface = dynamic_cast<OspfInterface*>(&base);
+            if (!iface || !iface->getTransmitInterface()) return false;
+            if (iface->getTransmitInterface()->configs.key == key)
+            {
+                iface->setPassive(passive);
+                return true;
+            }
+            return false;
+        });
     });
 }
 
@@ -192,6 +228,16 @@ Area& OspfProcess::insureArea(uint32_t areaId)
     {
         priv.areas.try_emplace(areaId, *this, areaId);
         setABR(priv.areas.size() > 1 && priv.areas.contains(0));
+
+        // The Area constructor runs before the area is registered, so
+        // isABR() was still false there. Now that it is visible, emit the
+        // type-dependent defaults (NSSA/stub) and its initial LSAs.
+        Area& area = priv.areas.at(areaId);
+        if (area.getType() != config::OspfAreaType::NORMAL)
+            area.refreshOriginations();
+        // `area ... range` lines may have been read before this Area object
+        // existed; load them now so the aggregate is originated.
+        area.enqueueSyncRanges();
     }
     return priv.areas.at(areaId);
 }
@@ -199,6 +245,15 @@ Area& OspfProcess::insureArea(uint32_t areaId)
 void OspfProcess::removeArea(uint32_t areaId)
 {
     if (!priv.areas.contains(areaId)) return;
+
+    // A non-backbone area's range summaries live in the backbone, so removing the area does not take them with it.
+    if (areaId != 0 && priv.areas.contains(0))
+    {
+        Area& area = priv.areas.at(areaId);
+        for (const auto& prefix : area.getRanges())
+            area.suppressInterAreaPrefix(prefix);
+    }
+
     priv.areas.erase(areaId);
     setABR(priv.areas.size() > 1 && priv.areas.contains(0));
 }
@@ -232,6 +287,16 @@ void OspfProcess::setABR(bool val)
     // Refresh ranges
     for (auto& [id, area] : priv.areas)
         area.syncRangeSuppression(area.getRanges(), true);
+
+    if (val)
+    {
+        // The ABR role decides whether a stub/NSSA area gets its injected
+        // default. Interfaces (and therefore areas) are created in arbitrary
+        // order, so refresh every area when this flips true rather than
+        // relying on the non-normal area being created last.
+        for (auto& [id, area] : priv.areas)
+            area.refreshOriginations();
+    }
 }
 
 bool OspfProcess::isASBR() const
@@ -267,6 +332,44 @@ void OspfProcess::handleIncomingPacket(uint32_t ospfIfaceId, uint32_t areaId,
             }
             return false;
         });
+        if (!target && areaId == 0)
+        {
+            // A virtual link's Hellos/DBDs are unicast to the transit
+            // interface but carry the backbone area ID. Route them to the
+            // virtual link whose remote endpoint is the OSPF sender and
+            // whose transit area is the receiving interface's area.
+            uint8_t* raw = packetCopy->data();
+            uint32_t senderRid = 0;
+            if (isV3)
+            {
+                packet::Ospfv3Header h;
+                h.setBuffer(raw + ospfOffset);
+                senderRid = h.getRouterID();
+            }
+            else
+            {
+                packet::Ospfv2Header h;
+                h.setBuffer(raw + ospfOffset);
+                senderRid = h.getRouterID();
+            }
+
+            uint32_t recvArea = 0;
+            bool haveRecvArea = false;
+            ifaceMgr.forEach([&](const OspfInterfaceId& id, OspfInterfaceBase&) -> bool {
+                if (id.interfaceId == ospfIfaceId)
+                {
+                    recvArea = id.area;
+                    haveRecvArea = true;
+                    return true;
+                }
+                return false;
+            });
+
+            if (haveRecvArea)
+                if (auto* vl = const_cast<VirtualLink*>(ifaceMgr.getVirtualLink(senderRid));
+                    vl && vl->transitAreaId == recvArea)
+                    target = vl;
+        }
         if (!target) return; // not ours: no matching interface on this process
 
         uint8_t* buf = packetCopy->data();

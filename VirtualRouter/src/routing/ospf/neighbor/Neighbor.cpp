@@ -76,6 +76,9 @@ bool Neighbor::setState(Neighbor::State s)
 
             // Flush all LSAs originated by this neighbor from the area LSDB
             iface.flushNeighborLsas(*this);
+            // The segment may no longer have a FULL DR, so rebuild this
+            // interface's Router-LSA link (transit -> stub).
+            iface.updateOriginations();
         }
         case State::ATTEMPT:
         case State::INIT:
@@ -126,6 +129,9 @@ bool Neighbor::setState(Neighbor::State s)
             if (oldState == State::EXCHANGE)
             {
                 state = s;
+                // Database description is complete; a DBD retransmission
+                // armed in ExStart/Exchange must not fire during Loading.
+                tmgr.cancelDbdTimer(*this);
                 if (!rtr.lsrs().getActive())
                 {
                     // Nothing to request; go straight to FULL.
@@ -147,6 +153,17 @@ bool Neighbor::setState(Neighbor::State s)
                 iface.setFloodReduction();
                 if (iface.demandCircuit == OspfInterfaceBase::DcDecision::ENABLED)
                     tmgr.stopHello();
+                // The interface's Router-LSA encoding depends on whether the
+                // DR adjacency is FULL: before this point a broadcast segment
+                // had no FULL DR and was advertised as a stub link. Rebuild it
+                // now (and originate the Network-LSA when this router is DR),
+                // or the LSA stays stub-only and SPF has no edge to walk.
+                iface.updateOriginations();
+
+                // FULL means the graph just gained a transit edge; make the
+                // recompute explicit instead of relying on an originator
+                // change detection that may see no body difference.
+                iface.area.requestSpf();
             }
             break;
         }

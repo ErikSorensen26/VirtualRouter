@@ -20,8 +20,7 @@ namespace packet
 #pragma pack(push, 1)
 struct Ospfv3LSRHeaderRaw
 {
-    uint8_t type[2];
-    uint8_t reserved[2];
+    uint8_t type[4];
     uint8_t lsID[4];
     uint8_t advRouter[4];
 };
@@ -35,12 +34,12 @@ struct Ospfv3LSRHeader
 {
     DEFINE_FIXED_HEADER(Ospfv3LSRHeaderRaw);
 
-    uint16_t getType() const           { return utils::read<uint16_t>(raw->type); }
+    uint32_t getType() const           { return utils::read<uint32_t>(raw->type); }
     uint32_t getLsID() const                { return utils::read<uint32_t>(raw->lsID); }
     uint32_t getAdvRouter() const           { return utils::read<uint32_t>(raw->advRouter); }
 
-    void setType(uint16_t val)
-        { utils::write<uint16_t>(raw->type, val); }
+    void setType(uint32_t val)
+        { utils::write<uint32_t>(raw->type, val); }
     void setLsID(uint32_t val)
         { utils::write<uint32_t>(raw->lsID, val); }
     void setAdvRouter(uint32_t val)

@@ -62,6 +62,7 @@ enum class InstallAction : uint8_t
     INSTALL_NEWER,      ///< Incoming is newer; replace stored record and flood outward.
     FLUSH_MAX_AGE,      ///< Incoming carries MaxAge; flood the flush. The record is stored until aging purges it.
     FIGHT_BACK_SELF,    ///< Self-originated key arrived as newer from a peer; store it, then immediately originate a still-newer instance.
+    RATE_LIMITED,       ///< Newer, but arrived inside MinLSArrival; discard without acking or refreshing the timer.
 };
 
 /**

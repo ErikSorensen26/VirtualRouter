@@ -226,6 +226,8 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
         const uint32_t newBdr      = hdr.getBDR();
 
         // Update neighbor-advertised DR/BDR and priority from the Hello
+        const uint32_t oldDr = info.neighbor->dr.load(std::memory_order_relaxed);
+        const uint32_t oldBdr = info.neighbor->bdr.load(std::memory_order_relaxed);
         info.neighbor->priority.store(newPriority, std::memory_order_relaxed);
         info.neighbor->dr.store(newDr, std::memory_order_relaxed);
         info.neighbor->bdr.store(newBdr, std::memory_order_relaxed);
@@ -233,7 +235,12 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
         uint32_t currentDr = static_cast<OspfInterface*>(&iface)->getDrRid();
         uint32_t currentBdr = static_cast<OspfInterface*>(&iface)->getBdrRid();
 
-        const bool election = (newPriority == 0 &&
+        // A neighbor's advertised DR/BDR changing is itself a reason to run
+        // the election (RFC 2328 §9.2). Without this, a second router that
+        // learned its peer became DR only after the adjacency went FULL
+        // stayed DROTHER forever instead of taking the empty BDR role.
+        const bool election = (newDr != oldDr) || (newBdr != oldBdr) ||
+            (newPriority == 0 &&
             (info.neighbor->routerID == currentBdr ||
              info.neighbor->routerID == currentDr)) ||
             (info.neighbor->getState() == Neighbor::State::TWOWAY &&

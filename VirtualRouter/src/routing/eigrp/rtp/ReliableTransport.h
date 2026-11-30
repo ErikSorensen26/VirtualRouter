@@ -432,6 +432,18 @@ public:
 
     // MULTICAST RELIABLE
 
+    /**
+     * @brief Drops a neighbor from every in-flight multicast packet.
+     *
+     * Cancels the per-neighbor retransmission timers (which hold raw
+     * pointers to both the packet entry and the neighbor) so they cannot
+     * fire after the neighbor is destroyed.
+     */
+    void forgetNeighbor(Neighbor& neighbor);
+
+    /// Cancels every outstanding multicast retransmission timer.
+    void cancelAllTimers();
+
     /// In-flight multicast reliable packets keyed by sequence number.
     std::unordered_map<uint32_t, MulticastReliablePacket> reliablePackets;
 

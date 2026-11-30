@@ -36,7 +36,10 @@ Area::Area(OspfProcess& base, uint32_t id)
 
     bool isStub = priv.type == config::OspfAreaType::STUB;
     bool isNssa = priv.type == config::OspfAreaType::NSSA;
-    flags.setExternalRouting(!isStub);
+    // A NSSA does not import AS-external LSAs (the E-bit is clear); it uses
+    // type-7 instead. Treating NSSA like a normal area here made two NSSA
+    // neighbors advertise different options and stall in EXSTART.
+    flags.setExternalRouting(!(isStub || isNssa));
     flags.setNssa(isNssa);
     if (base.isV3 && base.af == types::AddressFamily::IPv4)
         flags.setAddressFamilySupport(true);
@@ -98,8 +101,13 @@ void Area::reloadType(config::OspfAreaType newType)
     bool isStub = priv.type == config::OspfAreaType::STUB;
     bool isNssa = priv.type == config::OspfAreaType::NSSA;
 
-    flags.setExternalRouting(!isStub);
+    flags.setExternalRouting(!(isStub || isNssa));
     flags.setNssa(isNssa);
+}
+
+void Area::refreshOriginations()
+{
+    originator.fullRefresh();
 }
 
 void Area::reset()
@@ -111,7 +119,14 @@ void Area::reset()
 void Area::reset(config::OspfAreaType newType)
 {
     reloadType(newType);
-    resetCommon();
+
+    // Clear the neighbors' DBD state on this side. Both routers apply the
+    // same area-type change, so each clears its own side and the pair then
+    // renegotiates from INIT with the new options. Leaving an in-flight
+    // EXSTART/EXCHANGE alone here desynchronises the two sequence numbers and
+    // can deadlock the exchange.
+    process.ifaceMgr.resetNeighbors(areaId);
+    originator.fullRefresh();
 }
 
 void Area::resetCommon()
@@ -354,11 +369,13 @@ void Area::syncRangeRuntime(const std::vector<std::pair<types::IPPrefix, OspfPat
         }
     }
 
+    OriginatorContext& summaryCtx = rangeSummaryContext();
+
     for (const auto& a : summaryActions)
     {
         process.isV3
-            ? getInterOriginator().originateSummary<PolicyV3>(originContext, a.lsid, a.pfx, a.metric, a.flush)
-            : getInterOriginator().originateSummary<PolicyV2>(originContext, a.lsid, a.pfx, a.metric, a.flush);
+            ? getInterOriginator().originateSummary<PolicyV3>(summaryCtx, a.lsid, a.pfx, a.metric, a.flush)
+            : getInterOriginator().originateSummary<PolicyV2>(summaryCtx, a.lsid, a.pfx, a.metric, a.flush);
     }
 
     if (process.configs.get<&config::OspfRegistry::DISCARD_INTERNAL>().load())
@@ -383,6 +400,13 @@ const std::unordered_set<types::IPPrefix>& Area::getRanges() const
     return priv.rangePrefixes;
 }
 
+OriginatorContext& Area::rangeSummaryContext()
+{
+    // A non-backbone area's range is advertised into area 0, not back into the area its routes came from.
+    OriginatorContext* backbone = areaId == 0 ? nullptr : process.getOriginCtx(0);
+    return backbone ? *backbone : originContext;
+}
+
 void Area::suppressInterAreaPrefix(const types::IPPrefix& prefix)
 {
     auto it = priv.ranges.find(prefix);
@@ -390,8 +414,8 @@ void Area::suppressInterAreaPrefix(const types::IPPrefix& prefix)
         return;
 
     process.isV3
-        ? getInterOriginator().originateSummary<PolicyV3>(originContext, it->second.summary.value(), prefix, 0, true)
-        : getInterOriginator().originateSummary<PolicyV2>(originContext, it->second.summary.value(), prefix, 0, true);
+        ? getInterOriginator().originateSummary<PolicyV3>(rangeSummaryContext(), it->second.summary.value(), prefix, 0, true)
+        : getInterOriginator().originateSummary<PolicyV2>(rangeSummaryContext(), it->second.summary.value(), prefix, 0, true);
 }
 
 std::unordered_map<types::IPPrefix, std::pair<uint32_t, uint32_t>> Area::computeRangeContributors(
@@ -433,7 +457,10 @@ std::optional<Area::Result> Area::processLsa(IncomingLsaContext& ctx, LsaBody& b
     if (!priv.preProcess<Policy>(ctx, body)) return std::nullopt;
     auto result = priv.process(ctx, body);
 
-    priv.installLsa(result, ctx, body);
+    // Store a copy: the moving overload leaves `body` moved-from, and
+    // postProcess() still needs the real body (external and inter-area route
+    // derivation reads it) after this point.
+    priv.installLsa(result, ctx, static_cast<const LsaBody&>(body));
     priv.evaluateDecision(result, ctx);
     priv.postProcess<Policy>(result, ctx, body);
 
@@ -495,6 +522,51 @@ void Area::processExternalLsa(IncomingLsaContext& ctx, const LsaBody& body)
     priv.installLsa(result, ctx, body);
     priv.evaluateDecision(result, ctx);
 }
+
+template <typename Policy>
+void Area::replayInterAreaRoutes()
+{
+    lsdb.forEachInType(Policy::InterNetworkType,
+        [&](const LsaKey& key, const LsaRecord& record)
+        {
+            if (!std::holds_alternative<typename Policy::InterNetworkLsa>(record.body)) return;
+            auto res = process.interRouteManager.deriveInterAreaNetwork<Policy>(
+                *this, key, record.header, record.body);
+            auto changes = process.rib.replaceRoute(*this, res);
+            if (!changes.empty())
+                getInterOriginator().reoriginateSummaries<Policy>(originContext, changes);
+        });
+    lsdb.forEachInType(Policy::InterRouterType,
+        [&](const LsaKey& key, const LsaRecord& record)
+        {
+            if (!std::holds_alternative<typename Policy::InterRouterLsa>(record.body)) return;
+            process.interRouteManager.deriveInterAreaRouter<Policy>(
+                *this, key, record.header, record.body);
+        });
+}
+
+template void Area::replayInterAreaRoutes<PolicyV2>();
+template void Area::replayInterAreaRoutes<PolicyV3>();
+
+template <typename Policy>
+void Area::replayExternalRoutes()
+{
+    auto replay = [this](uint32_t type)
+    {
+        lsdb.forEachInType(type, [&](const LsaKey& key, const LsaRecord& record)
+        {
+            if (!std::holds_alternative<typename Policy::ExternalLsa>(record.body)) return;
+            auto result = process.externalRouteManager.deriveExternalRoute<Policy>(
+                key, std::pair<LsaHeader, LsaBody>{record.header, record.body});
+            process.rib.replaceExternal(result);
+        });
+    };
+    replay(Policy::ExternalType);
+    replay(Policy::NssaType);
+}
+
+template void Area::replayExternalRoutes<PolicyV2>();
+template void Area::replayExternalRoutes<PolicyV3>();
 
 bool Area::compareLSASummary(const LsaHeader& hdr, const LsaKey& key) const
 {
@@ -581,9 +653,16 @@ bool Area::Private::preProcess(IncomingLsaContext& ctx, const LsaBody& body)
 template <typename Policy>
 void Area::Private::postProcess(Result& result, IncomingLsaContext& ctx, const LsaBody& body)
 {
+    // A type-5/7 external does not change the SPF graph, so topologyChanged
+    // is false for it. It still has to be derived and installed whenever it
+    // is accepted (or aged out), or received externals - including a NSSA
+    // type-7 default - never become routes.
+    const bool isExternal = std::holds_alternative<typename Policy::ExternalLsa>(body);
+
     if (result.decision.action != InstallAction::REJECT_INVALID &&
         result.decision.action != InstallAction::IGNORE_OLDER &&
-        result.decision.topologyChanged)
+        result.decision.action != InstallAction::RATE_LIMITED &&
+        (result.decision.topologyChanged || isExternal))
     {
         // Router and Network LSAs carry the DC options bit; re-check DC compatibility
         if (std::holds_alternative<typename Policy::RouterLsa>(body) ||
@@ -618,7 +697,8 @@ Area::Result Area::Private::process(IncomingLsaContext& ctx, const LsaBody& body
     out.decision = area.priv.evaluateIncomingLsa(existing, ctx, body);
 
     if (out.decision.action == InstallAction::REJECT_INVALID ||
-        out.decision.action == InstallAction::IGNORE_OLDER)
+        out.decision.action == InstallAction::IGNORE_OLDER ||
+        out.decision.action == InstallAction::RATE_LIMITED)
     {
         out.record = existing;
         return out;
@@ -638,13 +718,14 @@ Area::Result Area::Private::process(IncomingLsaContext& ctx, const LsaBody& body
                 out.record = r;
             }
         }
-        else if (area.lsdb.touchRefresh(ctx.key))
+        else if (auto* r = area.lsdb.find(ctx.key))
         {
-            if (auto* r = area.lsdb.find(ctx.key))
-            {
-                r->flags = out.flags;
-                out.record = r;
-            }
+            // Do NOT touch lastRefreshTime: it anchors both the age of the
+            // stored instance and MinLSArrival. Refreshing it on every
+            // duplicate kept the rate-limit window open forever, so a newer
+            // instance of the same LSA could never be installed.
+            r->flags = out.flags;
+            out.record = r;
         }
         return out;
     }
@@ -854,12 +935,14 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
             return out;
         case LsaCompareResult::NEWER:
         {
-            // MinLSArrival: a newer copy arriving too soon is discarded without an acknowledgment (RFC 2328 §13 step 5a).
+            // MinLSArrival: a copy arriving too soon without a newer sequence is discarded without an acknowledgment (RFC 2328 §13 step 5a).
             auto minArrivalMs = area.process.configs.get<&config::OspfRegistry::LSA_ARRIVAL>().load();
             auto minArrival = existing->lastRefreshTime + std::chrono::milliseconds(minArrivalMs);
-            if (std::chrono::steady_clock::now() < minArrival)
+            if (ctx.incomingNeighbor != 0 &&
+                ctx.header.sequence <= existing->header.sequence &&
+                std::chrono::steady_clock::now() < minArrival)
             {
-                out.action = InstallAction::IGNORE_DUPLICATE;
+                out.action = InstallAction::RATE_LIMITED;
                 out.shouldAck = false;
                 out.shouldFlood = false;
                 return out;
@@ -877,7 +960,13 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
                 return out;
             }
 
+            // RFC 2328 §13.4: only an LSA of ours that a neighbor flooded
+            // back triggers fight-back. A locally generated instance (no
+            // incoming neighbor) is the authoritative one and installs
+            // normally; treating it as fight-back silently discards fresh
+            // self-originated LSAs and their flood.
             if (ctx.selfOriginatedKey &&
+                ctx.incomingNeighbor != 0 &&
                 ctx.header.sequence >= existing->header.sequence)
             {
                 out.action = InstallAction::FIGHT_BACK_SELF;

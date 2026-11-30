@@ -146,6 +146,8 @@ namespace config
  */
 struct OspfGlobalInterfaceBaseRegistry : public Registry<OspfGlobalInterfaceBaseRegistry>
 {
+    [[= config::CB{}]] OptionalAtomicField<uint16_t> DEAD_INTERVAL;
+    [[= config::CB{}]] OptionalAtomicField<uint16_t> HELLO_INTERVAL;
     AtomicField<uint8_t> INSTANCE_ID{0};
     OptionalAtomicField<OspfAuthType> AUTHENTICATION_TYPE;
     OptionalAtomicField<uint64_t> AUTHENTICATION_KEY;
@@ -165,7 +167,7 @@ struct OspfGlobalInterfaceRegistry : public Registry<OspfGlobalInterfaceRegistry
     RegistryContainer<OspfInterfaceRegistry> BASE;
     RegistryContainer<OspfGlobalInterfaceBaseRegistry> GLOBAL_BASE;
     OptionalAtomicField<uint16_t> PROCESS_ID;
-    OptionalAtomicField<uint32_t> AREA_ID;
+    [[= config::CB{}]] OptionalAtomicField<uint32_t> AREA_ID;
     AtomicField<bool> INCLUDE_SECONDARIES{true};
     ValueField<OspfIPsec> IPSEC;
     OptionalAtomicField<bool> LLS;

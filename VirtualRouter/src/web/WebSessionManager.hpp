@@ -238,7 +238,7 @@ private:
             if (it == cid2ses.end())
             {
                 auto* wc = new WebConsole(api, fd, global);
-                auto* ses = global.engine.createSession(wc);
+                auto* ses = global.engine->createSession(*wc);
                 wc->beginSession();
                 cid2ses[cid] = ses;
             }
@@ -294,7 +294,9 @@ private:
 
             if (web::WebConsole* wc = getWebConsole(ses))
             {
-                wc->flushCommands(*ses, cid, false);
+                // The browser owns line editing: return the help/tab preload as data and drop the router-side copy,
+                // otherwise the full line the browser sends next gets it prepended a second time.
+                wc->flushCommands(*ses, cid, false, ses->takeInputCache());
             }
             return;
         }

@@ -148,6 +148,16 @@ public:
     virtual bool isVirtualLink() const { return false; }
 
     /**
+     * @brief Ensures unicast neighbors exist before Hellos are sent.
+     *
+     * Real interfaces derive their neighbors from received Hellos; a virtual
+     * link has no multicast discovery and must synthesise one from its
+     * configured remote router ID and the resolved transit-area next hop.
+     * Other interfaces do nothing.
+     */
+    virtual void prepareTransmitNeighbor() {}
+
+    /**
      * @brief Whether Hello packets should be sent multicast on this interface.
      *
      * `OspfInterface` reports whether the current network type uses the
@@ -287,6 +297,15 @@ public:
      * received-packet verification picks up the same key.
      */
     void enqueueSyncDigestKey();
+
+    /**
+     * @brief Re-originates this interface's Router-LSA.
+     *
+     * Public entry point for changes detected outside the interface itself
+     * (for example a neighbor's advertised Interface-ID becoming known),
+     * which can alter a transit link's network vertex and thus the SPF graph.
+     */
+    void refreshRouterLsa() { updateOriginations(); }
 
 protected:
 

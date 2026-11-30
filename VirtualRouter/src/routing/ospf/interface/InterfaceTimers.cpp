@@ -54,7 +54,9 @@ void InterfaceTimers::startHello()
 
 void InterfaceTimers::sendHello()
 {
-    if (iface.getIsMulticast())
+    iface.prepareTransmitNeighbor();
+
+    if (iface.getIsMulticast() && !iface.isVirtualLink())
     {
         iface.dispatcher.sendHello(); // Send multicast hello
     }
@@ -116,6 +118,16 @@ void InterfaceTimers::startDbdRetransmissionTimer(Neighbor& nbr)
     {
         iface.dispatcher.onDbdRetransmissionTimer(nbr);
     });
+}
+
+void InterfaceTimers::cancelDbdTimer(Neighbor& nbr)
+{
+    uint32_t& tid = nbr.getRtr().dbdTimerId;
+    if (tid != 0)
+    {
+        scheduler.cancel(tid);
+        tid = 0;
+    }
 }
 
 void InterfaceTimers::startLsrRetransmissionTimer(Neighbor& nbr)

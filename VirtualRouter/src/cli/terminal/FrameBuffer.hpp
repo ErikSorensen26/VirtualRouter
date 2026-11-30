@@ -274,7 +274,8 @@ public:
             moveTo(static_cast<long>(cursorRow), static_cast<long>(cursorCol));
 
         if (!out.empty())
-            controller.print(out);
+            // Input echo is terminal-only: web consoles drop Color::TERMINAL, since the browser echoes locally.
+            controller.print(out, Color::TERMINAL);
 
         physCursorRow = static_cast<size_t>(physRow);
         physCursorCol = static_cast<size_t>(physCol);

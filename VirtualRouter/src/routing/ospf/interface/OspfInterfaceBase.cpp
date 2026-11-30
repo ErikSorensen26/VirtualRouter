@@ -108,9 +108,21 @@ void OspfInterfaceBase::syncConfigs()
 
 void OspfInterfaceBase::syncTimers()
 {
-    auto helloTimer = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_INTERVAL>();
+    // `ip ospf hello/dead-interval` lives on the global-interface registry and
+    // overrides the version-specific base value when present.
+    auto globalHello = globalConfigsBase.template get<&config::OspfGlobalInterfaceBaseRegistry::HELLO_INTERVAL>();
+    auto globalDead = globalConfigsBase.template get<&config::OspfGlobalInterfaceBaseRegistry::DEAD_INTERVAL>();
+    auto baseHello = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_INTERVAL>();
+    auto baseDead = configsBase.get<&config::OspfInterfaceBaseRegistry::DEAD_INTERVAL>();
     auto helloMultiplier = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_MULTIPLIER>();
-    auto deadTimer = configsBase.get<&config::OspfInterfaceBaseRegistry::DEAD_INTERVAL>();
+
+    std::optional<uint16_t> helloOverride;
+    if (globalHello.hasValue()) helloOverride = globalHello.load();
+    else if (baseHello.hasValue()) helloOverride = baseHello.load();
+
+    std::optional<uint16_t> deadOverride;
+    if (globalDead.hasValue()) deadOverride = globalDead.load();
+    else if (baseDead.hasValue()) deadOverride = baseDead.load();
 
     if (helloMultiplier.hasValue())
     {
@@ -118,36 +130,25 @@ void OspfInterfaceBase::syncTimers()
         priv.deadTime = std::chrono::seconds(1);
         return;
     }
+
+    uint16_t ht;
+    if (helloOverride.has_value())
+    {
+        ht = *helloOverride;
+    }
     else
     {
-        uint16_t ht;
-        uint16_t dt;
-
-        if (helloTimer.hasValue())
-        {
-            ht = helloTimer.load();
-        }
+        auto net = getNetworkType();
+        if (net == config::OspfNetworkType::NON_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT)
+            ht = OSPF_MU_HELLO_TIME;
         else
-        {
-            auto net = getNetworkType();
-            if (net == config::OspfNetworkType::NON_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT_BROADCAST || net == config::OspfNetworkType::POINT_TO_MULTIPOINT)
-                ht = OSPF_MU_HELLO_TIME;
-            else
-                ht = OSPF_HELLO_TIME;
-            helloTimer.set(ht);
-        }
-
-        if (deadTimer.hasValue())
-            dt = deadTimer.load();
-        else
-        {
-            dt = ht * 4;
-            deadTimer.set(dt);
-        }
-
-        priv.helloTime = std::chrono::seconds(ht);
-        priv.deadTime = std::chrono::seconds(dt);
+            ht = OSPF_HELLO_TIME;
     }
+
+    const uint16_t dt = deadOverride.has_value() ? *deadOverride : static_cast<uint16_t>(ht * 4);
+
+    priv.helloTime = std::chrono::seconds(ht);
+    priv.deadTime = std::chrono::seconds(dt);
 }
 void OspfInterfaceBase::updateOriginations()
 {

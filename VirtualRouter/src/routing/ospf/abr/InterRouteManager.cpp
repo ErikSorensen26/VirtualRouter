@@ -26,13 +26,23 @@ std::pair<types::IPPrefix, std::optional<OspfPath>> InterRouteManager::deriveInt
 
     if (header.age == OSPF_MAX_AGE) return {prefix, std::nullopt};
 
-    auto abrInfo = RouteManagerUtility::resolveToAbrs(area.process, key.advertisingRouter);
-    if (!abrInfo.has_value()) return {prefix, std::nullopt}; // ABR not found
+    // Prefer this area's latest SPF result: it is exactly the graph the
+    // intra-area routes came from, whereas the process-wide table is updated
+    // afterwards and can momentarily lag a type-3 LSA arrival.
+    std::optional<std::pair<uint64_t, std::vector<OspfNextHop>>> abr;
+    NhCache liveCache;
+    if (auto live = RouteManagerUtility::resolveToAbr(area, area.getSpfResult(),
+                                                      key.advertisingRouter, liveCache))
+        abr = std::move(live);
+    else if (auto reach = RouteManagerUtility::resolveToAbrs(area.process, key.advertisingRouter))
+        abr = std::make_pair(reach->cost, reach->nextHops);
+
+    if (!abr.has_value()) return {prefix, std::nullopt}; // ABR not found
 
     const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::MAX_METRIC_SUMMARY_LSA>().load()
-        ? std::numeric_limits<uint64_t>::max() : abrInfo->cost + summary.metric;
+        ? std::numeric_limits<uint64_t>::max() : abr->first + summary.metric;
 
-    return {prefix, makePath(area.areaId, 0, adminDistance, distance, std::move(abrInfo->nextHops), OspfRouteType::INTER_AREA)};
+    return {prefix, makePath(area.areaId, 0, adminDistance, distance, std::move(abr->second), OspfRouteType::INTER_AREA)};
 }
 
 template <typename Policy>

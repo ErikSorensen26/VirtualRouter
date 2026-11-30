@@ -120,6 +120,9 @@ class OspfProcess
     friend ::OspfBenchmarkTest;
 public:
 
+    /// Posts a task onto this process's serialization queue.
+    void post(std::function<void()> task) { scheduler.post(std::move(task)); }
+
     /**
      * @brief Constructs an OSPF process.
      * @ingroup OSPF
@@ -188,6 +191,19 @@ public:
      * running OSPF (e.g. after `network` statements change).
      */
     void enqueueSyncNetworks();
+
+    /// @brief Runs an interface sync deferred while a config file was loading.
+    void flushConfigSyncs();
+
+    /**
+     * @brief Applies `passive-interface` to the matching OSPF interface.
+     *
+     * The process-level PASSIVE_INTERFACES list had no effect before this:
+     * the per-interface PASSIVE field (which stops Hellos) was never set.
+     * If the interface has not been created yet, createInterface() applies
+     * the list at creation time instead.
+     */
+    void enqueueSetPassive(const ::interface::InterfaceKey& key, bool passive);
 
     /**
      * @brief Schedules a `summary-address` configuration sync on the process queue.
@@ -357,6 +373,7 @@ private:
     OspfRib rib; ///< SPF-computed routes awaiting installation into the global RIB.
     TopologyTable table; ///< Process-wide topology table used for SPF and route computation.
     core::ProcessQueue scheduler; ///< Serialization queue for all LSA/SPF/origination work.
+    std::atomic<bool> pendingConfigSync{false}; ///< An interface sync deferred until the config file finishes.
 
     InterOriginator interOriginator;       ///< ABR role: inter-area summary / ASBR-reachability origination.
     ExternalOriginator externalOriginator; ///< ASBR role: external LSA origination; owns the process-wide external LSDB.

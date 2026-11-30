@@ -160,12 +160,21 @@ void InterOriginator::reoriginateSummaries(OriginatorContext& ctx, std::vector<O
                 a.originateLsa<Policy>(key, network, false);
         };
 
-        if (sourceAreaId == 0) // Transit area reoriginates to all other normal areas.
+        if (sourceAreaId == 0) // Backbone summaries go to every other area.
         {
             process.forEachOriginCtx([&](uint32_t id, OriginatorContext& context) {
                 if (id == 0) return;
-                if (!AreaFlagManager::getExternalRouting(context.getAreaFlags()))
+
+                // Type-3 summaries are legal in stub and NSSA areas; only a
+                // totally-stubby area (`stub no-summary`) suppresses them.
+                // The E-bit is an external-LSA property and must not gate
+                // summaries here, or a stub area receives nothing but its
+                // default route.
+                const config::OspfAreaType type = context.area.getType();
+                if ((type == config::OspfAreaType::STUB || type == config::OspfAreaType::NSSA) &&
+                    context.getConfigs().get<&config::OspfAreaRegistry::NO_SUMMARY>().load())
                     return;
+
                 processLsas(context);
             });
         }

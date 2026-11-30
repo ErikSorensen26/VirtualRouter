@@ -17,6 +17,12 @@ NeighborTable::~NeighborTable()
         nbr.setState(Neighbor::State::DOWN);
 }
 
+void NeighborTable::clear()
+{
+    neighbors.clear();
+    unicast.clear();
+}
+
 Neighbor* NeighborTable::createNeighbor(const types::IPAddress& neighborIp, Neighbor::Version v, bool isUnicast)
 {
     // Add neighbor only if it doesn't already exist

@@ -46,6 +46,15 @@ Neighbor::~Neighbor()
     if (iface.tlvTypes[tlvType].empty())
         iface.tlvTypes.erase(tlvType);
 
+    // Cancel all reliable retransmission timers first: their lambdas capture
+    // this Neighbor* and pointers into reliablePackets, so a timer firing
+    // after destruction is a use-after-free (seen when an interface is shut
+    // down and immediately re-enabled).
+    for (auto& [seq, pkt] : reliablePackets)
+        iface.tmgr.cancelRetransmissionTimer(pkt.info);
+    reliablePackets.clear();
+    iface.rtp.forgetNeighbor(*this);
+
     iface.tmgr.cancelNeighborTimers(*this);
     iface.delGlobalNeighbor(ipAddress);
 }

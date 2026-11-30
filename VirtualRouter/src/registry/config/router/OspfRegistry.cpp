@@ -21,8 +21,13 @@ constexpr auto instanceChanged = [](core::Global& global, config::OspfRegistry* 
     core::VirtualRouter* vrf = global.getRoutingInstance(key);
     if (reg)
     {
+        // The AF instance is a child registry: carry the parent's `router-id` down, or the process advertises 0.0.0.0.
+        auto& parent = *reg->resolveParent<OspfRegistry>();
+        auto parentRid = parent.get<&config::OspfRegistry::ROUTER_ID>();
+        if (parentRid.hasValue() && !reg->get<&config::OspfRegistry::ROUTER_ID>().hasValue())
+            reg->get<&config::OspfRegistry::ROUTER_ID>().set(parentRid.load());
         vrf->addOspfv3(
-            *reg, reg->resolveParent<OspfRegistry>()->get<&config::OspfRegistry::PROCESS_ID>().load(),
+            *reg, parent.get<&config::OspfRegistry::PROCESS_ID>().load(),
             FAMILY);
     }
     else
@@ -79,6 +84,12 @@ const void* Registry<config::OspfRegistry>::callbacksBlob()
             [](routing::ospf::OspfProcess& base, config::OspfNeighbor&, bool)
             {
                 base.enqueueSyncNeighbor();
+            }
+        >(),
+        .PASSIVE_INTERFACES = withCb<
+            [](routing::ospf::OspfProcess& base, ::interface::InterfaceKey& key, bool add)
+            {
+                base.enqueueSetPassive(key, add);
             }
         >(),
         .SUMMARY_ADDRESS = withCb<

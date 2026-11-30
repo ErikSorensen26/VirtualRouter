@@ -172,6 +172,9 @@ public:
      */
     void enqueueSyncPassive(bool passive);
 
+    /// @brief Sets the persistent passive flag, which triggers enqueueSyncPassive through its callback.
+    void setPassive(bool passive);
+
     /**
      * @brief Schedules recalculation of the interface cost after its `COST` changes.
      *
@@ -194,6 +197,18 @@ public:
      * advertised or withheld according to the new setting.
      */
     void enqueueSyncPrefixSuppression();
+
+    /**
+     * @brief Schedules a re-evaluation of this interface's area assignment.
+     *
+     * The `ospfv3 <proc> <af> area <id>` command can be applied after the
+     * interface was attached; when the configured area changes the interface
+     * is moved out of its old area's LSDB and into the new one.
+     */
+    void enqueueSyncArea();
+
+    /// @brief Moves this interface to the area configured on its AF registry, if different.
+    void syncArea();
 
     const types::IPPrefix interfaceAddress; ///< Primary IP prefix (address + mask) assigned to this interface.
     interface::Interface& iface; ///< Physical Interface that resides under this.

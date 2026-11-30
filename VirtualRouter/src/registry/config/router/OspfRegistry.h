@@ -193,7 +193,7 @@ struct OspfRegistry : public Registry<OspfRegistry>
     OptionalAtomicField<uint32_t> MPLS_TRAF_ENG_ROUTER_ID;
     [[= config::CB{}]] ListField<OspfNetwork> NETWORKS;
     [[= config::CB{}]] ListField<config::OspfNeighbor> NEIGHBORS;
-    ListField<::interface::InterfaceKey> PASSIVE_INTERFACES;
+    [[= config::CB{}]] ListField<::interface::InterfaceKey> PASSIVE_INTERFACES;
     ListField<std::string> PREFIX_PRIORITY_ROUTE_MAP;
     AtomicField<bool> PREFIX_SUPPRESSION{false};
     ValueField<OspfQueueDepth> HELLO_QUEUE_DEPTH;

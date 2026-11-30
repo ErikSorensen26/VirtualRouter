@@ -130,12 +130,18 @@ void PacketDispatcher::addLinkLocalChecksum(uint8_t* buf)
 
 void PacketDispatcher::sendReliableLsr(Neighbor& nbr, const std::vector<LsaKey>& dbds)
 {
-    auto lsrs = nbr.getRtr().lsrs();
+    auto& lsrs = nbr.getRtr().lsrs();
     for (auto& key : dbds)
     {
         lsrs.add(key, key);
     }
     onLsrPacingTimer(nbr);
+
+    // Requests are reliable: without this timer a lost LSU response would
+    // leave the neighbor in Loading forever (Hellos keep it alive, so the
+    // dead timer never resets it).
+    if (lsrs.getActive())
+        iface.tmgr.startLsrRetransmissionTimer(nbr);
 }
 
 void PacketDispatcher::sendReliableLsu(Neighbor* nbr, std::vector<std::pair<FloodInfo, LsaRecordRef>>& updates)
@@ -152,6 +158,8 @@ void PacketDispatcher::sendReliableLsu(Neighbor* nbr, std::vector<std::pair<Floo
                 lsus.add(record.key, record);
         }
         lsus.beginRetransmitBurst();
+        if (lsus.getActive())
+            iface.tmgr.startLsuRetransmissionTimer(*nbr);
     }
     else
     {

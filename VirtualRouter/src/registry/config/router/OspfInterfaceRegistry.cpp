@@ -12,6 +12,8 @@ consteval { config::defineHooks<config::OspfInterfaceBaseRegistry>(); }
 consteval { config::defineHooks<config::OspfInterfaceRegistry>(); }
 consteval { config::defineHooks<config::OspfGlobalInterfaceBaseRegistry>(); }
 consteval { config::defineHooks<config::OspfGlobalInterfaceRegistry>(); }
+consteval { config::defineHooks<config::OspfInterfaceAfRegistry>(); }
+consteval { config::defineHooks<config::OspfVirtualLinkRegistry>(); }
 
 template <>
 const void* Registry<config::OspfInterfaceBaseRegistry>::callbacksBlob()
@@ -99,6 +101,8 @@ template <>
 const void* Registry<config::OspfGlobalInterfaceBaseRegistry>::callbacksBlob()
 {
     static const typename [: config::hooksOf<^^config::OspfGlobalInterfaceBaseRegistry>() :] cb = {
+        .DEAD_INTERVAL = withCb<[](routing::ospf::OspfInterfaceBase& iface, uint16_t*) { iface.enqueueSyncTimers(); }>(),
+        .HELLO_INTERVAL = withCb<[](routing::ospf::OspfInterfaceBase& iface, uint16_t*) { iface.enqueueSyncTimers(); }>(),
         .MESSAGE_DIGEST_KEYS = withCb<
             [](routing::ospf::OspfInterfaceBase& iface, OspfMessageDigestKey&, bool)
             {
@@ -113,6 +117,15 @@ template <>
 const void* Registry<config::OspfGlobalInterfaceRegistry>::callbacksBlob()
 {
     static const typename [: config::hooksOf<^^config::OspfGlobalInterfaceRegistry>() :] cb = {
+        .AREA_ID = withCb<
+            [](routing::ospf::OspfInterface& iface, uint32_t* area)
+            {
+                // The area can arrive after the ospfv3 interface was first
+                // created; move the interface instead of leaving it in the
+                // backbone, which would leak area-scoped LSAs across areas.
+                iface.enqueueSyncArea();
+            }
+        >(),
         .PREFIX_SUPPRESSION = withCb<
             [](routing::ospf::OspfInterface& iface, bool& suppress)
             {

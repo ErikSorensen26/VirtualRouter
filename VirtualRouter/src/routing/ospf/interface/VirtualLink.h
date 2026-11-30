@@ -86,6 +86,9 @@ public:
      */
     std::optional<OspfNextHop> getRoutingNextHop() const;
 
+    /// Creates the unicast neighbor for @ref remoteRouterId from the resolved transit path.
+    void prepareTransmitNeighbor() override;
+
 private:
     const config::OspfVirtualLinkRegistry& configs;
 

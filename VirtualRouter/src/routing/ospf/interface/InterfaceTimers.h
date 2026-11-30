@@ -148,6 +148,17 @@ public:
     void startDbdRetransmissionTimer(Neighbor& neighbor);
 
     /**
+     * @brief Cancels any pending DBD retransmission timer for a neighbor.
+     *
+     * Called once database description is over (the neighbor leaves EXCHANGE):
+     * a timer armed during ExStart must not fire in LOADING/FULL, where its
+     * resent initial DBD would be misread as a restarted negotiation.
+     *
+     * @param neighbor The neighbor whose DBD timer should be cleared.
+     */
+    void cancelDbdTimer(Neighbor& neighbor);
+
+    /**
      * @brief Starts the LSR retransmission timer for a neighbor.
      *
      * Fires if a Link-State Request is not answered by the corresponding LSU

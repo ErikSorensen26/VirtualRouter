@@ -355,13 +355,13 @@ std::optional<packet::Ospfv3LSAHeader> PacketDispatcherV3::buildLSAHeader(OspfBu
 
     // Check if self originated
     db.setAge(calculateAge(floodReduction, record));
-    db.setType(static_cast<uint8_t>(key.lsaType));
+    db.setType(key.lsaType);
     db.setLsID(key.linkStateId);
     db.setAdvRouter(key.advertisingRouter);
     db.setSeqNum(record.header.sequence);
 
     auto calcs = runLsaCalculations<PolicyV3>(record.header, key, record.body);
-     
+
     db.setChecksum(calcs.checksum);
     db.setLen(calcs.size);
 
@@ -378,7 +378,7 @@ std::optional<packet::Ospfv3LSAHeader> PacketDispatcherV3::buildCopyLSAHeader(Os
     builder.offset += packet::Ospfv3LSAHeader::fixedSize;
 
     db.setAge(record.header.age);
-    db.setType(static_cast<uint8_t>(key.lsaType));
+    db.setType(key.lsaType);
     db.setLsID(key.linkStateId);
     db.setAdvRouter(key.advertisingRouter);
     db.setSeqNum(record.header.sequence);

@@ -78,6 +78,7 @@ const void* Registry<config::GlobalRegistry>::callbacksBlob()
                     g.removeRoutingInstance(key);
             }
         >(),
+        .IPV6_UNICAST_ROUTING = withCb<[](core::Global& g, bool& v) { g.setIPv6UnicastRouting(v); }>()
     };
     return &cb;
 }

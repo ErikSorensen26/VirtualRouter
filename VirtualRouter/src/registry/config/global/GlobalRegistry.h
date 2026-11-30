@@ -281,6 +281,7 @@ struct GlobalRegistry : public Registry<GlobalRegistry>
     AtomicField<uint8_t> WARM_REBOOT_UPTIME{0};
     AtomicField<bool> XCONNECT_LOGGING_PSEUDOWIRE_STATUS{false};
     AtomicField<bool> XCONNECT_LOGGING_REDUNDANCY{false};
+    [[= config::CB{}]] AtomicField<bool> IPV6_UNICAST_ROUTING{false};
 };
 }
 

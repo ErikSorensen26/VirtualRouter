@@ -592,6 +592,7 @@ bool OspfRib::recomputeLocked(const types::IPPrefix& prefix, types::AddressFamil
             ribRoute->prefix = prefix.v4();
             ribRoute->length = prefix.prefixLength;
             ribRoute->source = deriveOspfType(next.type);
+            ribRoute->processId = procId;
             ribRoute->adminDistance = next.adminDistance;
             ribRoute->metric = next.cost;
 
@@ -606,6 +607,7 @@ bool OspfRib::recomputeLocked(const types::IPPrefix& prefix, types::AddressFamil
             ribRoute->prefix = prefix.v6();
             ribRoute->length = prefix.prefixLength;
             ribRoute->source = deriveOspfType(next.type);
+            ribRoute->processId = procId;
             ribRoute->adminDistance = next.adminDistance;
             ribRoute->metric = next.cost;
 

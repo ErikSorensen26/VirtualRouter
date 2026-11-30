@@ -90,6 +90,17 @@ public:
     void deleteNeighbor(const types::IPAddress& neighborIp, bool unicast);
 
     /**
+     * @brief Destroys every neighbor while the interface's timer and RTP
+     *        machinery are still alive.
+     *
+     * Called from the interface destructor: members are destroyed in reverse
+     * declaration order, which would otherwise destroy the timer manager
+     * before the neighbor map and leave neighbor destructors touching freed
+     * state.
+     */
+    void clear();
+
+    /**
      * @brief Looks up a neighbor by IP address.
      *
      * Searches the multicast `neighbors` map only. Use @ref lookupUnicast for

@@ -3,6 +3,8 @@
 #include "InterfaceMetrics.h"
 #include "EigrpInterface.h"
 #include "interface/configs/InterfaceConfigs.h"
+#include "registry/config/interface/InterfaceRegistry.h"
+#include "interface/Interface.h"
 #include "hardware/HardwareManager.h"
 #include "eigrp/core/Eigrp.h"
 #include "eigrp/EigrpTypes.h"
@@ -35,11 +37,17 @@ void InterfaceMetrics::addRouteMetrics(std::vector<ReceivedRoute>& routes)
 
 uint64_t InterfaceMetrics::getLocalMetric()
 {
-    // TODO questionable
-    auto& cfg = *iface.currentInterfaceInfo;
+    // Use the configured interface bandwidth, matching EigrpInterface's
+    // localMetric. Reading the NIC speed here gave every parallel link the
+    // same local cost, so paths with different configured bandwidths ended
+    // up with identical feasible distances and variance could never
+    // distinguish them.
     uint8_t load = 1;
     uint8_t reliability = 255;
-    uint64_t bandwidth = cfg.hwInfo.bandwidth / 1000;
+    if (!iface.currentInterface)
+        return 0;
+    uint64_t bandwidth = iface.currentInterface->configs.getConfigs()
+        .get<&config::InterfaceRegistry::BANDWIDTH>().load();
     uint64_t delay = 0;
 
     return iface.metrics.calculateCompositeMetric(load, reliability, delay, bandwidth);

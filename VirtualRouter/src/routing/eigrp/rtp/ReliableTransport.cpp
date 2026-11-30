@@ -159,6 +159,25 @@ void ReliableTransport::sendRetransmission(Neighbor& neighbor, packet::StaticHea
         : infrastructure::ippacket::buildIpv6(build);
 }
 
+void ReliableTransport::forgetNeighbor(Neighbor& neighbor)
+{
+    for (auto& [seq, pkt] : reliablePackets)
+    {
+        auto it = pkt.neighbors.find(&neighbor);
+        if (it == pkt.neighbors.end())
+            continue;
+        iface.tmgr.cancelRetransmissionTimer(it->second);
+        pkt.neighbors.erase(it);
+    }
+}
+
+void ReliableTransport::cancelAllTimers()
+{
+    for (auto& [seq, pkt] : reliablePackets)
+        for (auto& [nbr, info] : pkt.neighbors)
+            iface.tmgr.cancelRetransmissionTimer(info);
+}
+
 void ReliableTransport::handleRetransmission(Neighbor* neighbor, MulticastReliablePacket& pkt, ReliableInfo& info, uint32_t seq)
 {
     // Retrieve the packet information under a shared lock

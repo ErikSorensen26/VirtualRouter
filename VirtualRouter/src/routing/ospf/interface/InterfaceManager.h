@@ -137,6 +137,27 @@ public:
     void removeInterface(const OspfInterfaceId& id);
 
     /**
+     * @brief Removes every OSPF interface that belongs to a hardware interface.
+     *
+     * An interface may be attached to different areas by different address
+     * families, so removal cannot assume area 0. All matching entries are
+     * torn down through @ref removeInterface.
+     *
+     * @param hardwareId Encoded `InterfaceKey` of the physical interface.
+     */
+    void removeInterfacesFor(uint32_t hardwareId);
+
+    /**
+     * @brief Creates or moves every OSPFv3 interface to its configured area.
+     *
+     * Deferred to the end of a startup config load (or run explicitly at
+     * runtime). Creating an interface as soon as the process id is parsed
+     * would attach it to area 0 before `area N` is applied, leaking area-1
+     * prefixes into the backbone as intra-area LSAs.
+     */
+    void syncOspfV3Interfaces();
+
+    /**
      * @brief Reconciles the interface list against current system state.
      *
      * Adds interfaces that are now OSPF-enabled but not yet tracked, and
@@ -327,6 +348,9 @@ public:
     
 
 private:
+
+    /// @brief True when the process's passive-interface list names @p interface.
+    bool passiveConfigured(const interface::Interface& interface) const;
 
     std::unordered_map<OspfInterfaceId, OspfInterface> ospfInterfaceList;   ///< All OSPF interfaces keyed by (interfaceId, area).
     std::unordered_map<OspfInterfaceId, VirtualLink> virtualLinkList; ///< All OSPF virtual links keyed by (interfaceId, area).
