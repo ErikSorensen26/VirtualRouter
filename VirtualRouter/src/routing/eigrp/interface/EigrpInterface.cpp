@@ -49,8 +49,7 @@ EigrpInterface::EigrpInterface(Eigrp& eigrpSystem, config::EigrpInterfaceRegistr
 
     // Gather locked values for local metric calculation
     uint32_t delay      = 0;
-    // Honour the configured `bandwidth` (kbps), not the NIC speed. Without this, every veth has the same metric and variance/ECMP cannot
-    // be exercised or controlled.
+    // The configured `bandwidth` (kbps), not the NIC speed, so parallel links can differ.
     uint32_t bandwidth  = interface.configs.getConfigs()
         .get<&config::InterfaceRegistry::BANDWIDTH>().load();
     uint8_t reliability = 255;
@@ -82,10 +81,7 @@ EigrpInterface::EigrpInterface(Eigrp& eigrpSystem, config::EigrpInterfaceRegistr
 
 EigrpInterface::~EigrpInterface()
 {
-    // `rtp`, `ntable`, and `tmgr` are declared rtp -> ntable -> tmgr, so
-    // normal reverse-order destruction would free the timer manager before
-    // the neighbor table; neighbor destructors use it. Tear the RTP timers
-    // and neighbors down explicitly while everything is still alive.
+    // Clear timers and neighbors now: reverse member destruction would free tmgr while neighbor destructors still use it.
     rtp.cancelAllTimers();
     ntable.clear();
 

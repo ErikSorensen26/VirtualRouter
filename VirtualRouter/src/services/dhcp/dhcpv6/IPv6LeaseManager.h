@@ -51,6 +51,9 @@ private:
 
     void expireLease(__uint128_t addr, const IAKey& key);
 
+    /// @brief Timer callback: expires the lease holding timer @p timerId, if one still does.
+    void leaseTimerExpired(uint32_t timerId);
+
     IPv6Pool& pool;
     core::TimeManager& timeManager;
     Dhcpv6Configs& configs;

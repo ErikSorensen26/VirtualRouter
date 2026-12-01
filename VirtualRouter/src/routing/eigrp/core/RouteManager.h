@@ -68,7 +68,8 @@ public:
      * @brief Synchronizes a batch of topology entries with the RIB.
      *
      * For each entry in `entry`, installs or withdraws the corresponding RIB
-     * route based on the current successor list.
+     * route based on the current successor list.  Neighbors are sent an UPDATE
+     * only for entries whose advertisement has changed.
      *
      * @param entry Topology entries whose RIB state must be updated.
      */
@@ -78,11 +79,12 @@ public:
      * @brief Synchronizes a single topology entry with the RIB.
      *
      * Installs the entry's successors as ECMP next-hops if any exist;
-     * otherwise withdraws the prefix from the RIB.
+     * otherwise withdraws the prefix from the RIB.  Neighbors are sent an UPDATE
+     * only if the advertisement has changed.
      *
      * @param entry Topology entry to synchronize.
      */
-    void synchronizeRoute(const TopologyEntry& entry);
+    void synchronizeRoute(TopologyEntry& entry);
 
 private:
 
@@ -90,6 +92,15 @@ private:
     core::RoutingTable& rib; ///< VRF routing table where RIB entries are installed.
     types::AddressFamily af; ///< Address family governing which RibEntry type to use.
     uint32_t as;           ///< AS number used as the RIB process identifier.
+
+    /**
+     * @brief Syncs one entry with the RIB and records its advertisement.
+     *
+     * @param entry Topology entry to process; may be null.
+     * @param scale RIB-scale multiplier applied to the EIGRP feasible distance.
+     * @return The best route if neighbors must be told about it, otherwise nullptr.
+     */
+    const RouteInfo* syncEntry(TopologyEntry* entry, uint8_t scale);
 
     /**
      * @brief Installs or withdraws the RIB entry for a single topology entry.

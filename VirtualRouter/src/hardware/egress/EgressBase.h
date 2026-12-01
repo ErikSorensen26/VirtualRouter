@@ -11,9 +11,8 @@
 /**
  * @defgroup HARDWARE_EGRESS Egress
  * @ingroup HARDWARE
- * @brief TX backends: EgressPacket (TPACKET_V2 mmap ring, the one actually used by create()),
- *        EgressSend (AF_PACKET sendto, not currently wired into create()), and NullEgress
- *        (create()'s fallback when EgressPacket construction fails).
+ * @brief TX backends: EgressSend (AF_PACKET sendto, the one create() builds), NullEgress (create()'s
+ *        fallback when EgressSend construction fails), and EgressPacket (TPACKET_V2 mmap ring, not built by create()).
  */
 
 #ifndef EGRESS_BASE_H
@@ -54,10 +53,8 @@ static inline void cpuRelax() { asm volatile("pause" ::: "memory"); }
  *
  * EgressBase owns the MPMC free ring and frame layout logic. Concrete
  * subclasses (@ref EgressPacket, @ref EgressSend, @ref NullEgress) implement
- * the hardware send path. Instances are constructed exclusively by the
- * @ref hardware::egress::create() factory, which tries @ref EgressPacket
- * first and falls back to @ref NullEgress on failure; @ref EgressSend is not
- * currently reachable through that factory.
+ * the hardware send path. The @ref hardware::egress::create() factory builds
+ * an @ref EgressSend and falls back to @ref NullEgress on failure.
  */
 namespace hardware::egress
 {

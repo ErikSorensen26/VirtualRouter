@@ -1,6 +1,7 @@
 // OspfShow.cpp
 
 #include "registry/show/stats/ospf/OspfShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include "core/VirtualRouter.h"
 #include "interface/Interface.h"
@@ -61,4 +62,17 @@ StatRefs<Neighbor> Ospf::neighbors() const
     view.sort([](const Neighbor* a, const Neighbor* b) { return a->neighbor_address().toString() < b->neighbor_address().toString(); });
     return view;
 }
+
+// OSPFV3 INSTANCE
+
+StatRefs<Ospf> Ospfv3::processes() const
+{
+    StatRefs<Ospf> view;
+    if (owner.ipv4) view.push_back(owner.ipv4->stat);
+    if (owner.ipv6) view.push_back(owner.ipv6->stat);
+    return view;
 }
+}
+
+show::ShowContext show::ospf::Ospf::showContext() { return show::contextOf(*this); }
+show::ShowContext show::ospf::Ospfv3::showContext() { return show::contextOf(*this); }

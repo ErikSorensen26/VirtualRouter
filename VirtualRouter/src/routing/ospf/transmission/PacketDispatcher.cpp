@@ -137,9 +137,7 @@ void PacketDispatcher::sendReliableLsr(Neighbor& nbr, const std::vector<LsaKey>&
     }
     onLsrPacingTimer(nbr);
 
-    // Requests are reliable: without this timer a lost LSU response would
-    // leave the neighbor in Loading forever (Hellos keep it alive, so the
-    // dead timer never resets it).
+    // Without this timer a lost LSU reply leaves the neighbor in Loading forever.
     if (lsrs.getActive())
         iface.tmgr.startLsrRetransmissionTimer(nbr);
 }

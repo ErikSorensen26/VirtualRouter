@@ -71,8 +71,7 @@ void PacketDispatcherV2::onDbdRetransmissionTimer(Neighbor& nbr)
 {
     auto* interface = iface.getTransmitInterface();
     if (!interface) return;
-    // A timer armed while the exchange was still open must not resend a
-    // stale initial DBD once the neighbor has moved past Exchange.
+    // Never resend a stale DBD once the neighbor has moved past Exchange.
     const Neighbor::State state = nbr.getState();
     if (state != Neighbor::State::EXSTART && state != Neighbor::State::EXCHANGE)
         return;

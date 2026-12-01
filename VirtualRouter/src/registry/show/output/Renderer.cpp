@@ -98,7 +98,8 @@ bool serves(cli::Context& ctx, const Render& render, bool hasTypedValues)
  */
 void printPaged(cli::Context& ctx, const Render& render)
 {
-    Pager pager([&](formatter::Builder& builder) { render.into(builder, nullptr, PAGE_LINES); });
+    auto body = [&](formatter::Builder& builder) { render.into(builder, nullptr, PAGE_LINES); };
+    Pager pager(body);
     PagePrinter printer(ctx.terminal.controller, ctx.terminal.outputFilter);
     formatter::Output page;
     for (bool more = true; more;)

@@ -79,7 +79,14 @@ const void* Registry<config::EigrpRegistry>::callbacksBlob()
             [](routing::eigrp::Eigrp& eigrp, config::EigrpNeighborRegistry* reg, const types::IPAddress& ip)
             {
                 if (reg)
+                {
                     reg->context().set(&eigrp.getNeighborContext(ip));
+                }
+                else
+                {
+                    eigrp.enqueueSetUnicastNeighbor(ip, nullptr);
+                    eigrp.eraseNeighborContext(ip);
+                }
             }
         >(),
         .PASSIVE_INTERFACES = withCb<

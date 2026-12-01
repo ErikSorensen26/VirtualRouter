@@ -10,7 +10,9 @@
 #include <cstdint>
 
 #include "interface/configs/InterfaceType.hpp"
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/data/Stat.hpp"
+#include "registry/show/data/StatReflection.hpp"
 
 namespace routing::eigrp
 {
@@ -20,8 +22,11 @@ class EigrpInterface;
 namespace show::eigrp
 {
 /// @brief One EIGRP interface as a format reads it; member names are the ones eigrp-interfaces.xml spells.
-struct Interface : StatBase<Interface>
+struct Interface : StatBase<Interface>, public ::show::ShowSource
 {
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /// @brief Describes the interface @p owner, which must outlive the stat.
     explicit Interface(routing::eigrp::EigrpInterface& owner) : owner(owner) {}
 

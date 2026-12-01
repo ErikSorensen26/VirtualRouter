@@ -774,9 +774,17 @@ private:
      * shape's unconditional header line has no such gap to cover.
      */
     template <typename ChildRegistry>
-    void emitOwnedListEntryFlat(const std::vector<std::string>& prefix, size_t keySharedLen,
+    void emitOwnedListEntryFlat(std::vector<std::string> prefix, size_t keySharedLen,
                                 ChildRegistry& child)
     {
+        // Inside another flat entry, keep its keys: this list's path restates the outer path without them.
+        if (!linePrefix.empty() && !(prefix.size() >= linePrefix.size()
+                && std::equal(linePrefix.begin(), linePrefix.end(), prefix.begin())))
+        {
+            prefix.erase(prefix.begin(), prefix.begin() + static_cast<ptrdiff_t>(std::min(linePrefixShared, prefix.size())));
+            prefix.insert(prefix.begin(), linePrefix.begin(), linePrefix.end());
+        }
+
         PrefixScope scope(*this);
         linePrefix = prefix;
         linePrefixShared = keySharedLen;

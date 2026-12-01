@@ -273,8 +273,8 @@ public:
         if (static_cast<long>(cursorRow) != physRow || static_cast<long>(cursorCol) != physCol)
             moveTo(static_cast<long>(cursorRow), static_cast<long>(cursorCol));
 
+        // Input echo is terminal-only: web consoles drop Color::TERMINAL, since the browser echoes locally.
         if (!out.empty())
-            // Input echo is terminal-only: web consoles drop Color::TERMINAL, since the browser echoes locally.
             controller.print(out, Color::TERMINAL);
 
         physCursorRow = static_cast<size_t>(physRow);

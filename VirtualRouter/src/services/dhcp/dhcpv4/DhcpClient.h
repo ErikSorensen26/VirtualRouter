@@ -116,6 +116,21 @@ private:
 
     void expireLease();
 
+    /// @brief Timer callback: sends the discover again while no offer has arrived.
+    void discoverRetryDue(uint32_t timerId);
+    /// @brief Timer callback: sends the request again while it is unacknowledged.
+    void requestRetryDue(uint32_t timerId);
+
+    /// @brief What a request retry sends again.
+    struct PendingRequest
+    {
+        uint32_t transID = 0;
+        uint32_t requestedIp = 0;
+        uint32_t serverId = 0;
+    };
+
+    PendingRequest pendingRequest;
+
     void appendAuthOptions(packet::TLV8BufferManager& tlv, const packet::DhcpHeader& dhcp);
     bool validateAuthentication(const packet::DhcpHeader& dhcp, const uint8_t* value);
 

@@ -7,7 +7,7 @@
 #ifndef SHOW_PAGER_H
 #define SHOW_PAGER_H
 
-#include <functional>
+#include "utils/Callback.hpp"
 #include <memory>
 
 #include "registry/show/format/Legend.h"
@@ -29,11 +29,18 @@ namespace show
 class Pager
 {
 public:
-    /// @brief What to render: it is given the builder to write into, and is run, in pieces, by next().
-    using Body = std::function<void(formatter::Builder&)>;
-
-    /// @brief A pager over @p body; nothing runs until the first next().
-    explicit Pager(Body body, formatter::Options options = {});
+    /**
+     * @brief A pager over @p body; nothing runs until the first next().
+     *
+     * @param body    What to render: a callable given the builder to write into, run in pieces by next().
+     *                It is not copied, so it must outlive the pager.
+     * @param options Layout options for the builder.
+     */
+    template <typename F>
+    explicit Pager(F& body, formatter::Options options = {})
+        : Pager(Body{[](void* callable, formatter::Builder& builder) { (*static_cast<F*>(callable))(builder); },
+                     std::addressof(body)}, options)
+    {}
 
     /// @brief Stops a render that is still part-way, letting it unwind.
     ~Pager();
@@ -55,6 +62,10 @@ public:
     bool finished() const noexcept;
 
 private:
+    using Body = utils::Callback<void(formatter::Builder&)>; ///< The render, bound to the caller's callable.
+
+    Pager(Body body, formatter::Options options);
+
     struct Impl;
     std::unique_ptr<Impl> impl;
 };

@@ -49,6 +49,9 @@ private:
 
     void expirePrefix(const types::IPv6Prefix& prefix, const IAKey& key);
 
+    /// @brief Timer callback: expires the prefix holding timer @p timerId, if one still does.
+    void prefixTimerExpired(uint32_t timerId);
+
     PrefixPool& pool;
     core::TimeManager& timeManager;
     Dhcpv6Configs& configs;

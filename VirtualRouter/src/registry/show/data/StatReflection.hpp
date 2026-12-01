@@ -18,6 +18,9 @@
 #include <utility>
 #include <vector>
 
+#include "utils/TokenHash.hpp"
+#include "utils/TypeTraits.hpp"
+#include "utils/text/TextAnnotations.hpp"
 #include "registry/show/data/Stat.hpp"
 
 namespace show
@@ -26,7 +29,8 @@ namespace show
  * @brief The name -> hash -> member lookup a stat's formats read through, derived from the stat itself.
  *
  * Every public member of the stat is a prop: data members are values or traversals, and non-void member functions
- * taking at most one parameter are computed props. A private member is the stat's own business, not a format's.
+ * taking at most one parameter are computed props, virtual ones excepted: those belong to an interface the stat
+ * implements. A private member is the stat's own business, not a format's.
  * That is the whole registration -- there is no list to keep in step with the struct, so a prop that no longer
  * exists cannot still be looked up, and one added without publishing a value reads as whatever its type holds.
  */
@@ -144,7 +148,7 @@ consteval void checkPropEnum()
     else if constexpr (IsAtomic<V>) checkPropEnum<typename V::value_type>();
 }
 
-/// @brief The props @p T declares: its own public data members and its own non-void member functions that take no parameter or one.
+/// @brief The props @p T declares: its own public data members and its own non-void, non-virtual member functions that take no parameter or one.
 template <typename T>
 consteval std::vector<std::meta::info> propsOf()
 {
@@ -159,8 +163,9 @@ consteval std::vector<std::meta::info> propsOf()
                 checkPropEnum<typename [: std::meta::type_of(member) :]>();
                 out.push_back(member);
             }
-            else if constexpr (std::meta::is_function(member) && std::meta::parameters_of(member).size() <= 1 &&
-                               std::meta::return_type_of(member) != ^^void)
+            else if constexpr (std::meta::is_function(member) && !std::meta::is_virtual(member) &&
+                               std::meta::parameters_of(member).size() <= 1 &&
+                               std::meta::return_type_of(member) != (^^void))
             {
                 checkPropEnum<typename [: std::meta::return_type_of(member) :]>();
                 out.push_back(member);

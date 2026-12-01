@@ -235,10 +235,7 @@ void PacketDispatcherV2::processHello(PacketDispatcher::HeaderInfo& info, bool u
         uint32_t currentDr = static_cast<OspfInterface*>(&iface)->getDrRid();
         uint32_t currentBdr = static_cast<OspfInterface*>(&iface)->getBdrRid();
 
-        // A neighbor's advertised DR/BDR changing is itself a reason to run
-        // the election (RFC 2328 §9.2). Without this, a second router that
-        // learned its peer became DR only after the adjacency went FULL
-        // stayed DROTHER forever instead of taking the empty BDR role.
+        // A change in a neighbor's advertised DR/BDR also reruns the election (RFC 2328 §9.2).
         const bool election = (newDr != oldDr) || (newBdr != oldBdr) ||
             (newPriority == 0 &&
             (info.neighbor->routerID == currentBdr ||

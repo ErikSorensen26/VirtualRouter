@@ -26,17 +26,9 @@ std::pair<types::IPPrefix, std::optional<OspfPath>> InterRouteManager::deriveInt
 
     if (header.age == OSPF_MAX_AGE) return {prefix, std::nullopt};
 
-    // Prefer this area's latest SPF result: it is exactly the graph the
-    // intra-area routes came from, whereas the process-wide table is updated
-    // afterwards and can momentarily lag a type-3 LSA arrival.
-    std::optional<std::pair<uint64_t, std::vector<OspfNextHop>>> abr;
-    NhCache liveCache;
-    if (auto live = RouteManagerUtility::resolveToAbr(area, area.getSpfResult(),
-                                                      key.advertisingRouter, liveCache))
-        abr = std::move(live);
-    else if (auto reach = RouteManagerUtility::resolveToAbrs(area.process, key.advertisingRouter))
-        abr = std::make_pair(reach->cost, reach->nextHops);
-
+    // The ABR must be reachable in the area the summary belongs to (RFC 2328 §16.2).
+    NhCache nhCache;
+    auto abr = RouteManagerUtility::resolveToAbr(area, area.getSpfResult(), key.advertisingRouter, nhCache);
     if (!abr.has_value()) return {prefix, std::nullopt}; // ABR not found
 
     const uint64_t distance = RouteManagerUtility::getProcessConfigs(area.process).get<&config::OspfRegistry::MAX_METRIC_SUMMARY_LSA>().load()

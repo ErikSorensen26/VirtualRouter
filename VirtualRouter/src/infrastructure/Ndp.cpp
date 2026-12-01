@@ -277,8 +277,7 @@ void Ndp::sendQueuedPacket(processing::PacketBuilder& pkt, types::Mac mac)
     {
         //TODO add more headers
         case packet::HeaderType::ETHERNET:
-            // Only IPv6 packets reach NDP's queue (queued by getDestinationMac
-            // after NDP resolution was triggered), so the ethertype is IPv6.
+            // Only IPv6 packets reach NDP's queue, so the ethertype is IPv6.
             ethernet::build(&iface, pkt, mac, ETHERNET_IPV6);
             break;
         default:
@@ -1071,8 +1070,7 @@ void Ndp::neighborSolicitation(processing::PacketBuilder& packet, types::IPv6Add
         icmpLen += options.size();
     }
 
-    // Account for the fixed header and trailing options in both the build
-    // cursor and the frame length (slot->len), or the frame is truncated.
+    // Counts the header and options in both the build cursor and the frame length, or the frame is truncated.
     packet.addTLVSize(icmpLen);
 }
 

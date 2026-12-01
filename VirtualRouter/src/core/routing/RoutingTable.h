@@ -230,18 +230,17 @@ public:
      * @tparam AddrType `uint32_t` or `__uint128_t`.
      * @param prefix  Network prefix to watch.
      * @param length  Prefix length in bits.
-     * @param ctx     Caller context pointer.
-     * @param fn      Callback function.
+     * @param callback What to call; its context must outlive the watch.
      * @return Non-zero watch ID on success; 0 on failure.
      */
     template <typename AddrType>
-    typename Rib<AddrType>::WatchId watchRoute(AddrType prefix, uint8_t length, void* ctx,
-                                               typename Rib<AddrType>::Callback fn)
+    typename Rib<AddrType>::WatchId watchRoute(AddrType prefix, uint8_t length,
+                                               typename Rib<AddrType>::Callback callback)
     {
         if constexpr (std::is_same_v<AddrType, uint32_t>)
-            return rib4.watchRoute(prefix, length, ctx, fn);
+            return rib4.watchRoute(prefix, length, callback);
         else if constexpr (std::is_same_v<AddrType, __uint128_t>)
-            return rib6.watchRoute(prefix, length, ctx, fn);
+            return rib6.watchRoute(prefix, length, callback);
         else
             static_assert(always_false<AddrType>, "Unsupported Address Type");
         return 0;
@@ -251,18 +250,17 @@ public:
      * @brief Register a callback tracking the resolving route for a host address.
      * @tparam AddrType `uint32_t` or `__uint128_t`.
      * @param addr Host address to watch.
-     * @param ctx  Caller context pointer.
-     * @param fn   Callback function.
+     * @param callback What to call; its context must outlive the watch.
      * @return Non-zero watch ID, or 0 if unreachable.
      */
     template <typename AddrType>
-    typename Rib<AddrType>::WatchId watchAddress(AddrType addr, void* ctx, typename Rib<AddrType>::Callback fn,
+    typename Rib<AddrType>::WatchId watchAddress(AddrType addr, typename Rib<AddrType>::Callback callback,
                                                  typename Rib<AddrType>::WatchFilter filter = {})
     {
         if constexpr (std::is_same_v<AddrType, uint32_t>)
-            return rib4.watchAddress(addr, ctx, fn, filter);
+            return rib4.watchAddress(addr, callback, filter);
         else if constexpr (std::is_same_v<AddrType, __uint128_t>)
-            return rib6.watchAddress(addr, ctx, fn, filter);
+            return rib6.watchAddress(addr, callback, filter);
         else
             static_assert(always_false<AddrType>, "Unsupported Address Type");
         return 0;
@@ -273,18 +271,17 @@ public:
      * @tparam AddrType `uint32_t` or `__uint128_t`.
      * @param src Protocol source to watch.
      * @param pid Process instance ID.
-     * @param ctx Caller context pointer.
-     * @param fn  Callback function.
+     * @param callback What to call; its context must outlive the watch.
      * @return Non-zero watch ID on success; 0 on failure.
      */
     template <typename AddrType>
-    typename Rib<AddrType>::WatchId watchProtocol(RouteSource src, uint64_t pid, void* ctx,
-                                  typename Rib<AddrType>::Callback fn)
+    typename Rib<AddrType>::WatchId watchProtocol(RouteSource src, uint64_t pid,
+                                  typename Rib<AddrType>::Callback callback)
     {
         if constexpr (std::is_same_v<AddrType, uint32_t>)
-            return rib4.watchProtocol(src, pid, ctx, fn);
+            return rib4.watchProtocol(src, pid, callback);
         else if constexpr (std::is_same_v<AddrType, __uint128_t>)
-            return rib6.watchProtocol(src, pid, ctx, fn);
+            return rib6.watchProtocol(src, pid, callback);
         else
             static_assert(always_false<AddrType>, "Unsupported Address Type");
         return 0;

@@ -41,9 +41,9 @@ std::optional<double> numberText(std::string_view text)
     return d;
 }
 
-void toValue(std::vector<std::string> v, Value& out)
+void toValue(std::vector<std::string> v, Value& out, FlatTarget* target)
 {
-    if (FlatTarget* flat = flatFor(out))
+    if (FlatTarget* flat = flatFor(target, out))
     {
         out.isList = true;
         flat->sink->begin(v.size());

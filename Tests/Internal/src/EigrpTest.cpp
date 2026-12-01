@@ -31,6 +31,7 @@
 #include <registry/show/format/Output.h>
 #include <registry/show/format/Table.h>
 #include <registry/show/stats/eigrp/EigrpShow.h>
+#include <registry/show/data/StatReflection.hpp>
 #include <utils/TokenHash.hpp>
 #include <filesystem>
 #include <fstream>
@@ -4570,7 +4571,7 @@ namespace
 template <typename Row>
 std::string fetchProp(Row& row, std::string_view name)
 {
-    return row.fetch(name);
+    return show::refl::fetch<Row>(::utils::tokenHash(name), row);
 }
 }
 

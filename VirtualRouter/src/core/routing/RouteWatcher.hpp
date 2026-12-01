@@ -14,6 +14,7 @@
 #include <vector>
 #include <ControlScheduler.h>
 #include <lockfree/Stack.hpp>
+#include "utils/Callback.hpp"
 
 #include "fib/Fib.hpp"
 #include "rib/RibBucket.hpp"
@@ -117,20 +118,19 @@ public:
      */
     struct CallbackCtx
     {
-        void*                  ctx;     ///< Caller-supplied context pointer.
         WatchId                id;      ///< Watch ID that triggered this invocation.
         const RibEntry<Addr>*  oldBest; ///< Previous best route (may be `nullptr`).
         const RibEntry<Addr>*  newBest; ///< New best route (may be `nullptr` = withdrawn).
     };
 
     /**
-     * @brief Callback signature.
+     * @brief What a watch calls.
      * @ingroup CORE_ROUTING
      *
      * Return `true` to auto-cancel the watch after this invocation;
      * return `false` to keep the watch active.
      */
-    using Callback = bool (*)(CallbackCtx&);
+    using Callback = utils::Callback<bool(CallbackCtx&)>;
 
     /**
      * @brief Optional filter applied before invoking a watch callback.
@@ -150,8 +150,7 @@ private:
     struct WatchNode
     {
         WatchId               id        = 0;       ///< Unique watch identifier.
-        void*                 ctx       = nullptr; ///< Caller context pointer.
-        Callback              fn        = nullptr; ///< Callback function.
+        Callback              callback;            ///< What the watch calls.
         WatchFilter           filter;              ///< Source/process filter.
         const RibEntry<Addr>* lastKnown = nullptr; ///< Last route seen by this watcher; used for change detection.
         bool                  canceled  = false;   ///< Set by `remove()`; pruned on next fire.
@@ -162,8 +161,7 @@ private:
     {
         RouteWatcher*         self;          ///< Owning watcher.
         Addr                  addr;          ///< Host address being watched.
-        void*                 userCtx;       ///< Original caller context.
-        Callback              userFn;        ///< Original caller callback.
+        Callback              userCallback;  ///< Original caller callback.
         WatchFilter           filter;        ///< Source/process filter.
         WatchId               addrId;        ///< ID of this address watch.
         WatchId               prefixId;      ///< ID of the underlying prefix watch currently pinned.
@@ -305,8 +303,8 @@ private:
             if (!routesEqual(old, cur))
             {
                 node.lastKnown = cur;
-                CallbackCtx cctx{node.ctx, node.id, old, cur};
-                if (node.fn(cctx))
+                CallbackCtx cctx{node.id, old, cur};
+                if (node.callback(cctx))
                 {
                     availableIds.push(node.id);
                     idmap.erase(node.id);
@@ -324,12 +322,13 @@ private:
      * @brief Internal callback used as the underlying prefix watch for every
      *        address watch.  Handles prefix withdrawals by re-resolving via the
      *        FIB and re-pinning to the new resolving prefix.
-     * @param cctx Callback context from the prefix watch.
+     * @param context The @ref AddrWatchState the prefix watch serves.
+     * @param cctx    What changed on the pinned prefix.
      * @return `true` if the address watch should be removed.
      */
-    static bool addrWatchCallback(CallbackCtx& cctx)
+    static bool addrWatchCallback(void* context, CallbackCtx& cctx)
     {
-        auto*  state          = static_cast<AddrWatchState*>(cctx.ctx);
+        auto*  state          = static_cast<AddrWatchState*>(context);
         RouteWatcher* self    = state->self;
         const RibEntry<Addr>* old = state->lastUserRoute;
         const RibEntry<Addr>* cur;
@@ -351,8 +350,8 @@ private:
         if (!routesEqual(old, cur))
         {
             state->lastUserRoute = cur;
-            CallbackCtx ucctx{state->userCtx, state->addrId, old, cur};
-            if (state->userFn(ucctx))
+            CallbackCtx ucctx{state->addrId, old, cur};
+            if (state->userCallback(ucctx))
                 removeAddrWatch = true;
         }
 
@@ -361,7 +360,7 @@ private:
             if (!removeAddrWatch && cur)
             {
                 // Re-pin to the new resolving prefix
-                WatchId newId = self->watchRoute(cur->prefix, cur->length, state, addrWatchCallback);
+                WatchId newId = self->watchRoute(cur->prefix, cur->length, {addrWatchCallback, state});
                 state->prefixId = newId;
             }
             else
@@ -409,21 +408,20 @@ public:
      *
      * @param prefix  Network prefix to watch.
      * @param length  Prefix length in bits.
-     * @param ctx     Opaque context pointer passed back in `CallbackCtx`.
-     * @param fn      Callback; must not be null.
+     * @param callback What to call; an empty one is refused, and its context must outlive the watch.
      * @param filter  Optional source/process filter.
      * @return Non-zero `WatchId`, or 0 on failure.
      */
-    WatchId watchRoute(Addr prefix, uint8_t length, void* ctx, Callback fn,
+    WatchId watchRoute(Addr prefix, uint8_t length, Callback callback,
                        WatchFilter filter = {})
     {
-        if (!fn) return 0;
+        if (!callback) return 0;
         WatchId id = allocateId();
         if (!id) return 0;
         PrefixKey<Addr> key{maskAddr(prefix, length), length};
-        scheduler.post([this, key, id, ctx, fn, filter]() {
+        scheduler.post([this, key, id, callback, filter]() {
             prefixIdMap.emplace(id, key);
-            prefixWatchTable[key].push_back(WatchNode{id, ctx, fn, filter});
+            prefixWatchTable[key].push_back(WatchNode{id, callback, filter});
         });
         return id;
     }
@@ -436,14 +434,13 @@ public:
      * transparently.
      *
      * @param addr    Host address to watch.
-     * @param ctx     Opaque context pointer.
-     * @param fn      Callback; must not be null.
+     * @param callback What to call; an empty one is refused, and its context must outlive the watch.
      * @param filter  Optional source/process filter.
      * @return Non-zero `WatchId`, or 0 if unreachable.
      */
-    WatchId watchAddress(Addr addr, void* ctx, Callback fn, WatchFilter filter = {})
+    WatchId watchAddress(Addr addr, Callback callback, WatchFilter filter = {})
     {
-        if (!fn) return 0;
+        if (!callback) return 0;
 
         // Quick reachability check before allocating an ID.
         {
@@ -454,7 +451,7 @@ public:
         WatchId addrId = allocateId();
         if (!addrId) return 0;
 
-        scheduler.post([this, addr, addrId, ctx, fn, filter]() {
+        scheduler.post([this, addr, addrId, callback, filter]() {
             utils::RCU::Guard g;
             const RibEntry<Addr>* raw = fib.lookup(addr);
             const RibEntry<Addr>* cur = applyFilter(raw, filter);
@@ -466,10 +463,10 @@ public:
             }
 
             auto [it, ok] = addrWatches.emplace(addrId,
-                AddrWatchState{this, addr, ctx, fn, filter, addrId, 0, cur});
+                AddrWatchState{this, addr, callback, filter, addrId, 0, cur});
 
             AddrWatchState* state = &it->second;
-            state->prefixId = watchRoute(cur->prefix, cur->length, state, addrWatchCallback);
+            state->prefixId = watchRoute(cur->prefix, cur->length, {addrWatchCallback, state});
         });
         return addrId;
     }
@@ -479,19 +476,18 @@ public:
      *        process across all prefixes.
      * @param src Protocol source to watch.
      * @param pid Process instance ID.
-     * @param ctx Opaque context pointer.
-     * @param fn  Callback; must not be null.
+     * @param callback What to call; an empty one is refused, and its context must outlive the watch.
      * @return Non-zero `WatchId`, or 0 on failure.
      */
-    WatchId watchProtocol(RouteSource src, uint64_t pid, void* ctx, Callback fn)
+    WatchId watchProtocol(RouteSource src, uint64_t pid, Callback callback)
     {
-        if (!fn) return 0;
+        if (!callback) return 0;
         WatchId id = allocateId();
         if (!id) return 0;
         SrcPidKey key{src, pid};
-        scheduler.post([this, id, key, ctx, fn]() {
+        scheduler.post([this, id, key, callback]() {
             protocolIdMap.emplace(id, key);
-            protocolWatchTable[key].push_back(WatchNode{id, ctx, fn});
+            protocolWatchTable[key].push_back(WatchNode{id, callback});
         });
         return id;
     }
@@ -638,8 +634,8 @@ private:
                     if (node.canceled || !node.lastKnown) continue;
                     const RibEntry<Addr>* old = node.lastKnown;
                     node.lastKnown = nullptr;
-                    CallbackCtx cctx{node.ctx, node.id, old, nullptr};
-                    node.fn(cctx);
+                    CallbackCtx cctx{node.id, old, nullptr};
+                    node.callback(cctx);
                 }
             }
             t.clear();
@@ -654,8 +650,8 @@ private:
             availableIds.push(id);
             if (state.lastUserRoute)
             {
-                CallbackCtx cctx{state.userCtx, id, state.lastUserRoute, nullptr};
-                state.userFn(cctx);
+                CallbackCtx cctx{id, state.lastUserRoute, nullptr};
+                state.userCallback(cctx);
             }
         }
         addrWatches.clear();

@@ -19,6 +19,8 @@
 
 namespace show
 {
+struct FlatTarget;
+
 /**
  * @brief The lists a show's props build on request, kept so each is built once however many props are read from it.
  * @ingroup SHOW
@@ -50,8 +52,8 @@ public:
                 return static_cast<R*>(e.held.get());
 
         std::optional<R> built = make();
-        Entry entry{owner, member, argument.has_value(), argument ? std::string(*argument) : std::string(), nullptr};
-        if (built) entry.held = std::make_shared<R>(std::move(*built));
+        Entry entry{owner, member, argument.has_value(), argument ? std::string(*argument) : std::string()};
+        if (built) entry.held = {new R(std::move(*built)), [](void* list) { delete static_cast<R*>(list); }};
         entries.push_back(std::move(entry));
         return static_cast<R*>(entries.back().held.get());
     }
@@ -66,7 +68,7 @@ private:
         uint32_t member;
         bool hasArgument;
         std::string argument;
-        std::shared_ptr<void> held;
+        std::unique_ptr<void, void(*)(void*)> held{nullptr, nullptr}; ///< The list, freed by a function that knows its type.
     };
 
     std::vector<Entry> entries;
@@ -116,6 +118,7 @@ struct CallArgs
     std::span<const std::string> values;                   ///< The typed values; `@1` is values[0].
     const std::unordered_map<uint32_t, int>* calls = nullptr; ///< Prop name -> the `@N` it was called with.
     RowSources* rows = nullptr;                            ///< Where a list of children says it can be read by row; null when nothing reads by row.
+    FlatTarget* flat = nullptr;                            ///< Where the fetched value may be put as a flat column; null when it may not.
 
     /// @brief The text prop @p prop was called with; nothing when it was called with none or that position was not typed.
     std::optional<std::string_view> of(uint32_t prop) const

@@ -49,15 +49,15 @@ OspfProcess::OspfProcess(config::OspfRegistry& reg, bool isV3, uint16_t procId, 
             auto* p = static_cast<OspfProcess*>(ctx);
             p->scheduler.post([p]{ p->ifaceMgr.refreshInterfaceList(); });
         };
-        priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, this, postRefresh);
-        priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  this, postRefresh);
+        priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, {postRefresh, this});
+        priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  {postRefresh, this});
 
         auto postRefreshV4 = [](void* ctx, interface::Interface&, const types::IPPrefix&) {
             auto* p = static_cast<OspfProcess*>(ctx);
             p->scheduler.post([p]{ p->ifaceMgr.refreshInterfaceList(); });
         };
-        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV4_READY, this, postRefreshV4);
-        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV4_DEL,   this, postRefreshV4);
+        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV4_READY, {postRefreshV4, this});
+        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV4_DEL,   {postRefreshV4, this});
     }
     else
     {
@@ -69,8 +69,8 @@ OspfProcess::OspfProcess(config::OspfRegistry& reg, bool isV3, uint16_t procId, 
             auto* p = static_cast<OspfProcess*>(ctx);
             p->scheduler.post([p, &iface]{ p->ifaceMgr.removeInterface(iface); });
         };
-        priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, this, onIfUp);
-        priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  this, onIfDown);
+        priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, {onIfUp, this});
+        priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  {onIfDown, this});
 
         auto onIpReadyV6 = [](void* ctx, interface::Interface& iface, const types::IPPrefix&) {
             auto* p = static_cast<OspfProcess*>(ctx);
@@ -80,8 +80,8 @@ OspfProcess::OspfProcess(config::OspfRegistry& reg, bool isV3, uint16_t procId, 
             auto* p = static_cast<OspfProcess*>(ctx);
             p->scheduler.post([p, &iface]{ p->ifaceMgr.removeInterface(iface); });
         };
-        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV6_LL_READY, this, onIpReadyV6);
-        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV6_LL_DEL,   this, onIpDelV6);
+        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV6_LL_READY, {onIpReadyV6, this});
+        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV6_LL_DEL,   {onIpDelV6, this});
     }
 }
 
@@ -176,21 +176,17 @@ void OspfProcess::flushConfigSyncs()
         enqueueSyncNetworks();
 }
 
-void OspfProcess::enqueueSetPassive(const ::interface::InterfaceKey& key, bool passive)
+void OspfProcess::enqueueSyncPassive(const ::interface::InterfaceKey& key)
 {
-    scheduler.post([this, key, passive] {
-        ifaceMgr.forEach([&](OspfInterfaceId, OspfInterfaceBase& base)
-        {
-            auto* iface = dynamic_cast<OspfInterface*>(&base);
-            if (!iface || !iface->getTransmitInterface()) return false;
-            if (iface->getTransmitInterface()->configs.key == key)
-            {
-                iface->setPassive(passive);
-                return true;
-            }
-            return false;
-        });
-    });
+    scheduler.post([this, key] { ifaceMgr.syncPassive(key); });
+}
+
+bool OspfProcess::isPassive(const ::interface::InterfaceKey& key) const
+{
+    bool listed = false;
+    configs.get<&config::OspfRegistry::PASSIVE_INTERFACES>().readEach(
+        [&](const ::interface::InterfaceKey& entry) { return listed = entry == key; });
+    return listed;
 }
 
 void OspfProcess::enqueueSyncSummaries()
@@ -229,14 +225,11 @@ Area& OspfProcess::insureArea(uint32_t areaId)
         priv.areas.try_emplace(areaId, *this, areaId);
         setABR(priv.areas.size() > 1 && priv.areas.contains(0));
 
-        // The Area constructor runs before the area is registered, so
-        // isABR() was still false there. Now that it is visible, emit the
-        // type-dependent defaults (NSSA/stub) and its initial LSAs.
+        // isABR() was false in the Area constructor, so originate the stub/NSSA defaults now that the area is registered.
         Area& area = priv.areas.at(areaId);
         if (area.getType() != config::OspfAreaType::NORMAL)
             area.refreshOriginations();
-        // `area ... range` lines may have been read before this Area object
-        // existed; load them now so the aggregate is originated.
+        // `area ... range` lines may predate this Area, so load them now.
         area.enqueueSyncRanges();
     }
     return priv.areas.at(areaId);
@@ -290,10 +283,7 @@ void OspfProcess::setABR(bool val)
 
     if (val)
     {
-        // The ABR role decides whether a stub/NSSA area gets its injected
-        // default. Interfaces (and therefore areas) are created in arbitrary
-        // order, so refresh every area when this flips true rather than
-        // relying on the non-normal area being created last.
+        // Areas appear in any order, so refresh all of them for their stub/NSSA defaults once this router becomes an ABR.
         for (auto& [id, area] : priv.areas)
             area.refreshOriginations();
     }
@@ -317,11 +307,11 @@ uint32_t OspfProcess::getRouterId() const
 }
 
 void OspfProcess::handleIncomingPacket(uint32_t ospfIfaceId, uint32_t areaId,
-                                        std::shared_ptr<std::vector<uint8_t>> packetCopy,
+                                        std::vector<uint8_t> packetCopy,
                                         size_t ospfOffset, size_t trailSize,
                                         std::array<uint8_t, 16> neighborIp, bool multicast)
 {
-    scheduler.post([this, ospfIfaceId, areaId, packetCopy = std::move(packetCopy), ospfOffset, trailSize, neighborIp, multicast]
+    scheduler.post([this, ospfIfaceId, areaId, packetCopy = std::move(packetCopy), ospfOffset, trailSize, neighborIp, multicast]() mutable
     {
         OspfInterfaceBase* target = nullptr;
         ifaceMgr.forEach([&](const OspfInterfaceId& id, OspfInterfaceBase& iface) -> bool {
@@ -334,45 +324,26 @@ void OspfProcess::handleIncomingPacket(uint32_t ospfIfaceId, uint32_t areaId,
         });
         if (!target && areaId == 0)
         {
-            // A virtual link's Hellos/DBDs are unicast to the transit
-            // interface but carry the backbone area ID. Route them to the
-            // virtual link whose remote endpoint is the OSPF sender and
-            // whose transit area is the receiving interface's area.
-            uint8_t* raw = packetCopy->data();
+            // Virtual-link packets arrive on the transit interface as area 0; match them by sender and transit area.
+            uint8_t* const start = packetCopy.data() + ospfOffset;
             uint32_t senderRid = 0;
             if (isV3)
             {
-                packet::Ospfv3Header h;
-                h.setBuffer(raw + ospfOffset);
-                senderRid = h.getRouterID();
+                packet::Ospfv3Header header;
+                header.setBuffer(start);
+                senderRid = header.getRouterID();
             }
             else
             {
-                packet::Ospfv2Header h;
-                h.setBuffer(raw + ospfOffset);
-                senderRid = h.getRouterID();
+                packet::Ospfv2Header header;
+                header.setBuffer(start);
+                senderRid = header.getRouterID();
             }
-
-            uint32_t recvArea = 0;
-            bool haveRecvArea = false;
-            ifaceMgr.forEach([&](const OspfInterfaceId& id, OspfInterfaceBase&) -> bool {
-                if (id.interfaceId == ospfIfaceId)
-                {
-                    recvArea = id.area;
-                    haveRecvArea = true;
-                    return true;
-                }
-                return false;
-            });
-
-            if (haveRecvArea)
-                if (auto* vl = const_cast<VirtualLink*>(ifaceMgr.getVirtualLink(senderRid));
-                    vl && vl->transitAreaId == recvArea)
-                    target = vl;
+            target = ifaceMgr.findVirtualLink(ospfIfaceId, senderRid);
         }
         if (!target) return; // not ours: no matching interface on this process
 
-        uint8_t* buf = packetCopy->data();
+        uint8_t* buf = packetCopy.data();
 
         if (isV3)
         {

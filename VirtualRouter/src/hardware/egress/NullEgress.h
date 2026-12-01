@@ -19,14 +19,14 @@ namespace hardware::egress
  * `NullEgress` implements the same @ref EgressBase contract as @ref EgressPacket and
  * @ref EgressSend, but @ref send() is a no-op that immediately reclaims the frame. It exists
  * for interfaces that have no backing hardware (test doubles): constructing an
- * @ref EgressPacket requires a real socket, which fails without `CAP_NET_RAW`.
+ * @ref EgressSend requires a real socket, which fails without `CAP_NET_RAW`.
  * `NullEgress` gives callers a working frame-allocation path (so
  * @ref processing::PacketBuilder construction and @ref qos::egress::TxDistributor::send()
  * succeed) without requiring any privilege or NIC.
  *
  * ## Architectural Role
  * Selected by @ref hardware::egress::create() as the fallback when constructing
- * an @ref EgressPacket throws.
+ * an @ref EgressSend throws.
  *
  * ## Lifecycle & Ownership
  * Allocates the frame buffer in the constructor; frees it in the destructor. No socket,

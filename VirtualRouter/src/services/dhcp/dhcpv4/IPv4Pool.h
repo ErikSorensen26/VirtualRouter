@@ -83,6 +83,11 @@ private:
     IPv4Pool& operator=(const IPv4Pool&) = delete;
 
     bool isAllocatedOrExcluded(uint32_t ip) const;
+
+    // Timer callbacks: each acts on the record holding the timer that fired, and does nothing if it is gone.
+    void offerExpired(uint32_t timerId);
+    void quarantineExpired(uint32_t timerId);
+    void conflictExpired(uint32_t timerId);
     bool isReserved(uint32_t ip) const;
 
     // Recursive: the operations that hold it call the public predicates, which take it themselves.

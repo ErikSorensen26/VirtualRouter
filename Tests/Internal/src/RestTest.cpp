@@ -15,6 +15,7 @@
 #include <command/Manager.h>
 #include <http/HttpMessage.h>
 #include <registry/action/ActionTraits.hpp>
+#include <registry/show/data/Binding.hpp>
 #include <registry/show/output/Renderer.h>
 #include <registry/show/output/Json.h>
 #include <registry/show/stats/global/GlobalShow.h>
@@ -56,17 +57,17 @@ protected:
 
     void SetUp() override
     {
-        router.add(http::Method::GET, "/v1/item/{id}", [](const http::Request&, const rest::Match& m) {
+        router.add(http::Method::GET, "/v1/item/{id}", {[](void*, const http::Request&, const rest::Match& m) {
             return http::Response::of(200, "text/plain", "item " + std::string(m.get("id")));
-        });
-        router.add(http::Method::POST, "/v1/item/{id}", [](const http::Request&, const rest::Match&) {
+        }, nullptr});
+        router.add(http::Method::POST, "/v1/item/{id}", {[](void*, const http::Request&, const rest::Match&) {
             return http::Response::of(201, "text/plain", "made");
-        });
-        router.add(http::Method::GET, "/v1/words/*", [](const http::Request&, const rest::Match& m) {
+        }, nullptr});
+        router.add(http::Method::GET, "/v1/words/*", {[](void*, const http::Request&, const rest::Match& m) {
             std::string joined;
             for (const std::string& w : m.tail) joined += "[" + w + "]";
             return http::Response::of(200, "text/plain", joined);
-        });
+        }, nullptr});
     }
 };
 
@@ -423,7 +424,7 @@ TEST_F(Internal_RestEngineTest, ALabelledElementInsideALineIsAFieldNotFreeText)
     std::span<const uint32_t> none;
 
     // show clock is one <line> whose spans carry the labels time, timezone, weekday, month, day and year.
-    show::ShowContext values = show::ShowContext::ofStat(global->stat);
+    show::ShowContext values = show::contextOf(global->stat);
     show::JsonBuilder document;
     session->showJson = &document;
     show::runShow(ctx, "clock", values, none);
@@ -446,7 +447,7 @@ TEST_F(Internal_RestEngineTest, AShowRendersItsStructureIntoTheSessionsJsonDocum
     cli::Context ctx(*session);
     std::span<const uint32_t> none;
 
-    show::ShowContext values = show::ShowContext::ofStat(global->stat);
+    show::ShowContext values = show::contextOf(global->stat);
     show::runShow(ctx, "version", values, none);
     const std::string asText = console.take();
     EXPECT_FALSE(asText.empty());

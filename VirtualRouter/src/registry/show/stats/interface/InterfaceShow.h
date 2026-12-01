@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <string>
 
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/data/Stat.hpp"
 #include "registry/config/interface/InterfaceRegistry.h"
 
@@ -47,8 +48,11 @@ enum class LinkState : uint8_t
  * The interface owns it and Global's stat lists it through the interface registries. Each prop reads the live
  * interface when a format asks; the counters the router does not keep are constants.
  */
-struct Interface : StatRoot<Interface, config::InterfaceRegistry>
+struct Interface : StatRoot<Interface, config::InterfaceRegistry>, public ::show::ShowSource
 {
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /// @brief Describes @p owner, the interface that holds this stat.
     explicit Interface(interface::Interface& owner, config::InterfaceRegistry& reg)
         : show::StatRoot<Interface, config::InterfaceRegistry>(reg), owner(owner)

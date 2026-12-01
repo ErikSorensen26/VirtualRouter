@@ -23,10 +23,7 @@ void PacketDispatcherV3::transmit(processing::PacketBuilder& pkt, const types::I
     types::IPAddress destination;
     if (!dest)
     {
-        // Hellos and flooding go to AllSPFRouters (ff02::5). Only specific
-        // DR-directed messages use AllDRouters, and those pass an explicit
-        // destination. Sending a DROTHER's Hello to ff02::6 meant no peer
-        // ever heard it.
+        // Default to AllSPFRouters; DR-only messages pass AllDRouters explicitly.
         destination = types::IPAddress(OSPFV3_ALL_SPF_ROUTERS, types::AddressFamily::IPv6);
     }
     else
@@ -75,8 +72,7 @@ void PacketDispatcherV3::onDbdRetransmissionTimer(Neighbor& nbr)
 {
     auto* interface = iface.getTransmitInterface();
     if (!interface) return;
-    // A timer armed while the exchange was still open must not resend a
-    // stale initial DBD once the neighbor has moved past Exchange.
+    // Never resend a stale DBD once the neighbor has moved past Exchange.
     const Neighbor::State state = nbr.getState();
     if (state != Neighbor::State::EXSTART && state != Neighbor::State::EXCHANGE)
         return;

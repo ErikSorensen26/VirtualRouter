@@ -90,13 +90,10 @@ public:
     void deleteNeighbor(const types::IPAddress& neighborIp, bool unicast);
 
     /**
-     * @brief Destroys every neighbor while the interface's timer and RTP
-     *        machinery are still alive.
+     * @brief Destroys every neighbor while the interface timer and RTP engines are still alive.
      *
-     * Called from the interface destructor: members are destroyed in reverse
-     * declaration order, which would otherwise destroy the timer manager
-     * before the neighbor map and leave neighbor destructors touching freed
-     * state.
+     * The interface destructor calls this because reverse member destruction would free the timer manager
+     * while neighbor destructors still use it.
      */
     void clear();
 

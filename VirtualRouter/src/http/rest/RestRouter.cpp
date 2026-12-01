@@ -44,7 +44,7 @@ http::Response jsonError(uint16_t status, std::string_view detail)
 
 void Router::add(http::Method method, std::string_view pattern, Handler handler)
 {
-    Route route{method, split(pattern), false, std::move(handler)};
+    Route route{method, split(pattern), false, handler};
     if (!route.segments.empty() && route.segments.back() == "*")
     {
         route.hasTail = true;

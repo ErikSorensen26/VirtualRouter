@@ -17,7 +17,6 @@
 #include "hardware/HardwareManager.h"
 #include "registry/config/FieldAccessor.hpp"
 #include "bgp/BgpProcess.h"
-#include "ospf/OspfProcess.h"
 
 namespace core
 {
@@ -29,10 +28,7 @@ config::GlobalRegistry& Global::getConfigs()
 void Global::finishConfigLoad()
 {
     for (auto& [name, vrf] : routingInstances)
-    {
-        vrf.forEachOspf([](routing::ospf::OspfProcess& process) { process.flushConfigSyncs(); });
-        vrf.forEachOspfv3([](routing::ospf::OspfProcess& process) { process.flushConfigSyncs(); });
-    }
+        vrf.flushOspfConfigSyncs();
 }
 
 void Global::loadStartupConfig()

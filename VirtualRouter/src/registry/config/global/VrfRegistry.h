@@ -19,6 +19,8 @@
 #include "core/routing/rib/RouteSource.hpp"
 #include "interface/configs/InterfaceType.hpp"
 
+namespace core { class VirtualRouter; }
+
 namespace config {
 struct OspfRegistry;
 struct BgpRegistry;
@@ -131,6 +133,7 @@ namespace config
 {
 struct VrfRegistry : public Registry<VrfRegistry>
 {
+    using ContextTypes = Contexts<core::VirtualRouter>;
     ListField<VrfStaticArpEntry> ARP_STATIC_ENTRY;
     [[= config::CB{}]] OwnedListField<config::OspfRegistry, uint16_t> ROUTER_OSPF;
     OptionalAtomicField<Incomplete> IP_DOMAIN_LIST;

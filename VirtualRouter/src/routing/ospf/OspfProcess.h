@@ -61,11 +61,17 @@ struct RouteManagerUtility;
  *
  * Held by value in the VirtualRouter, which creates the processes;
  * the instance owns them and its destructor deletes whichever remain.
+ * The default VRF's instance is also the context of the `router ospfv3` registry.
  */
 struct Ospfv3Instance
 {
+    /// @brief An instance with no processes yet, in the VRF @p vrf.
+    explicit Ospfv3Instance(core::VirtualRouter& vrf) : routingInstance(vrf) {}
+
+    core::VirtualRouter& routingInstance; ///< The VRF holding the instance.
     OspfProcess* ipv4 = nullptr; ///< OSPFv3 process handling the IPv4 address family.
     OspfProcess* ipv6 = nullptr; ///< OSPFv3 process handling the IPv6 address family.
+    [[= ::show::Statistic{}]] ::show::ospf::Ospfv3 stat{*this}; ///< What `show ospfv3` reads.
 
     ~Ospfv3Instance();
 };
@@ -119,9 +125,6 @@ class OspfProcess
     friend ::Internal_OspfTest;
     friend ::OspfBenchmarkTest;
 public:
-
-    /// Posts a task onto this process's serialization queue.
-    void post(std::function<void()> task) { scheduler.post(std::move(task)); }
 
     /**
      * @brief Constructs an OSPF process.
@@ -196,14 +199,19 @@ public:
     void flushConfigSyncs();
 
     /**
-     * @brief Applies `passive-interface` to the matching OSPF interface.
+     * @brief Schedules a `passive-interface` change on the process queue.
      *
-     * The process-level PASSIVE_INTERFACES list had no effect before this:
-     * the per-interface PASSIVE field (which stops Hellos) was never set.
-     * If the interface has not been created yet, createInterface() applies
-     * the list at creation time instead.
+     * @param key Hardware interface the command named; its OSPF interfaces stop or resume sending Hellos.
      */
-    void enqueueSetPassive(const ::interface::InterfaceKey& key, bool passive);
+    void enqueueSyncPassive(const ::interface::InterfaceKey& key);
+
+    /**
+     * @brief Checks the process's `passive-interface` list.
+     *
+     * @param key Hardware interface to look for.
+     * @return True when the list names it.
+     */
+    bool isPassive(const ::interface::InterfaceKey& key) const;
 
     /**
      * @brief Schedules a `summary-address` configuration sync on the process queue.
@@ -220,7 +228,7 @@ public:
     InterfaceManager& getIfaceMgr() { return ifaceMgr; } ///< Accessor for config appliers (e.g. InterfaceRegistry) that live outside routing::ospf.
 
     /**
-     * @brief Entry point for an OSPF packet received on one of this VRF's interfaces.
+     * @brief Entry point for a received OSPF packet, delivered by the VRF.
      *
      * Called from the hardware RX path, which sits outside the OSPF subsystem
      * tree and must not reach into `OspfInterfaceBase`/`PacketDispatcher` directly
@@ -228,7 +236,7 @@ public:
      * process's own scheduler so state is only ever touched from its control
      * thread. A no-op if this process has no interface matching
      * `(ospfIfaceId, areaId)` - OSPF carries no process ID on the wire, so the
-     * caller offers the packet to every process on the VRF and at most one claims it.
+     * VRF offers the packet to every process and at most one claims it.
      *
      * @param ospfIfaceId  `OspfInterfaceId::interfaceId` to match: the interface's
      *                     primary IPv4 address for classic OSPFv2, or its hardware
@@ -236,18 +244,18 @@ public:
      *                     `InterfaceManager::refreshInterfaceList`, which builds the
      *                     same key the same way when it discovers an interface).
      * @param areaId       Area ID carried in the OSPF common header.
-     * @param packetCopy   Owned copy of the packet region from the start of the IP
-     *                     payload through the end of the OSPF packet - the original
-     *                     RX buffer is transient and reused as soon as the caller
-     *                     returns.
-     * @param ospfOffset   Byte offset of the OSPF header within `*packetCopy`.
+     * @param packetCopy   This process's own copy of the packet region from the start
+     *                     of the IP payload through the end of the OSPF packet - the
+     *                     original RX buffer is transient and reused as soon as the
+     *                     caller returns.
+     * @param ospfOffset   Byte offset of the OSPF header within @p packetCopy.
      * @param trailSize    Size of the payload following the fixed OSPF header.
      * @param neighborIp   Source IP address the packet arrived from, network-order
      *                     bytes (first 4 valid for OSPFv2/IPv4, all 16 for OSPFv3/IPv6).
      * @param multicast    True if the packet was sent to an OSPF multicast group.
      */
     void handleIncomingPacket(uint32_t ospfIfaceId, uint32_t areaId,
-                               std::shared_ptr<std::vector<uint8_t>> packetCopy,
+                               std::vector<uint8_t> packetCopy,
                                size_t ospfOffset, size_t trailSize,
                                std::array<uint8_t, 16> neighborIp, bool multicast);
 

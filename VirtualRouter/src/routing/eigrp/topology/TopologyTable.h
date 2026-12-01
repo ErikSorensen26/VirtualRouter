@@ -203,6 +203,37 @@ struct SuppressionInfo
 };
 
 /**
+ * @brief What neighbors were last told about a prefix; an UPDATE is only due when this changes.
+ * @ingroup EIGRP_TOPOLOGY
+ */
+struct Advertisement
+{
+    types::IPAddress nextHop;
+    interface::InterfaceKey originInterface; ///< Split horizon keys off this, so a move changes who hears the route.
+    std::unordered_set<interface::InterfaceKey> suppressedOn; ///< Interfaces where a summary hides the prefix.
+    RouteType routeType;
+    uint64_t delay;
+    uint64_t bandwidth;
+    uint32_t tag;
+    uint16_t mtu;
+    uint8_t reliability;
+    uint8_t load;
+    uint8_t hopCount;
+    uint8_t flags;
+    uint32_t externalRouter;
+    uint32_t externalAS;
+    uint32_t externalMetric;
+    uint8_t externalType;
+    uint8_t externalFlags;
+    uint16_t wideTopology;
+    uint16_t wideAfi;
+    uint32_t wideRouterId;
+    std::vector<uint8_t> wideData;
+
+    bool operator==(const Advertisement&) const = default;
+};
+
+/**
  * @brief Per-prefix entry in the EIGRP topology table.
  * @ingroup EIGRP_TOPOLOGY
  *
@@ -259,6 +290,15 @@ struct TopologyEntry
 
     State state = State::PASSIVE;
     std::optional<std::chrono::steady_clock::time_point> valid = std::nullopt; ///< Expiry time for the deletion timer; nullopt while the route is valid.
+    std::optional<Advertisement> advertised; ///< Last advertisement to neighbors; nullopt while the prefix is not advertised.
+
+    /**
+     * @brief Records what neighbors are about to be told about this prefix.
+     *
+     * @param best The route now in use.
+     * @return True if neighbors have not been told this yet, so an UPDATE is due.
+     */
+    bool recordAdvertisement(const ReceivedRoute& best);
 };
 
 /**

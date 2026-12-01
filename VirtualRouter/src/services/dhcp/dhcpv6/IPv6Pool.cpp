@@ -1,5 +1,6 @@
 // IPv6Pool.cpp
 
+#include <algorithm>
 #include "IPv6Pool.h"
 #include <TimeManager.h>
 
@@ -52,14 +53,7 @@ __uint128_t IPv6Pool::allocateAdvertised(const IAKey& key, uint32_t timeout)
         advertised[leaseKey] = {
             timeManager.addTimer(
             std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
-            [this, leaseKey](uint32_t) {
-                std::lock_guard<std::mutex> lock(mutex);
-                advertised.erase(leaseKey);
-                advertisedIPs.erase(leaseKey.address);
-                auto& group = advertisedGroups[{leaseKey.duid, leaseKey.iaid}];
-                group.erase(leaseKey.address);
-                if (group.empty()) advertisedGroups.erase({leaseKey.duid, leaseKey.iaid});
-            })
+            core::TimeManager::Callback::bind<&IPv6Pool::advertisedExpired>(*this))
         };
         advertisedIPs.insert(leaseKey.address);
         advertisedGroups[{leaseKey.duid, leaseKey.iaid}].insert(leaseKey.address);
@@ -77,14 +71,7 @@ Dhcpv6StatusMessage IPv6Pool::allocateRequestedAdvertised(const IALeaseKey& key,
         advertised[key] = {
             timeManager.addTimer(
             std::chrono::steady_clock::now() + std::chrono::seconds(timeout),
-            [this, key](uint32_t) {
-                std::lock_guard<std::mutex> lock(mutex);
-                advertised.erase(key);
-                advertisedIPs.erase(key.address);
-                auto& group = advertisedGroups[{key.duid, key.iaid}];
-                group.erase(key.address);
-                if (group.empty()) advertisedGroups.erase({key.duid, key.iaid});
-            })
+            core::TimeManager::Callback::bind<&IPv6Pool::advertisedExpired>(*this))
         };
     };
 
@@ -168,11 +155,7 @@ void IPv6Pool::expire(const IALeaseKey& key, uint32_t duration)
     quarantined[key] = {
         timeManager.addTimer(
         std::chrono::steady_clock::now() + std::chrono::seconds(duration),
-        [this, key](uint32_t) {
-            std::lock_guard<std::mutex> lock(mutex);
-            quarantined.erase(key);
-            quarantinedIPs.erase(key.address);
-        })
+        core::TimeManager::Callback::bind<&IPv6Pool::quarantineExpired>(*this))
     };
     quarantinedIPs.insert(key.address);
 }
@@ -203,10 +186,7 @@ bool IPv6Pool::setConflicted(const IALeaseKey& key, uint32_t duration)
 
     bad[key.address] = timeManager.addTimer(
         std::chrono::steady_clock::now() + std::chrono::seconds(duration),
-        [this, addr = key.address](uint32_t) {
-            std::lock_guard<std::mutex> lock(mutex);
-            bad.erase(addr);
-        });
+        core::TimeManager::Callback::bind<&IPv6Pool::conflictExpired>(*this));
     return true;
 }
 
@@ -309,6 +289,35 @@ __uint128_t IPv6Pool::generateRandomIP()
         offset = (offset << 64) | rng();
     offset = SLAAC_SAFE_OFFSET + 1 + (offset % (size - SLAAC_SAFE_OFFSET - 2));
     return base + offset;
+}
+
+void IPv6Pool::advertisedExpired(uint32_t timerId)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    const auto it = std::ranges::find_if(advertised, [timerId](const auto& entry) { return entry.second == timerId; });
+    if (it == advertised.end()) return;
+
+    const IALeaseKey key = it->first;
+    advertised.erase(it);
+    advertisedIPs.erase(key.address);
+    auto& group = advertisedGroups[{key.duid, key.iaid}];
+    group.erase(key.address);
+    if (group.empty()) advertisedGroups.erase({key.duid, key.iaid});
+}
+
+void IPv6Pool::quarantineExpired(uint32_t timerId)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    const auto it = std::ranges::find_if(quarantined, [timerId](const auto& entry) { return entry.second == timerId; });
+    if (it == quarantined.end()) return;
+    quarantinedIPs.erase(it->first.address);
+    quarantined.erase(it);
+}
+
+void IPv6Pool::conflictExpired(uint32_t timerId)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    std::erase_if(bad, [timerId](const auto& entry) { return entry.second == timerId; });
 }
 
 } // namespace services::dhcp

@@ -102,12 +102,12 @@ public:
     explicit WebSessionManager(core::Global& g, std::string uds)
         : global(g), api(), udsPath(std::move(uds))
     {
-        api.setHandler([this](int fd, const nlohmann::json& msg, const UnixApi&) {
-            this->onClientJson(fd, msg);
-        });
-        api.setOnClose([this](int fd, const UnixApi&) {
-            this->onClientClosed(fd);
-        });
+        api.setHandler({[](void* self, int fd, const nlohmann::json& msg, UnixApi&) {
+            static_cast<WebSessionManager*>(self)->onClientJson(fd, msg);
+        }, this});
+        api.setOnClose({[](void* self, int fd, const UnixApi&) {
+            static_cast<WebSessionManager*>(self)->onClientClosed(fd);
+        }, this});
 
         api.bindAndListen(udsPath, 64);
     }
@@ -294,8 +294,7 @@ private:
 
             if (web::WebConsole* wc = getWebConsole(ses))
             {
-                // The browser owns line editing: return the help/tab preload as data and drop the router-side copy,
-                // otherwise the full line the browser sends next gets it prepended a second time.
+                // The browser owns line editing, so return the preload and drop our copy, or the next line gets it twice.
                 wc->flushCommands(*ses, cid, false, ses->takeInputCache());
             }
             return;

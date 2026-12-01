@@ -72,10 +72,10 @@ Api::Api(core::Global& system, std::string bearer)
     : global(system), token(std::move(bearer))
 {
     using http::Method;
-    router.add(Method::GET, "/v1/show/*", [this](const http::Request& r, const Match& m) { return show(r, m); });
-    router.add(Method::GET, "/v1/config", [this](const http::Request& r, const Match& m) { return readConfig(r, m); });
-    router.add(Method::POST, "/v1/config", [this](const http::Request& r, const Match& m) { return writeConfig(r, m); });
-    router.add(Method::POST, "/v1/cli", [this](const http::Request& r, const Match& m) { return command(r, m); });
+    router.add(Method::GET, "/v1/show/*", Router::Handler::bind<&Api::show>(*this));
+    router.add(Method::GET, "/v1/config", Router::Handler::bind<&Api::readConfig>(*this));
+    router.add(Method::POST, "/v1/config", Router::Handler::bind<&Api::writeConfig>(*this));
+    router.add(Method::POST, "/v1/cli", Router::Handler::bind<&Api::command>(*this));
 }
 
 http::Response Api::handle(const http::Request& request)

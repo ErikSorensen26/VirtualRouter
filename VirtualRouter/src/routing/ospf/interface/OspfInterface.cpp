@@ -65,9 +65,7 @@ OspfInterface::OspfInterface(
       globalConfigs(cfgs),
       configs(cfgs.get<&config::OspfGlobalInterfaceRegistry::BASE>().get())
 {
-    // Callback slots cast utils::Any by exact type, and these registries'
-    // callbacks take OspfInterface& (cost, network type, passive, area, ...),
-    // so the context must be the concrete type, not the base.
+    // Callbacks cast the context by exact type, and these take OspfInterface&.
     configs.context().set(static_cast<OspfInterface*>(this));
     globalConfigs.context().set(static_cast<OspfInterface*>(this));
     configsBase.context().set(static_cast<OspfInterfaceBase*>(this));
@@ -394,9 +392,9 @@ void OspfInterface::syncNetworkType(config::OspfNetworkType ntype)
     ntable.syncUnicast();
 }
 
-void OspfInterface::setPassive(bool passive)
+bool OspfInterface::getPassive() const
 {
-    configs.get<&config::OspfInterfaceRegistry::PASSIVE>().set(passive);
+    return configs.get<&config::OspfInterfaceRegistry::PASSIVE>().load() || process.isPassive(iface.configs.key);
 }
 
 void OspfInterface::syncPassive(bool passive)

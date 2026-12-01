@@ -353,9 +353,9 @@ protected:
 
 TEST_F(Internal_HttpServerTest, AnswersAGetThroughTheTcpStack)
 {
-    http::Server server(tcp(), [](const http::Request& r) {
+    http::Server server(tcp(), {[](void*, const http::Request& r) {
         return http::Response::of(200, "text/plain", "you asked for " + r.path);
-    });
+    }, nullptr});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -372,9 +372,9 @@ TEST_F(Internal_HttpServerTest, AnswersAGetThroughTheTcpStack)
 TEST_F(Internal_HttpServerTest, KeepsAConnectionOpenForTheNextRequest)
 {
     int served = 0;
-    http::Server server(tcp(), [&served](const http::Request&) {
-        return http::Response::of(200, "text/plain", "n=" + std::to_string(++served));
-    });
+    http::Server server(tcp(), {[](void* count, const http::Request&) {
+        return http::Response::of(200, "text/plain", "n=" + std::to_string(++*static_cast<decltype(served)*>(count)));
+    }, &served});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -394,7 +394,7 @@ TEST_F(Internal_HttpServerTest, KeepsAConnectionOpenForTheNextRequest)
 
 TEST_F(Internal_HttpServerTest, AnswersPipelinedRequestsInOrder)
 {
-    http::Server server(tcp(), [](const http::Request& r) { return http::Response::of(200, "text/plain", r.path); });
+    http::Server server(tcp(), {[](void*, const http::Request& r) { return http::Response::of(200, "text/plain", r.path); }, nullptr});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -413,9 +413,9 @@ TEST_F(Internal_HttpServerTest, AnswersPipelinedRequestsInOrder)
 
 TEST_F(Internal_HttpServerTest, ReadsABodyAndPassesItToTheHandler)
 {
-    http::Server server(tcp(), [](const http::Request& r) {
+    http::Server server(tcp(), {[](void*, const http::Request& r) {
         return http::Response::of(200, "text/plain", std::string(http::methodName(r.method)) + ":" + r.body);
-    });
+    }, nullptr});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -431,7 +431,7 @@ TEST_F(Internal_HttpServerTest, ReadsABodyAndPassesItToTheHandler)
 
 TEST_F(Internal_HttpServerTest, AHeadReplyHasNoBody)
 {
-    http::Server server(tcp(), [](const http::Request&) { return http::Response::of(200, "text/plain", "body"); });
+    http::Server server(tcp(), {[](void*, const http::Request&) { return http::Response::of(200, "text/plain", "body"); }, nullptr});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -448,7 +448,7 @@ TEST_F(Internal_HttpServerTest, AHeadReplyHasNoBody)
 
 TEST_F(Internal_HttpServerTest, AnswersAMalformedRequestAndClosesTheConnection)
 {
-    http::Server server(tcp(), [](const http::Request&) { return http::Response::of(200, "text/plain", "never"); });
+    http::Server server(tcp(), {[](void*, const http::Request&) { return http::Response::of(200, "text/plain", "never"); }, nullptr});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -467,10 +467,10 @@ TEST_F(Internal_HttpServerTest, AnswersAMalformedRequestAndClosesTheConnection)
 TEST_F(Internal_HttpServerTest, AHandlerThatThrowsGetsA500AndTheServerLivesOn)
 {
     int calls = 0;
-    http::Server server(tcp(), [&calls](const http::Request&) -> http::Response {
-        if (++calls == 1) throw std::runtime_error("boom");
+    http::Server server(tcp(), {[](void* count, const http::Request&) -> http::Response {
+        if (++*static_cast<decltype(calls)*>(count) == 1) throw std::runtime_error("boom");
         return http::Response::of(200, "text/plain", "fine");
-    });
+    }, &calls});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -486,7 +486,7 @@ TEST_F(Internal_HttpServerTest, AHandlerThatThrowsGetsA500AndTheServerLivesOn)
 
 TEST_F(Internal_HttpServerTest, SweepDropsAConnectionThePeerClosed)
 {
-    http::Server server(tcp(), [](const http::Request&) { return http::Response::of(200, "text/plain", "x"); });
+    http::Server server(tcp(), {[](void*, const http::Request&) { return http::Response::of(200, "text/plain", "x"); }, nullptr});
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -509,7 +509,7 @@ TEST_F(Internal_HttpServerTest, SweepDropsAnIdleConnection)
 {
     http::Server::Config config;
     config.idleTimeout = std::chrono::seconds(0);
-    http::Server server(tcp(), [](const http::Request&) { return http::Response{}; }, config);
+    http::Server server(tcp(), {[](void*, const http::Request&) { return http::Response{}; }, nullptr}, config);
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -528,7 +528,7 @@ TEST_F(Internal_HttpServerTest, RefusesConnectionsPastTheLimit)
 {
     http::Server::Config config;
     config.maxConnections = 1;
-    http::Server server(tcp(), [](const http::Request&) { return http::Response::of(200, "text/plain", "x"); }, config);
+    http::Server server(tcp(), {[](void*, const http::Request&) { return http::Response::of(200, "text/plain", "x"); }, nullptr}, config);
     const uint16_t port = nextPort();
     ASSERT_TRUE(server.listen(loopbackEndpoint(port)));
 
@@ -550,8 +550,8 @@ TEST_F(Internal_HttpServerTest, RefusesConnectionsPastTheLimit)
 
 TEST_F(Internal_HttpServerTest, ListenFailsOnAPortAlreadyInUse)
 {
-    http::Server one(tcp(), [](const http::Request&) { return http::Response{}; });
-    http::Server two(tcp(), [](const http::Request&) { return http::Response{}; });
+    http::Server one(tcp(), {[](void*, const http::Request&) { return http::Response{}; }, nullptr});
+    http::Server two(tcp(), {[](void*, const http::Request&) { return http::Response{}; }, nullptr});
     const uint16_t port = nextPort();
     ASSERT_TRUE(one.listen(loopbackEndpoint(port)));
     EXPECT_FALSE(two.listen(loopbackEndpoint(port)));

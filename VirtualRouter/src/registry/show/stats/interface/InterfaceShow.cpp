@@ -1,6 +1,7 @@
 // InterfaceShow.cpp
 
 #include "registry/show/stats/interface/InterfaceShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include <algorithm>
 
@@ -120,3 +121,5 @@ uint32_t Interface::if_reliability() const
     return packets ? static_cast<uint32_t>(255 - std::min<uint64_t>(errors * 255 / packets, 255)) : 255;
 }
 }
+
+show::ShowContext show::interfaces::Interface::showContext() { return show::contextOf(*this); }

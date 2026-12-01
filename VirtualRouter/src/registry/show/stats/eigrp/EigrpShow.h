@@ -16,11 +16,12 @@
 #include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/router/EigrpRegistry.h"
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/data/Stat.hpp"
+#include "registry/show/data/StatReflection.hpp"
 #include "registry/show/stats/eigrp/EigrpInterfaceShow.h"
 #include "registry/show/stats/eigrp/EigrpNeighborShow.h"
 #include "registry/show/stats/global/ProtocolsShow.h"
-#include "routing/eigrp/interface/EigrpInterface.h"
 
 namespace routing::eigrp
 {
@@ -87,8 +88,11 @@ private:
 };
 
 /// @brief One EIGRP process as a format reads it; the registry it was built from stays reachable through registry().
-struct Eigrp : StatRoot<Eigrp, config::EigrpRegistry>
+struct Eigrp : StatRoot<Eigrp, config::EigrpRegistry>, public ::show::ShowSource
 {
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /**
      * @brief Builds the stat of the process configured by @p reg.
      * @param owner  The process this stat describes; must outlive the stat.
@@ -106,7 +110,7 @@ struct Eigrp : StatRoot<Eigrp, config::EigrpRegistry>
     const uint32_t as_number;                    ///< The autonomous system number.
     std::string vrf() const;                     ///< The VRF the process runs in; the default VRF is spelled "default".
     types::IPv4Address router_id() const;        ///< The process's router id, configured or auto-selected.
-    StatTraverse<&config::EigrpRegistry::AF_INTERFACE> interfaces; ///< The interfaces EIGRP runs on, read through the registry's af-interface list.
+    StatTraverse<&config::EigrpRegistry::AF_INTERFACE, Interface> interfaces; ///< The interfaces EIGRP runs on, read through the registry's af-interface list.
 
     /// @brief Up adjacencies, newest first, read from the process's neighbor tables; each row is borrowed from the rtp Neighbor that owns it.
     StatRefs<Neighbor> neighbors() const;

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "types/IPAddress.h"
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/data/Stat.hpp"
 #include "registry/config/global/GlobalRegistry.h"
 #include "registry/config/interface/InterfaceRegistry.h"
@@ -100,9 +101,12 @@ struct PackageStat : StatBase<PackageStat>
  * under the guard the caller holds for the whole show. Each list's props carry a prefix of their own, since a prop name
  * is resolved across every list of the stat.
  */
-class Global : public StatRoot<Global, config::GlobalRegistry>
+class Global : public StatRoot<Global, config::GlobalRegistry>, public ::show::ShowSource
 {
 public:
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /// @brief A stat over the global registry @p reg, whose context is the Global it reads.
     explicit Global(config::GlobalRegistry& reg) : StatRoot(reg) {}
 

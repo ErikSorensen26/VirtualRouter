@@ -527,6 +527,9 @@ class Dhcpv6Server
     bool addStaticAdvertisedLease(IANABlock& block, const IAKey& key);
     bool addStaticAdvertisedPrefix(IAPDBlock& block, const IAKey& key);
 
+    /// @brief Timer callback: forgets the reconfigure whose timer @p timerId fired.
+    void reconfigureTimedOut(uint32_t timerId);
+
 #if 0
     /**
      * @brief Constructs DHCPv6 options to send in response.

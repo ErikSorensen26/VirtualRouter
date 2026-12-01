@@ -148,12 +148,27 @@ public:
     void removeInterfacesFor(uint32_t hardwareId);
 
     /**
-     * @brief Creates or moves every OSPFv3 interface to its configured area.
+     * @brief Starts or stops Hellos on a hardware interface's OSPF interfaces, in every area.
      *
-     * Deferred to the end of a startup config load (or run explicitly at
-     * runtime). Creating an interface as soon as the process id is parsed
-     * would attach it to area 0 before `area N` is applied, leaking area-1
-     * prefixes into the backbone as intra-area LSAs.
+     * @param key Hardware interface whose passive state may have changed.
+     */
+    void syncPassive(const ::interface::InterfaceKey& key);
+
+    /**
+     * @brief Puts a hardware interface in the area its OSPFv3 address-family config names, leaving any other area.
+     *
+     * An interface with no configured area goes in area 0.
+     *
+     * @param interface Hardware interface to attach.
+     * @param reg       The interface's `ospfv3 <process>` registry.
+     */
+    void attachOspfv3(interface::Interface& interface, config::OspfInterfaceAfRegistry& reg);
+
+    /**
+     * @brief Attaches every configured OSPFv3 interface; a no-op for OSPFv2.
+     *
+     * Run once a config file has been applied: attaching while it loads could put an interface in area 0
+     * before its `area N` line is read, leaking its prefixes into the backbone as intra-area LSAs.
      */
     void syncOspfV3Interfaces();
 
@@ -243,6 +258,15 @@ public:
      * @return Pointer to the matching `VirtualLink`, or `nullptr` if none is configured.
      */
     const VirtualLink* getVirtualLink(uint32_t remoteRid) const;
+
+    /**
+     * @brief Finds the virtual link a received packet belongs to.
+     *
+     * @param interfaceId `OspfInterfaceId::interfaceId` of the interface the packet arrived on.
+     * @param senderRid   Router ID in the packet's OSPF header.
+     * @return The link to @p senderRid whose transit area that interface is in, or `nullptr`.
+     */
+    VirtualLink* findVirtualLink(uint32_t interfaceId, uint32_t senderRid);
 
     /**
      * @brief Returns the OSPF interface addresses of every managed interface in an area.
@@ -348,9 +372,6 @@ public:
     
 
 private:
-
-    /// @brief True when the process's passive-interface list names @p interface.
-    bool passiveConfigured(const interface::Interface& interface) const;
 
     std::unordered_map<OspfInterfaceId, OspfInterface> ospfInterfaceList;   ///< All OSPF interfaces keyed by (interfaceId, area).
     std::unordered_map<OspfInterfaceId, VirtualLink> virtualLinkList; ///< All OSPF virtual links keyed by (interfaceId, area).

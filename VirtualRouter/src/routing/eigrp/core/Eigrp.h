@@ -210,10 +210,11 @@ public:
      * @brief Schedules adding or removing a statically
      *        configured unicast neighbor on the process queue.
      *
-     * Config-change entry point. Safe to call from any thread.
+     * Config-change entry point. Reads and updates the neighbor's context on the calling thread,
+     * so it belongs on the thread that writes the config.
      *
      * @param addr Neighbor's IP address.
-     * @param key  Interface to add the neighbor under, or null to delete it.
+     * @param key  Interface to add the neighbor under, or null to delete it; copied before returning.
      */
     void enqueueSetUnicastNeighbor(const types::IPAddress& addr, interface::InterfaceKey* key);
 

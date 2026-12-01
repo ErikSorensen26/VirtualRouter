@@ -1,6 +1,7 @@
 // EigrpInterfaceShow.cpp
 
 #include "registry/show/stats/eigrp/EigrpInterfaceShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include "routing/eigrp/interface/EigrpInterface.h"
 #include "routing/eigrp/rtp/Neighbor.h"
@@ -18,3 +19,5 @@ uint32_t Interface::if_srtt() const
     return static_cast<uint32_t>(totalMs / owner.upNeighbors.size());
 }
 }
+
+show::ShowContext show::eigrp::Interface::showContext() { return show::contextOf(*this); }

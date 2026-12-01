@@ -154,9 +154,9 @@ struct EventSink
     }
 };
 
-void connEventRecord(transport::tcp::ConnCallbackCtx& ctx) noexcept
+void connEventRecord(void* user, transport::tcp::ConnCallbackCtx& ctx) noexcept
 {
-    static_cast<EventSink*>(ctx.user)->events.push_back(ctx.ev);
+    static_cast<EventSink*>(user)->events.push_back(ctx.ev);
 }
 
 struct RecvSink
@@ -165,9 +165,9 @@ struct RecvSink
     size_t calls{0};
 };
 
-void recvAppendAll(transport::tcp::RecvCallbackCtx& ctx) noexcept
+void recvAppendAll(void* user, transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
-    auto* sink = static_cast<RecvSink*>(ctx.user);
+    auto* sink = static_cast<RecvSink*>(user);
     ++sink->calls;
     auto span = ctx.consumer.get();
     sink->data.insert(sink->data.end(), span.begin(), span.end());
@@ -181,9 +181,9 @@ struct AcceptSink
     transport::tcp::TcpSocketKey key{};
 };
 
-void acceptCapture(transport::tcp::AcceptCallbackCtx& ctx) noexcept
+void acceptCapture(void* user, transport::tcp::AcceptCallbackCtx& ctx) noexcept
 {
-    auto* sink = static_cast<AcceptSink*>(ctx.user);
+    auto* sink = static_cast<AcceptSink*>(user);
     ++sink->count;
     sink->key = ctx.key;
     sink->conn.emplace(std::move(ctx.newConn));
@@ -759,8 +759,7 @@ TEST_F(Internal_TcpTest, Engine_ConnectCompletes_CallbackModel)
 
     EventSink sink;
     transport::tcp::ConnectOptions opt;
-    opt.callback = &connEventRecord;
-    opt.callbackUser = &sink;
+    opt.callback = {&connEventRecord, &sink};
 
     transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     ASSERT_TRUE(conn.ok());
@@ -805,10 +804,8 @@ TEST_F(Internal_TcpTest, Engine_ListenerAcceptsAndFiresCallbacks)
     AcceptSink acceptSink;
     EventSink connSink;
     transport::tcp::ListenOptions opt;
-    opt.onAccept = &acceptCapture;
-    opt.onAcceptUser = &acceptSink;
-    opt.acceptConnCallback = &connEventRecord;
-    opt.acceptedConnUser = &connSink;
+    opt.onAccept = {&acceptCapture, &acceptSink};
+    opt.acceptConnCallback = {&connEventRecord, &connSink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     ASSERT_TRUE(lst.ok());
@@ -861,8 +858,7 @@ TEST_F(Internal_TcpTest, Engine_WildcardBindAcceptsLoopback)
 
     AcceptSink acceptSink;
     transport::tcp::ListenOptions opt;
-    opt.onAccept = &acceptCapture;
-    opt.onAcceptUser = &acceptSink;
+    opt.onAccept = {&acceptCapture, &acceptSink};
 
     // 0.0.0.0:port
     transport::tcp::Listener lst = tcp.listen(ep(0x00000000, port), opt);
@@ -1085,8 +1081,7 @@ TEST_F(Internal_TcpTest, Engine_ListenerDisconnectClosesAcceptedConn)
 
     AcceptSink acceptSink;
     transport::tcp::ListenOptions opt;
-    opt.onAccept = &acceptCapture;
-    opt.onAcceptUser = &acceptSink;
+    opt.onAccept = {&acceptCapture, &acceptSink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     ASSERT_TRUE(lst.ok());
@@ -1117,8 +1112,7 @@ TEST_F(Internal_TcpTest, Engine_TakenAcceptedHandleClosesOnDestruction)
 
     AcceptSink acceptSink;
     transport::tcp::ListenOptions opt;
-    opt.onAccept = &acceptCapture;
-    opt.onAcceptUser = &acceptSink;
+    opt.onAccept = {&acceptCapture, &acceptSink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
@@ -1145,8 +1139,7 @@ TEST_F(Internal_TcpTest, Engine_UntakenAcceptedConnStaysListenerOwned)
 
     RecvSink sink;
     transport::tcp::ListenOptions opt;
-    opt.recvCallback = &recvAppendAll;
-    opt.recvUser = &sink;
+    opt.recvCallback = {&recvAppendAll, &sink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
@@ -1169,10 +1162,8 @@ TEST_F(Internal_TcpTest, Data_RecvCallbackDeliversBytes)
     RecvSink recvSink;
     EventSink evSink;
     transport::tcp::ListenOptions opt;
-    opt.recvCallback = &recvAppendAll;
-    opt.recvUser = &recvSink;
-    opt.acceptConnCallback = &connEventRecord;
-    opt.acceptedConnUser = &evSink;
+    opt.recvCallback = {&recvAppendAll, &recvSink};
+    opt.acceptConnCallback = {&connEventRecord, &evSink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
@@ -1203,15 +1194,14 @@ TEST_F(Internal_TcpTest, Data_RecvCallbackPartialCommitCarriesOver)
     } sink;
 
     transport::tcp::ListenOptions opt;
-    opt.recvCallback = +[](transport::tcp::RecvCallbackCtx& ctx) noexcept {
-        auto* s = static_cast<PartialSink*>(ctx.user);
+    opt.recvCallback = {[](void* user, transport::tcp::RecvCallbackCtx& ctx) noexcept {
+        auto* s = static_cast<PartialSink*>(user);
         auto span = ctx.consumer.get();
         // Consume in fixed 4-byte records; leave any remainder unconsumed.
         size_t whole = (span.size() / 4) * 4;
         s->committed.insert(s->committed.end(), span.begin(), span.begin() + whole);
         ctx.consumer.commit(whole);
-    };
-    opt.recvUser = &sink;
+    }, &sink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
@@ -1239,8 +1229,7 @@ TEST_F(Internal_TcpTest, Data_PeerShutdownDeliversPeerClosed)
 
     EventSink evSink;
     transport::tcp::ListenOptions opt;
-    opt.acceptConnCallback = &connEventRecord;
-    opt.acceptedConnUser = &evSink;
+    opt.acceptConnCallback = {&connEventRecord, &evSink};
     // Deliberately no recvCallback: PEER_CLOSED should come from EPOLLRDHUP.
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
@@ -1266,8 +1255,7 @@ TEST_F(Internal_TcpTest, Data_ConnectionRefusedReportsError)
 
     EventSink sink;
     transport::tcp::ConnectOptions opt;
-    opt.callback = &connEventRecord;
-    opt.callbackUser = &sink;
+    opt.callback = {&connEventRecord, &sink};
 
     std::optional<transport::tcp::Connection> conn;
     try
@@ -1337,8 +1325,7 @@ TEST_F(Internal_TcpTest, Data_CommitFlushDeliversToPeer)
 
     EventSink sink;
     transport::tcp::ConnectOptions opt;
-    opt.callback = &connEventRecord;
-    opt.callbackUser = &sink;
+    opt.callback = {&connEventRecord, &sink};
 
     transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     int peer = raw.acceptOne();
@@ -1471,8 +1458,7 @@ TEST_F(Internal_TcpTest, Conn_ShutdownWriteHalfClose)
 
     RecvSink sink;
     transport::tcp::ConnectOptions opt;
-    opt.recvCallback = &recvAppendAll;
-    opt.recvUser = &sink;
+    opt.recvCallback = {&recvAppendAll, &sink};
 
     transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     int peer = raw.acceptOne();
@@ -1506,8 +1492,7 @@ TEST_F(Internal_TcpTest, Conn_StateReportsEstablishedThenClosed)
 
     EventSink sink;
     transport::tcp::ConnectOptions opt;
-    opt.callback = &connEventRecord;
-    opt.callbackUser = &sink;
+    opt.callback = {&connEventRecord, &sink};
 
     transport::tcp::Connection conn = tcp.connect(ep(0x7F000001, 0), ep(0x7F000001, port), opt);
     int peer = raw.acceptOne();
@@ -1530,8 +1515,7 @@ TEST_F(Internal_TcpTest, Engine_CloseAcceptedConnectionById)
 
     AcceptSink acceptSink;
     transport::tcp::ListenOptions opt;
-    opt.onAccept = &acceptCapture;
-    opt.onAcceptUser = &acceptSink;
+    opt.onAccept = {&acceptCapture, &acceptSink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);
@@ -1558,9 +1542,9 @@ struct ReentrantSink
     bool closed{false};
 };
 
-void recvCloseSelf(transport::tcp::RecvCallbackCtx& ctx) noexcept
+void recvCloseSelf(void* user, transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
-    auto* s = static_cast<ReentrantSink*>(ctx.user);
+    auto* s = static_cast<ReentrantSink*>(user);
     auto span = ctx.consumer.get();
     s->data.insert(s->data.end(), span.begin(), span.end());
     ctx.consumer.commit(span.size());
@@ -1577,8 +1561,7 @@ TEST_F(Internal_TcpTest, Reentrancy_CloseFromRecvCallbackIsSafe)
 
     ReentrantSink sink;
     transport::tcp::ListenOptions opt;
-    opt.recvCallback = &recvCloseSelf;
-    opt.recvUser = &sink;
+    opt.recvCallback = {&recvCloseSelf, &sink};
 
     transport::tcp::Listener lst = tcp.listen(ep(0x7F000001, port), opt);
     int peer = rawConnect(port);

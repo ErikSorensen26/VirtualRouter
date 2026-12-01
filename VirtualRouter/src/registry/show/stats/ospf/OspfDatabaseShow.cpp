@@ -1,6 +1,7 @@
 // OspfDatabaseShow.cpp
 
 #include "registry/show/stats/ospf/OspfDatabaseShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include <algorithm>
 #include <tuple>
@@ -107,3 +108,5 @@ std::vector<TypeStat> Area::types() const
     return out;
 }
 }
+
+show::ShowContext show::ospfdb::Area::showContext() { return show::contextOf(*this); }

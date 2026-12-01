@@ -18,6 +18,7 @@
 
 #include "registry/config/ConfigTypes.hpp"
 #include "registry/config/ConfigTraits.hpp"
+#include "registry/config/RegistryContext.hpp"
 #include "registry/config/ConfigReflection.hpp"
 
 namespace config
@@ -128,7 +129,7 @@ public:
      *
      * @return Reference to this registry's own context provider.
      */
-    config::Context& context() const noexcept { return ctxProvider; }
+    config::RegistryContext& context() const noexcept { return ctxProvider; }
 
     /**
      * @brief Returns the accessor for the field named by member pointer @p M.
@@ -402,7 +403,7 @@ private:
         ((idx == Is ? (void)f(this->template getAt<Is>()) : void()), ...);
     }
 
-    mutable utils::Any ctxProvider;              ///< Context provider notified by field appliers.
+    mutable RegistryContext ctxProvider;         ///< Context provider notified by field appliers, and the stat shows read.
     utils::Any parent;                           ///< Type-erased pointer to the owning object.
     Registry* inherited{nullptr};                ///< Parent registry for field inheritance, or nullptr.
     std::vector<Registry*> derived;              ///< Registries masking against this one.

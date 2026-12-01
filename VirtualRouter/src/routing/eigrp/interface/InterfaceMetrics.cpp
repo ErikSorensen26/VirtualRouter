@@ -37,11 +37,7 @@ void InterfaceMetrics::addRouteMetrics(std::vector<ReceivedRoute>& routes)
 
 uint64_t InterfaceMetrics::getLocalMetric()
 {
-    // Use the configured interface bandwidth, matching EigrpInterface's
-    // localMetric. Reading the NIC speed here gave every parallel link the
-    // same local cost, so paths with different configured bandwidths ended
-    // up with identical feasible distances and variance could never
-    // distinguish them.
+    // Configured bandwidth, matching EigrpInterface's localMetric; NIC speed would give parallel links the same cost.
     uint8_t load = 1;
     uint8_t reliability = 255;
     if (!iface.currentInterface)

@@ -55,6 +55,7 @@
 #include <types/IPAddress.h>
 #include "processing/Encapsulation.h"
 #include "registry/show/stats/ospf/OspfShow.h"
+#include "registry/show/data/StatReflection.hpp"
 
 #include "mocks/MockInterface.hpp"
 #include "mocks/MockFileSystem.hpp"
@@ -153,12 +154,10 @@ protected:
             ospfv3Instance->insureArea(0);
         }
         ospfv3Instance->scheduler.waitScheduled();
-        // The OSPFV3 applier creates the interface on the process queue, so it must run before the lookup.
-        ospfv3Instance->ifaceMgr.addInterface(*mockInterface);
-        ospfv3Instance->scheduler.waitScheduled();
         {
             std::lock_guard lock(ospfv3Instance->scheduler.getLock());
             routing::ospf::OspfInterfaceId ospfv3Id(mKey.getId(), 0);
+            ospfv3Instance->ifaceMgr.addInterface(*mockInterface);
             ospfv3Interface = const_cast<routing::ospf::OspfInterface*>(static_cast<const routing::ospf::OspfInterface*>(
                 ospfv3Instance->ifaceMgr.getInterface(ospfv3Id)));
             ASSERT_NE(ospfv3Interface, nullptr);
@@ -487,11 +486,10 @@ protected:
         // See SetUp(): settle insureArea's group-pacing timers before createInterface touches the same originator state.
         p.scheduler.waitScheduled();
         routing::ospf::OspfInterface* ifacePtr = nullptr;
-        p.ifaceMgr.addInterface(*mockInterface);
-        p.scheduler.waitScheduled();
         {
             std::lock_guard lock(p.scheduler.getLock());
             routing::ospf::OspfInterfaceId ifId(mKey.getId(), 0);
+            p.ifaceMgr.addInterface(*mockInterface);
             ifacePtr = const_cast<routing::ospf::OspfInterface*>(static_cast<const routing::ospf::OspfInterface*>(p.ifaceMgr.getInterface(ifId)));
         }
         p.scheduler.waitScheduled();
@@ -5468,6 +5466,11 @@ TEST_F(Internal_OspfTest, RouteDerive_InterArea_Type3_Installs_Summary_Route)
     uint32_t selfRid = ospfInstance->getRouterId();
     uint32_t abrRid = neighborRouterId;
 
+    // No SPF throttle, so the area's own run follows each topology change at once.
+    getConfigs().get<&config::OspfRegistry::SPF_THROTTLE_DELAY>().set(0);
+    getConfigs().get<&config::OspfRegistry::SPF_THROTTLE_HOLD>().set(0);
+    getConfigs().get<&config::OspfRegistry::SPF_THROTTLE_MAX>().set(0);
+
     getIfaceConfigs().get<&config::OspfInterfaceRegistry::NETWORK>().set(config::OspfNetworkType::POINT_TO_POINT);
     getIfaceConfigs().get<&config::OspfInterfaceRegistry::COST>().set(5);
     calculateCost();
@@ -5523,6 +5526,15 @@ TEST_F(Internal_OspfTest, RouteDerive_InterArea_Type3_Installs_Summary_Route)
     ASSERT_NE(result.nodes.find(abrVertex), result.nodes.end());
     const auto* abrReach = getTable().lookup(abrRid);
     ASSERT_NE(abrReach, nullptr);
+
+    // The summary's ABR is looked up in the area's own SPF result, so wait until that has reached it.
+    getSpfManager().requestSpf();
+    for (int i = 0; i < 600 && !getSpfManager().spfResult.nodes.contains(abrVertex); ++i)
+    {
+        wait();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    ASSERT_TRUE(getSpfManager().spfResult.nodes.contains(abrVertex));
 
     // Inject a Type-3 summary LSA from the ABR for a remote prefix.
     uint32_t summaryNet = 0x0B0B0B00;
@@ -10285,7 +10297,7 @@ namespace
 template <typename Row>
 std::string fetchProp(Row& row, std::string_view name)
 {
-    return row.fetch(name);
+    return show::refl::fetch<Row>(::utils::tokenHash(name), row);
 }
 }
 

@@ -414,23 +414,23 @@ public:
      * @brief TCP connect-result callback invoked by the transport layer.
      *
      * Converts the TCP event into BGP_TCP_CR_ACKED / TCP_CONNECTION_FAILS and
-     * posts it to the session's scheduler queue.  `ctx.user` must point to
-     * the owning @ref Session.
+     * posts it to the session's scheduler queue.
      *
+     * @param sessionPointer The owning @ref Session.
      * @param ctx Callback context provided by the TCP engine.
      */
-    static void onConnectCallback(transport::tcp::ConnCallbackCtx& ctx) noexcept;
+    static void onConnectCallback(void* sessionPointer, transport::tcp::ConnCallbackCtx& ctx) noexcept;
 
     /**
      * @brief TCP receive callback invoked by the transport layer when data arrives.
      *
      * Posts a receive-ready event to the scheduler queue so that
-     * `handleIncoming` is called from the BGP thread.  `ctx.user` must point
-     * to the owning @ref Session.
+     * `handleIncoming` is called from the BGP thread.
      *
+     * @param sessionPointer The owning @ref Session.
      * @param ctx Callback context provided by the TCP engine.
      */
-    static void onReceiveCallback(transport::tcp::RecvCallbackCtx& ctx) noexcept;
+    static void onReceiveCallback(void* sessionPointer, transport::tcp::RecvCallbackCtx& ctx) noexcept;
 
     BgpScope& scope;
     Neighbor& neighbor;             ///< Owning neighbor; provides configuration and AF-instance access.

@@ -17,8 +17,8 @@
 #include <bitset>
 #include <chrono>
 #include <cstdint>
-#include <functional>
 #include <unordered_set>
+#include <utility>
 
 #include <ControlScheduler.h>
 #include "utils/EnumMembers.hpp"
@@ -138,13 +138,17 @@ struct DirtyState
 
     /**
      * @brief Arms the single debounce timer if none is pending.
+     *
+     * @param sched Queue the flush runs on.
+     * @param flush Callable that does the flush.
      */
-    void arm(const core::ProcessQueue& sched, std::function<void()> flush)
+    template <typename F>
+    void arm(const core::ProcessQueue& sched, F&& flush)
     {
         if (timerId != 0)
             return;
         auto expiry = std::chrono::steady_clock::now() + std::chrono::milliseconds(kBgpDebounceMs);
-        timerId = sched.postAfter(expiry, [this, flush = std::move(flush)](uint32_t) {
+        timerId = sched.postAfter(expiry, [this, flush = std::forward<F>(flush)](uint32_t) mutable {
             timerId = 0;
             flush();
         });

@@ -14,20 +14,18 @@
 #include <type_traits>
 #include <algorithm>
 #include "types/lockfree/Stack.hpp"
+#include "utils/Callback.hpp"
 #include "utils/EnumMembers.hpp"
 
 namespace utils
 {
 
 /**
- * @brief Multicast event dispatcher that routes typed events to registered C-style callbacks.
+ * @brief Multicast event dispatcher that routes typed events to registered callbacks.
  * @ingroup UTILS
  *
- * EventManager maintains a list of (context-pointer, function-pointer) pairs for
- * each value of @p CbType and dispatches to all of them when run() is called.
- * Callers register a `void*` context alongside the function pointer so that
- * pure C-style callbacks can reach back into their owning object without a
- * heap allocation per registration.
+ * EventManager maintains a list of @ref utils::Callback for each value of
+ * @p CbType and dispatches to all of them when run() is called.
  *
  * Each successful registration returns an opaque @ref Id. The same Id is passed
  * to unregister() to remove that specific callback without disturbing others
@@ -61,8 +59,7 @@ class EventManager
     static_assert(std::is_same<typename std::underlying_type<CbType>::type, uint8_t>::value, "CbType must have 'uint8_t' as its underlying type.");
 
 public:
-    /// Raw function pointer type for event callbacks.
-    using Callback = void(*)(void*, Args&...);
+    using Callback = utils::Callback<void(Args&...)>; ///< What an event calls.
 
     /**
      * @brief Opaque registration handle returned by registerCallback().
@@ -81,14 +78,13 @@ public:
     };
 
     /**
-     * @brief Internal record associating a context pointer, callback, and numeric ID.
+     * @brief Internal record associating a callback and its numeric ID.
      * @ingroup UTILS
      */
     struct Ctx
     {
-        void* ctx;     ///< Caller-supplied context passed as the first argument to @ref fn.
-        Callback fn;   ///< Function pointer invoked by run().
-        uint32_t id;   ///< Unique registration ID; used by unregister() to locate this entry.
+        Callback callback; ///< Invoked by run().
+        uint32_t id;       ///< Unique registration ID; used by unregister() to locate this entry.
     };
 
     /**
@@ -97,18 +93,17 @@ public:
      * IDs are recycled from @ref unusedIds before allocating a new one, so
      * the numeric values are not monotone across the lifetime of the manager.
      *
-     * @param type  Event type this callback should be associated with.
-     * @param ctx   Caller context passed as the first argument on every invocation.
-     * @param fn    Function pointer to invoke. Must remain valid until unregister() is called.
-     * @return      Opaque Id that uniquely identifies this registration.
+     * @param type      Event type this callback should be associated with.
+     * @param callback  What to invoke. Its context must remain valid until unregister() is called.
+     * @return          Opaque Id that uniquely identifies this registration.
      */
-    Id registerCallback(CbType type, void* ctx, Callback fn)
+    Id registerCallback(CbType type, Callback callback)
     {
         std::lock_guard<std::mutex> lock(mtx);
         uint32_t id{};
         if (!unusedIds.pop(id))
             id = nextId++;
-        callbacksByType[static_cast<uint8_t>(type)].push_back({ctx, fn, id});
+        callbacksByType[static_cast<uint8_t>(type)].push_back({callback, id});
         idToType[id] = type;
         return Id{id};
     }
@@ -146,7 +141,7 @@ public:
             snap = callbacksByType[static_cast<uint8_t>(type)];
         }
         for (auto& c : snap)
-            c.fn(c.ctx, args...);
+            c.callback(args...);
     }
 
 private:

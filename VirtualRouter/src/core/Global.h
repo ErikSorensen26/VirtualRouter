@@ -37,7 +37,6 @@
 
 namespace config { class GlobalRegistry; struct VrfRegistry; struct InterfaceRegistry; struct BgpRegistry; }
 namespace routing::bgp { class BgpProcess; }
-namespace routing::ospf { class OspfProcess; }
 
 namespace interface { class Interface; }
 namespace show { class Formats; }
@@ -193,13 +192,19 @@ public:
     std::string getHostname();
 
     /**
-     * @brief Marks whether a config file is currently being applied.
+     * @brief Marks whether a config file is being applied.
      *
-     * Protocols defer work that depends on the complete config (e.g. creating
-     * interfaces from `network` before an `area ... nssa` line is read) while
-     * this is true, and run it from finishConfigLoad().
+     * While set, protocols defer work that needs the whole file and run it from @ref finishConfigLoad.
+     *
+     * @param loading True while the file is being applied.
      */
     void setConfigLoading(bool loading) { configLoading.store(loading, std::memory_order_release); }
+
+    /**
+     * @brief Reports whether a config file is being applied.
+     *
+     * @return True between @ref setConfigLoading(true) and @ref setConfigLoading(false).
+     */
     bool isConfigLoading() const { return configLoading.load(std::memory_order_acquire); }
 
     /// @brief Runs work deferred while the config file was being applied.
@@ -210,7 +215,7 @@ public:
     /**
      * @brief Sets the global IPv6 unicast routing flag, which decides whether Interface::shutdown stops and starts NDP.
      *
-     * Called by @ref reset and the IPV6_UNICAST_ROUTING applier; no grammar command binds that field yet.
+     * Called by @ref reset and when the `IPV6_UNICAST_ROUTING` field changes.
      *
      * @param enable True to enable, false to disable.
      */
@@ -404,6 +409,7 @@ private:
 
     std::atomic<bool> ipv6RoutingUnicast = false; ///< Global IPv6 routing flag.
     std::atomic<bool> aaaEnabled = false;         ///< Global AAA enable flag.
+    std::atomic<bool> configLoading{false};       ///< True while a config file is being applied.
 
     // INTERFACE TABLE
     std::mutex interfaceMutex; ///< Taken by getInterface only; the writers of interfaceList do not take it.
@@ -450,7 +456,6 @@ public:
     cli::CliEngine* engine = nullptr;            ///< Global CLI engine for user interface.
 
     hardware::HardwareManager hwManager;       ///< Physical hardware manager.
-    std::atomic<bool> configLoading{false};      ///< True while a config file is being applied.
     qos::egress::TxQueueManager txManager;      ///< Hardware TX queue controller.
     qos::ingress::RxQueueManager rxManager;     ///< Hardware RX queue controller.
 };

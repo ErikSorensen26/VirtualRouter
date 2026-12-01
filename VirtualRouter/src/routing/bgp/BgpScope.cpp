@@ -31,10 +31,8 @@ BgpScope::BgpScope(BgpProcess& proc, core::VirtualRouter& vrf)
     transport::tcp::ListenOptions opts;
     opts.policy.pathMtuDiscovery = process.configs.get<&config::BgpRegistry::BGP_BASE>().get()
         .get<&config::BgpTransportBaseRegistry::TRANSPORT_PATH_MTU_DISCOVERY>().load();
-    opts.onAccept = BgpScope::onAcceptCallback;
-    opts.onAcceptUser = this;
-    opts.recvCallback = BgpScope::onReceiveCallback;
-    opts.recvUser = this;
+    opts.onAccept = {BgpScope::onAcceptCallback, this};
+    opts.recvCallback = {BgpScope::onReceiveCallback, this};
 
     listener = vrf.getTcp().listen(
         transport::tcp::TcpEndpoint{
@@ -182,9 +180,9 @@ void BgpScope::enableAddressFamily(const AfiSafi& af, config::BgpAddressFamilyRe
         addressFamilies.emplace(af, instance);
 }
 
-void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept
+void BgpScope::onAcceptCallback(void* scopePointer, transport::tcp::AcceptCallbackCtx& ctx) noexcept
 {
-    auto* bgp = static_cast<BgpScope*>(ctx.user);
+    auto* bgp = static_cast<BgpScope*>(scopePointer);
 
     // Look up the configured neighbor for the remote address.
     const types::IPAddress& nbrIp = ctx.key.remote.address;
@@ -273,9 +271,9 @@ void BgpScope::onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept
     it->second.acceptConnection(std::move(ctx.newConn));
 }
 
-void BgpScope::onConnectCallback(transport::tcp::ConnCallbackCtx& ctx) noexcept
+void BgpScope::onConnectCallback(void* scopePointer, transport::tcp::ConnCallbackCtx& ctx) noexcept
 {
-    auto* bgp = static_cast<BgpScope*>(ctx.user);
+    auto* bgp = static_cast<BgpScope*>(scopePointer);
     Session* session = bgp->findSession(ctx.key.remote.address);
     if (!session)
         return;
@@ -286,9 +284,9 @@ void BgpScope::onConnectCallback(transport::tcp::ConnCallbackCtx& ctx) noexcept
         session->postEvent(FsmEvent::TCP_CONNECTION_FAILS);
 }
 
-void BgpScope::onReceiveCallback(transport::tcp::RecvCallbackCtx& ctx) noexcept
+void BgpScope::onReceiveCallback(void* scopePointer, transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
-    auto* bgp = static_cast<BgpScope*>(ctx.user);
+    auto* bgp = static_cast<BgpScope*>(scopePointer);
     Session* session = bgp->findSession(ctx.key.remote.address);
     if (!session)
         return;

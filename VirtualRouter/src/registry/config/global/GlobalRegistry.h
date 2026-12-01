@@ -35,7 +35,7 @@ namespace config
 {
 struct GlobalRegistry : public Registry<GlobalRegistry>
 {
-    using ContextType = core::Global;
+    using ContextTypes = Contexts<core::Global>;
     AtomicField<bool> ARCHIVE{false};
     ValueField<std::string> BANNER;
     ValueField<std::string> BANNER_CONFIG_SAVE;

@@ -36,9 +36,7 @@ Area::Area(OspfProcess& base, uint32_t id)
 
     bool isStub = priv.type == config::OspfAreaType::STUB;
     bool isNssa = priv.type == config::OspfAreaType::NSSA;
-    // A NSSA does not import AS-external LSAs (the E-bit is clear); it uses
-    // type-7 instead. Treating NSSA like a normal area here made two NSSA
-    // neighbors advertise different options and stall in EXSTART.
+    // An NSSA clears the E-bit (it uses type-7); otherwise two NSSA neighbors disagree on options and stall in EXSTART.
     flags.setExternalRouting(!(isStub || isNssa));
     flags.setNssa(isNssa);
     if (base.isV3 && base.af == types::AddressFamily::IPv4)
@@ -120,11 +118,7 @@ void Area::reset(config::OspfAreaType newType)
 {
     reloadType(newType);
 
-    // Clear the neighbors' DBD state on this side. Both routers apply the
-    // same area-type change, so each clears its own side and the pair then
-    // renegotiates from INIT with the new options. Leaving an in-flight
-    // EXSTART/EXCHANGE alone here desynchronises the two sequence numbers and
-    // can deadlock the exchange.
+    // Unlike resetCommon(), the LSDB is kept: only the neighbors renegotiate and our own LSAs are re-originated.
     process.ifaceMgr.resetNeighbors(areaId);
     originator.fullRefresh();
 }
@@ -457,9 +451,7 @@ std::optional<Area::Result> Area::processLsa(IncomingLsaContext& ctx, LsaBody& b
     if (!priv.preProcess<Policy>(ctx, body)) return std::nullopt;
     auto result = priv.process(ctx, body);
 
-    // Store a copy: the moving overload leaves `body` moved-from, and
-    // postProcess() still needs the real body (external and inter-area route
-    // derivation reads it) after this point.
+    // Install a copy: postProcess() still needs the body.
     priv.installLsa(result, ctx, static_cast<const LsaBody&>(body));
     priv.evaluateDecision(result, ctx);
     priv.postProcess<Policy>(result, ctx, body);
@@ -653,10 +645,7 @@ bool Area::Private::preProcess(IncomingLsaContext& ctx, const LsaBody& body)
 template <typename Policy>
 void Area::Private::postProcess(Result& result, IncomingLsaContext& ctx, const LsaBody& body)
 {
-    // A type-5/7 external does not change the SPF graph, so topologyChanged
-    // is false for it. It still has to be derived and installed whenever it
-    // is accepted (or aged out), or received externals - including a NSSA
-    // type-7 default - never become routes.
+    // Externals never change the SPF graph, but must still be derived whenever accepted or aged out.
     const bool isExternal = std::holds_alternative<typename Policy::ExternalLsa>(body);
 
     if (result.decision.action != InstallAction::REJECT_INVALID &&
@@ -720,10 +709,7 @@ Area::Result Area::Private::process(IncomingLsaContext& ctx, const LsaBody& body
         }
         else if (auto* r = area.lsdb.find(ctx.key))
         {
-            // Do NOT touch lastRefreshTime: it anchors both the age of the
-            // stored instance and MinLSArrival. Refreshing it on every
-            // duplicate kept the rate-limit window open forever, so a newer
-            // instance of the same LSA could never be installed.
+            // Leave lastRefreshTime alone: refreshing it on duplicates keeps MinLSArrival blocking newer instances.
             r->flags = out.flags;
             out.record = r;
         }
@@ -960,11 +946,7 @@ InstallResult Area::Private::evaluateIncomingLsa(const LsaRecord* existing, Inco
                 return out;
             }
 
-            // RFC 2328 §13.4: only an LSA of ours that a neighbor flooded
-            // back triggers fight-back. A locally generated instance (no
-            // incoming neighbor) is the authoritative one and installs
-            // normally; treating it as fight-back silently discards fresh
-            // self-originated LSAs and their flood.
+            // Fight back only when a neighbor floods our LSA back; a locally generated instance installs normally (RFC 2328 §13.4).
             if (ctx.selfOriginatedKey &&
                 ctx.incomingNeighbor != 0 &&
                 ctx.header.sequence >= existing->header.sequence)

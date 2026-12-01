@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 #include <command/Compiler.h>
 #include <command/show/Formats.h>
+#include <registry/show/data/Binding.hpp>
 #include <registry/show/interpret/Interpreter.h>
 #include <registry/show/format/Legend.h>
 #include <registry/show/format/LineBuilder.h>
@@ -103,7 +104,7 @@ std::string render(const std::string& xml, const std::vector<const char*>& typed
     for (const char* w : typed) words.push_back(utils::tokenHash(w));
 
     NoProps::Root root;
-    show::ShowContext values = show::ShowContext::of<NoProps>(root);
+    show::ShowContext values = show::contextOfTree<NoProps>(root);
     show::formatter::Builder out;
     show::Interpreter(out, values).render(show::Node(formats, *formats.find("version")), words);
     return out.finish().str();
@@ -176,7 +177,7 @@ TEST_F(Internal_ShowInterpreterTest, ACallNamesAPropAndTheValueItIsHanded)
 TEST_F(Internal_ShowInterpreterTest, ABadCallReadsNothing)
 {
     CallStat stat;
-    show::ShowContext ctx = show::ShowContext::ofStat(stat);
+    show::ShowContext ctx = show::contextOf(stat);
     for (const char* body : {"echo(@0)", "echo(5)", "echo(@)", "echo(@1", "echo(@1))x"})
         EXPECT_TRUE(show::Expression(body).evaluate(ctx).text.empty()) << body;
 }
@@ -187,16 +188,16 @@ TEST_F(Internal_ShowInterpreterTest, APointerParameterThatWasNotTypedIsPassedNul
     const std::vector<std::string> typed{"hello"};
     std::string text;
 
-    show::ShowContext none = show::ShowContext::ofStat(stat);
+    show::ShowContext none = show::contextOf(stat);
     EXPECT_TRUE(call(none, "echo", 1, text));
     EXPECT_EQ(text, "none");
 
-    show::ShowContext given = show::ShowContext::ofStat(stat);
+    show::ShowContext given = show::contextOf(stat);
     given.setArguments(typed);
     EXPECT_TRUE(call(given, "echo", 1, text));
     EXPECT_EQ(text, "hello");
 
-    show::ShowContext beyond = show::ShowContext::ofStat(stat);
+    show::ShowContext beyond = show::contextOf(stat);
     beyond.setArguments(typed);
     EXPECT_TRUE(call(beyond, "echo", 2, text)); // only one value was typed
     EXPECT_EQ(text, "none");
@@ -208,13 +209,13 @@ TEST_F(Internal_ShowInterpreterTest, AnyOtherParameterThatWasNotTypedSkipsTheCal
     const std::vector<std::string> typed{"hello", "7", "seven"};
     std::string text;
 
-    show::ShowContext none = show::ShowContext::ofStat(stat);
+    show::ShowContext none = show::contextOf(stat);
     EXPECT_TRUE(call(none, "loud", 1, text));   // the prop is still known, it shows nothing
     EXPECT_TRUE(text.empty());
     EXPECT_TRUE(call(none, "twice", 1, text));
     EXPECT_TRUE(text.empty());
 
-    show::ShowContext given = show::ShowContext::ofStat(stat);
+    show::ShowContext given = show::contextOf(stat);
     given.setArguments(typed);
     EXPECT_TRUE(call(given, "loud", 1, text));
     EXPECT_EQ(text, "hello!");
@@ -228,7 +229,7 @@ TEST_F(Internal_ShowInterpreterTest, ACallReadsAgainWhatWasReadBeforeIt)
 {
     CallStat stat;
     const std::vector<std::string> typed{"hello"};
-    show::ShowContext ctx = show::ShowContext::ofStat(stat);
+    show::ShowContext ctx = show::contextOf(stat);
     ctx.setArguments(typed);
 
     show::Value v;
@@ -598,7 +599,7 @@ TEST_F(Internal_ShowInterpreterTest, UseFindsADefineInAnotherFile)
     show::Formats formats(image);
 
     NoProps::Root root;
-    show::ShowContext values = show::ShowContext::of<NoProps>(root);
+    show::ShowContext values = show::contextOfTree<NoProps>(root);
     show::formatter::Builder out;
     show::Interpreter(out, values).render(show::Node(formats, *formats.find("version")), {});
     const std::string text = out.finish().str();
@@ -658,7 +659,7 @@ std::string renderJson(const std::string& xml, const std::vector<const char*>& t
     for (const char* w : typed) words.push_back(utils::tokenHash(w));
 
     NameProps::Root root;
-    show::ShowContext values = show::ShowContext::of<NameProps>(root);
+    show::ShowContext values = show::contextOfTree<NameProps>(root);
     show::formatter::Builder out;
     show::JsonBuilder document;
     show::Interpreter interpreter(out, values);
@@ -853,7 +854,7 @@ template <typename S>
 std::string renderStat(const std::string& xml, S& stat, size_t streamFrom)
 {
     return withFormat(xml, [&](show::Node root) {
-        show::ShowContext values = show::ShowContext::ofStat(stat);
+        show::ShowContext values = show::contextOf(stat);
         show::formatter::Builder out;
         show::Interpreter interpreter(out, values);
         interpreter.setStreaming(streamFrom);
@@ -867,12 +868,13 @@ template <typename S>
 std::string renderPagedStat(const std::string& xml, S& stat, size_t pageLines)
 {
     return withFormat(xml, [&](show::Node root) {
-        show::ShowContext values = show::ShowContext::ofStat(stat);
-        show::Pager pager([&](show::formatter::Builder& builder) {
+        show::ShowContext values = show::contextOf(stat);
+        auto body = [&](show::formatter::Builder& builder) {
             show::Interpreter interpreter(builder, values);
             interpreter.setStreaming(0);
             interpreter.render(root, {});
-        });
+        };
+        show::Pager pager(body);
         return drain(pager, pageLines);
     });
 }
@@ -882,10 +884,11 @@ std::string renderPaged(const std::string& xml, size_t pageLines, std::vector<si
 {
     return withFormat(xml, [&](show::Node root) {
         NoProps::Root props;
-        show::ShowContext values = show::ShowContext::of<NoProps>(props);
-        show::Pager pager([&](show::formatter::Builder& builder) {
+        show::ShowContext values = show::contextOfTree<NoProps>(props);
+        auto body = [&](show::formatter::Builder& builder) {
             show::Interpreter(builder, values).render(root, {});
-        });
+        };
+        show::Pager pager(body);
         return drain(pager, pageLines, &pageSizes);
     });
 }

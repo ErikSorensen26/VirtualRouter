@@ -108,10 +108,9 @@ void OspfInterfaceBase::syncConfigs()
 
 void OspfInterfaceBase::syncTimers()
 {
-    // `ip ospf hello/dead-interval` lives on the global-interface registry and
-    // overrides the version-specific base value when present.
-    auto globalHello = globalConfigsBase.template get<&config::OspfGlobalInterfaceBaseRegistry::HELLO_INTERVAL>();
-    auto globalDead = globalConfigsBase.template get<&config::OspfGlobalInterfaceBaseRegistry::DEAD_INTERVAL>();
+    // `ip ospf hello/dead-interval` on the global-interface registry overrides the base value.
+    auto globalHello = globalConfigsBase.get<&config::OspfGlobalInterfaceBaseRegistry::HELLO_INTERVAL>();
+    auto globalDead = globalConfigsBase.get<&config::OspfGlobalInterfaceBaseRegistry::DEAD_INTERVAL>();
     auto baseHello = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_INTERVAL>();
     auto baseDead = configsBase.get<&config::OspfInterfaceBaseRegistry::DEAD_INTERVAL>();
     auto helloMultiplier = configsBase.get<&config::OspfInterfaceBaseRegistry::HELLO_MULTIPLIER>();

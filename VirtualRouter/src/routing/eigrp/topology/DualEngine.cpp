@@ -155,20 +155,14 @@ bool DualEngine::recalculateSuccessors(TopologyEntry* entry)
     if (trafMode == config::EigrpTrafficShareMode::MINIMUM && !entry->successors.empty())
         entry->successors = {entry->successors.front()};
 
-    // Keep the cheapest successors and honour maximum-paths. The route map is
-    // unordered, so sort by distance before truncating.
+    // Keep the cheapest successors up to maximum-paths; the route map is unordered, so sort first.
     const uint8_t maxPaths = process.getConfigs().get<&config::EigrpRegistry::MAX_PATHS>().load();
-    std::sort(entry->successors.begin(), entry->successors.end(),
-        [entry](const types::IPAddress& a, const types::IPAddress& b)
-        {
-            auto fa = entry->routesBySource.find(a);
-            auto fb = entry->routesBySource.find(b);
-            const uint64_t da = fa == entry->routesBySource.end()
-                ? std::numeric_limits<uint64_t>::max() : fa->second.routeInfo.feasibleDistance;
-            const uint64_t db = fb == entry->routesBySource.end()
-                ? std::numeric_limits<uint64_t>::max() : fb->second.routeInfo.feasibleDistance;
-            return da < db;
-        });
+    std::ranges::sort(entry->successors, {}, [entry](const types::IPAddress& successor)
+    {
+        const auto route = entry->routesBySource.find(successor);
+        return route == entry->routesBySource.end()
+            ? std::numeric_limits<uint64_t>::max() : static_cast<uint64_t>(route->second.routeInfo.feasibleDistance);
+    });
     if (maxPaths > 0 && entry->successors.size() > maxPaths)
         entry->successors.resize(maxPaths);
 
@@ -295,6 +289,7 @@ void DualEngine::setActive(std::vector<TopologyEntry*>& entries, const uint32_t*
                 continue;
 
             process.routeManager.withdrawRoute(entry->prefix);
+            entry->advertised.reset(); // The query withdraws it, so it must be sent again afterwards.
 
             // Create new active route
             ActiveRoute& ar = activeRoutes[entry->prefix];

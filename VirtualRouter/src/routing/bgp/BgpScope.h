@@ -241,9 +241,9 @@ public:
      * the scheduler and must never touch FSM state directly.
      */
     ///@{
-    static void onConnectCallback(transport::tcp::ConnCallbackCtx& ctx) noexcept;
-    static void onAcceptCallback(transport::tcp::AcceptCallbackCtx& ctx) noexcept;
-    static void onReceiveCallback(transport::tcp::RecvCallbackCtx& ctx) noexcept;
+    static void onConnectCallback(void* scopePointer, transport::tcp::ConnCallbackCtx& ctx) noexcept;
+    static void onAcceptCallback(void* scopePointer, transport::tcp::AcceptCallbackCtx& ctx) noexcept;
+    static void onReceiveCallback(void* scopePointer, transport::tcp::RecvCallbackCtx& ctx) noexcept;
     ///@}
 
     /** @brief Returns the owning BgpProcess's configuration registry. */

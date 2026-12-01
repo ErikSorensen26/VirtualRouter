@@ -48,6 +48,7 @@
 #include "mocks/MockTcpEngine.hpp"
 #include "mocks/MockFileSystem.hpp"
 #include "registry/show/stats/bgp/BgpShow.h"
+#include "registry/show/data/StatReflection.hpp"
 
 using routing::ExampleNlri;
 using std::chrono_literals::operator""ms;
@@ -220,9 +221,9 @@ struct RecvSink
     std::vector<uint8_t> bytes;
 };
 
-void recvAppend(transport::tcp::RecvCallbackCtx& ctx) noexcept
+void recvAppend(void* user, transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
-    auto* sink = static_cast<RecvSink*>(ctx.user);
+    auto* sink = static_cast<RecvSink*>(user);
     auto span = ctx.consumer.get();
     sink->bytes.insert(sink->bytes.end(), span.begin(), span.end());
     ctx.consumer.commit(span.size());
@@ -235,9 +236,9 @@ struct AcceptedSink
     bool got = false;
 };
 
-void onAcceptCapture(transport::tcp::AcceptCallbackCtx& ctx) noexcept
+void onAcceptCapture(void* user, transport::tcp::AcceptCallbackCtx& ctx) noexcept
 {
-    auto* a = static_cast<AcceptedSink*>(ctx.user);
+    auto* a = static_cast<AcceptedSink*>(user);
     a->got = true;
     if (a->connOut) a->connOut->emplace(std::move(ctx.newConn));
 }
@@ -262,16 +263,13 @@ struct TcpLoopbackPair
         : tcpA(mocked(v, a)), tcpB(mocked(v, b)),
           listener(std::move([&]() {
               transport::tcp::ListenOptions opt;
-              opt.recvCallback = &recvAppend;
-              opt.recvUser = &sinkB;
-              opt.onAccept = &onAcceptCapture;
-              opt.onAcceptUser = &acceptedB;
+              opt.recvCallback = {&recvAppend, &sinkB};
+              opt.onAccept = {&onAcceptCapture, &acceptedB};
               return tcpB.listen(transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }())),
           connA(std::move([&]() {
               transport::tcp::ConnectOptions opt;
-              opt.recvCallback = &recvAppend;
-              opt.recvUser = &sinkA;
+              opt.recvCallback = {&recvAppend, &sinkA};
               return tcpA.connect(transport::tcp::TcpEndpoint{mkLoopback(), 0}, transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }()))
     {
@@ -2689,9 +2687,9 @@ struct SessionLoopbackPair
         return a;
     }
 
-    static void onAccept(transport::tcp::AcceptCallbackCtx& ctx) noexcept
+    static void onAccept(void* user, transport::tcp::AcceptCallbackCtx& ctx) noexcept
     {
-        auto* a = static_cast<AcceptedConn*>(ctx.user);
+        auto* a = static_cast<AcceptedConn*>(user);
         a->got = true;
         if (a->out) a->out->emplace(std::move(ctx.newConn));
     }
@@ -2700,16 +2698,13 @@ struct SessionLoopbackPair
         : tcpA(a), tcpB(b),
           listener(std::move([&]() {
               transport::tcp::ListenOptions opt;
-              opt.recvCallback = &routing::bgp::Session::onReceiveCallback;
-              opt.recvUser = &sessionB;
-              opt.onAccept = &onAccept;
-              opt.onAcceptUser = &acceptedB;
+              opt.recvCallback = {&routing::bgp::Session::onReceiveCallback, &sessionB};
+              opt.onAccept = {&onAccept, &acceptedB};
               return tcpB.listen(transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }())),
           connA(std::move([&]() {
               transport::tcp::ConnectOptions opt;
-              opt.recvCallback = &routing::bgp::Session::onReceiveCallback;
-              opt.recvUser = &sessionA;
+              opt.recvCallback = {&routing::bgp::Session::onReceiveCallback, &sessionA};
               return tcpA.connect(transport::tcp::TcpEndpoint{mkLoopback(), 0}, transport::tcp::TcpEndpoint{mkLoopback(), port}, opt);
           }()))
     {
@@ -3901,7 +3896,7 @@ namespace
 template <typename Row>
 std::string fetchProp(Row& row, std::string_view name)
 {
-    return row.fetch(name);
+    return show::refl::fetch<Row>(::utils::tokenHash(name), row);
 }
 }
 

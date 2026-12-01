@@ -172,9 +172,6 @@ public:
      */
     void enqueueSyncPassive(bool passive);
 
-    /// @brief Sets the persistent passive flag, which triggers enqueueSyncPassive through its callback.
-    void setPassive(bool passive);
-
     /**
      * @brief Schedules recalculation of the interface cost after its `COST` changes.
      *
@@ -226,7 +223,7 @@ public:
     // OspfInterfaceBase overrides
 
     config::OspfNetworkType getNetworkType() const override { return configs.get<&config::OspfInterfaceRegistry::NETWORK>().load(); }
-    bool getPassive() const override { return configs.get<&config::OspfInterfaceRegistry::PASSIVE>().load(); }
+    bool getPassive() const override; ///< True when the interface or the process's passive-interface list says so.
     uint8_t getPriority() const override { return configs.get<&config::OspfInterfaceRegistry::PRIORITY>().load(); }
     bool getMtuIgnore() const override { return configs.get<&config::OspfInterfaceRegistry::MTU_IGNORE>().load(); }
     bool getDatabaseFilter() const override { return configs.get<&config::OspfInterfaceRegistry::DATABASE_FILTER>().load(); }

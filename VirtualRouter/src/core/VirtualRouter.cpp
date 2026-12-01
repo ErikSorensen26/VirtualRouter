@@ -182,11 +182,16 @@ bool VirtualRouter::removeOspf(uint16_t id)
     return false;
 }
 
+routing::ospf::Ospfv3Instance& VirtualRouter::getOspfv3Instance(uint16_t id)
+{
+    return ospfv3List.try_emplace(id, *this).first->second;
+}
+
 routing::ospf::OspfProcess& VirtualRouter::addOspfv3(config::OspfRegistry& reg, uint16_t id, types::AddressFamily af)
 {
     if (af != types::AddressFamily::IPv4 && af != types::AddressFamily::IPv6)
         throw std::runtime_error("Eigrp only supports address families ipv4 and ipv6");
-    routing::ospf::Ospfv3Instance& proc = ospfv3List[id];
+    routing::ospf::Ospfv3Instance& proc = getOspfv3Instance(id);
     if (af == types::AddressFamily::IPv4)
     {
         if (!proc.ipv4) proc.ipv4 = new routing::ospf::OspfProcess(reg, true, id, af, this);
@@ -228,7 +233,7 @@ bool VirtualRouter::removeOspfv3(uint16_t id, types::AddressFamily af)
                 delete it->second.ipv4;
                 it->second.ipv4 = nullptr;
             }
-            if (!it->second.ipv4 && !it->second.ipv6)
+            if (!defaulted && !it->second.ipv4 && !it->second.ipv6)
                 ospfv3List.erase(id);
             return true;
         }
@@ -239,7 +244,7 @@ bool VirtualRouter::removeOspfv3(uint16_t id, types::AddressFamily af)
                 delete it->second.ipv6;
                 it->second.ipv6 = nullptr;
             }
-            if (!it->second.ipv4 && !it->second.ipv6)
+            if (!defaulted && !it->second.ipv4 && !it->second.ipv6)
                 ospfv3List.erase(id);
             return true;
         }
@@ -247,18 +252,32 @@ bool VirtualRouter::removeOspfv3(uint16_t id, types::AddressFamily af)
     return false;
 }
 
-void VirtualRouter::forEachOspf(const std::function<void(routing::ospf::OspfProcess&)>& fn)
+void VirtualRouter::receiveOspfPacket(bool isV3, uint32_t ospfIfaceId, uint32_t areaId, const std::vector<uint8_t>& packet,
+                                      size_t ospfOffset, size_t trailSize, const std::array<uint8_t, 16>& neighborIp, bool multicast)
 {
-    for (auto& [id, proc] : ospfList)
-        fn(proc);
+    if (!isV3)
+    {
+        for (auto& [id, process] : ospfList)
+            process.handleIncomingPacket(ospfIfaceId, areaId, packet, ospfOffset, trailSize, neighborIp, multicast);
+        return;
+    }
+
+    for (auto& [id, instance] : ospfv3List)
+    {
+        if (instance.ipv4) instance.ipv4->handleIncomingPacket(ospfIfaceId, areaId, packet, ospfOffset, trailSize, neighborIp, multicast);
+        if (instance.ipv6) instance.ipv6->handleIncomingPacket(ospfIfaceId, areaId, packet, ospfOffset, trailSize, neighborIp, multicast);
+    }
 }
 
-void VirtualRouter::forEachOspfv3(const std::function<void(routing::ospf::OspfProcess&)>& fn)
+void VirtualRouter::flushOspfConfigSyncs()
 {
-    for (auto& [id, inst] : ospfv3List)
+    for (auto& [id, process] : ospfList)
+        process.flushConfigSyncs();
+
+    for (auto& [id, instance] : ospfv3List)
     {
-        if (inst.ipv4) fn(*inst.ipv4);
-        if (inst.ipv6) fn(*inst.ipv6);
+        if (instance.ipv4) instance.ipv4->flushConfigSyncs();
+        if (instance.ipv6) instance.ipv6->flushConfigSyncs();
     }
 }
 

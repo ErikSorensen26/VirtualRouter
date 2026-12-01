@@ -110,11 +110,8 @@ private:
         lst.backlog = opts.backlog;
         lst.rxSize = opts.rxBufferSize;
         lst.onAccept = opts.onAccept;
-        lst.onAcceptUser = opts.onAcceptUser;
         lst.acceptedConnCallback = opts.acceptConnCallback;
-        lst.acceptedConnUser = opts.acceptedConnUser;
         lst.recvCallback = opts.recvCallback;
-        lst.recvUser = opts.recvUser;
 
         listeners.emplace(id, std::move(lst));
 
@@ -137,9 +134,7 @@ private:
         c.key.local = local;
         c.key.remote = remote;
         c.cb = opts.callback;
-        c.cbUser = opts.callbackUser;
         c.recvCb = opts.recvCallback;
-        c.recvUser = opts.recvUser;
         c.connectPending = true;
 
         return makeConnectionHandle(cid, c.bufferTx);
@@ -189,9 +184,7 @@ private:
             peerConn.key.remote = c.key.local;
             peerConn.ownerListener = lst.id;
             peerConn.cb = lst.acceptedConnCallback;
-            peerConn.cbUser = lst.acceptedConnUser;
             peerConn.recvCb = lst.recvCallback;
-            peerConn.recvUser = lst.recvUser;
 
             lst.accepted.push_back(peerCid);
             c.connectPending = false;
@@ -199,14 +192,14 @@ private:
             if (c.cb)
             {
                 TcpEvent ev{TcpEventType::CONNECTED, cid, {}};
-                ConnCallbackCtx ctx{c.cbUser, tcp, cid, ev, c.key};
+                ConnCallbackCtx ctx{tcp, cid, ev, c.key};
                 c.cb(ctx);
             }
 
             if (lst.onAccept)
             {
                 Connection newConn = peerEngine->makeConnectionHandle(peerCid, peerConn.bufferTx);
-                AcceptCallbackCtx actx{lst.onAcceptUser, tcp, lst.id, newConn, peerConn.key};
+                AcceptCallbackCtx actx{tcp, lst.id, newConn, peerConn.key};
                 lst.onAccept(actx);
             }
         }
@@ -264,7 +257,7 @@ private:
         RxConsumer consumer = peer->bufferRx.consume(std::span<uint8_t>(scratch));
         if (peer->recvCb)
         {
-            RecvCallbackCtx ctx{peer->recvUser, tcp, peer->id, consumer, peer->key};
+            RecvCallbackCtx ctx{tcp, peer->id, consumer, peer->key};
             peer->recvCb(ctx);
         }
     }

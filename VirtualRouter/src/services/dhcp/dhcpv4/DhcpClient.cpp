@@ -410,13 +410,7 @@ void DhcpClient::sendDhcpDiscover(const std::string& hostname, const uint8_t* ma
     // Retry scheduling
     uint32_t timerId = currentInterface->getVRF()->getGlobal().timeManager.addTimer(
         std::chrono::steady_clock::now() + std::chrono::seconds(4),
-        [this, hostname](uint32_t) {
-            if (!offered.load(std::memory_order_relaxed) && !stopFlag.load(std::memory_order_relaxed)) {
-                uint8_t mac[6];
-                currentInterface->configs.getMac(mac);
-                sendDhcpDiscover(hostname, mac);
-            }
-        }
+        core::TimeManager::Callback::bind<&DhcpClient::discoverRetryDue>(*this)
     );
 
     discoveryRetryTimerId.store(timerId, std::memory_order_release);
@@ -446,17 +440,30 @@ void DhcpClient::sendDhcpRequest(uint32_t transID, const std::string& hostname, 
         );
     }
 
-    // Retry
+    // Retry: cancelling first waits out a running retry, so none is reading pendingRequest while it changes.
+    currentInterface->getVRF()->getGlobal().timeManager.cancelTimer(requestRetryTimerId.load(std::memory_order_relaxed));
+    pendingRequest = {transID, requestedIp, serverId};
     uint32_t timerId = currentInterface->getVRF()->getGlobal().timeManager.addTimer(
         std::chrono::steady_clock::now() + std::chrono::seconds(4),
-        [this, transID, hostname, requestedIp, serverId](uint32_t) {
-            if (!acked.load(std::memory_order_relaxed) && !stopFlag.load(std::memory_order_relaxed)) {
-                sendDhcpRequest(transID, hostname, requestedIp, serverId);
-            }
-        }
+        core::TimeManager::Callback::bind<&DhcpClient::requestRetryDue>(*this)
     );
 
     requestRetryTimerId.store(timerId, std::memory_order_relaxed);
+}
+
+void DhcpClient::discoverRetryDue(uint32_t)
+{
+    if (!offered.load(std::memory_order_relaxed) && !stopFlag.load(std::memory_order_relaxed))
+        initiate();
+}
+
+void DhcpClient::requestRetryDue(uint32_t)
+{
+    if (acked.load(std::memory_order_relaxed) || stopFlag.load(std::memory_order_relaxed))
+        return;
+
+    sendDhcpRequest(pendingRequest.transID, currentInterface->getVRF()->getGlobal().getHostname(),
+                    pendingRequest.requestedIp, pendingRequest.serverId);
 }
 
 void DhcpClient::sendDhcpRelease()
@@ -738,15 +745,15 @@ void DhcpClient::scheduleLeaseTimers(uint32_t t1, uint32_t t2, uint32_t lease)
 
     renewTimerId = global.timeManager.addTimer(
         now + std::chrono::seconds(renewTime),
-        [this](uint32_t) { sendRenew(); });
+        {[](void* client, uint32_t) { static_cast<DhcpClient*>(client)->sendRenew(); }, this});
 
     rebindTimerId = global.timeManager.addTimer(
         now + std::chrono::seconds(rebindTime),
-        [this](uint32_t) { sendRebind(); });
+        {[](void* client, uint32_t) { static_cast<DhcpClient*>(client)->sendRebind(); }, this});
 
     expireTimerId = global.timeManager.addTimer(
         now + std::chrono::seconds(lease),
-        [this](uint32_t) { expireLease(); });
+        {[](void* client, uint32_t) { static_cast<DhcpClient*>(client)->expireLease(); }, this});
 }
 
 void DhcpClient::cancelLeaseTimers()

@@ -13,16 +13,12 @@ namespace qos::egress { struct TxQueueOpts; }
 
 namespace hardware::egress
 {
-class EgressPacket;
-
 /**
  * @brief Creates the best available egress backend for @p iface.
  *
- * Always attempts @ref EgressPacket (TPACKET_V2 mmap ring) first; if its
- * constructor throws (socket/ring setup failure), falls back to
- * @ref NullEgress, which silently discards every frame it is asked to send.
- * @ref EgressSend exists as an alternate backend but is not wired into this
- * factory.
+ * Builds an @ref EgressSend; if its constructor throws (socket or buffer setup
+ * failure), falls back to @ref NullEgress, which silently discards every frame
+ * it is asked to send. @ref EgressPacket is not built here: see its warning.
  *
  * @param iface  Interface to transmit on; must remain valid for the lifetime
  *               of the returned object.

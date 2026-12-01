@@ -70,6 +70,9 @@ private:
     Configs& configs;
 
     void expireLease(const ClientID& clientId);
+
+    /// @brief Timer callback: expires the lease holding timer @p timerId, if one still does.
+    void leaseTimerExpired(uint32_t timerId);
 };
 } // namespace services::dhcp
 

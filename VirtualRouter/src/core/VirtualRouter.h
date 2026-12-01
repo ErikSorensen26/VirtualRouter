@@ -12,9 +12,10 @@
 #ifndef VIRTUAL_ROUTER_H
 #define VIRTUAL_ROUTER_H
 
-#include <functional>
+#include <array>
 #include <string>
 #include <set>
+#include <vector>
 #include <AddressFamily.hpp>
 
 #include "tcp/Tcp.h"
@@ -24,17 +25,10 @@
 #include "registry/show/stats/vrf/VrfShow.h"
 
 namespace config { struct VrfRegistry; struct GlobalRegistry; struct EigrpRegistry; struct OspfRegistry; struct BgpRegistry; }
-
 namespace interface { class Interface; enum class InterfaceType : uint8_t; }
+namespace routing::eigrp { struct Eigrp; struct EigrpAutonomousSystem; }
+namespace routing::ospf { class OspfProcess; struct Ospfv3Instance; }
 
-namespace routing::eigrp {
-    struct Eigrp;
-    struct EigrpAutonomousSystem;
-}
-namespace routing::ospf {
-    class OspfProcess;
-    class Ospfv3Instance;
-}
 namespace core
 {
 
@@ -188,6 +182,13 @@ public:
     // OSPFv3 PROCESS
 
     /**
+     * @brief The OSPFv3 instance @p id, created with no processes if it does not exist.
+     * @param id OSPF process ID.
+     * @return Reference to the instance.
+     */
+    routing::ospf::Ospfv3Instance& getOspfv3Instance(uint16_t id);
+
+    /**
      * @brief The OSPFv3 process for address family @p af, created if it does not exist.
      * @param reg Registry a new process is bound to.
      * @param id  OSPF process ID.
@@ -207,6 +208,9 @@ public:
 
     /**
      * @brief Tears down and unregisters an OSPFv3 process.
+     *
+     * An instance left with no processes is erased, except in the default VRF, whose instance `router ospfv3` binds.
+     *
      * @param id OSPF process ID.
      * @param af Address family (IPv4 or IPv6) of the instance to remove.
      * @return `true` if the ID has an entry and @p af is IPv4 or IPv6, even when that family had no process.
@@ -214,27 +218,25 @@ public:
     bool removeOspfv3(uint16_t id, types::AddressFamily af);
 
     /**
-     * @brief Invokes `fn(OspfProcess&)` for every OSPFv2 process on this VRF.
+     * @brief Gives a received OSPF packet to this VRF's processes of its version.
      *
-     * Used by the hardware RX path to find which (locally-significant,
-     * never carried on the wire) OSPF process owns the interface a received
-     * packet arrived on, since a VRF may run more than one `router ospf N`.
+     * OSPF carries no process ID, so each of them gets its own copy and drops one that matches none of its
+     * interfaces. The parameters after @p isV3 are those of OspfProcess::handleIncomingPacket.
      *
-     * @param fn Called once per OSPFv2 process.
-     *
-     * @note Out-of-line in VirtualRouter.cpp, not a template: `OspfProcess` is
-     *       only forward-declared here, and a template body's non-dependent
-     *       statements (the plain iteration over `ospfList`) get checked at
-     *       definition time regardless - it would need the complete type in
-     *       every translation unit that merely includes this header.
+     * @param isV3        True for an OSPFv3 packet.
+     * @param ospfIfaceId OSPF interface ID of the interface it arrived on.
+     * @param areaId      Area ID from the OSPF header.
+     * @param packet      From the start of the IP payload through the end of the OSPF packet.
+     * @param ospfOffset  Where the OSPF header starts in @p packet.
+     * @param trailSize   Bytes following the fixed OSPF header.
+     * @param neighborIp  Source address, network order.
+     * @param multicast   True when sent to an OSPF multicast group.
      */
-    void forEachOspf(const std::function<void(routing::ospf::OspfProcess&)>& fn);
+    void receiveOspfPacket(bool isV3, uint32_t ospfIfaceId, uint32_t areaId, const std::vector<uint8_t>& packet,
+                           size_t ospfOffset, size_t trailSize, const std::array<uint8_t, 16>& neighborIp, bool multicast);
 
-    /**
-     * @brief Invokes `fn(OspfProcess&)` for every OSPFv3 process (both address
-     *        families) on this VRF. See @ref forEachOspf.
-     */
-    void forEachOspfv3(const std::function<void(routing::ospf::OspfProcess&)>& fn);
+    /// @brief Has every OSPF process run the interface sync it deferred while a config file was being applied.
+    void flushOspfConfigSyncs();
 
     /**
      * @brief Tears down every EIGRP AS, OSPFv2 process, and OSPFv3 instance on

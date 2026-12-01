@@ -87,11 +87,10 @@ public:
      * @brief Subscribes to an administrative interface state change (@ref interface::StateChange::IF_READY / IF_DOWN).
      *
      * @param event  The event to subscribe to.
-     * @param ctx    Pointer to context object used in callback.
-     * @param cb     Callback invoked with the affected interface and event.
+     * @param cb     Callback invoked with the affected interface; its context must outlive the subscription.
      * @return       An opaque ID that can be passed to `unsubscribe()` to unsubscribe.
      */
-    StateEventMgr::Id subscribe(StateChange event, void* ctx, StateEventMgr::Callback cb);
+    StateEventMgr::Id subscribe(StateChange event, StateEventMgr::Callback cb);
 
     /**
      * @brief Subscribes to an IPv4/IPv6 address lifecycle event (@ref interface::IPEvent).
@@ -100,11 +99,10 @@ public:
      * for IPv6, and the conflict (duplicate address) variant of each.
      *
      * @param event  The event to subscribe to.
-     * @param ctx    Pointer to context object used in callback.
-     * @param cb     Callback invoked with the affected interface, prefix, and event.
+     * @param cb     Callback invoked with the affected interface and prefix; its context must outlive the subscription.
      * @return       An opaque ID that can be passed to `unsubscribe()` to unsubscribe.
      */
-    IPEventMgr::Id subscribe(IPEvent event, void* ctx, IPEventMgr::Callback cb);
+    IPEventMgr::Id subscribe(IPEvent event, IPEventMgr::Callback cb);
 
     /**
      * @brief Unsubscribe a previously registered callback.

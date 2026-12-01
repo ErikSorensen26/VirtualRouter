@@ -16,7 +16,6 @@
 #include <unordered_map>
 #include <vector>
 #include "utils/TokenHash.hpp"
-#include "registry/show/data/Stat.hpp"
 #include "registry/show/data/Sources.hpp"
 #include "registry/show/data/Value.hpp"
 
@@ -39,28 +38,20 @@ inline constexpr uint32_t INDEX_TOK = "INDEX"_tok;
 class ShowContext
 {
 public:
-    /**
-     * @brief A context that reads props from @p root through the hand-written visitor @p TREE.
-     *
-     * Every protocol show goes through ofStat() now; this is for a caller that spells its props out by hand
-     * instead (a test, or the placeholder scope a debug formatter renders against).
-     *
-     * @tparam TREE A type with `Root`, `visitProp(tok, root, sink)` and `scopeOf`, whose Root is the type of @p root.
-     * @param root  The object the tree's fetchers read; it must outlive the context.
-     * @return A context bound to @p root.
-     */
-    template <typename TREE>
-    static ShowContext of(typename TREE::Root& root);
+    /// @brief Reads prop @c tok of @c root into @c out; false when nothing declares the name.
+    using LookupFn = bool(*)(uint32_t tok, void* root, const CallArgs& args, Value& out);
+
+    /// @brief Appends the lists prop @c tok is nested under, outermost first.
+    using ScopeFn = void(*)(uint32_t tok, void* root, std::vector<uint32_t>& out);
 
     /**
-     * @brief A context that reads the props of a protocol's stat, which is the only thing a show may see of it.
+     * @brief A context over @p root, read through @p lookup and @p scope; Binding.hpp's contextOf() makes these for a stat.
      *
-     * @tparam S A stat: a @ref show::StatBase or @ref show::StatRoot subclass.
-     * @param stat The stat to read; it must outlive the context.
-     * @return A context bound to @p stat.
+     * @param root   The object the two functions read; it must outlive the context.
+     * @param lookup Reads one prop.
+     * @param scope  Names the lists a prop is nested under.
      */
-    template <show::IsStat S>
-    static ShowContext ofStat(S& stat);
+    ShowContext(void* root, LookupFn lookup, ScopeFn scope) : root(root), fn(lookup), scope(scope) {}
 
     ShowContext(ShowContext&&) noexcept = default;
     ShowContext& operator=(ShowContext&&) noexcept = default;
@@ -312,9 +303,6 @@ public:
     void leave() { frames.pop_back(); }
 
 private:
-    using LookupFn = bool(*)(uint32_t tok, void* root, const CallArgs& args, Value& out);
-    using ScopeFn = void(*)(uint32_t tok, void* root, std::vector<uint32_t>& out);
-
     /// @brief One list being iterated: which list, the current position in it and the item there.
     struct Frame
     {
@@ -348,8 +336,6 @@ private:
         }
     };
 
-    ShowContext(void* r, LookupFn f, ScopeFn s) : root(r), fn(f), scope(s) {}
-
     std::optional<Fetched> resolve(uint32_t tok) const
     {
         Fetched fetched;
@@ -357,11 +343,8 @@ private:
         // Fills of the prop's own value may go flat; the target is only good for the length of this fetch.
         OwnedColumnSink sink(fetched.owned);
         FlatTarget target{&fetched.value, &sink, false};
-        FlatTarget* const outer = flatSlot();
-        flatSlot() = &target;
-        const bool found = fn(tok, root, CallArgs{&providers, arguments, &calls, streaming ? &rowSources : nullptr}, fetched.value);
-        flatSlot() = outer;
-        if (!found) return std::nullopt;
+        const CallArgs args{&providers, arguments, &calls, streaming ? &rowSources : nullptr, &target};
+        if (!fn(tok, root, args, fetched.value)) return std::nullopt;
 
         if (target.used)
         {
@@ -466,7 +449,5 @@ private:
     mutable uint64_t stamp = nextStamp();  ///< Names the current cache; Handles from another stamp are stale.
 };
 }
-
-#include "registry/show/data/Binding.hpp" // Defines ofStat() and of().
 
 #endif // SHOW_CONTEXT_HPP

@@ -20,10 +20,6 @@ Session::Session(Neighbor& nbr, BgpScope& s) noexcept
       fsm(*this),
       timers(*this, nbr.scheduler)
 {
-    fsm.setTransitionCallback(
-        [this](FsmState from, FsmState to, FsmEvent trigger) {
-            this->onFsmTransition(from, to, trigger);
-        });
 }
 
 Session::Session(Neighbor& nbr, const AfiSafi& family, BgpScope& s) noexcept
@@ -191,18 +187,14 @@ void Session::initiateConnection()
     if (std::holds_alternative<AfiSafi>(multiSession))
     {
         // Child session: callbacks route directly to this Session
-        opts.callback = Session::onConnectCallback;
-        opts.callbackUser = this;
-        opts.recvCallback = Session::onReceiveCallback;
-        opts.recvUser = this;
+        opts.callback = {Session::onConnectCallback, this};
+        opts.recvCallback = {Session::onReceiveCallback, this};
     }
     else
     {
         // Base session: callbacks route through BgpScope by remote address
-        opts.callback = BgpScope::onConnectCallback;
-        opts.callbackUser = &sc;
-        opts.recvCallback = BgpScope::onReceiveCallback;
-        opts.recvUser = &sc;
+        opts.callback = {BgpScope::onConnectCallback, &sc};
+        opts.recvCallback = {BgpScope::onReceiveCallback, &sc};
     }
 
     activeConn.emplace(tcp.connect(
@@ -441,18 +433,18 @@ bool Session::resolveCollision(uint32_t incomingPeerRid)
     return keep;
 }
 
-void Session::onConnectCallback(transport::tcp::ConnCallbackCtx& ctx) noexcept
+void Session::onConnectCallback(void* sessionPointer, transport::tcp::ConnCallbackCtx& ctx) noexcept
 {
-    auto* session = static_cast<Session*>(ctx.user);
+    auto* session = static_cast<Session*>(sessionPointer);
     if (ctx.ev.type == transport::tcp::TcpEventType::CONNECTED)
         session->postEvent(FsmEvent::TCP_CR_ACKED);
     else
         session->postEvent(FsmEvent::TCP_CONNECTION_FAILS);
 }
 
-void Session::onReceiveCallback(transport::tcp::RecvCallbackCtx& ctx) noexcept
+void Session::onReceiveCallback(void* sessionPointer, transport::tcp::RecvCallbackCtx& ctx) noexcept
 {
-    auto* session = static_cast<Session*>(ctx.user);
+    auto* session = static_cast<Session*>(sessionPointer);
     session->handleIncoming(ctx.consumer);
 }
 

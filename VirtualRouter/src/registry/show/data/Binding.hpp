@@ -2,8 +2,6 @@
  * @file Binding.hpp
  * @brief Turns a protocol's stat into the name -> Value lookups a format makes, with no list to keep in step.
  * @ingroup SHOW
- *
- * Included by Context.hpp, which it completes: include that, not this.
  */
 
 #ifndef SHOW_BINDING_HPP
@@ -11,10 +9,13 @@
 
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "registry/show/data/Context.hpp"
 #include "registry/show/data/RowReaders.hpp"
+#include "registry/show/data/Stat.hpp"
+#include "registry/show/data/StatReflection.hpp"
 
 namespace show
 {
@@ -41,10 +42,10 @@ const StatRefs<C>& kidsOf(const StatRefs<C>& kids) { return kids; }
 
 /// @brief Sizes a list prop: one placeholder per child, since each item's text is a prop of the child, not of the list.
 template <typename Kids>
-void fillPlaceholders(Value& out, Kids& kids)
+void fillPlaceholders(Value& out, Kids& kids, const CallArgs& args)
 {
     out.isList = true;
-    if (FlatTarget* flat = flatFor(out))
+    if (FlatTarget* flat = flatFor(args.flat, out))
     {
         if (flat->sink->fillEmpty(kids.size()))
         {
@@ -85,7 +86,7 @@ bool fillItems(uint32_t tok, Value& out, const CallArgs& args, Kids& kids)
     {
         // Built where it will live, so a long list moves no item.
         Value& item = out.items.emplace_back();
-        if (!bindOver<Child>(tok, statOf(kid), item, args)) return false;
+        if (!bindOver<Child>(tok, kidStat(kid), item, args)) return false;
     }
     return true;
 }
@@ -95,7 +96,7 @@ template <typename Kids>
 const void* rowAt(const void* list, size_t index)
 {
     Kids& kids = *const_cast<Kids*>(static_cast<const Kids*>(list));
-    return &statOf(*(kids.begin() + static_cast<std::ptrdiff_t>(index)));
+    return &kidStat(*(kids.begin() + static_cast<std::ptrdiff_t>(index)));
 }
 
 /// @brief Records the children of list @p name so a table can read a prop from each as it writes its row.
@@ -121,7 +122,7 @@ bool bindList(uint32_t tok, uint32_t name, Value& out, const CallArgs& args, Kid
 {
     if (tok == name)
     {
-        fillPlaceholders(out, kids);
+        fillPlaceholders(out, kids, args);
         if (args.rows) registerRows<T, Child>(name, *args.rows, kids);
         return true;
     }
@@ -225,13 +226,12 @@ bool bindTraverse(uint32_t tok, Self& self, Value& out, const CallArgs& args)
     {
         if (tok == name)
         {
-            fillPlaceholders(out, kids);
+            fillPlaceholders(out, kids, args);
             return true;
         }
         if (declares<T>(tok) || !refl::reaches<Child>(tok)) return false;
-        // One child is not a list to narrow, so its props are this stat's props.
-        out.text = kids.empty() ? std::string{} : kids.front()->fetch(tok);
-        return true;
+        // One child is not a list to narrow, so its props are this stat's props; with no child they read empty.
+        return kids.empty() || bindOver<Child>(tok, *kids.front(), out, args);
     }
 }
 
@@ -359,21 +359,42 @@ bool chainUnder(uint32_t tok, std::vector<uint32_t>& out)
 }
 }
 
-template <show::IsStat S>
-ShowContext ShowContext::ofStat(S& stat)
+/**
+ * @brief A context that reads the props of a protocol's stat, which is the only thing a show may see of it.
+ *
+ * @tparam S A stat: a @ref StatBase or @ref StatRoot subclass.
+ * @param stat The stat to read; it must outlive the context.
+ * @return A context bound to @p stat.
+ */
+template <IsStat S>
+ShowContext contextOf(S& stat)
 {
     return ShowContext(&stat,
-        [](uint32_t tok, void* r, const CallArgs& args, Value& out) { return show::binding::bindOver<S>(tok, *static_cast<S*>(r), out, args); },
-        [](uint32_t tok, void*, std::vector<uint32_t>& out) { show::binding::chainUnder<S>(tok, out); });
+        [](uint32_t tok, void* r, const CallArgs& args, Value& out) { return binding::bindOver<S>(tok, *static_cast<S*>(r), out, args); },
+        [](uint32_t tok, void*, std::vector<uint32_t>& out) { binding::chainUnder<S>(tok, out); });
 }
 
+/**
+ * @brief A context that reads props from @p root through the hand-written visitor @p TREE.
+ *
+ * Every protocol show goes through contextOf(); this is for a caller that spells its props out by hand
+ * instead (a test, or the placeholder scope a debug formatter renders against).
+ *
+ * @tparam TREE A type with `Root`, `visitProp(tok, root, sink)` and `scopeOf`, whose Root is the type of @p root.
+ * @param root  The object the tree's fetchers read; it must outlive the context.
+ * @return A context bound to @p root.
+ */
 template <typename TREE>
-ShowContext ShowContext::of(typename TREE::Root& root)
+ShowContext contextOfTree(typename TREE::Root& root)
 {
     return ShowContext(&root,
-        [](uint32_t tok, void* r, const CallArgs&, Value& out) {
-            return TREE::visitProp(tok, *static_cast<typename TREE::Root*>(r),
-                                   [&](auto&& v) { toValue(std::move(v), out); });
+        [](uint32_t tok, void* r, const CallArgs& args, Value& out) {
+            return TREE::visitProp(tok, *static_cast<typename TREE::Root*>(r), [&](auto&& v) {
+                if constexpr (std::is_same_v<std::remove_cvref_t<decltype(v)>, std::vector<std::string>>)
+                    toValue(std::move(v), out, args.flat);
+                else
+                    toValue(std::move(v), out);
+            });
         },
         [](uint32_t tok, void* r, std::vector<uint32_t>& out) {
             if constexpr (requires(typename TREE::Root& root) { TREE::scopeOf(tok, root, out); })

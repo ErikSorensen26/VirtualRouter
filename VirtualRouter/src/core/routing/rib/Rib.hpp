@@ -212,14 +212,13 @@ public:
      *
      * @param prefix  Network prefix to watch.
      * @param length  Prefix length in bits.
-     * @param ctx     Caller context pointer passed back in `CallbackCtx`.
-     * @param fn      Callback function.
+     * @param callback What to call; its context must outlive the watch.
      * @param filter  Optional source/process filter.
      * @return Non-zero `WatchId` on success; 0 on failure.
      */
-    WatchId watchRoute(AddrType prefix, uint8_t length, void* ctx, Callback fn, WatchFilter filter = {})
+    WatchId watchRoute(AddrType prefix, uint8_t length, Callback callback, WatchFilter filter = {})
     {
-        return routeWatcher.watchRoute(prefix, length, ctx, fn, filter);
+        return routeWatcher.watchRoute(prefix, length, callback, filter);
     }
 
     /**
@@ -231,27 +230,25 @@ public:
      * unreachable (after applying `filter`).
      *
      * @param addr    Host address to watch.
-     * @param ctx     Caller context pointer.
-     * @param fn      Callback function.
+     * @param callback What to call; its context must outlive the watch.
      * @param filter  Optional source/process filter.
      * @return Non-zero `WatchId`, or 0 if unreachable.
      */
-    WatchId watchAddress(AddrType addr, void* ctx, Callback fn, WatchFilter filter = {})
+    WatchId watchAddress(AddrType addr, Callback callback, WatchFilter filter = {})
     {
-        return routeWatcher.watchAddress(addr, ctx, fn, filter);
+        return routeWatcher.watchAddress(addr, callback, filter);
     }
 
     /**
      * @brief Watch all best-route changes from a specific (source, processId).
      * @param src Protocol source to watch.
      * @param pid Process instance ID.
-     * @param ctx Caller context pointer.
-     * @param fn  Callback function.
+     * @param callback What to call; its context must outlive the watch.
      * @return Non-zero `WatchId` on success; 0 on failure.
      */
-    WatchId watchProtocol(RouteSource src, uint64_t pid, void* ctx, Callback fn)
+    WatchId watchProtocol(RouteSource src, uint64_t pid, Callback callback)
     {
-        return routeWatcher.watchProtocol(src, pid, ctx, fn);
+        return routeWatcher.watchProtocol(src, pid, callback);
     }
 
     /**

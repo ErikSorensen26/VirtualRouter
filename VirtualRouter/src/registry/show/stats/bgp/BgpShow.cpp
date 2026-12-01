@@ -1,6 +1,7 @@
 // BgpShow.cpp
 
 #include "registry/show/stats/bgp/BgpShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include <algorithm>
 
@@ -58,3 +59,6 @@ std::string Bgp::vrfs() const
     return out;
 }
 }
+
+show::ShowContext show::bgp::Neighbor::showContext() { return show::contextOf(*this); }
+show::ShowContext show::bgp::Bgp::showContext() { return show::contextOf(*this); }

@@ -15,7 +15,9 @@
 
 #include "types/IPAddress.h"
 #include "registry/config/router/BgpRegistry.h"
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/data/Stat.hpp"
+#include "registry/show/data/StatReflection.hpp"
 #include "registry/show/stats/global/ProtocolsShow.h"
 
 namespace routing::bgp
@@ -50,8 +52,11 @@ enum class LinkType : uint8_t
  * Everything the peer or its session holds is read from the live routing::bgp::Neighbor; the message counts and the
  * moment the session came up are kept here, the only place they live.
  */
-struct Neighbor : StatRoot<Neighbor, config::BgpNeighborSessionRegistry>
+struct Neighbor : StatRoot<Neighbor, config::BgpNeighborSessionRegistry>, public ::show::ShowSource
 {
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /**
      * @brief Builds the row of one peer.
      *
@@ -94,8 +99,11 @@ private:
 static_assert(refl::threadSafeMembers<Neighbor>(), "a Neighbor stat member must be const, an atomic, or a StatList");
 
 /// @brief The BGP process as a format reads it; the router id is read from the live routing::bgp::BgpProcess.
-struct Bgp : StatRoot<Bgp, config::BgpRegistry>
+struct Bgp : StatRoot<Bgp, config::BgpRegistry>, public ::show::ShowSource
 {
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /**
      * @brief Builds the stat of the BGP process.
      *

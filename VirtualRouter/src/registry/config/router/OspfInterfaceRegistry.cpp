@@ -120,9 +120,7 @@ const void* Registry<config::OspfGlobalInterfaceRegistry>::callbacksBlob()
         .AREA_ID = withCb<
             [](routing::ospf::OspfInterface& iface, uint32_t* area)
             {
-                // The area can arrive after the ospfv3 interface was first
-                // created; move the interface instead of leaving it in the
-                // backbone, which would leak area-scoped LSAs across areas.
+                // The area can arrive after the interface was created, so move it rather than leave it in the backbone.
                 iface.enqueueSyncArea();
             }
         >(),

@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 #include <command/Compiler.h>
 #include <command/show/Formats.h>
+#include <registry/show/data/Binding.hpp>
 #include <registry/show/interpret/Interpreter.h>
 #include <registry/show/format/Legend.h>
 #include <registry/show/format/LineBuilder.h>
@@ -88,7 +89,7 @@ private:
 double renderMs(const show::Formats& formats, size_t rows, size_t* outBytes)
 {
     RowsTree::Root root{ rows };
-    show::ShowContext values = show::ShowContext::of<RowsTree>(root);
+    show::ShowContext values = show::contextOfTree<RowsTree>(root);
     show::formatter::Builder out;
 
     const auto start = std::chrono::steady_clock::now();

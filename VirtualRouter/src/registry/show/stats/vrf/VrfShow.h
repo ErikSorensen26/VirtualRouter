@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "interface/configs/InterfaceType.hpp"
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/data/Stat.hpp"
 
 namespace core
@@ -25,8 +26,11 @@ namespace show::vrf
  *
  * The routing instance owns it and Global's stat lists it; each prop reads the live instance when a format asks.
  */
-struct Vrf : StatBase<Vrf>
+struct Vrf : StatBase<Vrf>, public ::show::ShowSource
 {
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /// @brief Describes @p owner, the routing instance that holds this stat.
     explicit Vrf(core::VirtualRouter& owner) : owner(owner) {}
 

@@ -12,10 +12,11 @@ types::IPAddress Neighbor::neighbor_address() const { return owner.ipAddress; }
 types::IPv4Address Neighbor::neighbor_router_id() const { return owner.routerID; }
 types::IPv4Address Neighbor::neighbor_area() const { return owner.getIface().getAreaId(); }
 
-interface::InterfaceKey Neighbor::neighbor_interface() const
+std::string Neighbor::neighbor_interface() const
 {
+    // A virtual link has no interface of its own, even though its packets use the transit interface.
     const interface::Interface* tx = owner.getIface().getTransmitInterface();
-    return tx ? tx->configs.key : interface::InterfaceKey{};
+    return tx && !owner.getIface().isVirtualLink() ? tx->configs.key.toString() : std::string("virtual-link");
 }
 
 uint32_t Neighbor::neighbor_mtu() const { return owner.mtu; }

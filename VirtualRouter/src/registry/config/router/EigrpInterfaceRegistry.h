@@ -49,7 +49,7 @@ namespace config
  */
 struct EigrpInterfaceRegistry : public Registry<EigrpInterfaceRegistry>
 {
-    using ContextType = routing::eigrp::EigrpInterface;
+    using ContextTypes = Contexts<routing::eigrp::EigrpInterface>;
     OptionalAtomicField<uint8_t> ADD_PATHS;
     ValueField<std::string> AUTHENTICATION_KEYCHAIN;
     AtomicField<config::EigrpAuthType> AUTHENTICATION_MODE{config::EigrpAuthType::NONE};

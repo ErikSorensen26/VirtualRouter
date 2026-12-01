@@ -1,6 +1,6 @@
 /**
  * @file EgressSend.h
- * @brief Fallback egress backend using a plain AF_PACKET sendto() per frame.
+ * @brief Egress backend using a plain AF_PACKET sendto() per frame.
  */
 
 #ifndef EGRESS_SEND_H
@@ -14,20 +14,18 @@ namespace hardware::egress
 {
 
 /**
- * @brief Fallback egress backend that transmits each frame with a single @c AF_PACKET @c sendto().
+ * @brief Egress backend that transmits each frame with a single @c AF_PACKET @c sendto().
  * @ingroup HARDWARE_EGRESS
  *
- * `EgressSend` would be used when TPACKET_V2 mmap ring support is unavailable. Each call to
- * @ref send() results in one @c sendto() system call, which has higher per-packet overhead
- * than @ref EgressPacket but requires no special kernel support beyond @c AF_PACKET.
+ * Each call to @ref send() results in one @c sendto() system call, which has higher per-packet
+ * overhead than a mapped TX ring but sends frames independently of one another.
  *
  * Frame memory is heap-allocated at construction time into a flat buffer; @ref mapFrame()
  * returns a pointer into that buffer for each frame index.
  *
  * ## Architectural Role
- * Selected by @ref hardware::egress::create() when TPACKET_V2 ring setup fails.
- * Implements the same @ref EgressBase interface as @ref EgressPacket so callers are
- * unaware of the fallback.
+ * The backend @ref hardware::egress::create() builds. If construction throws,
+ * create() falls back to @ref NullEgress.
  *
  * ## Lifecycle & Ownership
  * - Opens an @c AF_PACKET socket and allocates the frame buffer in the constructor.

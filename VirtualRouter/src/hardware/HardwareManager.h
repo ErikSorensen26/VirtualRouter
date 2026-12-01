@@ -71,8 +71,6 @@ struct HwIfaceInfo
 class HardwareManager
 {
 public:
-    using StateCallback = std::function<void(bool carrier)>; ///< Carrier-state notification callback type.
-
     /**
      * @brief Constructs a HardwareManager in an empty, uninitialised state.
      *

@@ -5,6 +5,8 @@
 #include <atomic>
 #include <barrier>
 #include <chrono>
+#include <deque>
+#include <functional>
 #include <thread>
 #include <vector>
 #include <unordered_set>
@@ -133,6 +135,14 @@ TEST_F(Internal_ThreadPoolTest, ShutdownIsIdempotent)
 class Internal_TimeManagerTest : public ::testing::Test
 {
 protected:
+    // A timer holds only a function pointer and a context, so the fixture keeps each callable alive for it.
+    core::TimeManager::Callback keep(std::function<void(uint32_t)> callable)
+    {
+        auto& kept = callables.emplace_back(std::move(callable));
+        return {[](void* target, uint32_t id) { (*static_cast<std::function<void(uint32_t)>*>(target))(id); }, &kept};
+    }
+
+    std::deque<std::function<void(uint32_t)>> callables; // First, so it outlives the pool and the timers.
     core::ThreadPool pool{4, 64};
     core::TimeManager tm{pool};
 };
@@ -142,10 +152,10 @@ TEST_F(Internal_TimeManagerTest, OneShotTimerFires)
     std::atomic<bool> fired{false};
     std::atomic<uint32_t> firedId{0};
 
-    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 20ms, [&](uint32_t tid){
+    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 20ms, keep([&](uint32_t tid){
         firedId.store(tid, std::memory_order_relaxed);
         fired.store(true, std::memory_order_release);
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{ return fired.load(std::memory_order_acquire); }));
     EXPECT_EQ(firedId.load(), id);
@@ -154,9 +164,9 @@ TEST_F(Internal_TimeManagerTest, OneShotTimerFires)
 TEST_F(Internal_TimeManagerTest, OneShotTimerDoesNotFireEarly)
 {
     std::atomic<bool> fired{false};
-    tm.addTimer(std::chrono::steady_clock::now() + 200ms, [&](uint32_t){
+    tm.addTimer(std::chrono::steady_clock::now() + 200ms, keep([&](uint32_t){
         fired.store(true, std::memory_order_release);
-    });
+    }));
 
     std::this_thread::sleep_for(50ms);
     EXPECT_FALSE(fired.load(std::memory_order_acquire));
@@ -167,9 +177,9 @@ TEST_F(Internal_TimeManagerTest, OneShotTimerDoesNotFireEarly)
 TEST_F(Internal_TimeManagerTest, CancelBeforeFirePreventsCallback)
 {
     std::atomic<bool> fired{false};
-    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 200ms, [&](uint32_t){
+    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 200ms, keep([&](uint32_t){
         fired.store(true, std::memory_order_release);
-    });
+    }));
 
     EXPECT_TRUE(tm.cancelTimer(id));
 
@@ -185,9 +195,9 @@ TEST_F(Internal_TimeManagerTest, CancelUnknownTimerReturnsFalse)
 TEST_F(Internal_TimeManagerTest, CancelAfterFireReturnsFalse)
 {
     std::atomic<bool> fired{false};
-    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 10ms, [&](uint32_t){
+    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 10ms, keep([&](uint32_t){
         fired.store(true, std::memory_order_release);
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{ return fired.load(std::memory_order_acquire); }));
 
@@ -200,18 +210,18 @@ TEST_F(Internal_TimeManagerTest, MultipleTimersFireInExpirationOrder)
     std::mutex m;
     std::vector<int> order;
 
-    tm.addTimer(std::chrono::steady_clock::now() + 60ms, [&](uint32_t){
+    tm.addTimer(std::chrono::steady_clock::now() + 60ms, keep([&](uint32_t){
         std::lock_guard<std::mutex> lk(m);
         order.push_back(3);
-    });
-    tm.addTimer(std::chrono::steady_clock::now() + 20ms, [&](uint32_t){
+    }));
+    tm.addTimer(std::chrono::steady_clock::now() + 20ms, keep([&](uint32_t){
         std::lock_guard<std::mutex> lk(m);
         order.push_back(1);
-    });
-    tm.addTimer(std::chrono::steady_clock::now() + 40ms, [&](uint32_t){
+    }));
+    tm.addTimer(std::chrono::steady_clock::now() + 40ms, keep([&](uint32_t){
         std::lock_guard<std::mutex> lk(m);
         order.push_back(2);
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{
         std::lock_guard<std::mutex> lk(m);
@@ -228,9 +238,9 @@ TEST_F(Internal_TimeManagerTest, MultipleTimersFireInExpirationOrder)
 TEST_F(Internal_TimeManagerTest, RecurringTimerFiresMultipleTimes)
 {
     std::atomic<int> count{0};
-    uint32_t id = tm.addRecurringTimer(10ms, [&](uint32_t){
+    uint32_t id = tm.addRecurringTimer(10ms, keep([&](uint32_t){
         count.fetch_add(1, std::memory_order_relaxed);
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{ return count.load() >= 3; }, 2000ms));
 
@@ -240,9 +250,9 @@ TEST_F(Internal_TimeManagerTest, RecurringTimerFiresMultipleTimes)
 TEST_F(Internal_TimeManagerTest, RecurringTimerStopsAfterCancel)
 {
     std::atomic<int> count{0};
-    uint32_t id = tm.addRecurringTimer(10ms, [&](uint32_t){
+    uint32_t id = tm.addRecurringTimer(10ms, keep([&](uint32_t){
         count.fetch_add(1, std::memory_order_relaxed);
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{ return count.load() >= 1; }));
     EXPECT_TRUE(tm.cancelTimer(id));
@@ -257,13 +267,13 @@ TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadBlocksAndPr
     // Cancelling a recurring timer from another thread while its callback is
     std::atomic<int> count{0};
 
-    uint32_t id = tm.addRecurringTimer(10ms, [&](uint32_t){
+    uint32_t id = tm.addRecurringTimer(10ms, keep([&](uint32_t){
         int n = count.fetch_add(1, std::memory_order_acq_rel) + 1;
         if (n == 1)
         {
             std::this_thread::sleep_for(50ms);
         }
-    });
+    }));
 
     // From the test thread: wait until the first tick is in-flight, then cancel.
     ASSERT_TRUE(waitFor([&]{ return count.load() >= 1; }, 1000ms));
@@ -288,11 +298,11 @@ TEST_F(Internal_TimeManagerTest, LimitedRecurringTimerFiresExactCountThenFinal)
     std::atomic<uint32_t> finalId{0};
 
     tm.addLimitedRecurringTimer(10ms, 3,
-        [&](uint32_t){ ticks.fetch_add(1, std::memory_order_relaxed); },
-        [&](uint32_t tid){
+        keep([&](uint32_t){ ticks.fetch_add(1, std::memory_order_relaxed); }),
+        keep([&](uint32_t tid){
             finalId.store(tid, std::memory_order_relaxed);
             finalCalled.store(true, std::memory_order_release);
-        });
+        }));
 
     ASSERT_TRUE(waitFor([&]{ return finalCalled.load(std::memory_order_acquire); }, 2000ms));
 
@@ -309,7 +319,7 @@ TEST_F(Internal_TimeManagerTest, LimitedRecurringTimerWithoutFinalCallback)
     std::atomic<int> ticks{0};
 
     tm.addLimitedRecurringTimer(10ms, 2,
-        [&](uint32_t){ ticks.fetch_add(1, std::memory_order_relaxed); });
+        keep([&](uint32_t){ ticks.fetch_add(1, std::memory_order_relaxed); }));
 
     ASSERT_TRUE(waitFor([&]{ return ticks.load() == 2; }, 2000ms));
 
@@ -320,9 +330,9 @@ TEST_F(Internal_TimeManagerTest, LimitedRecurringTimerWithoutFinalCallback)
 TEST_F(Internal_TimeManagerTest, UpdateIntervalChangesFutureFiringRate)
 {
     std::atomic<int> count{0};
-    uint32_t id = tm.addRecurringTimer(1000ms, [&](uint32_t){
+    uint32_t id = tm.addRecurringTimer(1000ms, keep([&](uint32_t){
         count.fetch_add(1, std::memory_order_relaxed);
-    });
+    }));
 
     // Reschedule to fire much sooner.
     tm.updateInterval(id, 10ms);
@@ -335,9 +345,9 @@ TEST_F(Internal_TimeManagerTest, UpdateIntervalChangesFutureFiringRate)
 TEST_F(Internal_TimeManagerTest, StopTimerPreventsFurtherFiring)
 {
     std::atomic<int> count{0};
-    tm.addRecurringTimer(10ms, [&](uint32_t){
+    tm.addRecurringTimer(10ms, keep([&](uint32_t){
         count.fetch_add(1, std::memory_order_relaxed);
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{ return count.load() >= 1; }));
 
@@ -354,7 +364,7 @@ TEST_F(Internal_TimeManagerTest, TimerIdsAreUnique)
     std::unordered_set<uint32_t> ids;
     for (int i = 0; i < 50; ++i)
     {
-        uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 500ms, [](uint32_t){});
+        uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 500ms, keep([](uint32_t){}));
         EXPECT_TRUE(ids.insert(id).second) << "duplicate timer id " << id;
     }
 
@@ -368,14 +378,14 @@ TEST_F(Internal_TimeManagerTest, CancelFromWithinOwnCallbackStopsRecurrence)
     std::atomic<bool> selfCancelReturned{false};
     std::atomic<bool> selfCancelResult{false};
 
-    tm.addRecurringTimer(10ms, [&](uint32_t tid){
+    tm.addRecurringTimer(10ms, keep([&](uint32_t tid){
         ticks.fetch_add(1, std::memory_order_acq_rel);
         if (!selfCancelReturned.exchange(true, std::memory_order_acq_rel))
         {
             bool result = tm.cancelTimer(tid);
             selfCancelResult.store(result, std::memory_order_release);
         }
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{ return selfCancelReturned.load(std::memory_order_acquire); }, 1000ms));
 
@@ -393,11 +403,11 @@ TEST_F(Internal_TimeManagerTest, CancelDuringExecutionFromOtherThreadWaitsForCom
     std::atomic<bool> callbackStarted{false};
     std::atomic<bool> callbackFinished{false};
 
-    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 10ms, [&](uint32_t){
+    uint32_t id = tm.addTimer(std::chrono::steady_clock::now() + 10ms, keep([&](uint32_t){
         callbackStarted.store(true, std::memory_order_release);
         std::this_thread::sleep_for(100ms);
         callbackFinished.store(true, std::memory_order_release);
-    });
+    }));
 
     ASSERT_TRUE(waitFor([&]{ return callbackStarted.load(std::memory_order_acquire); }, 1000ms));
 

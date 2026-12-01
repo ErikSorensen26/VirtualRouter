@@ -17,6 +17,7 @@
 #include <concepts>
 #include <cstdint>
 #include <optional> // IWYU pragma: keep
+#include <tuple>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
@@ -68,6 +69,13 @@ constexpr auto spread()
         if constexpr (!std::is_void_v<R>) return out;
     };
 }
+
+/// @brief A registry's `ContextTypes`: every type its context may be bound to.
+template <typename... Ctx>
+struct Contexts
+{
+    using Ctxs = std::tuple<Ctx...>;
+};
 
 /// @brief Callback thunk from one or more captureless lambdas, each taking a different context type first.
 template <auto... Fns>

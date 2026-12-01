@@ -348,8 +348,8 @@ struct LsaRecord final
  * retention (flood queue entries, SPF graph snapshots) where the caller must
  * not hold a raw pointer across an LSDB write.
  *
- * Copy and move semantics mirror `std::shared_ptr`: copy increments the count,
- * move leaves the source with a null record pointer.
+ * A copy shares the record and counts another reference; a move leaves the
+ * source with a null record pointer.
  *
  * @warning The underlying `LsaRecord` is not protected from concurrent writes
  * by the ref count alone.  The ref count only prevents *deallocation*; callers

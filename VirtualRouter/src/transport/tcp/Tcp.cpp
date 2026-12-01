@@ -17,8 +17,7 @@ Tcp::Tcp(core::VirtualRouter& vrf, Config cfg)
     interface::InterfaceManager& ifaceMgr = vrf.getInterfaceManager();
 
     tcpIfDownId = ifaceMgr.subscribe(interface::StateChange::IF_DOWN,
-        this,
-        [](void* ctx, interface::Interface& iface) {
+        {[](void* ctx, interface::Interface& iface) {
             auto* engine = static_cast<Tcp*>(ctx)->engine;
             // Primary IPv4
             auto primaryV4 = iface.configs.ipv4.getPrimaryAddress();
@@ -31,29 +30,26 @@ Tcp::Tcp(core::VirtualRouter& vrf, Config cfg)
             auto ll = iface.configs.ipv6.getLocalAddress();
             if (!ll.isUnspecified())
                 engine->dropLocalConnections(types::IPAddress(ll));
-        });
+        }, this});
 
     // When a specific IP is explicitly removed, tear down only the
     tcpIPv4DelId = ifaceMgr.subscribe(interface::IPEvent::IPV4_DEL,
-        this,
-        [](void* ctx, interface::Interface&, const types::IPPrefix& prefix) {
+        {[](void* ctx, interface::Interface&, const types::IPPrefix& prefix) {
             static_cast<Tcp*>(ctx)->engine->dropLocalConnections(
                 types::IPAddress(prefix.addr));
-        });
+        }, this});
 
     tcpIPv6DelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_DEL,
-        this,
-        [](void* ctx, interface::Interface&, const types::IPPrefix& prefix) {
+        {[](void* ctx, interface::Interface&, const types::IPPrefix& prefix) {
             static_cast<Tcp*>(ctx)->engine->dropLocalConnections(
                 types::IPAddress(prefix.addr));
-        });
+        }, this});
 
     tcpIPv6LlDelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_LL_DEL,
-        this,
-        [](void* ctx, interface::Interface&, const types::IPPrefix& prefix) {
+        {[](void* ctx, interface::Interface&, const types::IPPrefix& prefix) {
             static_cast<Tcp*>(ctx)->engine->dropLocalConnections(
                 types::IPAddress(prefix.addr));
-        });
+        }, this});
 }
 
 Tcp::~Tcp()

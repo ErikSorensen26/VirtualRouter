@@ -6,8 +6,8 @@
 #ifndef UNIX_API_H
 #define UNIX_API_H
 
+#include "utils/Callback.hpp"
 #include <json.hpp>
-#include <functional>
 #include <unordered_map>
 #include <string>
 #include <cstdint>
@@ -53,9 +53,9 @@ class UnixApi
 {
 public:
     /// Callback invoked when a complete JSON message arrives on @p fd.
-    using Handler = std::function<void(int, const nlohmann::json&, UnixApi&)>;
+    using Handler = utils::Callback<void(int clientFd, const nlohmann::json& msg, UnixApi& self)>;
     /// Callback invoked when a client connects (@p onOpen) or disconnects (@p onClose).
-    using ConnCB = std::function<void(int, const UnixApi&)>;
+    using ConnCB = utils::Callback<void(int clientFd, const UnixApi& self)>;
 
     UnixApi() = default;
 
@@ -128,9 +128,9 @@ public:
      */
     void stop();
 
-    void setHandler(Handler h)  { handler = std::move(h); }
-    void setOnOpen(ConnCB cb)   { onOpen = std::move(cb); }
-    void setOnClose(ConnCB cb)  { onClose = std::move(cb); }
+    void setHandler(Handler h) { handler = h; }
+    void setOnOpen(ConnCB cb)  { onOpen = cb; }
+    void setOnClose(ConnCB cb) { onClose = cb; }
 
     int listenFd() const { return lfd; }
     int epollFd()  const { return epfd; }
@@ -150,9 +150,9 @@ private:
     int lfd  = -1; ///< Listening socket file descriptor.
     int epfd = -1; ///< Epoll instance file descriptor.
 
-    Handler handler; ///< Called with a parsed JSON object for each complete inbound message.
-    ConnCB onOpen;   ///< Called when a new client connection is accepted.
-    ConnCB onClose;  ///< Called just before a client connection is closed.
+    Handler handler;           ///< Called with a parsed JSON object for each complete inbound message.
+    ConnCB onOpen;             ///< Called when a new client connection is accepted.
+    ConnCB onClose;            ///< Called just before a client connection is closed.
 
     std::unordered_map<int, Conn> conns; ///< Active client connections keyed by file descriptor.
 

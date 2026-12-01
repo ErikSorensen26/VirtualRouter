@@ -23,10 +23,9 @@ namespace hardware::egress
  * in place and submitted to the kernel with a single @c sendto() kick per
  * batch, avoiding per-packet syscall overhead.
  *
- * ## Architectural Role
- * The backend @ref hardware::egress::create() always tries first. If
- * construction throws (socket/ring setup failure), create() falls back to
- * @ref NullEgress, not @ref EgressSend.
+ * @warning @ref hardware::egress::create() does not build this backend. The kernel sends the ring's slots in
+ * ring order, while @ref EgressBase hands them out from a free list and lets any of them be cancelled, so one
+ * slot that is held or cancelled stalls every later frame.
  *
  * ## Lifecycle & Ownership
  * Allocates the AF_PACKET socket, configures @c TPACKET_V2, maps the TX ring,

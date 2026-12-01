@@ -42,8 +42,8 @@ Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, c
         e->scheduler.postAndWait([e, key]{ e->priv.ifaceMgr.destroyInterface(key); });
     };
 
-    priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, this, onIfUp);
-    priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  this, onIfDown);
+    priv.ifUpId   = ifMgr.subscribe(interface::StateChange::IF_READY, {onIfUp, this});
+    priv.ifDownId = ifMgr.subscribe(interface::StateChange::IF_DOWN,  {onIfDown, this});
 
     if (addressFamily == types::AddressFamily::IPv4)
     {
@@ -56,8 +56,8 @@ Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, c
             interface::InterfaceKey key = iface.configs.key;
             e->scheduler.postAndWait([e, key]{ e->priv.ifaceMgr.destroyInterface(key); });
         };
-        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV4_READY, this, onIpReadyV4);
-        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV4_DEL,   this, onIpDelV4);
+        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV4_READY, {onIpReadyV4, this});
+        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV4_DEL,   {onIpDelV4, this});
     }
     else
     {
@@ -70,8 +70,8 @@ Eigrp::Eigrp(config::EigrpRegistry& reg, uint16_t as, types::AddressFamily af, c
             interface::InterfaceKey key = iface.configs.key;
             e->scheduler.postAndWait([e, key]{ e->priv.ifaceMgr.destroyInterface(key); });
         };
-        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV6_LL_READY, this, onIpReadyV6);
-        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV6_LL_DEL,   this, onIpDelV6);
+        priv.ipReadyId = ifMgr.subscribe(interface::IPEvent::IPV6_LL_READY, {onIpReadyV6, this});
+        priv.ipDelId   = ifMgr.subscribe(interface::IPEvent::IPV6_LL_DEL,   {onIpDelV6, this});
     }
 
     start();
@@ -133,18 +133,18 @@ void Eigrp::enqueueSyncTopology()
 
 void Eigrp::enqueueSetUnicastNeighbor(const types::IPAddress& addr, interface::InterfaceKey* key)
 {
-    scheduler.post([this, key, addr] {
-        if (key)
-        {
-            getNeighborContext(addr).key = *key;
-            EigrpInterface* iface = priv.ifaceMgr.getInterface(*key);
-            if (iface) iface->ntable.createNeighbor(addr, Neighbor::Version::UNKNOWN, true);
-        }
+    EigrpNeighborContext& nbr = getNeighborContext(addr);
+    const bool add = key != nullptr;
+    if (add) nbr.key = *key;
+
+    scheduler.post([this, addr, add, ifaceKey = nbr.key] {
+        EigrpInterface* iface = priv.ifaceMgr.getInterface(ifaceKey);
+        if (!iface) return;
+
+        if (add)
+            iface->ntable.createNeighbor(addr, Neighbor::Version::UNKNOWN, true);
         else
-        {
-            EigrpInterface* iface = priv.ifaceMgr.getInterface(getNeighborContext(addr).key);
-            if (iface) iface->ntable.deleteNeighbor(addr, true);
-        }
+            iface->ntable.deleteNeighbor(addr, true);
     });
 }
 

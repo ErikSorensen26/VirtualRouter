@@ -218,10 +218,14 @@ public:
      */
     void enqueueSyncRanges();
 
-    /// Schedules an SPF recompute for this area (thread-safe request).
+    /// @brief Schedules an SPF run for this area; safe to call from any thread.
     void requestSpf() { spfMgr.requestSpf(); }
 
-    /// The most recent SPF result for this area (used to resolve ABRs live).
+    /**
+     * @brief The latest SPF result of this area.
+     *
+     * @return Result of the most recent successful run.
+     */
     const SpfResult& getSpfResult() const { return spfMgr.spfResult; }
 
     /**
@@ -305,22 +309,21 @@ private:
     void processSummaries(std::unordered_map<LsaKey, LsaBody>& summaries);
 
     /**
-     * @brief Re-derive inter-area routes from the installed summary LSAs.
+     * @brief Derives inter-area routes again from the installed summary LSAs.
      *
-     * Summary LSAs may arrive before the ABR advertising them has entered the
-     * reach table (SPF has not run yet), so their first derivation produced no
-     * route. The SPF manager calls this after each run to install them now
-     * that reachability exists.
+     * A summary can arrive before SPF has made its ABR reachable, so this runs after each SPF run.
+     *
+     * @tparam Policy OSPF version policy naming the LSA types.
      */
     template <typename Policy>
     void replayInterAreaRoutes();
 
     /**
-     * @brief Re-derive external and NSSA routes from the installed type-5/7 LSAs.
+     * @brief Derives external and NSSA routes again from the installed type-5 and type-7 LSAs.
      *
-     * An external may arrive before SPF has put its advertising ASBR into the
-     * reach table, so its first derivation produced no route. This is called
-     * after each SPF run, mirroring replayInterAreaRoutes().
+     * An external can arrive before SPF has made its ASBR reachable, so this runs after each SPF run.
+     *
+     * @tparam Policy OSPF version policy naming the LSA types.
      */
     template <typename Policy>
     void replayExternalRoutes();
@@ -537,7 +540,11 @@ private:
 
     // ORIGINATOR HELPERS
 
-    /// @brief Where this area's range summaries are originated: the backbone, or this area if it is the backbone or there is none.
+    /**
+     * @brief Picks where this area's range summaries are originated.
+     *
+     * @return The backbone context, or this area's own when it is the backbone or no backbone exists.
+     */
     OriginatorContext& rangeSummaryContext();
 
     InterOriginator& getInterOriginator();

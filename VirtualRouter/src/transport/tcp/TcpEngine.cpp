@@ -349,11 +349,8 @@ Listener TcpEngine::createListener(const TcpEndpoint& local, const ListenOptions
     lst.rxSize = opt.rxBufferSize;
 
     lst.onAccept = opt.onAccept;
-    lst.onAcceptUser = opt.onAcceptUser;
     lst.acceptedConnCallback = opt.acceptConnCallback;
-    lst.acceptedConnUser = opt.acceptedConnUser;
     lst.recvCallback = opt.recvCallback;
-    lst.recvUser = opt.recvUser;
 
     listeners.emplace(id, std::move(lst));
 
@@ -443,10 +440,7 @@ Connection TcpEngine::createConnection(const TcpEndpoint& local, const TcpEndpoi
     c.connectPending = pending;
 
     c.cb = opt.callback;
-    c.cbUser = opt.callbackUser;
-
     c.recvCb = opt.recvCallback;
-    c.recvUser = opt.recvUser;
 
     c.key.local = bindEp;
     c.key.remote = remote;
@@ -496,10 +490,7 @@ ConnId TcpEngine::adoptAcceptedSocket(ListenerState& lst, int cfd) noexcept
     c.connectPending = false;
 
     c.cb = lst.acceptedConnCallback;
-    c.cbUser = lst.acceptedConnUser;
-
     c.recvCb = lst.recvCallback;
-    c.recvUser = lst.recvUser;
     c.key = k;
 
     connections.emplace(cid, std::move(c));
@@ -540,13 +531,12 @@ size_t TcpEngine::acceptLoop(ListenId lid, Tcp* tcp, std::span<TcpEvent> acceptE
         if (invokeCallbacks && tcp)
         {
             const AcceptCallback onAccept = lst.onAccept;
-            void* const onAcceptUser = lst.onAcceptUser;
 
             auto itc = connections.find(cid);
             if (itc != connections.end() && onAccept)
             {
                 Connection conn{this, cid, itc->second.bufferTx};
-                AcceptCallbackCtx ctx{onAcceptUser, *tcp, lid, conn, itc->second.key};
+                AcceptCallbackCtx ctx{*tcp, lid, conn, itc->second.key};
                 onAccept(ctx);
                 conn.release(); // if the callback didn't take the handle, the listener keeps ownership
             }
@@ -555,7 +545,7 @@ size_t TcpEngine::acceptLoop(ListenId lid, Tcp* tcp, std::span<TcpEvent> acceptE
             if (itc != connections.end() && itc->second.cb)
             {
                 TcpEvent ev{ TcpEventType::ACCEPTED, cid, {} };
-                ConnCallbackCtx ctx{itc->second.cbUser, *tcp, cid, ev, itc->second.key};
+                ConnCallbackCtx ctx{*tcp, cid, ev, itc->second.key};
                 itc->second.cb(ctx);
             }
         }
@@ -577,7 +567,7 @@ void TcpEngine::dispatchConnectEvent(Tcp& tcp, ConnId cid, TcpEventType t, TcpEr
     ev.id = cid;
     ev.error = e;
 
-    ConnCallbackCtx ctx{c.cbUser, tcp, cid, ev, c.key};
+    ConnCallbackCtx ctx{tcp, cid, ev, c.key};
     c.cb(ctx);
 }
 
@@ -955,7 +945,7 @@ size_t TcpEngine::pump(Tcp& tcp, uint32_t timeoutMs, size_t maxEvents) noexcept
                     {
                         RxConsumer consumer = c->bufferRx.consume(
                             std::span<uint8_t>(ioScratch.data(), static_cast<size_t>(rn)));
-                        RecvCallbackCtx ctx{c->recvUser, tcp, cid, consumer, c->key};
+                        RecvCallbackCtx ctx{tcp, cid, consumer, c->key};
                         c->recvCb(ctx);
                     }
                     inCallbackCid = 0;

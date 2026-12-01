@@ -7,6 +7,26 @@
 
 namespace routing::eigrp
 {
+bool TopologyEntry::recordAdvertisement(const ReceivedRoute& best)
+{
+    std::unordered_set<interface::InterfaceKey> suppressedOn;
+    for (const auto& [key, _] : suppression)
+        suppressedOn.insert(key);
+
+    Advertisement next{
+        best.nextHop, best.originInterface, std::move(suppressedOn), best.routeType,
+        best.delay, best.bandwidth, best.tag, best.mtu, best.reliability, best.load, best.hopCount, best.flags,
+        best.external.originRouter, best.external.originAS, best.external.externalMetric,
+        best.external.type, best.external.flags,
+        best.wide.topology, best.wide.afi, best.wide.rid, best.wide.data
+    };
+    if (advertised == next)
+        return false;
+
+    advertised = std::move(next);
+    return true;
+}
+
 TopologyTable::TopologyTable(Eigrp& process) : process(process) {}
 
 TopologyTable::~TopologyTable() {}

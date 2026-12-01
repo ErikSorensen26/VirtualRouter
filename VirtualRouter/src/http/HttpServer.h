@@ -12,9 +12,9 @@
 #ifndef HTTP_SERVER_H
 #define HTTP_SERVER_H
 
+#include "utils/Callback.hpp"
 #include <chrono>
 #include <cstddef>
-#include <functional>
 #include <unordered_map>
 
 #include "http/HttpMessage.h"
@@ -53,7 +53,7 @@ struct ServerConfig
 class Server
 {
 public:
-    using Handler = std::function<Response(const Request&)>;
+    using Handler = utils::Callback<Response(const Request&)>; ///< Answers one request.
 
     using Config = ServerConfig;
 
@@ -62,7 +62,7 @@ public:
      *
      * @param stack     TCP stack of the VRF the server serves; it must outlive the Server.
      * @param onRequest Called for every complete request and must return the reply. An exception it throws is answered
-     *                  with 500 instead of propagating into the TCP stack.
+     *                  with 500 instead of propagating into the TCP stack. Its context must outlive the Server.
      * @param settings  Request size limits, connection cap and idle timeout.
      */
     Server(transport::tcp::Tcp& stack, Handler onRequest, Config settings = {});
@@ -112,10 +112,11 @@ private:
 
     // TCP CALLBACKS
 
-    // The stack takes plain function pointers, so these recover the Server from the user pointer and forward to the members below.
-    static void onAccept(transport::tcp::AcceptCallbackCtx& ctx) noexcept;
-    static void onReceive(transport::tcp::RecvCallbackCtx& ctx) noexcept;
-    static void onEvent(transport::tcp::ConnCallbackCtx& ctx) noexcept;
+    /**
+     * @brief Marks a connection dead when its peer closes or its socket errors; other events are ignored.
+     * @param ctx The event and the connection it came on.
+     */
+    void changed(transport::tcp::ConnCallbackCtx& ctx);
 
     /**
      * @brief Takes ownership of a new connection, or closes it when the connection cap is reached.

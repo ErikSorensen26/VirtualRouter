@@ -46,10 +46,7 @@ Neighbor::~Neighbor()
     if (iface.tlvTypes[tlvType].empty())
         iface.tlvTypes.erase(tlvType);
 
-    // Cancel all reliable retransmission timers first: their lambdas capture
-    // this Neighbor* and pointers into reliablePackets, so a timer firing
-    // after destruction is a use-after-free (seen when an interface is shut
-    // down and immediately re-enabled).
+    // Cancel retransmission timers first: their callbacks hold this Neighbor and pointers into reliablePackets.
     for (auto& [seq, pkt] : reliablePackets)
         iface.tmgr.cancelRetransmissionTimer(pkt.info);
     reliablePackets.clear();
@@ -148,7 +145,12 @@ void Neighbor::clearReliable()
         }
         else if (auto it = rtp.reliablePackets.find(current); it != rtp.reliablePackets.end())
         {
-            it->second.neighbors.erase(this);
+            // The timer points into this packet, so cancel it before the entry (and maybe the packet) goes away.
+            if (auto nit = it->second.neighbors.find(this); nit != it->second.neighbors.end())
+            {
+                iface.tmgr.cancelRetransmissionTimer(nit->second);
+                it->second.neighbors.erase(nit);
+            }
             if (it->second.neighbors.empty())
                 rtp.reliablePackets.erase(current);
         }
@@ -159,7 +161,11 @@ void Neighbor::clearReliable()
         {
             auto it = rtp.reliablePackets.find(condition);
             if (it == rtp.reliablePackets.end()) continue;
-            it->second.neighbors.erase(this);
+            if (auto nit = it->second.neighbors.find(this); nit != it->second.neighbors.end())
+            {
+                iface.tmgr.cancelRetransmissionTimer(nit->second);
+                it->second.neighbors.erase(nit);
+            }
             if (it->second.neighbors.empty())
                 rtp.reliablePackets.erase(it);
         }

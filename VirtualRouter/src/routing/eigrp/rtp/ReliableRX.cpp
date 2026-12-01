@@ -246,10 +246,7 @@ void ReliableTransport::checkInit(Neighbor& neighbor)
         neighbor.setState(Neighbor::State::UP);
         neighbor.initComplete.store(true, std::memory_order_release);
 
-        // The session is only usable from this point. A dump attempted while
-        // it was initialising may predate a prefix this router added since;
-        // reset the latch and send one full dump now that it is UP.
-        neighbor.fullSent.store(false, std::memory_order_release);
+        // The ack path alone would miss a neighbor that only comes UP when its INIT arrives, so the initial table goes out here.
         sendFullTopology(neighbor);
     }
 }
@@ -353,7 +350,12 @@ void ReliableTransport::processAck(Neighbor& neighbor, const uint32_t seq)
         }
         else if (auto mit = reliablePackets.find(seq); mit != reliablePackets.end())
         {
-            mit->second.neighbors.erase(&neighbor);
+            // The timer points into this packet, so cancel it before the entry (and maybe the packet) goes away.
+            if (auto nit = mit->second.neighbors.find(&neighbor); nit != mit->second.neighbors.end())
+            {
+                timers.cancelRetransmissionTimer(nit->second);
+                mit->second.neighbors.erase(nit);
+            }
             neighbor.activeConditions.erase(seq);
             if (mit->second.neighbors.empty())
                 reliablePackets.erase(mit);

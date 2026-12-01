@@ -21,9 +21,7 @@ bool IPv4LeaseManager::createLeaseFromTemp(const ClientID& clientId, uint32_t te
         return false;
 
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-    uint32_t timerId = timeManager.addTimer(expiry, [this, clientId](uint32_t) {
-        expireLease(clientId);
-    });
+    uint32_t timerId = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv4LeaseManager::leaseTimerExpired>(*this));
 
     leases[clientId] = Lease{ tempIp, leaseTime, t1, t2, expiry, timerId };
     return true;
@@ -38,9 +36,7 @@ uint32_t IPv4LeaseManager::createLease(const ClientID& clientId, uint32_t leaseT
     if (finalIP == 0) return 0;
 
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-    uint32_t timerId = timeManager.addTimer(expiry, [this, clientId](uint32_t) {
-        expireLease(clientId);
-    });
+    uint32_t timerId = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv4LeaseManager::leaseTimerExpired>(*this));
 
     leases[clientId] = Lease{ finalIP, leaseTime, t1, t2, expiry, timerId };
     return finalIP;
@@ -55,9 +51,7 @@ bool IPv4LeaseManager::createLeaseFromReq(const ClientID& clientId, uint32_t req
         return false;
 
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-    uint32_t timerId = timeManager.addTimer(expiry, [this, clientId](uint32_t) {
-        expireLease(clientId);
-    });
+    uint32_t timerId = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv4LeaseManager::leaseTimerExpired>(*this));
 
     leases[clientId] = Lease{ reqIp, leaseTime, t1, t2, expiry, timerId };
     return true;
@@ -71,9 +65,7 @@ bool IPv4LeaseManager::renewLease(const ClientID& clientId, uint32_t leaseTime, 
 
     timeManager.cancelTimer(it->second.timerId);
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-    uint64_t timerId = timeManager.addTimer(expiry, [this, clientId](uint32_t) {
-        expireLease(clientId);
-    });
+    uint64_t timerId = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv4LeaseManager::leaseTimerExpired>(*this));
 
     it->second.leaseTime = leaseTime;
     it->second.t1 = t1;
@@ -136,6 +128,18 @@ bool IPv4LeaseManager::match(const ClientID& clientId, uint32_t ip) const
     std::lock_guard<std::mutex> lock(leaseMutex);
     auto it = leases.find(clientId);
     return (it != leases.end() && it->second.ip == ip);
+}
+
+void IPv4LeaseManager::leaseTimerExpired(uint32_t timerId)
+{
+    ClientID client;
+    {
+        std::lock_guard<std::mutex> lock(leaseMutex);
+        const auto it = std::ranges::find_if(leases, [timerId](const auto& entry) { return entry.second.timerId == timerId; });
+        if (it == leases.end()) return;
+        client = it->first;
+    }
+    expireLease(client);
 }
 
 void IPv4LeaseManager::expireLease(const ClientID& clientId)

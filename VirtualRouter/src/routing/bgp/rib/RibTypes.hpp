@@ -305,7 +305,7 @@ struct InboundRouteBase : RouteBase
     uint32_t peerAs = 0;                   ///< Remote AS number of the originating peer.
     bool ebgp = true;                      ///< True if the route arrived over an eBGP session.
     bool confedEbgp = false;               ///< True if the session is a confederation eBGP peer.
-    uint64_t igpCost = std::numeric_limits<uint64_t>::max(); ///< Resolved IGP metric to next-hop; max = unreachable.
+    uint64_t igpCost = std::numeric_limits<uint64_t>::max(); ///< IGP metric to the next hop; stays at max, as no IGP metric source is wired in.
 
     std::chrono::steady_clock::time_point receivedTime =
         std::chrono::steady_clock::now(); ///< Wall-clock time of receipt; used for oldest-route tiebreaker.

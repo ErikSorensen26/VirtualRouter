@@ -17,6 +17,8 @@
 
 #include "registry/config/FieldAccessor.hpp" // IWYU pragma: keep
 
+namespace routing::ospf { class OspfInterface; class OspfInterfaceBase; }
+
 namespace config
 {
 enum class OspfNetworkType
@@ -54,6 +56,7 @@ namespace config
 {
 struct OspfInterfaceBaseRegistry : public Registry<OspfInterfaceBaseRegistry>
 {
+    using ContextTypes = Contexts<routing::ospf::OspfInterfaceBase>;
     [[= config::CB{}]] OptionalAtomicField<uint16_t> DEAD_INTERVAL;
     [[= config::CB{}]] OptionalAtomicField<uint16_t> HELLO_INTERVAL;
     [[= config::CB{}]] OptionalAtomicField<uint8_t> HELLO_MULTIPLIER;
@@ -85,6 +88,7 @@ namespace config
  */
 struct OspfInterfaceRegistry : public Registry<OspfInterfaceRegistry>
 {
+    using ContextTypes = Contexts<routing::ospf::OspfInterface>;
     RegistryContainer<OspfInterfaceBaseRegistry> BASE;
     AtomicField<bool> BFD{false};
     [[= config::CB{}]] OptionalAtomicField<uint16_t> COST;
@@ -146,6 +150,7 @@ namespace config
  */
 struct OspfGlobalInterfaceBaseRegistry : public Registry<OspfGlobalInterfaceBaseRegistry>
 {
+    using ContextTypes = Contexts<routing::ospf::OspfInterfaceBase>;
     [[= config::CB{}]] OptionalAtomicField<uint16_t> DEAD_INTERVAL;
     [[= config::CB{}]] OptionalAtomicField<uint16_t> HELLO_INTERVAL;
     AtomicField<uint8_t> INSTANCE_ID{0};
@@ -164,6 +169,7 @@ namespace config
  */
 struct OspfGlobalInterfaceRegistry : public Registry<OspfGlobalInterfaceRegistry>
 {
+    using ContextTypes = Contexts<routing::ospf::OspfInterface>;
     RegistryContainer<OspfInterfaceRegistry> BASE;
     RegistryContainer<OspfGlobalInterfaceBaseRegistry> GLOBAL_BASE;
     OptionalAtomicField<uint16_t> PROCESS_ID;
@@ -199,6 +205,7 @@ namespace config
  */
 struct OspfVirtualLinkRegistry : public Registry<OspfVirtualLinkRegistry>
 {
+    using ContextTypes = Contexts<routing::ospf::OspfInterfaceBase>;
     RegistryContainer<OspfGlobalInterfaceBaseRegistry> GLOBAL_BASE;
     RegistryContainer<OspfInterfaceBaseRegistry> BASE;
 };

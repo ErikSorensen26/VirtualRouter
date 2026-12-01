@@ -183,7 +183,11 @@ ControlScheduler::ControlScheduler(core::ThreadPool& externalPool,
     if (maxDelayedTimers > 0)
     {
         for (uint32_t i = 0; i < static_cast<uint32_t>(maxDelayedTimers); ++i)
+        {
+            delayedSlots[i].engine = this;
+            delayedSlots[i].index = i;
             delayedSlots[i].nextFree.store((i + 1 < maxDelayedTimers) ? (i + 1) : kInvalidIndex, std::memory_order_relaxed);
+        }
 
         delayedFreeHead.store(packFreeHead(0, 0), std::memory_order_relaxed);
     }
@@ -384,14 +388,16 @@ void ControlScheduler::retireFiredDelayed(uint32_t idx, uint32_t expectedGen) no
     ds.tmTimerId.store(0, std::memory_order_release);
     ds.genClaim.store(static_cast<uint64_t>(expectedGen) << 1, std::memory_order_release);
 
-    const uint32_t tmId = timeManager.addTimer(
-        reArm,
-        [this, idx, expectedGen](uint32_t) noexcept
-        {
-            onTimerFired(idx, expectedGen);
-        });
+    ds.armedGeneration = expectedGen;
+    const uint32_t tmId = timeManager.addTimer(reArm, {&ControlScheduler::onSlotTimer, &ds});
 
     ds.tmTimerId.store(tmId, std::memory_order_release);
+}
+
+void ControlScheduler::onSlotTimer(void* slot, uint32_t) noexcept
+{
+    const DelayedSlot& ds = *static_cast<const DelayedSlot*>(slot);
+    ds.engine->onTimerFired(ds.index, ds.armedGeneration);
 }
 
 void ControlScheduler::onTimerFired(uint32_t delayedIdx, uint32_t delayedGen) noexcept

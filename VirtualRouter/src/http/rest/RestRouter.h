@@ -7,7 +7,7 @@
 #ifndef REST_ROUTER_H
 #define REST_ROUTER_H
 
-#include <functional>
+#include "utils/Callback.hpp"
 #include <string>
 #include <string_view>
 #include <utility>
@@ -55,7 +55,7 @@ http::Response jsonError(uint16_t status, std::string_view detail);
 class Router
 {
 public:
-    using Handler = std::function<http::Response(const http::Request&, const Match&)>;
+    using Handler = utils::Callback<http::Response(const http::Request&, const Match&)>; ///< Answers one routed request.
 
     /**
      * @brief Registers a route.
@@ -63,6 +63,7 @@ public:
      * @param method  Method the route answers; HEAD is answered by the GET route on the same path.
      * @param pattern "/" separated: a literal segment, "{name}" for any one segment, or a final "*" for the rest of the path.
      * @param handler Called with the request and what the pattern captured.
+     *                Its context must outlive the router.
      */
     void add(http::Method method, std::string_view pattern, Handler handler);
 

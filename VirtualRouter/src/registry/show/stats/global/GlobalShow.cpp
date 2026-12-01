@@ -1,6 +1,7 @@
 // GlobalShow.cpp
 
 #include "registry/show/stats/global/GlobalShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include <algorithm>
 #include <ctime>
@@ -216,3 +217,5 @@ uint32_t Global::total_networks() const { return routesummary::summaryOf(*travOw
 uint32_t Global::total_subnets() const { return routesummary::summaryOf(*travOwner(registry())).subnets; }
 uint64_t Global::total_memory() const { return routesummary::summaryOf(*travOwner(registry())).memory; }
 }
+
+show::ShowContext show::global::Global::showContext() { return show::contextOf(*this); }

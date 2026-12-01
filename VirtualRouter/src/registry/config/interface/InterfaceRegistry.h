@@ -71,7 +71,7 @@ namespace config
 {
 struct InterfaceRegistry : public Registry<InterfaceRegistry>
 {
-    using ContextType = interface::Interface;
+    using ContextTypes = Contexts<interface::Interface>;
     ValueField<std::string> AAA_CONNECTION_INFO;
     RegistryContainer<ArpRegistry> ARP;
     AtomicField<uint32_t> BANDWIDTH{100000};

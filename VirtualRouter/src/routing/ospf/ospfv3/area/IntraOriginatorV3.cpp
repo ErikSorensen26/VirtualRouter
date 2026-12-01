@@ -85,10 +85,7 @@ void IntraOriginatorV3::addRouterLsa(std::optional<uint32_t> ifaceId, bool refre
     for (const auto& key : lastRouterLsas)
     {
         LsaBody& body = context.originationState[key].body;
-        // A key can outlive its origination state (e.g. an expired LSA whose
-        // key was still tracked). Rebuild from an empty body rather than
-        // throwing on monostate: the throw would be swallowed by the task
-        // runner and permanently wedge this router's LSA origination.
+        // A sequence rollover erases a tracked key's state; rebuilt empty, its links are placed again under the same ID.
         if (!std::holds_alternative<RouterLsaV3>(body))
             body = RouterLsaV3{};
         RouterLsaV3& oldLsa = std::get<RouterLsaV3>(body);
@@ -285,8 +282,6 @@ void IntraOriginatorV3::addRouterPrefixLsaImpl(std::vector<std::pair<LsaKey, std
     {
         if (!refresh && !expire.has_value()) continue;
 
-        if (!std::holds_alternative<RouterLsaV3>(context.originationState[key].body))
-            continue;
         const auto& routerLsa = std::get<RouterLsaV3>(context.originationState[key].body);
         auto& out = prefixesByLsid[key.linkStateId];
 
@@ -356,6 +351,9 @@ void IntraOriginatorV3::addRouterPrefixLsaImpl(std::vector<std::pair<LsaKey, std
     // Rebuild existing prefix lsas
     for (const auto& key : lastRouterPrefixes)
     {
+        // A sequence rollover erased this LSA's state: drop the key so its prefixes are placed again.
+        if (!std::holds_alternative<PrefixLsaBody>(context.originationState[key].body))
+            continue;
         auto& oldLsa = std::get<PrefixLsaBody>(context.originationState[key].body);
 
         std::optional<bool> expire = std::nullopt;
@@ -405,6 +403,7 @@ void IntraOriginatorV3::addRouterPrefixLsaImpl(std::vector<std::pair<LsaKey, std
 
             for (auto& [key, expire] : newLsas)
             {
+                if (expire.has_value() && expire.value()) continue;
                 auto& lsa = std::get<PrefixLsaBody>(context.originationState[key].body);
                 if (lsa.referencedLinkStateId != refLsid || lsa.prefixes.size() >= MAX_PREFIXES_PER_LSA) continue;
                 lsa.prefixes.emplace_back(0, cost, prefix);
@@ -483,63 +482,61 @@ void IntraOriginatorV3::addNetworkPrefixLsaImpl(const OspfInterface& iface, bool
 
     bool prefixSuppression = configs.get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load();
 
+    if (prefixSuppression)
+    {
+        if (lastIt != lastNetworkPrefixes.end())
+        {
+            for (auto& k : lastIt->second)
+                expire(k);
+            lastNetworkPrefixes.erase(lastIt);
+        }
+        return;
+    }
+
     if (lastIt == lastNetworkPrefixes.end())
     {
-        if (prefixSuppression) return;
         lastNetworkPrefixes.emplace_back(iface.interfaceId, std::vector<LsaKey>{});
         lastIt = std::prev(lastNetworkPrefixes.end());
     }
 
-    if (configs.get<&config::OspfGlobalInterfaceRegistry::PREFIX_SUPPRESSION>().load())
+    for (const auto& key : lastIt->second)
     {
-        for (auto& k : lastIt->second)
-            expire(k);
-        lastIt->second.clear();
-    }
+        // A sequence rollover erased this LSA's state: drop the key so its prefixes are placed again.
+        if (!std::holds_alternative<PrefixLsaBody>(context.originationState[key].body))
+            continue;
+        auto& oldLsa = std::get<PrefixLsaBody>(context.originationState[key].body);
 
-    if (lastIt != lastNetworkPrefixes.end())
-    {
-        for (const auto& key : lastIt->second)
+        std::optional<bool> expire = std::nullopt;
+
+        std::vector<PrefixEntry> prefixes;
+        for (const auto& oldPrefix : oldLsa.prefixes)
         {
-            if (!std::holds_alternative<PrefixLsaBody>(context.originationState[key].body))
-                continue;
-            auto& oldLsa = std::get<PrefixLsaBody>(context.originationState[key].body);
-
-            std::optional<bool> expire = std::nullopt;
-
-            std::vector<PrefixEntry> prefixes;
-            for (const auto& oldPrefix : oldLsa.prefixes)
+            auto pit = prefixSet.find(oldPrefix.prefix);
+            if (pit != prefixSet.end())
             {
-                auto pit = prefixSet.find(oldPrefix.prefix);
-                if (pit != prefixSet.end())
-                {
-                    prefixes.emplace_back(0, cost, *pit);
-                    prefixSet.erase(pit);
-                }
-                else expire = false;
+                prefixes.emplace_back(0, cost, *pit);
+                prefixSet.erase(pit);
             }
-
-            if (prefixes.empty())
-            {
-                // The interface no longer owns any of these prefixes; flush
-                // the stale LSA. It must stay in newLsas so it is actually
-                // expired and dropped from the tracked key list.
-                newLsas.emplace_back(key, true);
-                continue;
-            }
-
-            if (!expire.value_or(false) && oldLsa.prefixes != prefixes)
-                expire = false;
-
-
-            PrefixLsaBody& newLsa = oldLsa;
-            newLsa.referencedLsaType = OSPFV3_LSA_NETWORK;
-            newLsa.referencedLinkStateId = iface.interfaceId;
-            newLsa.referencedAdvRouter = selfRid;
-            newLsa.prefixes = std::move(prefixes);
-
-            newLsas.emplace_back(key, expire);
+            else expire = false;
         }
+
+        if (prefixes.empty())
+        {
+            // No prefixes left: queue the LSA to be flushed and dropped from the key list.
+            newLsas.emplace_back(key, true);
+            continue;
+        }
+
+        if (!expire.value_or(false) && oldLsa.prefixes != prefixes)
+            expire = false;
+
+        PrefixLsaBody& newLsa = oldLsa;
+        newLsa.referencedLsaType = OSPFV3_LSA_NETWORK;
+        newLsa.referencedLinkStateId = iface.interfaceId;
+        newLsa.referencedAdvRouter = selfRid;
+        newLsa.prefixes = std::move(prefixes);
+
+        newLsas.emplace_back(key, expire);
     }
 
     for (auto& prefix : prefixSet)
@@ -548,9 +545,7 @@ void IntraOriginatorV3::addNetworkPrefixLsaImpl(const OspfInterface& iface, bool
 
         for (auto& [key, expire] : newLsas)
         {
-            // Never place a prefix into an LSA that is being flushed, and
-            // mark any LSA that gains a prefix as changed so the processed
-            // loop actually originates it.
+            // Skip LSAs being flushed, and mark one that gains a prefix so it is originated.
             if (expire.has_value() && expire.value()) continue;
             auto& lsa = std::get<PrefixLsaBody>(context.originationState[key].body);
             if (lsa.prefixes.size() >= MAX_NETWORKS_PER_LSA) continue;
@@ -568,14 +563,10 @@ void IntraOriginatorV3::addNetworkPrefixLsaImpl(const OspfInterface& iface, bool
         auto& lsa = std::get<PrefixLsaBody>(body);
 
         lsa.referencedLsaType = OSPFV3_LSA_NETWORK;
-        // RFC 5340 A.4.10.1: the Intra-Area-Prefix LSA references the
-        // Network-LSA by its Link State ID (the DR interface ID), not by the
-        // prefix LSA's own LSID. Using the latter made every receiver's
-        // network-vertex lookup miss, so the prefix was never installed.
+        // References the Network-LSA by the DR's interface ID, not this LSA's own ID (RFC 5340 A.4.10.1).
         lsa.referencedLinkStateId = iface.interfaceId;
         lsa.referencedAdvRouter = selfRid;
-        // The prefix that triggered this LSA must be placed into it, or a
-        // DR with a single address advertises an empty prefix LSA.
+        // Include the prefix that triggered this LSA.
         lsa.prefixes.emplace_back(0, cost, prefix);
 
         newLsas.emplace_back(key, false);
@@ -586,7 +577,7 @@ void IntraOriginatorV3::addNetworkPrefixLsaImpl(const OspfInterface& iface, bool
         if (!refresh && !expire.has_value())
             continue;
         bool e = expire.has_value() ? expire.value() : false;
-        if (e) context.originationState[key].expire = true;
+        context.originationState[key].expire = e;
         context.processOriginatedLsa<PolicyV3>(key);
     }
 
@@ -632,9 +623,7 @@ void IntraOriginatorV3::addLinkLsa(const OspfInterface& iface, bool refresh)
 void IntraOriginatorV3::addTransitLink(LsaBody& router, const OspfInterfaceBase& baseIface, const Neighbor* nbr)
 {
     const OspfInterface& iface = static_cast<const OspfInterface&>(baseIface);
-    // RFC 5340 A.4.4.1: the transit link names the DR's interface ID and
-    // router ID, not the neighbor's -- the SPF graph keys the network vertex
-    // on (DR router ID, DR interface ID).
+    // A transit link names the DR's interface ID, not the neighbor's (RFC 5340 A.4.4.1).
     uint32_t drIfaceId = iface.id.interfaceId;
     if (!iface.getIsDr())
     {

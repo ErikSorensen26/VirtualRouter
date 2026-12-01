@@ -22,7 +22,7 @@ constexpr std::chrono::seconds CLOSING_GRACE{5};
 }
 
 Server::Server(transport::tcp::Tcp& stack, Handler onRequest, Config settings)
-    : tcp(stack), handler(std::move(onRequest)), config(settings)
+    : tcp(stack), handler(onRequest), config(settings)
 {
 }
 
@@ -31,12 +31,9 @@ Server::~Server() = default;
 bool Server::listen(const transport::tcp::TcpEndpoint& local)
 {
     transport::tcp::ListenOptions opts;
-    opts.onAccept = &Server::onAccept;
-    opts.onAcceptUser = this;
-    opts.acceptConnCallback = &Server::onEvent;
-    opts.acceptedConnUser = this;
-    opts.recvCallback = &Server::onReceive;
-    opts.recvUser = this;
+    opts.onAccept = transport::tcp::AcceptCallback::bind<&Server::accepted>(*this);
+    opts.acceptConnCallback = transport::tcp::ConnCallback::bind<&Server::changed>(*this);
+    opts.recvCallback = transport::tcp::RecvCallback::bind<&Server::received>(*this);
 
     // The stack throws when it cannot bind, for one, when the port is taken.
     try
@@ -63,23 +60,12 @@ void Server::sweep()
     }
 }
 
-void Server::onAccept(transport::tcp::AcceptCallbackCtx& ctx) noexcept
+void Server::changed(transport::tcp::ConnCallbackCtx& ctx)
 {
-    static_cast<Server*>(ctx.user)->accepted(ctx);
-}
-
-void Server::onReceive(transport::tcp::RecvCallbackCtx& ctx) noexcept
-{
-    static_cast<Server*>(ctx.user)->received(ctx);
-}
-
-void Server::onEvent(transport::tcp::ConnCallbackCtx& ctx) noexcept
-{
-    auto* self = static_cast<Server*>(ctx.user);
     if (ctx.ev.type != transport::tcp::TcpEventType::PEER_CLOSED && ctx.ev.type != transport::tcp::TcpEventType::ERROR) return;
 
-    const auto it = self->peers.find(ctx.id);
-    if (it != self->peers.end()) it->second.dead = true;
+    const auto it = peers.find(ctx.id);
+    if (it != peers.end()) it->second.dead = true;
 }
 
 void Server::accepted(transport::tcp::AcceptCallbackCtx& ctx)

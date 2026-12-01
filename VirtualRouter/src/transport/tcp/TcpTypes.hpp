@@ -6,6 +6,7 @@
 #ifndef TCP_TYPES_HPP
 #define TCP_TYPES_HPP
 
+#include "utils/Callback.hpp"
 #include <cstdint>
 #include <cstddef>
 #include <optional>
@@ -266,7 +267,6 @@ struct TcpEvent final
  */
 struct ConnCallbackCtx
 {
-    void* user;           ///< Opaque pointer registered with the connection options.
     Tcp& tcp;             ///< Owning TCP stack.
     ConnId id;            ///< Connection that generated the event.
     const TcpEvent& ev;   ///< The event (type, error).
@@ -283,7 +283,6 @@ struct ConnCallbackCtx
  */
 struct AcceptCallbackCtx
 {
-    void* user;          ///< Opaque pointer registered with the listener options.
     Tcp& tcp;            ///< Owning TCP stack.
     ListenId lid;        ///< Listener that accepted the connection.
     Connection& newConn; ///< The newly accepted connection handle.
@@ -300,18 +299,17 @@ struct AcceptCallbackCtx
  */
 struct RecvCallbackCtx
 {
-    void* user;              ///< Opaque pointer registered with the connection or listener options.
     Tcp& tcp;                ///< Owning TCP stack.
     ConnId id;               ///< Connection that has data available.
     RxConsumer& consumer;    ///< Zero-copy view into the receive buffer.
     const TcpSocketKey& key; ///< 4-tuple of the connection.
 };
 
-// CALLBACK FUNCTION POINTER TYPES
+// CALLBACK TYPES
 
-using ConnCallback   = void(*)(ConnCallbackCtx&)   noexcept; ///< Connection-level event callback.
-using AcceptCallback = void(*)(AcceptCallbackCtx&) noexcept; ///< New accepted-connection callback.
-using RecvCallback   = void(*)(RecvCallbackCtx&)   noexcept; ///< Inbound-data callback.
+using ConnCallback   = utils::Callback<void(ConnCallbackCtx&)   noexcept>; ///< Connection-level event callback.
+using AcceptCallback = utils::Callback<void(AcceptCallbackCtx&) noexcept>; ///< New accepted-connection callback.
+using RecvCallback   = utils::Callback<void(RecvCallbackCtx&)   noexcept>; ///< Inbound-data callback.
 
 // CONFIGURATION
 
@@ -360,14 +358,9 @@ struct ListenOptions final
     size_t backlog{128};        ///< Depth of the OS listen() backlog queue.
     size_t rxBufferSize{2048};  ///< Initial RX buffer capacity for each accepted connection.
 
-    AcceptCallback onAccept{nullptr};   ///< Called once per newly accepted connection.
-    void* onAcceptUser{nullptr};        ///< Opaque user pointer passed to @ref onAccept.
-
-    ConnCallback acceptConnCallback{nullptr}; ///< Per-connection event callback for accepted sockets.
-    void* acceptedConnUser{nullptr};          ///< Opaque user pointer passed to @ref acceptConnCallback.
-
-    RecvCallback recvCallback{nullptr}; ///< Called when data arrives on any accepted connection.
-    void* recvUser{nullptr};            ///< Opaque user pointer passed to @ref recvCallback.
+    AcceptCallback onAccept;         ///< Called once per newly accepted connection.
+    ConnCallback acceptConnCallback; ///< Per-connection event callback for accepted sockets.
+    RecvCallback recvCallback;       ///< Called when data arrives on any accepted connection.
 };
 
 /**
@@ -381,11 +374,8 @@ struct ConnectOptions final
     TcpInterfaceBind bind{};
     size_t rxBufferSize{2048}; ///< Initial RX buffer capacity for this connection.
 
-    ConnCallback callback{nullptr};   ///< Called on connect completion, errors, and close.
-    void* callbackUser{nullptr};      ///< Opaque user pointer passed to @ref callback.
-
-    RecvCallback recvCallback{nullptr}; ///< Called when inbound data is available.
-    void* recvUser{nullptr};            ///< Opaque user pointer passed to @ref recvCallback.
+    ConnCallback callback;     ///< Called on connect completion, errors, and close.
+    RecvCallback recvCallback; ///< Called when inbound data is available.
 };
 
 // ADDRESS ADAPTER

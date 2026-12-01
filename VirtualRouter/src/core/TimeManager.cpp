@@ -18,13 +18,13 @@ TimeManager::~TimeManager()
     stopTimer();
 }
 
-uint32_t TimeManager::addTimer(std::chrono::steady_clock::time_point expirationTime, std::function<void(uint32_t)> callback)
+uint32_t TimeManager::addTimer(std::chrono::steady_clock::time_point expirationTime, utils::Callback<void(uint32_t)> callback)
 {
     std::lock_guard<std::mutex> lock(mutex);
     const uint32_t id = nextTimerId++;
 
     TimerState& st = timers[id];
-    st.callback = std::move(callback);
+    st.callback = callback;
     st.queuePos = queue.emplace(expirationTime, id);
     st.queued = true;
 
@@ -32,7 +32,7 @@ uint32_t TimeManager::addTimer(std::chrono::steady_clock::time_point expirationT
     return id;
 }
 
-uint32_t TimeManager::addLimitedRecurringTimer(std::chrono::milliseconds interval, size_t repeatCount, std::function<void(uint32_t)> repeated, std::function<void(uint32_t)> finalCallback)
+uint32_t TimeManager::addLimitedRecurringTimer(std::chrono::milliseconds interval, size_t repeatCount, utils::Callback<void(uint32_t)> repeated, utils::Callback<void(uint32_t)> finalCallback)
 {
     std::lock_guard<std::mutex> lock(mutex);
     const uint32_t id = nextTimerId++;
@@ -41,10 +41,10 @@ uint32_t TimeManager::addLimitedRecurringTimer(std::chrono::milliseconds interva
         return id; // Nothing to fire; ID is valid but the timer is already dead.
 
     TimerState& st = timers[id];
-    st.callback = std::move(repeated);
+    st.callback = repeated;
     st.interval = interval;
     st.repeatLimit = repeatCount;
-    st.finalCallback = std::move(finalCallback);
+    st.finalCallback = finalCallback;
     st.queuePos = queue.emplace(std::chrono::steady_clock::now() + interval, id);
     st.queued = true;
 
@@ -52,13 +52,13 @@ uint32_t TimeManager::addLimitedRecurringTimer(std::chrono::milliseconds interva
     return id;
 }
 
-uint32_t TimeManager::addRecurringTimer(std::chrono::milliseconds interval, std::function<void(uint32_t)> callback)
+uint32_t TimeManager::addRecurringTimer(std::chrono::milliseconds interval, utils::Callback<void(uint32_t)> callback)
 {
     std::lock_guard<std::mutex> lock(mutex);
     const uint32_t id = nextTimerId++;
 
     TimerState& st = timers[id];
-    st.callback = std::move(callback);
+    st.callback = callback;
     st.interval = interval;
     st.queuePos = queue.emplace(std::chrono::steady_clock::now() + interval, id);
     st.queued = true;
@@ -221,7 +221,7 @@ void TimeManager::runSingleTimer(uint32_t id)
             if (st.repeatLimit > 0 && !st.cancelled && ++st.repeatCount >= st.repeatLimit)
             {
                 dead = true;
-                finalCb = std::move(st.finalCallback);
+                finalCb = st.finalCallback;
             }
 
             if (dead)

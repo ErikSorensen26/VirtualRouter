@@ -18,7 +18,7 @@
 #include "types/IPAddress.h"
 #include "registry/config/router/OspfInterfaceRegistry.h"
 
-namespace routing::ospf { class OspfProcess; class Area; }
+namespace routing::ospf { class OspfProcess; struct Ospfv3Instance; class Area; }
 namespace config { struct OspfRegistry; }
 
 namespace config
@@ -46,7 +46,7 @@ namespace config
  */
 struct OspfAreaRegistry : public Registry<OspfAreaRegistry>
 {
-    using ContextType = routing::ospf::Area;
+    using ContextTypes = Contexts<routing::ospf::Area>;
     ValueField<config::OspfIPsec> IPSEC;
     AtomicField<config::OspfAuthType> AUTHENTICATION_TYPE{config::OspfAuthType::NULL_AUTH};
     OptionalAtomicField<uint32_t> DEFAULT_COST;
@@ -130,7 +130,8 @@ namespace config
  */
 struct OspfRegistry : public Registry<OspfRegistry>
 {
-    using ContextType = routing::ospf::OspfProcess;
+    using ContextTypes = Contexts<routing::ospf::OspfProcess, routing::ospf::Ospfv3Instance>;
+
     OptionalAtomicField<uint16_t> PROCESS_ID;
     [[= config::CB{}]] [[= config::VB{}]] OwnedListField<config::OspfRegistry, std::string> IPV4_INSTANCES;
     [[= config::CB{}]] [[= config::VB{}]] OwnedListField<config::OspfRegistry, std::string> IPV6_INSTANCES;

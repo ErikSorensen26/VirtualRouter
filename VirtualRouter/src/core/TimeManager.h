@@ -6,7 +6,6 @@
 #ifndef TIME_MANAGER_H
 #define TIME_MANAGER_H
 
-#include <functional>
 #include <map>
 #include <unordered_map>
 #include <mutex>
@@ -16,6 +15,7 @@
 #include <atomic>
 
 #include "ThreadPool.hpp"
+#include "utils/Callback.hpp"
 
 namespace core
 {
@@ -40,6 +40,8 @@ namespace core
 class TimeManager
 {
 public:
+    using Callback = utils::Callback<void(uint32_t)>; ///< What a timer calls, with its ID.
+
     /** @brief Starts the internal timer thread; callbacks dispatch to @p pool. */
     TimeManager(ThreadPool& pool);
 
@@ -48,22 +50,33 @@ public:
 
     /**
      * @brief Registers a one-shot timer firing at an absolute time point.
+     *
+     * @param expirationTime When to fire.
+     * @param callback       Called with the timer ID. Its context must stay alive until it has run or been cancelled.
      * @return Unique timer ID; pass to cancelTimer() to abort before firing.
      */
-    uint32_t addTimer(std::chrono::steady_clock::time_point expirationTime, std::function<void(uint32_t)> callback);
+    uint32_t addTimer(std::chrono::steady_clock::time_point expirationTime, utils::Callback<void(uint32_t)> callback);
 
     /**
-     * @brief Registers a timer that fires `repeated` every @p interval,
-     * `repeatCount` times, then invokes @p finalCallback (if any).
+     * @brief Registers a timer that fires @p repeated every @p interval,
+     * @p repeatCount times, then invokes @p finalCallback (if any).
+     *
+     * @param interval      Time between ticks.
+     * @param repeatCount   Ticks before the timer retires; 0 registers nothing.
+     * @param repeated      Called with the timer ID on each tick.
+     * @param finalCallback Called with the timer ID after the last tick; empty for none.
      * @return Unique timer ID.
      */
-    uint32_t addLimitedRecurringTimer(std::chrono::milliseconds interval, size_t repeatCount, std::function<void(uint32_t)> repeated, std::function<void(uint32_t)> finalCallback = nullptr);
+    uint32_t addLimitedRecurringTimer(std::chrono::milliseconds interval, size_t repeatCount, utils::Callback<void(uint32_t)> repeated, utils::Callback<void(uint32_t)> finalCallback = {});
 
     /**
      * @brief Registers a recurring timer that fires until cancelled.
+     *
+     * @param interval Time between ticks.
+     * @param callback Called with the timer ID on each tick.
      * @return Unique timer ID.
      */
-    uint32_t addRecurringTimer(std::chrono::milliseconds interval, std::function<void(uint32_t)> callback);
+    uint32_t addRecurringTimer(std::chrono::milliseconds interval, utils::Callback<void(uint32_t)> callback);
 
     /**
      * @brief Cancels a timer by ID.
@@ -92,7 +105,6 @@ public:
 
 private:
     using TimePoint = std::chrono::steady_clock::time_point;
-    using Callback = std::function<void(uint32_t)>;
     using Queue = std::multimap<TimePoint, uint32_t>;
 
     /**

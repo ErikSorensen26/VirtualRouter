@@ -14,6 +14,7 @@
 #include "types/IPAddress.h"
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/show/data/Stat.hpp"
+#include "registry/show/data/StatReflection.hpp"
 
 namespace routing::eigrp
 {

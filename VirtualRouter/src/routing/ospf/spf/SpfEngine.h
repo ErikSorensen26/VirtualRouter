@@ -93,10 +93,6 @@ public:
     template <typename Policy>
     SpfResult run(SpfTopology<Policy>& topo);
 
-    /// Runs a complete Dijkstra, bypassing any incremental (ISPF) state.
-    template <typename Policy>
-    SpfResult runFresh(SpfTopology<Policy>& topo) { return runFull<Policy>(topo); }
-
 private:
 
     std::optional<SpfResult> last;                              ///< Result from the most recent run; empty on the first invocation.

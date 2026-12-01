@@ -1,5 +1,6 @@
 //TODO echo unknown option & duid generation
 
+#include <algorithm>
 #include "Dhcpv6Server.h"
 #include "interface/Interface.h"
 #include "infrastructure/IPPacket.h"
@@ -1716,9 +1717,7 @@ bool Dhcpv6Server::buildReconfigure(Dhcpv6PacketBuild& build, Dhcpv6PacketSend& 
         .interfaceKey = send.iface.configs.key.getId(),
         .timerID = timeManager.addTimer(
             std::chrono::steady_clock::now() + std::chrono::seconds(configs.reconfigureTimeout.load(std::memory_order_relaxed)),
-            [this, clientID = send.clientID](uint32_t) {
-                activeReconfigs.erase(clientID);
-            }
+            core::TimeManager::Callback::bind<&Dhcpv6Server::reconfigureTimedOut>(*this)
         ),
         .transactionID = utils::read<uint32_t, 3>(dhcp.getTransId())
     };
@@ -2004,9 +2003,7 @@ bool Dhcpv6Server::addStaticLease(IANABlock& block, const IAKey& key)
             block.addresses.push_back({ it->second.address, { Dhcpv6StatusCode::Success }, it->second.preferred, it->second.valid });
             if (auto tit = network->leaseManager->leaseTimerIDs.find(it->second.address); tit != network->leaseManager->leaseTimerIDs.end()) timeManager.cancelTimer(tit->second);
             auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(it->second.valid);
-            network->leaseManager->leaseTimerIDs[it->second.address] = timeManager.addTimer(expiry, [lmgr = network->leaseManager, addr = it->second.address, key](uint32_t) {
-                lmgr->expireLease(addr, key);
-            });
+            network->leaseManager->leaseTimerIDs[it->second.address] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv6LeaseManager::leaseTimerExpired>(*network->leaseManager));
             network->leaseManager->leaseKeys[it->second.address] = key;
             return true;
         }
@@ -2024,9 +2021,7 @@ bool Dhcpv6Server::addStaticPrefix(IAPDBlock& block, const IAKey& key)
             block.prefixes.push_back({ it->second.prefix, { Dhcpv6StatusCode::Success }, prefix, it->second.preferred, it->second.valid });
             if (auto tit = prefix->leaseManager->prefixTimerIDs.find(it->second.prefix); tit != prefix->leaseManager->prefixTimerIDs.end()) timeManager.cancelTimer(tit->second);
             auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(it->second.valid);
-            prefix->leaseManager->prefixTimerIDs[it->second.prefix] = timeManager.addTimer(expiry, [lmgr = prefix->leaseManager, p = it->second.prefix, key](uint32_t) {
-                lmgr->expirePrefix(p, key);
-            });
+            prefix->leaseManager->prefixTimerIDs[it->second.prefix] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&PrefixLeaseManager::prefixTimerExpired>(*prefix->leaseManager));
             prefix->leaseManager->prefixKeys[it->second.prefix] = key;
             return true;
         }
@@ -2046,11 +2041,7 @@ bool Dhcpv6Server::addStaticAdvertisedLease(IANABlock& block, const IAKey& key)
             network->pool->advertised[leaseKey] = {
                 timeManager.addTimer(
                 std::chrono::steady_clock::now() + std::chrono::seconds(it->second.valid),
-                [pool = network->pool, leaseKey](uint32_t) {
-                    std::lock_guard<std::mutex> lock(pool->mutex);
-                    pool->advertised.erase(leaseKey);
-                    pool->advertisedIPs.erase(leaseKey.address);
-                })
+                core::TimeManager::Callback::bind<&IPv6Pool::advertisedExpired>(*network->pool))
             };
             network->pool->advertisedIPs.insert(leaseKey.address);
             return true;
@@ -2071,17 +2062,18 @@ bool Dhcpv6Server::addStaticAdvertisedPrefix(IAPDBlock& block, const IAKey& key)
             prefix->pool->advertised[leaseKey] = {
                 timeManager.addTimer(
                 std::chrono::steady_clock::now() + std::chrono::seconds(it->second.valid),
-                [pool = prefix->pool, leaseKey](uint32_t) {
-                    std::lock_guard<std::mutex> lock(pool->mutex);
-                    pool->advertised.erase(leaseKey);
-                    pool->advertisedPDs.erase({ leaseKey.address, leaseKey.prefixLength });
-                })
+                core::TimeManager::Callback::bind<&PrefixPool::advertisedExpired>(*prefix->pool))
             };
             prefix->pool->advertisedPDs.insert({ leaseKey.address, leaseKey.prefixLength });
         }
         return true;
     }
     return false;
+}
+
+void Dhcpv6Server::reconfigureTimedOut(uint32_t timerId)
+{
+    std::erase_if(activeReconfigs, [timerId](const auto& entry) { return entry.second.timerID == timerId; });
 }
 
 } // namespace services::dhcp

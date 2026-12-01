@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "registry/show/data/Stat.hpp"
+#include "registry/show/data/StatReflection.hpp"
 
 namespace show::binding
 {
@@ -35,7 +36,7 @@ constexpr bool declares(uint32_t tok)
 
 /// @brief The stat behind one entry of a list: a borrowed reference, a borrowed pointer, or a value an external prop returned.
 template <typename Kid>
-decltype(auto) statOf(Kid& kid)
+decltype(auto) kidStat(Kid& kid)
 {
     if constexpr (IsStatRef<std::remove_cvref_t<Kid>>) return kid.get();
     else if constexpr (requires { *kid; }) return *kid;

@@ -64,8 +64,7 @@ void PacketDispatcherV3::handleIncoming(const packet::Ospfv3Header& ospfHeader, 
 
     {
         uint16_t received = ospfHeader.getChecksum();
-        // The sender's checksum covers the trailing LLS block as well; the
-        // OSPF packet-length field excludes it. Verify over the same bytes.
+        // The checksum also covers the LLS block, which the packet length excludes.
         uint16_t size = static_cast<uint16_t>(packet::Ospfv3Header::fixedSize + ospfHeader.getTrail().size());
         uint8_t ipVersion = static_cast<uint8_t>(ipHeader[0] >> 4);
 
@@ -206,11 +205,7 @@ void PacketDispatcherV3::processHello(PacketDispatcher::HeaderInfo& info, bool u
 
     getTmgr().startInactiveTimer(*info.neighbor);
 
-    // The Hello's Interface-ID identifies the sender's interface; OSPFv3
-    // transit links and Link-LSAs cross-reference it, so keep it current.
-    // Re-originate when it changes (or becomes known): a transit link built
-    // while the ID was still zero can never match the DR's Network-LSA, and
-    // the SPF graph then has no path to that router.
+    // Re-originate when the neighbor's Interface-ID changes: a transit link built with the old one never matches.
     if (info.neighbor->neighborInterfaceId != hdr.getInterfaceID())
     {
         info.neighbor->neighborInterfaceId = hdr.getInterfaceID();
@@ -492,8 +487,7 @@ void PacketDispatcherV3::processLSUpdate(PacketDispatcher::HeaderInfo& info)
 
         info.offset += hdr.length;
 
-        // A corrupt LSA must never reach the LSDB or the body parsers: an
-        // unvalidated body can carry forged lengths that index past its bytes.
+        // Drop corrupt LSAs before parsing: forged lengths could index past the body.
         if (!checksumValid) continue;
 
         uint16_t bodyLen = hdr.length - packet::Ospfv3LSAHeader::fixedSize;

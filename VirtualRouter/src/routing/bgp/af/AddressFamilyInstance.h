@@ -118,15 +118,13 @@ public:
     static constexpr uint16_t kDefaultIbgpMraiSecs = 5;
 
     using NlriT = typename N::Nlri;        ///< Prefix type for this AFI (e.g. types::IPv4Prefix).
-    using IgpMetricResolver = std::function<uint64_t(const types::IPAddress&)>; ///< Callable that resolves the IGP cost to a next-hop address.
 
     /**
      * @brief Constructs the AFI instance, registers AF-base config, and starts network-command watches.
      *
-     * Initialises all RIBs empty. The IGP metric resolver defaults to returning
-     * max uint64 (unreachable) until overridden via setIgpMetricResolver. Config
-     * is loaded lazily from the registry; syncNetworkRoutes() fires immediately
-     * to install any pre-configured `network` prefixes.
+     * Initialises all RIBs empty. Config is loaded lazily from the registry;
+     * syncNetworkRoutes() fires immediately to install any pre-configured
+     * `network` prefixes.
      *
      * @param scope  Owning BGP scope; provides config, scheduler, neighbor table, and routing instance.
      * @param fam   The AFI/SAFI this instance manages.
@@ -135,7 +133,6 @@ public:
         : scope(scope),
           family(fam),
           policy(ScopeAccessor::getRoutingInstance(scope), scope),
-          igpMetricResolver([](const types::IPAddress&) { return std::numeric_limits<uint64_t>::max(); }),
           configs(cfgs),
           egress(scope, fam)
     {
@@ -176,21 +173,6 @@ public:
     }
 
     const AfiSafi& getFamily() const noexcept { return family; }
-
-    /**
-     * @brief Installs a callback used to resolve IGP metrics for next-hop addresses.
-     *
-     * The resolver is called during best-path selection to compare routes by IGP
-     * cost when all other attributes are equal (RFC 4271 §9.1.2.2, step 9).
-     * Typically wired up by the BgpScope to query OSPF or EIGRP metrics.
-     *
-     * @param resolver  Callable mapping a next-hop IPAddress to its IGP cost.
-     *                  Return UINT64_MAX to indicate the next-hop is unreachable.
-     */
-    void setIgpMetricResolver(IgpMetricResolver resolver)
-    {
-        igpMetricResolver = std::move(resolver);
-    }
 
     /**
      * @brief Processes a raw inbound UPDATE message for this AFI.
@@ -420,7 +402,6 @@ public:
             r.peerAs            = entry.peerAs;
             r.ebgp              = entry.ebgp;
             r.confedEbgp        = entry.confedEbgp;
-            r.igpCost           = resolveIgpMetric(entry.pa.path.nextHop);
 
             if (applyIngressPolicy(r))
                 continue;
@@ -914,7 +895,6 @@ private:
                 r.peerAs           = peerAs;
                 r.ebgp             = isEbgp;
                 r.confedEbgp       = isConfed;
-                r.igpCost           = resolveIgpMetric(update.attrs->path.nextHop);
 
                 auto weight = nbrAf->configs.get<&config::BgpNeighborRegistry::WEIGHT>();
                 if (weight.hasValue()) r.weigth = weight.load();
@@ -1025,11 +1005,6 @@ private:
                 {
                     if (key.nlri != nlri)
                         continue;
-                    // Refresh IGP cost before running best-path.
-                    if (route.pathId.has_value()) {
-                        auto attrs = route.getPathAttributes();
-                        route.igpCost = resolveIgpMetric(attrs.path.nextHop);
-                    }
                     candidates.push_back(&route);
                 }
             }
@@ -1821,23 +1796,6 @@ private:
     }
 
     /**
-     * @brief Invokes the IGP metric resolver for a next-hop address.
-     *
-     * Returns `UINT64_MAX` when no resolver is installed (next-hop treated as
-     * unreachable) or when the resolver itself indicates the next-hop is not reachable
-     * via any IGP.
-     *
-     * @param nextHop  Next-hop address to resolve.
-     * @return IGP cost to reach `nextHop`, or `UINT64_MAX` if unreachable.
-     */
-    uint64_t resolveIgpMetric(const types::IPAddress& nextHop) const
-    {
-        if (!igpMetricResolver)
-            return std::numeric_limits<uint64_t>::max();
-        return igpMetricResolver(nextHop);
-    }
-
-    /**
      * @brief Returns the configured cluster ID, falling back to the BGP router ID.
      *
      * Used by Route Reflector egress policy to stamp CLUSTER_LIST and by inbound loop
@@ -2288,7 +2246,7 @@ private:
     /**
      * @brief Context carried through a RIB watch callback to identify the owning NHT watch.
      *
-     * Allocated inside @ref NhtEntry and passed to the RIB as the opaque `ctx` pointer.
+     * Allocated inside @ref NhtEntry, which makes it the context of the watch's callback.
      * The callback captures `self` and `bgpSched` by value so it can post back to the
      * BGP scheduler without touching any member state directly from the RIB thread.
      *
@@ -2325,17 +2283,17 @@ private:
      * @ref onNhtChange with the new reachability state. Returning `false` keeps the
      * watch registered for future changes.
      *
-     * @tparam Addr  Address type of the RIB watcher (`uint32_t` for IPv4, `__uint128_t` for IPv6).
-     * @param cctx   Callback context provided by the RIB, containing the opaque `ctx` pointer
-     *               and the new best-route pointer (null when the next-hop becomes unreachable).
+     * @tparam Addr   Address type of the RIB watcher (`uint32_t` for IPv4, `__uint128_t` for IPv6).
+     * @param context The watch's @ref NhtCtx.
+     * @param cctx    What the RIB reports; the new best route is null when the next-hop becomes unreachable.
      * @return `false` to keep the watch alive.
      *
      * @see registerNht, onNhtChange
      */
     template <typename Addr>
-    static bool nhtCallback(core::RouteWatcher<Addr>::CallbackCtx& cctx)
+    static bool nhtCallback(void* context, core::RouteWatcher<Addr>::CallbackCtx& cctx)
     {
-        auto* ntx     = static_cast<NhtCtx*>(cctx.ctx);
+        auto* ntx     = static_cast<NhtCtx*>(context);
         bool  reach   = (cctx.newBest != nullptr);
         types::IPAddress nh  = ntx->nextHop;
         ntx->bgpSched.post([self = ntx->self, nh, reach]() {
@@ -2372,9 +2330,9 @@ private:
             entry.isV6 = nh.isIPv6();
             entry.ctx.emplace(NhtCtx{this, nh, ScopeAccessor::getScheduler(scope).ref()});
             if (nh.isIPv6())
-                entry.watchId = rt.watchAddress(nh.v6(), &entry.ctx.value(), nhtCallback<__uint128_t>);
+                entry.watchId = rt.watchAddress(nh.v6(), {nhtCallback<__uint128_t>, &entry.ctx.value()});
             else
-                entry.watchId = rt.watchAddress(nh.v4(), &entry.ctx.value(), nhtCallback<uint32_t>);
+                entry.watchId = rt.watchAddress(nh.v4(), {nhtCallback<uint32_t>, &entry.ctx.value()});
         }
 
         nlriToNextHop[nlri] = nh;
@@ -2606,16 +2564,17 @@ private:
      * Posts a lambda to the BGP scheduler that calls @ref onNetworkRibChanged with the
      * prefix and new reachability state. Returning `false` keeps the watch registered.
      *
-     * @tparam Addr  Address type of the RIB watcher (`uint32_t` or `__uint128_t`).
-     * @param cctx   Callback context from the RIB; `newBest != nullptr` means reachable.
+     * @tparam Addr   Address type of the RIB watcher (`uint32_t` or `__uint128_t`).
+     * @param context The watch's @ref NetworkWatchCtx.
+     * @param cctx    What the RIB reports; `newBest != nullptr` means reachable.
      * @return `false` to keep the watch alive.
      *
      * @see syncNetworkRoutes, onNetworkRibChanged
      */
     template <typename Addr>
-    static bool networkWatchCallback(typename core::RouteWatcher<Addr>::CallbackCtx& cctx)
+    static bool networkWatchCallback(void* context, typename core::RouteWatcher<Addr>::CallbackCtx& cctx)
     {
-        auto* ctx  = static_cast<NetworkWatchCtx*>(cctx.ctx);
+        auto* ctx  = static_cast<NetworkWatchCtx*>(context);
         bool reach = (cctx.newBest != nullptr);
         NlriT nlri = ctx->nlri;
         ctx->bgpSched.post([self = ctx->self, nlri, reach]() {
@@ -2734,13 +2693,13 @@ private:
             {
                 entry.isV6    = true;
                 entry.watchId = rt.watchRoute(pfx.addr, pfx.prefixLength,
-                                              &entry.ctx.value(), networkWatchCallback<__uint128_t>);
+                                              {networkWatchCallback<__uint128_t>, &entry.ctx.value()});
             }
             else
             {
                 entry.isV6    = false;
                 entry.watchId = rt.watchRoute(pfx.addr, pfx.prefixLength,
-                                              &entry.ctx.value(), networkWatchCallback<uint32_t>);
+                                              {networkWatchCallback<uint32_t>, &entry.ctx.value()});
             }
         }
     }
@@ -2923,7 +2882,6 @@ private:
     std::unordered_map<uint32_t, std::unordered_set<NlriT>> stalePeerNlris; ///< Per-peer set of NLRIs marked stale after a BORR.
 
     N                 policy;              ///< NLRI policy: drives RIB install/withdraw calls and defines the prefix type.
-    IgpMetricResolver igpMetricResolver;   ///< Callable that resolves IGP cost to a next-hop; returns UINT64_MAX when unset or unreachable.
     BgpScope&       scope;               ///< Reference to the owning BgpScope; provides config, scheduler, and neighbor table.
     AfiSafi           family;             ///< AFI/SAFI this instance manages.
 

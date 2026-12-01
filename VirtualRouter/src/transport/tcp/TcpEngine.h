@@ -196,14 +196,9 @@ protected:
         TcpSocketPolicy policyApplied{}; ///< Socket-level policy options applied at bind time.
         size_t rxSize = 2048;            ///< Initial RX buffer size allocated for each accepted connection.
 
-        AcceptCallback onAccept{nullptr}; ///< Optional callback invoked for each newly accepted connection.
-        void* onAcceptUser{nullptr};      ///< Opaque user pointer passed to @ref onAccept.
-
-        ConnCallback acceptedConnCallback{nullptr}; ///< Per-connection event callback for accepted sockets.
-        void* acceptedConnUser{nullptr};            ///< Opaque user pointer passed to @ref acceptedConnCallback.
-
-        RecvCallback recvCallback{nullptr}; ///< Callback invoked when data arrives on an accepted connection.
-        void* recvUser{nullptr};            ///< Opaque user pointer passed to @ref recvCallback.
+        AcceptCallback onAccept;           ///< Optional callback invoked for each newly accepted connection.
+        ConnCallback acceptedConnCallback; ///< Per-connection event callback for accepted sockets.
+        RecvCallback recvCallback;         ///< Callback invoked when data arrives on an accepted connection.
 
         std::vector<ConnId> accepted; ///< ConnIds of currently-accepted connections owned by this listener.
     };
@@ -232,11 +227,8 @@ protected:
 
         TcpError stickyError{}; ///< Latched error; set on EPOLLERR and returned by subsequent API calls.
 
-        ConnCallback cb{nullptr};   ///< Optional callback for connection-level events (connect, error, close).
-        void* cbUser{nullptr};      ///< Opaque user pointer passed to @ref cb.
-
-        RecvCallback recvCb{nullptr}; ///< Callback invoked when inbound data is available.
-        void* recvUser{nullptr};      ///< Opaque user pointer passed to @ref recvCb.
+        ConnCallback cb;     ///< Optional callback for connection-level events (connect, error, close).
+        RecvCallback recvCb; ///< Callback invoked when inbound data is available.
 
         TxBuffer bufferTx; ///< Zero-copy TX ring; acquired from TxBufferPool on construction.
         RxBuffer bufferRx; ///< Linear receive buffer; sized by ListenerState::rxSize or ConnectOptions.

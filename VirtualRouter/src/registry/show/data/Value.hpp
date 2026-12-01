@@ -126,20 +126,13 @@ private:
     Column& column;
 };
 
-/// @brief Where a fetch that can produce a flat column is to put it, set by the context for the duration of one fetch.
+/// @brief Where a fetch that can produce a flat column is to put it, handed to the fetch in its CallArgs.
 struct FlatTarget
 {
     Value* root;            ///< The value the fetch fills; only a fill of this very value may go flat.
     ColumnSink* sink;
     bool used = false;      ///< The fetch went flat: @c sink holds the list and @c root has no items.
 };
-
-/// @brief The fetch in progress on this thread, if any.
-inline FlatTarget*& flatSlot()
-{
-    static thread_local FlatTarget* current = nullptr;
-    return current;
-}
 
 /// @brief The number @p text spells in full; nullopt for any other text.
 std::optional<double> numberText(std::string_view text);
@@ -175,10 +168,9 @@ inline bool truthyCell(const ColumnView& view, size_t index)
     return view.texts() && truthyText(view.at(index));
 }
 
-/// @brief True when @p out is the value the fetch in progress is filling and it may be filled flat.
-inline FlatTarget* flatFor(const Value& out)
+/// @brief @p target when @p out is the value its fetch is filling and may still be filled flat; null otherwise.
+inline FlatTarget* flatFor(FlatTarget* target, const Value& out)
 {
-    FlatTarget* target = flatSlot();
     return target && target->root == &out && !target->used ? target : nullptr;
 }
 
@@ -210,10 +202,11 @@ void toValue(std::vector<T> v, Value& out)
  * Defined in Value.cpp, so the loop over every text of a long list is compiled with the show engine and not
  * with whichever file asked for the prop.
  *
- * @param v The texts.
- * @param out Value being filled.
+ * @param v    The texts.
+ * @param out  Value being filled.
+ * @param flat The fetch's flat target, or null to always make Values.
  */
-void toValue(std::vector<std::string> v, Value& out);
+void toValue(std::vector<std::string> v, Value& out, FlatTarget* flat = nullptr);
 }
 
 #endif // SHOW_VALUE_HPP

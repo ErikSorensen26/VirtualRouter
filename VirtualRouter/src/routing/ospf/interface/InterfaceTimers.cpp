@@ -48,6 +48,7 @@ void InterfaceTimers::stopHello()
 
 void InterfaceTimers::startHello()
 {
+    if (iface.getPassive()) return;
     sendHello();
     scheduleHello();
 }

@@ -18,7 +18,7 @@ struct Cancelled
 
 struct Pager::Impl final : formatter::LineSink
 {
-    Impl(Body b, formatter::Options options) : body(std::move(b)), builder(options) { builder.setSink(this, 1); }
+    Impl(Body b, formatter::Options options) : body(b), builder(options) { builder.setSink(this, 1); }
 
     // Lines the builder has finished: kept for the page, and the render stops once the page is full.
     void take(const formatter::Output& finished, size_t count) override
@@ -46,10 +46,10 @@ struct Pager::Impl final : formatter::LineSink
     formatter::Output pending;          // Lines the builder finished that no page has taken yet.
     size_t wanted = 0;                  // The page size being filled.
     bool cancelled = false;
-    Fiber fiber{[this] { render(); }};  // The stack the render runs on.
+    Fiber fiber{Fiber::Body::bind<&Impl::render>(*this)};  // The stack the render runs on.
 };
 
-Pager::Pager(Body body, formatter::Options options) : impl(std::make_unique<Impl>(std::move(body), options)) {}
+Pager::Pager(Body body, formatter::Options options) : impl(std::make_unique<Impl>(body, options)) {}
 
 Pager::~Pager()
 {

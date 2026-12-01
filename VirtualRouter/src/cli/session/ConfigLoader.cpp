@@ -22,10 +22,7 @@ std::string trim(const std::string& s)
     return s.substr(begin, end - begin);
 }
 
-// A startup/config file is, by definition, configuration. Its session is
-// created at the unprivileged prompt, so the loader enters the privileged and
-// global-configuration modes once before applying any line. Mode-entry lines
-// that a hand-written file may still carry are redundant and skipped.
+// A config file is all configuration, so the loader enters config mode once and skips any mode-entry lines.
 bool enterConfigMode(cli::CliSession& session)
 {
     return session.run("enable") && session.run("configure terminal");
@@ -93,9 +90,7 @@ bool ConfigLoader::loadText(const std::string& text)
 
     error.clear();
 
-    // Defer work that depends on the complete file (e.g. creating OSPF
-    // interfaces from `network` before a later `area ... nssa` line has been
-    // read), then run it once the whole file is applied.
+    // Work that needs the whole file (OSPF interfaces before `area N nssa` is read) is deferred until it is applied.
     LoadingGuard loadingGuard(engine.global);
 
     if (!enterConfigMode(*session))

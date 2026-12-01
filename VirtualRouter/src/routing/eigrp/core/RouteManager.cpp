@@ -38,35 +38,34 @@ void RouteManager::synchronizeRoutes(const std::vector<TopologyEntry*>& entries)
 
     std::vector<const RouteInfo*> changedRoutes;
 
-    if (af == types::AddressFamily::IPv4)
-    {
-        for (const auto& entry : entries)
-            if (auto r = syncRoute<uint32_t>(entry, scale); r)
-                changedRoutes.push_back(r);
-    }
-    else
-    {
-        for (const auto& entry : entries)
-            if (auto r = syncRoute<__uint128_t>(entry, scale); r)
-                changedRoutes.push_back(r);
-    }
+    for (auto* entry : entries)
+        if (auto r = syncEntry(entry, scale); r)
+            changedRoutes.push_back(r);
 
     if (!changedRoutes.empty())
         process.broadcastRouteChanges(changedRoutes);
 }
 
-void RouteManager::synchronizeRoute(const TopologyEntry& entry)
+void RouteManager::synchronizeRoute(TopologyEntry& entry)
 {
     uint8_t scale = process.getConfigs().get<&config::EigrpRegistry::RIB_SCALE>().load();
-    if (af == types::AddressFamily::IPv4)
+    if (auto r = syncEntry(&entry, scale); r)
+        process.broadcastRouteChanges({r});
+}
+
+const RouteInfo* RouteManager::syncEntry(TopologyEntry* entry, uint8_t scale)
+{
+    if (!entry) return nullptr;
+
+    const RouteInfo* best = af == types::AddressFamily::IPv4
+        ? syncRoute<uint32_t>(entry, scale)
+        : syncRoute<__uint128_t>(entry, scale);
+
+    if (!best)
     {
-        if (auto r = syncRoute<uint32_t>(&entry, scale); r)
-            process.broadcastRouteChanges({r});
+        entry->advertised.reset();
+        return nullptr;
     }
-    else
-    {
-        if (auto r = syncRoute<__uint128_t>(&entry, scale); r)
-            process.broadcastRouteChanges({r});
-    }
+    return entry->recordAdvertisement(best->routeInfo) ? best : nullptr;
 }
 } // namespace routing::eigrp

@@ -45,6 +45,18 @@ const VirtualLink* InterfaceManager::getVirtualLink(uint32_t remoteRid) const
     return nullptr;
 }
 
+VirtualLink* InterfaceManager::findVirtualLink(uint32_t interfaceId, uint32_t senderRid)
+{
+    auto it = virtualLinkList.find(OspfInterfaceId(senderRid, 0));
+    if (it == virtualLinkList.end())
+        return nullptr;
+
+    for (const auto& [id, iface] : ospfInterfaceList)
+        if (id.interfaceId == interfaceId && id.area == it->second.transitAreaId)
+            return &it->second;
+    return nullptr;
+}
+
 std::vector<types::IPAddress> InterfaceManager::getReachableInterfaces(uint32_t area)
 {
     std::vector<types::IPAddress> addrs;
@@ -137,8 +149,6 @@ OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& inter
 
     auto ifaceIt = ospfInterfaceList.try_emplace(key, process, interface, key);
     OspfInterface& ospfIface = ifaceIt.first->second;
-    if (passiveConfigured(interface))
-        ospfIface.setPassive(true);
     ospfIface.createStatRow();
     ospfIface.updateOriginations();
     return ospfIface;
@@ -151,27 +161,16 @@ OspfInterfaceBase& InterfaceManager::createInterface(interface::Interface& inter
 
     auto ifaceIt = ospfInterfaceList.try_emplace(key, process, interface, key, cfg);
     OspfInterface& ospfIface = ifaceIt.first->second;
-    if (passiveConfigured(interface))
-        ospfIface.setPassive(true);
     ospfIface.createStatRow();
     ospfIface.updateOriginations();
     return ospfIface;
 }
 
-bool InterfaceManager::passiveConfigured(const interface::Interface& interface) const
+void InterfaceManager::syncPassive(const ::interface::InterfaceKey& key)
 {
-    bool passive = false;
-    process.configs.get<&config::OspfRegistry::PASSIVE_INTERFACES>().readEach(
-        [&](const ::interface::InterfaceKey& key)
-        {
-            if (key == interface.configs.key)
-            {
-                passive = true;
-                return true;
-            }
-            return false;
-        });
-    return passive;
+    for (auto& [id, iface] : ospfInterfaceList)
+        if (iface.iface.configs.key == key)
+            iface.enqueueSyncPassive(iface.getPassive());
 }
 
 void InterfaceManager::addInterface(interface::Interface& interface)
@@ -220,42 +219,38 @@ void InterfaceManager::removeInterfacesFor(uint32_t hardwareId)
         removeInterface(id);
 }
 
+void InterfaceManager::attachOspfv3(interface::Interface& interface, config::OspfInterfaceAfRegistry& reg)
+{
+    const config::OspfGlobalInterfaceRegistry& afCfg = process.af == types::AddressFamily::IPv4
+        ? reg.get<&config::OspfInterfaceAfRegistry::IPV4>().get()
+        : reg.get<&config::OspfInterfaceAfRegistry::IPV6>().get();
+
+    auto areaCfg = afCfg.get<&config::OspfGlobalInterfaceRegistry::AREA_ID>();
+    const OspfInterfaceId desired{interface.configs.key.getId(), areaCfg.hasValue() ? areaCfg.load() : 0};
+
+    std::vector<OspfInterfaceId> stale;
+    for (const auto& [id, entry] : ospfInterfaceList)
+        if (id.interfaceId == desired.interfaceId && !(id == desired))
+            stale.push_back(id);
+    for (const auto& id : stale)
+        removeInterface(id);
+
+    createInterface(interface, desired, afCfg);
+}
+
 void InterfaceManager::syncOspfV3Interfaces()
 {
     if (!process.isV3)
         return;
 
-    std::vector<interface::Interface*> hardware;
     for (const auto& [key, iface] : process.routingInstance.getInterfaceManager().snapshot())
-        if (iface && !iface->shutdownFlag.load(std::memory_order_relaxed))
-            hardware.push_back(iface);
-
-    for (auto* iface : hardware)
     {
-        auto regs = iface->configs.getConfigs().get<&config::InterfaceRegistry::OSPFV3>();
-        auto regIt = regs.find(process.procId);
-        if (regIt == regs.end())
+        if (!iface || iface->shutdownFlag.load(std::memory_order_relaxed))
             continue;
 
-        auto* afReg = regIt->second;
-        const config::OspfGlobalInterfaceRegistry& afCfg =
-            process.af == types::AddressFamily::IPv4
-                ? afReg->get<&config::OspfInterfaceAfRegistry::IPV4>().get()
-                : afReg->get<&config::OspfInterfaceAfRegistry::IPV6>().get();
-
-        auto areaCfg = afCfg.get<&config::OspfGlobalInterfaceRegistry::AREA_ID>();
-        uint32_t areaId = areaCfg.hasValue() ? areaCfg.load() : 0;
-        OspfInterfaceId desired{iface->configs.key.getId(), areaId};
-
-        std::vector<OspfInterfaceId> stale;
-        for (const auto& [id, entry] : ospfInterfaceList)
-            if (id.interfaceId == desired.interfaceId && !(id == desired))
-                stale.push_back(id);
-        for (const auto& id : stale)
-            removeInterface(id);
-
-        if (!getInterface(desired))
-            createInterface(*iface, desired, afCfg);
+        auto regs = iface->configs.getConfigs().get<&config::InterfaceRegistry::OSPFV3>();
+        if (auto regIt = regs.find(process.procId); regIt != regs.end())
+            attachOspfv3(*iface, *regIt->second);
     }
 }
 

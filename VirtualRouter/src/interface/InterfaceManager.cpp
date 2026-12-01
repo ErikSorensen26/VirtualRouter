@@ -46,14 +46,14 @@ std::unordered_map<interface::InterfaceKey, Interface*> InterfaceManager::snapsh
     return interfaces;
 }
 
-InterfaceManager::StateEventMgr::Id InterfaceManager::subscribe(StateChange event, void* ctx, StateEventMgr::Callback cb)
+InterfaceManager::StateEventMgr::Id InterfaceManager::subscribe(StateChange event, StateEventMgr::Callback cb)
 {
-    return stateEventMgr.registerCallback(event, ctx, cb);
+    return stateEventMgr.registerCallback(event, cb);
 }
 
-InterfaceManager::IPEventMgr::Id InterfaceManager::subscribe(IPEvent event, void* ctx, IPEventMgr::Callback cb)
+InterfaceManager::IPEventMgr::Id InterfaceManager::subscribe(IPEvent event, IPEventMgr::Callback cb)
 {
-    return ipEventMgr.registerCallback(event, ctx, cb);
+    return ipEventMgr.registerCallback(event, cb);
 }
 
 void InterfaceManager::unsubscribe(StateEventMgr::Id id)

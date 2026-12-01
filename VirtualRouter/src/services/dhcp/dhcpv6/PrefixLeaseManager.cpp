@@ -1,5 +1,6 @@
 // PrefixLeaseManager.cpp
 
+#include <algorithm>
 #include "PrefixLeaseManager.h"
 #include "Dhcpv6Server.h"
 
@@ -17,9 +18,7 @@ std::pair<types::IPv6Prefix, Dhcpv6StatusMessage> PrefixLeaseManager::createPref
     if (prefix.second.code != Dhcpv6StatusCode::Success) return prefix;
 
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(valid);
-    prefixTimerIDs[prefix.first] = timeManager.addTimer(expiry, [this, prefix = prefix.first, key](uint32_t) {
-        expirePrefix(prefix, key);
-    });
+    prefixTimerIDs[prefix.first] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&PrefixLeaseManager::prefixTimerExpired>(*this));
 
     prefixKeys[prefix.first] = key;
     auto& group = prefixes[key];
@@ -36,9 +35,7 @@ std::pair<Dhcpv6StatusMessage, std::unordered_set<types::IPv6Prefix>> PrefixLeas
     if (prefix.second.code != Dhcpv6StatusCode::Success) return {prefix.second, { prefix.first } };
 
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(valid);
-    prefixTimerIDs[prefix.first] = timeManager.addTimer(expiry, [this, prefix = prefix.first, key](uint32_t) {
-        expirePrefix(prefix, key);
-    });
+    prefixTimerIDs[prefix.first] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&PrefixLeaseManager::prefixTimerExpired>(*this));
 
     prefixKeys[prefix.first] = key;
     auto& group = prefixes[key];
@@ -51,9 +48,7 @@ Dhcpv6StatusMessage PrefixLeaseManager::createPrefixFromAdvertised(const types::
 {
     auto startPrefixLease = [&]() {
         auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(valid);
-        prefixTimerIDs[prefix] = timeManager.addTimer(expiry, [this, key, prefix](uint32_t) {
-            expirePrefix(prefix, key);
-        });
+        prefixTimerIDs[prefix] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&PrefixLeaseManager::prefixTimerExpired>(*this));
     };
 
     std::lock_guard<std::mutex> lock(mutex);
@@ -85,9 +80,7 @@ Dhcpv6StatusMessage PrefixLeaseManager::createPrefixFromRequest(const types::IPv
 {
     auto startPrefixLease = [&]() {
         auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(valid);
-        prefixTimerIDs[prefix] = timeManager.addTimer(expiry, [this, key, prefix](uint32_t) {
-            expirePrefix(prefix, key);
-        });
+        prefixTimerIDs[prefix] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&PrefixLeaseManager::prefixTimerExpired>(*this));
     };
 
     std::lock_guard<std::mutex> lock(mutex);
@@ -124,9 +117,7 @@ Dhcpv6StatusMessage PrefixLeaseManager::renewPrefix(const types::IPv6Prefix& pre
 
     timeManager.cancelTimer(timerIt->second);
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(valid);
-    prefixTimerIDs[prefix] = timeManager.addTimer(expiry, [this, key, prefix](uint32_t) {
-        expirePrefix(prefix, key);
-    });
+    prefixTimerIDs[prefix] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&PrefixLeaseManager::prefixTimerExpired>(*this));
 
     return { Dhcpv6StatusCode::Success };
 }
@@ -197,6 +188,22 @@ void PrefixLeaseManager::expirePrefix(const types::IPv6Prefix& prefix, const IAK
 
     prefixTimerIDs.erase(timerIt);
     prefixKeys.erase(prefix);
+}
+
+void PrefixLeaseManager::prefixTimerExpired(uint32_t timerId)
+{
+    types::IPv6Prefix leased{};
+    IAKey key{};
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        const auto it = std::ranges::find_if(prefixTimerIDs, [timerId](const auto& entry) { return entry.second == timerId; });
+        if (it == prefixTimerIDs.end()) return;
+        const auto owner = prefixKeys.find(it->first);
+        if (owner == prefixKeys.end()) return;
+        leased = it->first;
+        key = owner->second;
+    }
+    expirePrefix(leased, key);
 }
 
 } // namespace services::dhcp

@@ -10,8 +10,6 @@
 
 namespace routing::bgp
 {
-/// Callback invoked whenever the FSM completes a state transition.
-using FsmTransitionCallback = std::function<void(FsmState from, FsmState to, FsmEvent trigger)>;
 class Session;
 
 /**
@@ -36,8 +34,8 @@ class Session;
  *
  * ## Concurrency Model
  * `processEvent()` must be called from the `BgpScope` scheduler thread.
- * The transition callback (@ref setTransitionCallback) fires synchronously
- * within `processEvent()`, also on the scheduler thread.
+ * `Session::onFsmTransition()` runs synchronously within `processEvent()`,
+ * also on the scheduler thread.
  *
  * @warning Calling `processEvent()` from outside the scheduler thread is a
  * data race and causes undefined behaviour.
@@ -58,20 +56,6 @@ public:
 
     Fsm(const Fsm&) = delete;
     Fsm& operator=(const Fsm&) = delete;
-
-    /**
-     * @brief Registers a callback that fires on every state transition.
-     *
-     * The callback receives the previous state, the new state, and the
-     * triggering event.  It is invoked synchronously from within
-     * `processEvent()`.
-     *
-     * @param cb Callback to invoke; replaces any previously registered callback.
-     */
-    void setTransitionCallback(FsmTransitionCallback cb) noexcept
-    {
-        transitionCallback = std::move(cb);
-    }
 
     /**
      * @brief Feeds an event into the FSM and executes the resulting actions.
@@ -202,8 +186,6 @@ private:
 
     FsmState state{FsmState::IDLE};     ///< Current FSM state.
     bool passiveMode{false};            ///< When true, outgoing connections are never initiated.
-
-    FsmTransitionCallback transitionCallback; ///< Optional callback fired on every transition.
 
     Session& session; ///< Owning session; provides message sending, timer, and TCP access.
 };

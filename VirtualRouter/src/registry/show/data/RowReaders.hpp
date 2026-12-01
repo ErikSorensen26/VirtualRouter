@@ -18,6 +18,7 @@
 #include "registry/show/data/PropVisit.hpp"
 #include "utils/text/ValueText.hpp"
 #include "registry/show/data/Sources.hpp"
+#include "registry/show/data/StatReflection.hpp"
 #include "registry/show/data/Value.hpp"
 
 namespace show::binding

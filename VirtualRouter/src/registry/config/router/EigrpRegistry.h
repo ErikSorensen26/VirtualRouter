@@ -19,7 +19,8 @@
 #include "interface/configs/InterfaceType.hpp"
 #include "registry/config/router/EigrpInterfaceRegistry.h"
 
-namespace routing::eigrp { class Eigrp; } ///< EIGRP process object bound via this registry's Context.
+namespace routing::eigrp { class Eigrp; struct EigrpNeighborContext; } ///< EIGRP objects bound via these registries' Context.
+namespace core { class Global; }
 
 namespace config
 {
@@ -112,6 +113,7 @@ namespace config
  */
 struct EigrpNeighborRegistry : public Registry<EigrpNeighborRegistry>
 {
+    using ContextTypes = Contexts<routing::eigrp::EigrpNeighborContext>;
     [[= config::CB{}]] OptionalAtomicField<::interface::InterfaceKey> INTERFACE;
     AtomicField<uint32_t> MAXIMUM_PREFIX{0};
     AtomicField<uint8_t> MAXIMUM_PREFIX_THRESHOLD{75};
@@ -128,7 +130,7 @@ namespace config
  */
 struct EigrpRegistry : public Registry<EigrpRegistry>
 {
-    using ContextType = routing::eigrp::Eigrp;
+    using ContextTypes = Contexts<routing::eigrp::Eigrp>;
     [[=CB{}]] AtomicField<bool> AUTO_SUMMARIZATION{false};
     [[=CB{}]] OwnedListField<config::EigrpInterfaceRegistry, ::interface::InterfaceKey> AF_INTERFACE;
     RegistryContainer<config::EigrpInterfaceRegistry> AF_INTERFACE_DEFAULT;
@@ -202,6 +204,7 @@ namespace config
  */
 struct EigrpNamedRegistry : public Registry<EigrpNamedRegistry>
 {
+    using ContextTypes = Contexts<core::Global>;
     OptionalAtomicField<uint16_t> AS;
     [[=CB{}]] [[=VB{}]] OwnedListField<config::EigrpRegistry, std::string> V4_INSTANCES;
     [[=CB{}]] [[=VB{}]] OwnedListField<config::EigrpRegistry, std::string> V6_INSTANCES;

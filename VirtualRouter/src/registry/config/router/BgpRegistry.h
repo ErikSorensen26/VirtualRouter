@@ -19,7 +19,7 @@
 #include "registry/config/RegistryContainer.hpp"
 #include "registry/config/FieldAccessor.hpp"
 
-namespace routing::bgp { class BgpProcess; }
+namespace routing::bgp { class BgpProcess; class Neighbor; class NeighborAf; struct AfInstanceBase; }
 
 namespace config
 {
@@ -49,6 +49,7 @@ namespace config
  */
 struct BgpTransportBaseRegistry : public Registry<BgpTransportBaseRegistry>
 {
+    using ContextTypes = Contexts<routing::bgp::Neighbor>;
     [[= config::CB{}]] AtomicField<uint16_t> KEEPALIVE_INTERVAL{60};
     [[= config::CB{}]] AtomicField<uint16_t> HOLDTIME{180};
     [[= config::CB{}]] OptionalAtomicField<uint16_t> MINIMUM_HOLDTIME;
@@ -64,6 +65,7 @@ namespace config
  */
 struct BgpAfBaseRegistry : public Registry<BgpAfBaseRegistry>
 {
+    using ContextTypes = Contexts<routing::bgp::NeighborAf, routing::bgp::AfInstanceBase>;
     AtomicField<bool> ADDITIONAL_PATHS_INSTALL{false};
     [[= config::CB{}]] AtomicField<bool> ADDITIONAL_PATHS_RECEIVE{false};
     [[= config::CB{}]] AtomicField<bool> ADDITIONAL_PATHS_SEND{false};
@@ -100,6 +102,7 @@ namespace config
  */
 struct BgpNeighborRegistry : public Registry<BgpNeighborRegistry>
 {
+    using ContextTypes = Contexts<routing::bgp::NeighborAf>;
     RegistryContainer<config::BgpAfBaseRegistry> AF_BASE;
     [[= config::CB{}]] AtomicField<bool> ACTIVATE{false};
     [[= config::CB{}]] AtomicField<bool> ADVERTISE_DIVERSE_PATH_BACKUP{false};
@@ -180,6 +183,7 @@ namespace config
  */
 struct BgpNeighborSessionRegistry : public Registry<BgpNeighborSessionRegistry>
 {
+    using ContextTypes = Contexts<routing::bgp::Neighbor>;
     RegistryContainer<config::BgpTransportBaseRegistry> BGP_BASE;
     ValueField<std::string> DESCRIPTION;
     [[= config::CB{}]] AtomicField<bool> DISABLE_CONNECTION_CHECK{false};
@@ -254,6 +258,7 @@ namespace config
  */
 struct BgpAddressFamilyRegistry : public Registry<BgpAddressFamilyRegistry>
 {
+    using ContextTypes = Contexts<routing::bgp::AfInstanceBase>;
     RegistryContainer<config::BgpAfBaseRegistry> AF_BASE;
     [[= config::CB{}]] ListField<BgpAggregateAddress> AGGREGATE_ADDRESS;
     [[= config::CB{}]] AtomicField<uint16_t> BGP_AGGREGATE_TIMER{30};
@@ -296,6 +301,7 @@ namespace config
  */
 struct BgpAfVrfRegistry : public Registry<BgpAfVrfRegistry>
 {
+    using ContextTypes = Contexts<routing::bgp::BgpProcess>;
     ValueField<std::string> VRF;
     [[= config::CB{}]] OptionalRegistryContainer<config::BgpAddressFamilyRegistry> IPV4_UNICAST;
     [[= config::CB{}]] OptionalRegistryContainer<config::BgpAddressFamilyRegistry> IPV6_UNICAST;
@@ -334,7 +340,7 @@ namespace config
  */
 struct BgpRegistry : public Registry<BgpRegistry>
 {
-    using ContextType = routing::bgp::BgpProcess;
+    using ContextTypes = Contexts<routing::bgp::BgpProcess>;
     AtomicField<uint32_t> AUTONOMOUS_SYSTEM{0};
     RegistryContainer<config::BgpTransportBaseRegistry> BGP_BASE;
     [[= config::CB{}]] OwnedListField<config::BgpAfVrfRegistry, std::string> AF_VRF;

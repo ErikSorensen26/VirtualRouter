@@ -20,15 +20,15 @@ RoutingTable::RoutingTable(ControlScheduler& cs, interface::InterfaceManager& if
     auto delIpv6 = [](void* ctx, interface::Interface&, const types::IPPrefix& prefix)
         { static_cast<RoutingTable*>(ctx)->removeConnectedRoute<types::IPv6Prefix>(static_cast<types::IPv6Prefix>(prefix)); };
 
-    ipv4PrimaryReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV4_READY, this, applyIpv4);
-    ipv4SecondaryReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV4_SECONDARY_READY, this, applyIpv4);
-    ipv4PrimaryDelId = ifaceMgr.subscribe(interface::IPEvent::IPV4_DEL, this, delIpv4);
-    ipv4SecondaryDelId = ifaceMgr.subscribe(interface::IPEvent::IPV4_DEL, this, delIpv4);
+    ipv4PrimaryReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV4_READY, {applyIpv4, this});
+    ipv4SecondaryReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV4_SECONDARY_READY, {applyIpv4, this});
+    ipv4PrimaryDelId = ifaceMgr.subscribe(interface::IPEvent::IPV4_DEL, {delIpv4, this});
+    ipv4SecondaryDelId = ifaceMgr.subscribe(interface::IPEvent::IPV4_DEL, {delIpv4, this});
 
-    ipv6ReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV6_READY, this, applyIpv6);
-    ipv6LlReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV6_LL_READY, this, applyIpv6);
-    ipv6DelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_DEL, this, delIpv6);
-    ipv6LlDelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_LL_DEL, this, delIpv6);
+    ipv6ReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV6_READY, {applyIpv6, this});
+    ipv6LlReadyId = ifaceMgr.subscribe(interface::IPEvent::IPV6_LL_READY, {applyIpv6, this});
+    ipv6DelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_DEL, {delIpv6, this});
+    ipv6LlDelId = ifaceMgr.subscribe(interface::IPEvent::IPV6_LL_DEL, {delIpv6, this});
 }
 
 template <typename Prefix>

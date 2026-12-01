@@ -78,10 +78,7 @@ public:
     void moveCursorToStart() override {}
     void moveCursorLeft(size_t count) override {}
     void moveCursorRight(size_t count) override {}
-    void moveCursorUp(size_t count) {}
-    void moveCursorDown(size_t count) {}
-    /// Reports a very wide (but finite) terminal so the CLI never wraps in practice. Must stay
-    /// bounded: Console sizes its FrameBuffer as rows * width, and SIZE_MAX overflows that.
+    /// @brief Very wide but finite, since Console sizes its FrameBuffer as rows times width.
     size_t getTerminalWidth() override { return 4096; }
     void beep() override {}
     void flush() override {}
@@ -178,6 +175,7 @@ public:
      * @param endSequence  The active CLI session; used to read cursor and line-length state.
      * @param id           Client ID string that identifies the session in the web protocol.
      * @param scroll       When true, instructs the web client to scroll to the bottom.
+     * @param preload      Input to redisplay after help or tab; appended to the output.
      */
     void flushCommands(cli::CliSession& endSequence, const std::string& id, bool scroll = false,
                        const std::string& preload = "")
@@ -186,7 +184,7 @@ public:
         {
             std::lock_guard<std::mutex> lock(mu);
             if (buffer.str().empty() && preBuffer.empty() && prompt.empty() && preload.empty()) return;
-            output = buffer.str() + preload; // preload: input to redisplay after help/tab
+            output = buffer.str() + preload;
             buffer.str("");
             buffer.clear();
         }

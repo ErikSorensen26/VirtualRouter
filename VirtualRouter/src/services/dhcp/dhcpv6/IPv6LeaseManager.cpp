@@ -1,5 +1,6 @@
 // IPv6LeaseManager.cpp
 
+#include <algorithm>
 #include "IPv6LeaseManager.h"
 #include "Dhcpv6Server.h"
 
@@ -17,9 +18,7 @@ std::unordered_set<__uint128_t> IPv6LeaseManager::createLease(const IAKey& key, 
     if (addr == 0) return {};
 
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-    leaseTimerIDs[addr] = timeManager.addTimer(expiry, [this, addr, key](uint32_t) {
-        expireLease(addr, key);
-    });
+    leaseTimerIDs[addr] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv6LeaseManager::leaseTimerExpired>(*this));
 
     leaseKeys[addr] = key;
     auto& group = leases[key];
@@ -32,9 +31,7 @@ Dhcpv6StatusMessage IPv6LeaseManager::createLeaseFromAdvertised(__uint128_t addr
 {
     auto startLeaseTimer = [&]() {
         auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-        leaseTimerIDs[addr] = timeManager.addTimer(expiry, [this, key, addr](uint32_t) {
-            expireLease(addr, key);
-        });
+        leaseTimerIDs[addr] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv6LeaseManager::leaseTimerExpired>(*this));
     };
 
     std::lock_guard<std::mutex> lock(mutex);
@@ -64,9 +61,7 @@ Dhcpv6StatusMessage IPv6LeaseManager::createLeaseFromRequest(__uint128_t addr, c
 {
     auto startLeaseTimer = [&]() {
         auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-        leaseTimerIDs[addr] = timeManager.addTimer(expiry, [this, key, addr](uint32_t) {
-            expireLease(addr, key);
-        });
+        leaseTimerIDs[addr] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv6LeaseManager::leaseTimerExpired>(*this));
     };
 
     std::lock_guard<std::mutex> lock(mutex);
@@ -99,9 +94,7 @@ Dhcpv6StatusMessage IPv6LeaseManager::renewLease(__uint128_t addr, const IAKey& 
 
     timeManager.cancelTimer(timerIt->second);
     auto expiry = std::chrono::steady_clock::now() + std::chrono::seconds(leaseTime);
-    leaseTimerIDs[addr] = timeManager.addTimer(expiry, [this, key, addr](uint32_t) {
-        expireLease(addr, key);
-    });
+    leaseTimerIDs[addr] = timeManager.addTimer(expiry, core::TimeManager::Callback::bind<&IPv6LeaseManager::leaseTimerExpired>(*this));
 
     return { Dhcpv6StatusCode::Success };
 
@@ -174,6 +167,22 @@ void IPv6LeaseManager::expireLease(__uint128_t addr, const IAKey& key)
 
     leaseTimerIDs.erase(timerIt);
     leaseKeys.erase(addr);
+}
+
+void IPv6LeaseManager::leaseTimerExpired(uint32_t timerId)
+{
+    __uint128_t leased{};
+    IAKey key{};
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        const auto it = std::ranges::find_if(leaseTimerIDs, [timerId](const auto& entry) { return entry.second == timerId; });
+        if (it == leaseTimerIDs.end()) return;
+        const auto owner = leaseKeys.find(it->first);
+        if (owner == leaseKeys.end()) return;
+        leased = it->first;
+        key = owner->second;
+    }
+    expireLease(leased, key);
 }
 
 } // namespace services::dhcp

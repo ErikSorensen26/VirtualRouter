@@ -7,11 +7,11 @@
 #ifndef SHOW_FIBER_H
 #define SHOW_FIBER_H
 
+#include "utils/Callback.hpp"
 #include <ucontext.h>
 
 #include <cstddef>
 #include <exception>
-#include <functional>
 #include <utility>
 
 namespace show
@@ -26,8 +26,10 @@ namespace show
 class Fiber
 {
 public:
+    using Body = utils::Callback<void()>; ///< What a fiber runs.
+
     /// @brief A fiber over @p body; nothing runs, and no stack is made, until the first resume().
-    explicit Fiber(std::function<void()> body) : body(std::move(body)) {}
+    explicit Fiber(Body body) : body(body) {}
     ~Fiber();
 
     Fiber(const Fiber&) = delete;
@@ -58,7 +60,7 @@ private:
     void switchIn();
     void switchOut(bool last);
 
-    std::function<void()> body;
+    Body body;
     bool begun = false, done = false;
     std::exception_ptr error;
     void* stack = nullptr;

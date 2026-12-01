@@ -77,6 +77,11 @@ private:
 
     PrefixLeaseManager* leaseManager = nullptr;
 
+    // Timer callbacks: each acts on the record holding the timer that fired, and does nothing if it is gone.
+    void advertisedExpired(uint32_t timerId);
+    void quarantineExpired(uint32_t timerId);
+    void conflictExpired(uint32_t timerId);
+
     types::IPv6Prefix generatePrefix(uint64_t index, uint8_t length) const;
     bool prefixMatches(__uint128_t a, __uint128_t b, uint8_t length) const;
 };

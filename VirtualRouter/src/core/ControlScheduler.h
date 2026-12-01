@@ -369,6 +369,10 @@ private:
         std::atomic<uint32_t> nextFree{kInvalidIndex};
 
         RefTimerNode* refNode = nullptr;
+
+        ControlScheduler* engine = nullptr; ///< Owner; set once.
+        uint32_t index = 0;                 ///< The slot's own position; set once.
+        uint32_t armedGeneration = 0;       ///< Generation the pending timer was armed for.
     };
 
 private:
@@ -403,6 +407,9 @@ private:
     void finalizeDestroy(ProcessQueueId id, uint32_t gen) noexcept;
 
     void onTimerFired(uint32_t delayedIdx, uint32_t delayedGen) noexcept;
+
+    /// @brief The TimeManager callback of a delayed slot; @p slot is the DelayedSlot.
+    static void onSlotTimer(void* slot, uint32_t timerId) noexcept;
 
     uint32_t allocDelayedSlot() noexcept;
     void freeDelayedSlot(uint32_t idx) noexcept;
@@ -605,12 +612,8 @@ uint32_t ControlScheduler::schedule(ProcessQueueId id,
             tlsCurrentTaskOwner = prev;
         });
 
-    const uint32_t tmId = timeManager.addTimer(
-        expiration,
-        [this, delayedIdx, delayedGen](uint32_t) noexcept
-        {
-            onTimerFired(delayedIdx, delayedGen);
-        });
+    ds.armedGeneration = delayedGen;
+    const uint32_t tmId = timeManager.addTimer(expiration, {&ControlScheduler::onSlotTimer, &ds});
 
     ds.tmTimerId.store(tmId, std::memory_order_release);
     return publicHandle;

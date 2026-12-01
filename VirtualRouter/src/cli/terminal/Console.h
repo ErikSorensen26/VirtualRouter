@@ -114,7 +114,12 @@ public:
 
     /// @brief The logical cursor position within the input buffer.
     size_t getInputCursorPosition() { return cursorPos; }
-    /// Hands over (and clears) the line preloaded after help/tab, for front ends that own line editing.
+
+    /**
+     * @brief Hands over the line preloaded after help or tab and clears it, for front ends that own line editing.
+     *
+     * @return The preloaded line; empty when there is none.
+     */
     std::string takeInputCache() { std::string s; s.swap(inputCacheBuffer); return s; }
 
     /// @brief The starting column of the current command on its terminal line.

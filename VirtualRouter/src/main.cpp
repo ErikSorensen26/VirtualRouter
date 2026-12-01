@@ -179,7 +179,7 @@ static int runRest(core::Global& global, const StartupArgs& opts)
     utils::RCU::registerThread();
 
     rest::Api api(global, opts.restToken);
-    http::Server server(vrf->getTcp(), [&api](const http::Request& request) { return api.handle(request); });
+    http::Server server(vrf->getTcp(), http::Server::Handler::bind<&rest::Api::handle>(api));
 
     types::IPAddress address;
     address.setV4(ntohl(bind.s_addr));

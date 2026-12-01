@@ -6,6 +6,7 @@
 
 #include "core/Global.h"
 #include "core/VirtualRouter.h"
+#include "routing/ospf/OspfProcess.h"
 
 namespace config
 {
@@ -64,7 +65,7 @@ const void* Registry<config::GlobalRegistry>::callbacksBlob()
             {
                 if (reg)
                 {
-                    reg->context().set(&g);
+                    reg->context().set(&g.getRoutingInstance(DEFAULT_VRF)->getOspfv3Instance(key));
                     reg->get<&config::OspfRegistry::PROCESS_ID>().set(key);
                 }
             }

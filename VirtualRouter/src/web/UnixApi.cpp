@@ -186,15 +186,8 @@ void UnixApi::handleRead(int cfd)
             {
                 if (line.empty()) continue;
                 if (!handler) continue;
-                std::cout << "Received: " << line.size() << "\n";
-                for (unsigned char ch : line) {
-                    if (std::isprint(ch)) std::cout << ch;
-                    else std::cout << "\\x" << std::hex << (int)ch << std::dec;
-                }
-                std::cout << "\n";
                 try
                 {
-                    std::cout << "LINE: " << line << std::endl;
                     nlohmann::json msg = nlohmann::json::parse(line);
                     handler(cfd, msg, *this);
                 }

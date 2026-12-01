@@ -2,7 +2,6 @@
 
 #include <stdexcept>
 #include "Egress.h"
-#include "EgressPacket.h"
 #include "EgressSend.h"
 #include "NullEgress.h"
 
@@ -14,8 +13,7 @@ EgressBase* create(interface::Interface* iface, const qos::egress::TxQueueOpts& 
 
     try
     {
-        // EgressPacket (PACKET_TX_RING) is consumed in ring order by the kernel, so a slot parked in the ARP/NDP queue or cancelled stalls every later frame
-        // return new EgressPacket(*iface, opts);
+        // Not EgressPacket: the kernel drains its TX ring in order, so one held or cancelled slot stalls every later frame.
         return new EgressSend(*iface, opts);
     }
     catch (const std::exception&)

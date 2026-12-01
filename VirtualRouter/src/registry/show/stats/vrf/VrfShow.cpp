@@ -1,6 +1,7 @@
 // VrfShow.cpp
 
 #include "registry/show/stats/vrf/VrfShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include <algorithm>
 
@@ -51,3 +52,5 @@ std::string Vrf::vrf_extra_interfaces() const
     return out;
 }
 }
+
+show::ShowContext show::vrf::Vrf::showContext() { return show::contextOf(*this); }

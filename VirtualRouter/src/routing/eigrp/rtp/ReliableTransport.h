@@ -433,11 +433,11 @@ public:
     // MULTICAST RELIABLE
 
     /**
-     * @brief Drops a neighbor from every in-flight multicast packet.
+     * @brief Drops a neighbor from every in-flight multicast packet and cancels its retransmission timers.
      *
-     * Cancels the per-neighbor retransmission timers (which hold raw
-     * pointers to both the packet entry and the neighbor) so they cannot
-     * fire after the neighbor is destroyed.
+     * The timers hold pointers to the neighbor, so call this before the neighbor is destroyed.
+     *
+     * @param neighbor Neighbor being destroyed.
      */
     void forgetNeighbor(Neighbor& neighbor);
 

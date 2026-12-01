@@ -16,9 +16,9 @@ namespace
 {
 // Adds or removes the named VRF's instance of one address family.
 template <types::AddressFamily FAMILY>
-constexpr auto instanceChanged = [](core::Global& global, config::OspfRegistry* reg, const std::string& key)
+constexpr auto instanceChanged = [](routing::ospf::Ospfv3Instance& instance, config::OspfRegistry* reg, const std::string& key)
 {
-    core::VirtualRouter* vrf = global.getRoutingInstance(key);
+    core::VirtualRouter* vrf = instance.routingInstance.getGlobal().getRoutingInstance(key);
     if (reg)
     {
         // The AF instance is a child registry: carry the parent's `router-id` down, or the process advertises 0.0.0.0.
@@ -39,9 +39,9 @@ constexpr auto instanceChanged = [](core::Global& global, config::OspfRegistry* 
 };
 
 // An instance may only name a VRF that exists.
-constexpr auto vrfExists = [](core::Global& global, std::string& key)
+constexpr auto vrfExists = [](routing::ospf::Ospfv3Instance& instance, std::string& key)
 {
-    if (global.getRoutingInstance(key))
+    if (instance.routingInstance.getGlobal().getRoutingInstance(key))
         return true;
     // TODO add warning
     return false;
@@ -87,9 +87,9 @@ const void* Registry<config::OspfRegistry>::callbacksBlob()
             }
         >(),
         .PASSIVE_INTERFACES = withCb<
-            [](routing::ospf::OspfProcess& base, ::interface::InterfaceKey& key, bool add)
+            [](routing::ospf::OspfProcess& base, ::interface::InterfaceKey& key, bool)
             {
-                base.enqueueSetPassive(key, add);
+                base.enqueueSyncPassive(key);
             }
         >(),
         .SUMMARY_ADDRESS = withCb<

@@ -1,6 +1,7 @@
 // EigrpShow.cpp
 
 #include "registry/show/stats/eigrp/EigrpShow.h"
+#include "registry/show/data/Binding.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -88,3 +89,5 @@ std::vector<PrefixStat> Eigrp::topology() const
     return out;
 }
 }
+
+show::ShowContext show::eigrp::Eigrp::showContext() { return show::contextOf(*this); }

@@ -2,7 +2,6 @@
 
 #include <VirtualRouter.h>
 #include <Global.h>
-#include <memory>
 #include <vector>
 
 #include <array>
@@ -203,24 +202,14 @@ void processPacket(const uint8_t* data, size_t len, PacketInfo& packet, core::Vi
                     : interface->configs.ipv4.getPrimaryAddress().addr;
 
                 size_t span = static_cast<size_t>((base + fixedSize + trailSize) - ipStart);
-                auto packetCopy = std::make_shared<std::vector<uint8_t>>(ipStart, ipStart + span);
+
+                std::vector<uint8_t> packetCopy(ipStart, ipStart + span);
                 size_t ospfOffset = static_cast<size_t>(base - ipStart);
 
                 std::array<uint8_t, 16> neighborBytes{};
                 if (address) std::memcpy(neighborBytes.data(), address, isV3 ? 16 : 4);
 
-                if (isV3)
-                {
-                    vrf->forEachOspfv3([&](routing::ospf::OspfProcess& proc) {
-                        proc.handleIncomingPacket(ospfIfaceId, areaId, packetCopy, ospfOffset, trailSize, neighborBytes, destMulticast);
-                    });
-                }
-                else
-                {
-                    vrf->forEachOspf([&](routing::ospf::OspfProcess& proc) {
-                        proc.handleIncomingPacket(ospfIfaceId, areaId, packetCopy, ospfOffset, trailSize, neighborBytes, destMulticast);
-                    });
-                }
+                vrf->receiveOspfPacket(isV3, ospfIfaceId, areaId, packetCopy, ospfOffset, trailSize, neighborBytes, destMulticast);
                 break;
             }
             case packet::HeaderType::DHCP:

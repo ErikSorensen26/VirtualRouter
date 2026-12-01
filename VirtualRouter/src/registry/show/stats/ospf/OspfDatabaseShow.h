@@ -14,6 +14,7 @@
 
 #include "types/IPAddress.h"
 #include "utils/RCU.hpp"
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/data/Stat.hpp"
 #include "routing/ospf/database/LsaKey.hpp"
 
@@ -85,8 +86,11 @@ public:
 };
 
 /// @brief One OSPF area as the database listing reads it; the area owns it and the process stat reaches it through its registry.
-struct Area : StatBase<Area>
+struct Area : StatBase<Area>, public ::show::ShowSource
 {
+    /// @brief The show context over this stat.
+    ::show::ShowContext showContext() override;
+
     /// @brief Describes the area @p owner, which must outlive the stat.
     explicit Area(routing::ospf::Area& owner) : owner(owner) {}
 

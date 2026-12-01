@@ -93,6 +93,11 @@ private:
 
     __uint128_t generateRandomIP();
     bool isEUI64(__uint128_t ip) const;
+
+    // Timer callbacks: each acts on the record holding the timer that fired, and does nothing if it is gone.
+    void advertisedExpired(uint32_t timerId);
+    void quarantineExpired(uint32_t timerId);
+    void conflictExpired(uint32_t timerId);
 };
 
 } // namespace services::dhcp

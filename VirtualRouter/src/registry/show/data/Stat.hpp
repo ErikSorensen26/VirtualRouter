@@ -22,9 +22,8 @@
 #include <utility>
 #include <vector>
 
-#include "utils/TokenHash.hpp"
 #include "utils/TypeTraits.hpp"
-#include "registry/show/data/Statistic.hpp" // IWYU pragma: keep
+#include "registry/show/data/OwnerStat.hpp" // IWYU pragma: export
 #include "utils/text/TextAnnotations.hpp" // IWYU pragma: keep
 #include "utils/text/ValueText.hpp"
 #include "registry/config/ConfigTypes.hpp"
@@ -33,43 +32,54 @@
 
 namespace show
 {
-/// @brief The member of @p T marked `[[= show::Statistic{}]]`, or a null reflection when there is none.
-template <typename T>
-consteval std::meta::info statMetaOf()
+/// @brief spread() adapter for one listed context type: hands @p f the bound owner's stat; false when @p T publishes none.
+template <typename T, typename F>
+inline constexpr auto visitOwnerStat = [](T& owner, F* f)
 {
-    // unchecked() + is_public rather than current(): clang-p2996 crashes on current() when this template comes from a PCH/preamble (clangd).
-    for (std::meta::info m : std::meta::nonstatic_data_members_of(^^T, std::meta::access_context::unchecked()))
-        if (std::meta::is_public(m) && !std::meta::annotations_of_with_type(m, ^^Statistic).empty())
-            return m;
-    return std::meta::info{};
-}
-
-/// @brief True when @p T is a complete class with a member marked `[[= show::Statistic{}]]`; a pointer to a stat is not one, which matters because ADL offers statOf() a child stat's pointer.
-template <typename T>
-concept HasStat = std::is_class_v<T> && requires { sizeof(T); } && (statMetaOf<T>() != std::meta::info{});
-
-/// @brief The member's own type: a stat is held by value, so the marker's slot is the stat itself.
-template <typename M>
-struct StatSlot
-{
-    using type = M;
-    static M& get(M& member) { return member; }
+    // HasStat is false for an incomplete type, which would silently skip it.
+    static_assert(requires { sizeof(T); }, "a listed context type must be complete where its stat is read");
+    if constexpr (HasStat<T>) return static_cast<bool>((*f)(show::statOf(owner)));
+    else return false;
 };
 
-/// @brief The slot type of the member @p T marks.
-template <HasStat T>
-using StatSlotOf = StatSlot<typename [: std::meta::remove_cvref(std::meta::type_of(statMetaOf<T>())) :]>;
+/// @brief The lookup over the types of a Contexts::Ctxs tuple.
+template <typename Tuple>
+struct ContextVisit;
 
-/// @brief The type of the stat @p T publishes.
-template <HasStat T>
-using StatType = typename StatSlotOf<T>::type;
-
-/// @brief The stat @p owner publishes.
-template <HasStat T>
-StatType<T>& statOf(T& owner)
+template <typename... Ts>
+struct ContextVisit<std::tuple<Ts...>>
 {
-    return StatSlotOf<T>::get(owner.[: statMetaOf<T>() :]);
+    template <typename F>
+    static bool stat(config::Context& ctx, F&& f)
+    {
+        return config::spread<bool, visitOwnerStat<Ts, std::remove_reference_t<F>>...>()(ctx, &f);
+    }
+};
+
+/**
+ * @brief Checks @p reg's context against every type of its ContextTypes and calls @p f with the matching owner's stat.
+ *
+ * @param reg The registry whose context is read.
+ * @param f   Called with the stat; returns whether it used it.
+ * @return What @p f returned; false when no listed type is bound or the bound one publishes no stat.
+ */
+template <typename Reg, typename F>
+bool visitContextStat(Reg& reg, F&& f)
+{
+    return ContextVisit<typename Reg::ContextTypes::Ctxs>::stat(reg.context(), std::forward<F>(f));
 }
+
+/// @brief True when a type of a Contexts::Ctxs tuple publishes a stat.
+template <typename Tuple>
+inline constexpr bool listsStatOwner = false;
+template <typename... Ts>
+inline constexpr bool listsStatOwner<std::tuple<Ts...>> = (HasStat<Ts> || ...);
+
+/// @brief The type of a Contexts::Ctxs tuple holding exactly one.
+template <typename Tuple>
+struct SoleContextT;
+template <typename T>
+struct SoleContextT<std::tuple<T>> { using type = T; };
 
 /// @brief The class a pointer-to-member belongs to; the registry a StatTraverse/StatView member names a field of.
 template <typename M>
@@ -84,27 +94,28 @@ struct MemberOwner<F C::*>
 template <auto T>
 using MemberRegistry = typename MemberOwner<decltype(T)>::type;
 
-/// @brief The protocol object owning registry @p Reg, as that registry's context records it; null while the registry has no live owner.
+/// @brief The object owning registry @p Reg, which lists one context type; null while the registry has no live owner.
 template <typename Reg>
-typename Reg::ContextType* travOwner(Reg& reg)
+typename SoleContextT<typename Reg::ContextTypes::Ctxs>::type* travOwner(Reg& reg)
 {
-    return utils::Any::cast<typename Reg::ContextType*>(reg.context());
+    return utils::Any::cast<typename SoleContextT<typename Reg::ContextTypes::Ctxs>::type*>(reg.context());
 }
 
 /**
  * @brief The child stats behind a config registry field: the stat of every child registry the field holds.
  *
- * A StatRoot member names a field of the stat's own registry, e.g.
- * `StatTraverse<&config::GlobalRegistry::INTERFACE> interfaces;`. The binding calls get(registry()), so the children
+ * A StatRoot member names a field of the stat's own registry and the stat its children publish, e.g.
+ * `StatTraverse<&config::EigrpRegistry::AF_INTERFACE, Interface> interfaces;`. The binding calls get(registry()), so the children
  * are read live from the registries the field owns and the stat stores no pointers of its own. A field holding a list
  * of registries is a list prop; a field holding one registry folds that child's props into this stat's scope, since
  * there is no list to narrow. A child whose registry has no live owner yet, or an unset optional child, is skipped.
  *
  * Only valid inside a StatRoot: @p T names a field of its registry, and get() needs that registry to read through.
  *
- * @tparam T Pointer to a field of the stat's registry holding one child registry or a list of them.
+ * @tparam T         Pointer to a field of the stat's registry holding one child registry or a list of them.
+ * @tparam ChildStat The stat the owners of those child registries publish; their headers are only needed where get() is used.
  */
-template <auto T>
+template <auto T, typename ChildStat>
 struct StatTraverse
 {
     using Registry = MemberRegistry<T>;                     ///< The registry @p T is a field of.
@@ -112,9 +123,7 @@ struct StatTraverse
     static_assert(config::IsRefContainer<Field> || config::IsOptionalRefContainer<Field> || config::IsOwnedListField<Field>,
                   "a StatTraverse names a registry ref or an owned list of registries");
     using Child = typename Field::type;                     ///< The registry the field holds.
-    using Owner = typename Child::ContextType;              ///< The object owning a child registry.
-    static_assert(show::HasStat<Owner>, "a StatTraverse field's registry context must carry a [[= show::Statistic{}]] member");
-    using Stat = show::StatType<Owner>;                     ///< The stat the owning object publishes.
+    using Stat = ChildStat;                                 ///< The stat a child's owner publishes.
 
     /// @brief True when the field holds a list of child registries rather than one.
     static constexpr bool isList = config::IsOwnedListField<Field>;
@@ -128,13 +137,22 @@ struct StatTraverse
     std::vector<Stat*> get(R& r) const
     {
         static_assert(std::is_same_v<std::remove_cvref_t<R>, Registry>, "a StatTraverse names a field of the stat's own registry");
+        static_assert(requires { typename Child::ContextTypes; }, "a StatTraverse field's registry must declare its ContextTypes");
+        static_assert(listsStatOwner<typename Child::ContextTypes::Ctxs>,
+                      "a StatTraverse field's registry must list a context type with a [[= show::Statistic{}]] member");
 
         std::vector<Stat*> out;
+        auto add = [&out](auto& child) {
+            show::visitContextStat(child, [&out](Stat& stat) {
+                out.push_back(&stat);
+                return true;
+            });
+        };
         auto&& field = r.template get<T>();
         if constexpr (isList)
         {
             for (auto& [key, child] : field.get())
-                if (auto* owner = travOwner(*child)) out.push_back(&show::statOf(*owner));
+                add(*child);
         }
         else
         {
@@ -142,7 +160,7 @@ struct StatTraverse
             {
                 if (!field.hasValue()) return out;
             }
-            if (auto* owner = travOwner(field.get())) out.push_back(&show::statOf(*owner));
+            add(field.get());
         }
         return out;
     }
@@ -180,8 +198,8 @@ struct StatView
 
 template <typename T>
 struct IsStatTraverseT : std::false_type {};
-template <auto T>
-struct IsStatTraverseT<StatTraverse<T>> : std::true_type {};
+template <auto T, typename C>
+struct IsStatTraverseT<StatTraverse<T, C>> : std::true_type {};
 
 /// @brief True when @p T is a StatTraverse member marker.
 template <typename T>
@@ -329,41 +347,14 @@ inline constexpr bool IsStatList = StatListT<std::remove_cvref_t<M>>::isList;
 template <typename M>
 using StatListChild = typename StatListT<std::remove_cvref_t<M>>::Child;
 
-namespace refl
-{
-// Defined in StatReflection.hpp, which is included below.
-template <typename T, typename Self>
-std::string fetch(uint32_t tok, Self& self);
-}
-
 /**
- * @brief Base of a show stat: the fetch() a format's lookups go through.
+ * @brief Base of a show stat; refl::propsOf() reflects only the members the derived struct declares.
  *
- * @tparam Derived The stat itself, so fetch() can reflect the members the derived class declares -- a base's
- *                 members are not props, which is what keeps the registry reference out of the lookup.
+ * @tparam Derived The stat itself.
  */
 template <typename Derived>
 class StatBase : public StatFlag
 {
-public:
-    /**
-     * @brief Reads the prop a format's `${...}` expression names.
-     *
-     * @param s The name, as the interpreter hands it over.
-     * @return The prop's text, or empty when @p s names no prop of this stat.
-     */
-    std::string fetch(std::string_view& s) { return refl::fetch<Derived>(utils::tokenHash(s), self()); }
-
-    /**
-     * @brief Reads the prop @p tok names, for a caller that already holds the hash.
-     *
-     * @param tok Name hash of the prop, as a format's `${...}` expression compiles to.
-     * @return The prop's text, or empty when @p tok names no prop of this stat.
-     */
-    std::string fetch(uint32_t tok) { return refl::fetch<Derived>(tok, self()); }
-
-private:
-    Derived& self() { return static_cast<Derived&>(*this); }
 };
 
 /**
@@ -415,8 +406,5 @@ struct Stat : StatBase<Stat>
 {
 };
 } // namespace show::none
-
-// Defines the refl lookups, which need the model above.
-#include "registry/show/data/StatReflection.hpp" // IWYU pragma: export
 
 #endif // SHOW_STAT_HPP

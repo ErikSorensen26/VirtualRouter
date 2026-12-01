@@ -10,23 +10,42 @@
 #include "core/Global.h"
 #include "command/show/Formats.h"
 #include "command/show/nodes/FormatNode.hpp"
-#include "routing/bgp/BgpProcess.h"
-#include "routing/eigrp/core/Eigrp.h"
-#include "routing/ospf/OspfProcess.h"
+#include "registry/config/ConfigTraits.hpp"
+#include "registry/config/RegistryIds.hpp"
+#include "registry/show/data/Binding.hpp"
+#include "registry/show/data/ShowSource.hpp"
 #include "registry/show/output/Json.h"
-#include "registry/show/stats/bgp/BgpShow.h"
-#include "registry/config/global/GlobalRegistry.h"
-#include "registry/show/stats/ospf/OspfShow.h"
-#include "registry/show/stats/global/GlobalShow.h"
-
-// A protocol that loses its stat, or is incomplete here, would make tryShowOn silently print nothing.
-static_assert(show::HasStat<core::Global>, "Global must carry a [[= show::Statistic{}]] member");
-static_assert(show::HasStat<routing::ospf::OspfProcess>, "OspfProcess must be complete here and carry a [[= show::Statistic{}]] member");
-static_assert(show::HasStat<routing::bgp::BgpProcess>, "BgpProcess must be complete here and carry a [[= show::Statistic{}]] member");
-static_assert(show::HasStat<routing::eigrp::Eigrp>, "Eigrp must be complete here and carry a [[= show::Statistic{}]] member");
+#include "registry/show/output/Renderer.h"
 
 namespace
 {
+// Renders formatHash against the stat the live scope's context saved, when Registry is that scope and it saved one.
+template <typename Registry>
+bool tryShowOn(cli::Context& ctx, uint32_t formatHash, std::span<const uint32_t> words, std::span<const std::string> typedValues)
+{
+    // An incomplete registry would look like one without fields, and its shows would silently print nothing.
+    static_assert(requires { sizeof(Registry); }, "every registry must be complete here");
+    if constexpr (config::hasFieldsV<Registry>)
+    {
+        if (!ctx.ctx) return false;
+        if (ctx.ctxRegistry != config::registryIdV<Registry>) return false;
+
+        Registry* registry = static_cast<Registry*>(ctx.ctx);
+
+        show::ShowSource* source = registry->context().showSource();
+        if (!source) return false;
+
+        // Nothing to refresh first: the protocol publishes into its stat as its own state changes.
+        show::ShowContext values = source->showContext();
+        values.requireKnownNames();
+        return show::runShow(ctx, formatHash, values, words, typedValues);
+    }
+    else
+    {
+        return false;
+    }
+}
+
 // True when the format has an <empty> branch anywhere: the text it prints for having nothing to show.
 bool definesEmptyState(show::Node node)
 {
@@ -97,7 +116,7 @@ bool handleShow(cli::Context& ctx, const tree::CommandNode& n, std::span<const u
     if (atTop && definesEmptyState(show::Node(*formats, *root)))
     {
         show::none::Stat none;
-        show::ShowContext values = show::ShowContext::ofStat(none);
+        show::ShowContext values = show::contextOf(none);
         show::runShow(ctx, formatHash, values, words, typedValues);
         return true;
     }

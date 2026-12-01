@@ -46,9 +46,6 @@ void Fsm::transitionTo(FsmState newState, FsmEvent trigger)
     state = newState;
 
     session.onFsmTransition(from, newState, trigger);
-
-    if (transitionCallback)
-        transitionCallback(from, newState, trigger);
 }
 
 void Fsm::resetToIdle(bool sendNotification, uint16_t notifCode, FsmEvent trigger)
