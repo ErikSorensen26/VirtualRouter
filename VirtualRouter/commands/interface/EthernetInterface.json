@@ -3727,7 +3727,8 @@
                                             "description": "",
                                             "name": "<cr>"
                                         }
-                                    ]
+                                    ],
+                                    "config": "OspfGlobalInterfaceBase::DEAD_INTERVAL"
                                 },
                                 {
                                     "description": "Set to 1 second",
@@ -3751,7 +3752,8 @@
                                         }
                                     ]
                                 }
-                            ]
+                            ],
+                            "traverse": "OspfGlobalInterface::GLOBAL_BASE"
                         },
                         {
                             "description": "OSPF Demand Circuit",
@@ -3798,9 +3800,11 @@
                                             "description": "",
                                             "name": "<cr>"
                                         }
-                                    ]
+                                    ],
+                                    "config": "OspfGlobalInterfaceBase::HELLO_INTERVAL"
                                 }
-                            ]
+                            ],
+                            "traverse": "OspfGlobalInterface::GLOBAL_BASE"
                         },
                         {
                             "description": "Link-local Signaling (LLS) support",
@@ -10680,7 +10684,8 @@
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "config": "Interface::IPV6_ADDRESS_PRIMARY"
                         },
                         {
                             "description": "Obtain address using autoconfiguration",
@@ -27393,11 +27398,13 @@
                                                     "description": "",
                                                     "name": "<cr>"
                                                 }
-                                            ]
+                                            ],
+                                            "config": "OspfGlobalInterface::AREA_ID"
                                         },
                                         {
                                             "description": "OSPF area ID in IP address format",
                                             "name": "A.B.C.D",
+                                            "config": "OspfGlobalInterface::AREA_ID",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -28862,7 +28869,8 @@
                                         }
                                     ]
                                 }
-                            ]
+                            ],
+                            "traverse": "OspfInterfaceAf::IPV4"
                         },
                         {
                             "description": "Specify parameters for IPv6",
@@ -28875,6 +28883,7 @@
                                         {
                                             "description": "OSPF area ID as a decimal value",
                                             "name": "<0-4294967295>",
+                                            "config": "OspfGlobalInterface::AREA_ID",
                                             "properties": [
                                                 "negate_all"
                                             ],
@@ -28928,7 +28937,8 @@
                                                     "description": "",
                                                     "name": "<cr>"
                                                 }
-                                            ]
+                                            ],
+                                            "config": "OspfGlobalInterface::AREA_ID"
                                         }
                                     ]
                                 },
@@ -30368,7 +30378,8 @@
                                         }
                                     ]
                                 }
-                            ]
+                            ],
+                            "traverse": "OspfInterfaceAf::IPV6"
                         },
                         {
                             "description": "Ignores the MTU in DBD packets",
@@ -31645,7 +31656,8 @@
                                 }
                             ]
                         }
-                    ]
+                    ],
+                    "traverse": "Interface::OSPFV3"
                 },
                 {
                     "description": "Enable authentication",

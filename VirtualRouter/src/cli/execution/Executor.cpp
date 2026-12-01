@@ -58,6 +58,11 @@ bool Executor::executeOnce(std::span<Token> tokens)
         ctx.pendingCtxField = Context::NO_FIELD;
 
         RegistryScope scope(ctx);
+        repeats.clear();
+
+        lastWord = nullptr;
+        for (const Token& t : tokens)
+            if (!t.node.valid() || t.node.name() != "<cr>") lastWord = &t;
 
         std::vector<Token*> toks = utils::pairDeferredTokens(tokens);
 
@@ -81,16 +86,29 @@ bool Executor::executeOnce(std::span<Token> tokens)
 
         orderByScope(toks);
 
+        size_t followed = 0;     // Words already shown to followRepeatSets.
+        bool leftMode = false;   // A mode change or exit moved the session, so no set's scope applies after it.
+
+        auto followTo = [&](size_t end)
+        {
+            for (; !leftMode && followed < end; ++followed)
+                if (!followRepeatSets(*toks[followed], staged)) return false;
+            return true;
+        };
+
         for (size_t i = 0; i < toks.size(); )
         {
             const size_t start = i;
             Token& tok = *toks[i];
+
+            if (!followTo(start + 1)) return false;
 
             if (tok.modeFlagged())
             {
                 if (!commitStaged(staged)) return false;
 
                 i = utils::nextBound(toks, i, &Token::modeFlagged);
+                leftMode = true;
 
                 if (!handleModeChange(std::span<Token*>(toks.data() + start, i - start),
                                       scope.release())) return false;
@@ -139,6 +157,7 @@ bool Executor::executeOnce(std::span<Token> tokens)
                 if (!commitStaged(staged)) return false;
 
                 ++i;
+                leftMode = true;
                 scope.disarm();
                 if (!handleModeExit(toks[start])) return false;
             }
@@ -154,7 +173,8 @@ bool Executor::executeOnce(std::span<Token> tokens)
             }
             else if (tok.hasNode())
             {
-                i = utils::nextBound(toks, i, &Token::hasNode);
+                // A value's run also ends where the write scope moves, which a repeat set can do after a value.
+                i = utils::nextBound(toks, i, &Token::isTraverse);
                 i = utils::nextSegment(toks, start, i);
                 if (!handleValueChange(std::span<Token*>(toks.data() + start, i - start))) return false;
             }
@@ -175,7 +195,77 @@ bool Executor::executeOnce(std::span<Token> tokens)
             }
         }
 
-        return commitStaged(staged);
+        // The last run may have taken in later words, and a `no` line resets from the scope of the very last.
+        if (!followTo(toks.size()) || !commitStaged(staged)) return false;
+
+        if ((ctx.negate || ctx.defaulted) && !lookupOnly && lastWord) resetBelow(*lastWord);
+
+        return true;
+    }
+
+bool Executor::followRepeatSets(const Token& word, std::vector<Token*>& staged)
+{
+        if (!word.node.valid()) return true;
+
+        for (size_t i = repeats.size(); i-- > 0; )
+        {
+            bool member = false;
+            for (size_t c = 0; !member && c < repeats[i].set.size(); ++c)
+                member = repeats[i].set.at(c).nodeIndex() == word.node.nodeIndex();
+            if (!member) continue;
+
+            // A member of an outer set closes the sets opened inside it.
+            repeats.erase(repeats.begin() + static_cast<std::ptrdiff_t>(i) + 1, repeats.end());
+            RepeatSet& open = repeats.back();
+
+            if (!open.entered)
+            {
+                open.entered = true;
+                open.scope = {ctx.ctx, ctx.ctxRegistry};
+                open.pendingField = ctx.pendingCtxField;
+            }
+            else if (open.scope.ptr != ctx.ctx || open.pendingField != ctx.pendingCtxField)
+            {
+                if (!commitStaged(staged)) return false;
+                ctx.rescope(open.scope.ptr, open.scope.registry);
+                ctx.pendingCtxField = open.pendingField;
+            }
+            break;
+        }
+
+        if (word.node.hasProp(tree::CommandNode::RECURSIVE))
+            repeats.push_back({.set = word.node});
+
+        return true;
+    }
+
+void Executor::resetBelow(const Token& word)
+{
+        // A pending list entry is skipped too: looking a field up would create it.
+        if (!word.node.valid() || ctx.pendingCtxField != Context::NO_FIELD) return;
+
+        const tree::CommandNode& keyword = word.node.node();
+        if (!keyword.has(tree::CommandNode::NEGATE_ALL) || keyword.hasConfig() || keyword.hasAction()
+            || keyword.has(tree::CommandNode::MODE_CHANGE))
+            return;
+
+        for (size_t i = 0; i < word.node.size(); ++i)
+        {
+            const tree::Command child = word.node.at(i);
+            const tree::CommandNode& bound = child.node();
+            if (!bound.hasConfig() || bound.hasTuple() || bound.has(tree::CommandNode::MODE_CHANGE)) continue;
+
+            utils::visitBound(ctx, bound, [&](auto&& accessor)
+            {
+                using Visited = std::remove_cvref_t<decltype(accessor)>;
+
+                if constexpr (requires { typename Visited::Field; })
+                {
+                    if constexpr (utils::TokenWritable<typename Visited::Field>)
+                        utils::handleValueReset(accessor, ctx);
+                }
+            });
+        }
     }
 
 bool Executor::commitStaged(std::vector<Token*>& staged)
@@ -310,12 +400,20 @@ bool Executor::handleTraverse(std::span<Token*> toks)
 {
         // deferredWrite also lands here: a deferred traverse merged with a resolver that bound no field of its own.
         const Token* binding = nullptr;
-        for (Token* t : toks)
-            if (t && (t->isTraverse() || t->deferredWrite)) binding = t;
+        size_t bindingAt = 0;
+        for (size_t t = 0; t < toks.size(); ++t)
+            if (toks[t] && (toks[t]->isTraverse() || toks[t]->deferredWrite))
+            {
+                binding = toks[t];
+                bindingAt = t;
+            }
 
         if (!binding) return false;
 
         const tree::CommandNode& bound = binding->node.node();
+
+        // The key ends at the traversal's own word: words after it are other commands' values.
+        const std::span<Token*> keyToks = toks.first(bindingAt + 1);
 
         bool ok = false;
         utils::visitBound(ctx, bound, [&](auto&& field)
@@ -352,7 +450,7 @@ bool Executor::handleTraverse(std::span<Token*> toks)
                     using Key = typename Field::key;
 
                     Key key{};
-                    bool resolved = utils::resolveKey<Key>(toks, key);
+                    bool resolved = utils::resolveKey<Key>(keyToks, key);
 
                     if (lookupOnly)
                     {
@@ -394,7 +492,7 @@ bool Executor::handleTraverse(std::span<Token*> toks)
                     if (!resolved)
                     {
                         bool spelled = false;
-                        for (const Token* t : toks)
+                        for (const Token* t : keyToks)
                             if (t && t->pattern != P_NONE) { spelled = true; break; }
                         if (spelled || !std::is_default_constructible_v<Key>) return;
                         ctx.pendingCtxField = static_cast<uint8_t>(bound.enumIndex());
@@ -406,7 +504,20 @@ bool Executor::handleTraverse(std::span<Token*> toks)
 
                     if (ctx.negate || ctx.defaulted)
                     {
-                        field.erase(key);
+                        // `no` removes the entry only when the line ends on its key; with more words it is the path to them.
+                        if (binding == lastWord)
+                        {
+                            field.erase(key);
+                            ok = true;
+                            return;
+                        }
+
+                        auto& entries = field.get();
+                        auto found = entries.find(key);
+                        if (found == entries.end()) return;
+
+                        using ChildReg = typename Field::type;
+                        ctx.rescope(static_cast<void*>(found->second), TreeNavigator::registryIdOf<ChildReg>());
                         ok = true;
                         return;
                     }

@@ -96672,6 +96672,17 @@
                             ]
                         }
                     ]
+                },
+                {
+                    "description": "Enable IPv6 unicast routing",
+                    "name": "unicast-routing",
+                    "config": "Global::IPV6_UNICAST_ROUTING",
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        }
+                    ]
                 }
             ]
         },

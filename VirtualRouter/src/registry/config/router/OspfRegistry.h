@@ -176,7 +176,7 @@ struct OspfRegistry : public Registry<OspfRegistry>
     AtomicField<bool> MAX_METRIC_EXTERNAL{false};
     AtomicField<uint32_t> MAX_METRIC_EXTERNAL_OVERRIDE{16711680};
     AtomicField<bool> MAX_METRIC_INCLUDE_STUB{false};
-    OptionalAtomicField<uint16_t> MAX_METRIC_ON_STARTUP_TIME;
+    OptionalAtomicField<uint32_t> MAX_METRIC_ON_STARTUP_TIME;
     AtomicField<bool> MAX_METRIC_ON_STARTUP_WAIT_FOR_BGP{false};
     AtomicField<bool> MAX_METRIC_SUMMARY_LSA{false};
     OptionalAtomicField<uint32_t> MAX_LSA;

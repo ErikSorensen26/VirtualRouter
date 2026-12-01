@@ -766,7 +766,8 @@
                             "description": "",
                             "name": "<cr>"
                         }
-                    ]
+                    ],
+                    "config": "Eigrp::MAX_PATHS"
                 }
             ]
         },
@@ -5742,7 +5743,8 @@
                             "description": "",
                             "name": "<cr>"
                         }
-                    ]
+                    ],
+                    "config": "Eigrp::VARIANCE"
                 }
             ]
         }

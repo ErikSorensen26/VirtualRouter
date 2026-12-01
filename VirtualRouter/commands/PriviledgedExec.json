@@ -52063,7 +52063,7 @@
                                 {
                                     "description": "Neighbors",
                                     "name": "neighbors",
-                                    "show": "ospf-neighbors",
+                                    "show": "ospfv3-neighbors",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -52074,7 +52074,7 @@
                                 {
                                     "description": "Interfaces",
                                     "name": "interfaces",
-                                    "show": "ospf-interfaces",
+                                    "show": "ospfv3-interfaces",
                                     "subcommands": [
                                         {
                                             "description": "",

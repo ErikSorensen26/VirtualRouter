@@ -66,14 +66,15 @@ public:
     /**
      * @brief Creates and registers a new neighbor entry for the given IP address.
      *
-     * Allocates a @ref Neighbor in `neighbors` (multicast) or records the IP
-     * in `unicast` depending on the `unicast` flag. If an entry for `ipAddress`
-     * already exists, the existing pointer is returned without creating a duplicate.
+     * Allocates a @ref Neighbor in `neighbors`, and also records the IP in
+     * `unicast` when the `unicast` flag is set. A unicast peer replaces a
+     * discovered one at the same address, which is torn down first. Any other
+     * request for an address that already has an entry changes nothing.
      *
      * @param ipAddress IP address of the new neighbor.
      * @param v         TLV version capability negotiated during HELLO exchange.
      * @param unicast   True if this is a manually configured unicast peer.
-     * @return Pointer to the created or existing @ref Neighbor.
+     * @return Pointer to the created @ref Neighbor, or null when none was created.
      */
     Neighbor* createNeighbor(const types::IPAddress& ipAddress, Neighbor::Version v = Neighbor::Version::UNKNOWN, bool unicast = false);
 

@@ -135,9 +135,15 @@ void Eigrp::enqueueSetUnicastNeighbor(const types::IPAddress& addr, interface::I
 {
     EigrpNeighborContext& nbr = getNeighborContext(addr);
     const bool add = key != nullptr;
+    const interface::InterfaceKey previous = nbr.key;
     if (add) nbr.key = *key;
 
-    scheduler.post([this, addr, add, ifaceKey = nbr.key] {
+    scheduler.post([this, addr, add, previous, ifaceKey = nbr.key] {
+        // The interface is not part of the neighbor's key, so it can change under one entry: leave the old one.
+        if (add && !(previous == ifaceKey))
+            if (EigrpInterface* old = priv.ifaceMgr.getInterface(previous))
+                old->ntable.deleteNeighbor(addr, true);
+
         EigrpInterface* iface = priv.ifaceMgr.getInterface(ifaceKey);
         if (!iface) return;
 

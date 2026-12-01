@@ -147,6 +147,43 @@ private:
     /// @brief The entry the current run of a fanned-out show is pinned to; null outside one.
     std::pair<void*, uint16_t> pinnedEntry{nullptr, 0};
 
+    /// @brief One `recursive` set this walk is inside, and the scope each of its members starts from.
+    struct RepeatSet
+    {
+        tree::Command set;       ///< The `recursive` node; its children are the members.
+        bool entered = false;    ///< True once a member was reached, which is when @ref scope is taken.
+        Scope scope;             ///< The write scope the set's first member started in.
+        uint8_t pendingField = Context::NO_FIELD; ///< The pending list entry that went with @ref scope.
+    };
+
+    /// @brief The sets this walk is inside, outermost first.
+    std::vector<RepeatSet> repeats;
+
+    /**
+     * @brief Called for each word in turn, before it runs: puts a member of a `recursive` set back in the set's scope.
+     *
+     * Members of a set may be typed in any order, so each has to start where the first did, whatever the ones
+     * before it traversed into. Which words are members comes from the grammar alone.
+     *
+     * @param word   The word about to run.
+     * @param staged Tuple members not yet written; committed first if the scope has to move.
+     * @return False if committing them failed.
+     */
+    bool followRepeatSets(const Token& word, std::vector<Token*>& staged);
+
+    /// @brief The last word the line typed, <cr> aside; what a `no` line ends on.
+    const Token* lastWord = nullptr;
+
+    /**
+     * @brief Resets the fields a `no` or `default` line left unnamed by ending on a `negate_all` keyword.
+     *
+     * Such a line stops before the value, so the keyword's own children say which fields it meant. Only
+     * fields bound directly under it, in the scope the line reached, are reset.
+     *
+     * @param word The last word of the line.
+     */
+    void resetBelow(const Token& word);
+
     /// @brief One walk of a line; @ref execute repeats it per entry when a show names none or several.
     bool executeOnce(std::span<Token> tokens);
 
@@ -304,6 +341,9 @@ private:
      * owned list needs a key to pick an instance -- but it stops there. The mode
      * stack and the grammar cursor are untouched, so the session stays where it
      * was standing and only the write scope moves.
+     *
+     * A `no` line removes a keyed entry only when it ends on the entry's key. With more
+     * words after it, the entry is entered, never created, and those words are what is negated.
      *
      * @param toks The traverse run.
      * @return False if nothing in the run traverses or the scope was not moved.

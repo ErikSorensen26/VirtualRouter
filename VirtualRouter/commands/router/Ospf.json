@@ -16,6 +16,10 @@
                     ],
                     "subcommands": [
                         {
+                            "description": "",
+                            "name": "<OspfVirtualLink>"
+                        },
+                        {
                             "description": "Enable authentication",
                             "name": "authentication",
                             "config": "OspfArea::AUTHENTICATION_TYPE",
@@ -460,6 +464,10 @@
                         "negate"
                     ],
                     "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<OspfVirtualLink>"
+                        },
                         {
                             "description": "Enable authentication",
                             "name": "authentication",
@@ -1113,7 +1121,7 @@
             "description": "Enable or disable discard-route installation",
             "name": "discard-route",
             "properties": [
-                "recursive" 
+                "recursive"
             ],
             "subcommands": [
                 {
@@ -1606,13 +1614,15 @@
                                             "description": "",
                                             "name": "<cr>"
                                         }
-                                    ]
+                                    ],
+                                    "config": "Ospf::MAX_METRIC_EXTERNAL_OVERRIDE"
                                 },
                                 {
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "config": "Ospf::MAX_METRIC_EXTERNAL"
                         },
                         {
                             "description": "Set maximum metric for stub links in router-LSAs",
@@ -1622,7 +1632,8 @@
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "config": "Ospf::MAX_METRIC_INCLUDE_STUB"
                         },
                         {
                             "description": "Set maximum metric temporarily after reboot",
@@ -1639,7 +1650,8 @@
                                             "description": "",
                                             "name": "<cr>"
                                         }
-                                    ]
+                                    ],
+                                    "config": "Ospf::MAX_METRIC_ON_STARTUP_TIME"
                                 },
                                 {
                                     "description": "Let BGP decide when to originate router-LSA with normal metric",
@@ -1649,7 +1661,8 @@
                                             "description": "",
                                             "name": "<cr>"
                                         }
-                                    ]
+                                    ],
+                                    "config": "Ospf::MAX_METRIC_ON_STARTUP_WAIT_FOR_BGP"
                                 }
                             ]
                         },
@@ -1671,7 +1684,8 @@
                                     "description": "",
                                     "name": "<cr>"
                                 }
-                            ]
+                            ],
+                            "config": "Ospf::MAX_METRIC_SUMMARY_LSA"
                         },
                         {
                             "description": "",

@@ -449,6 +449,29 @@ protected:
         return e->getIfaceMgr().getInterface(iface->configs.key);
     }
 
+    // Helper: what `neighbor <ip> <interface>` writes; run again with another key, it moves the neighbor.
+    void setStaticNeighbor(const types::IPAddress& ip, interface::InterfaceKey key)
+    {
+        auto* cfg = eigrpInstance->configs.get<&config::EigrpRegistry::NEIGHBOR>().emplaceBack(ip);
+        ASSERT_NE(cfg, nullptr);
+        cfg->get<&config::EigrpNeighborRegistry::INTERFACE>().set(key);
+        eigrpInstance->waitIdle();
+    }
+
+    // Helper: what `no neighbor <ip> <interface>` writes; the neighbor's entry stays.
+    void clearStaticNeighbor(const types::IPAddress& ip)
+    {
+        auto* cfg = eigrpInstance->configs.get<&config::EigrpRegistry::NEIGHBOR>().emplaceBack(ip);
+        ASSERT_NE(cfg, nullptr);
+        cfg->get<&config::EigrpNeighborRegistry::INTERFACE>().unset();
+        eigrpInstance->waitIdle();
+    }
+
+    bool multicastEnabled(routing::eigrp::EigrpInterface* intf = nullptr)
+    {
+        return (intf ? intf : eigrpInterface)->multicastEnabledFlag.load();
+    }
+
     // Helper: wraps routing::eigrp::Eigrp::getIfaceMgr().deactivateAll() for TEST_F bodies.
     void deactivateAllInterfaces(routing::eigrp::Eigrp* instance = nullptr)
     {
@@ -4701,6 +4724,90 @@ TEST_F(Internal_EigrpTest, Stat_ClearingAnUpNeighborWithdrawsItsRow)
     getNeighbor(ip)->clear();
 
     EXPECT_EQ(eigrpInstance->stat.neighbors().size(), 0u);
+}
+
+#pragma endregion
+
+#pragma region Static neighbors following their configured interface
+
+TEST_F(Internal_EigrpTest, StaticNeighbor_ClearingTheInterfaceRemovesIt)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    setStaticNeighbor(ip, mKey);
+
+    ASSERT_NE(getNeighbor(ip), nullptr);
+    EXPECT_TRUE(getNeighbor(ip)->unicast);
+    EXPECT_FALSE(multicastEnabled());
+
+    clearStaticNeighbor(ip);
+
+    EXPECT_EQ(getNeighbor(ip), nullptr);
+    EXPECT_TRUE(multicastEnabled());
+}
+
+TEST_F(Internal_EigrpTest, StaticNeighbor_SettingTheInterfaceAgainBringsItBack)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    setStaticNeighbor(ip, mKey);
+    clearStaticNeighbor(ip);
+
+    setStaticNeighbor(ip, mKey);
+
+    ASSERT_NE(getNeighbor(ip), nullptr);
+    EXPECT_TRUE(getNeighbor(ip)->unicast);
+    EXPECT_FALSE(multicastEnabled());
+}
+
+TEST_F(Internal_EigrpTest, StaticNeighbor_TakesOverOneAlreadyDiscovered)
+{
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    addNeighbor(ip);
+    ASSERT_NE(getNeighbor(ip), nullptr);
+    ASSERT_FALSE(getNeighbor(ip)->unicast);
+
+    setStaticNeighbor(ip, mKey);
+
+    ASSERT_NE(getNeighbor(ip), nullptr);
+    EXPECT_TRUE(getNeighbor(ip)->unicast);
+    EXPECT_FALSE(multicastEnabled());
+
+    clearStaticNeighbor(ip);
+
+    EXPECT_EQ(getNeighbor(ip), nullptr);
+    EXPECT_TRUE(multicastEnabled());
+}
+
+TEST_F(Internal_EigrpTest, StaticNeighbor_MovingItLeavesTheOldInterface)
+{
+    interface::MockInterface* extraIface = new interface::MockInterface(*global, interface::InterfaceType::GIGABIT_ETHERNET);
+    uint32_t key = interface::encodeInterfaceKey(interface::InterfaceType::GIGABIT_ETHERNET, 1);
+    vrf->getInterfaceManager().add(extraIface, key);
+    extraIface->blockEnqueues();
+    extraIface->configs.id = 1;
+    extraIface->configs.key = 1;
+    extraIface->enableIPs();
+    extraIface->enableShutdown();
+    setIPv4(0xC0A80202, 24, extraIface);
+    routing::eigrp::EigrpInterface* second = createInterface(extraIface);
+    ASSERT_NE(second, nullptr);
+
+    const types::IPAddress ip{uint32_t{0xC0A80102}};
+    setStaticNeighbor(ip, mKey);
+    ASSERT_NE(getNeighbor(ip), nullptr);
+
+    setStaticNeighbor(ip, extraIface->configs.key);
+
+    EXPECT_EQ(getNeighbor(ip), nullptr);
+    EXPECT_TRUE(multicastEnabled());
+    ASSERT_NE(getNeighbor(ip, second), nullptr);
+    EXPECT_TRUE(getNeighbor(ip, second)->unicast);
+    EXPECT_FALSE(multicastEnabled(second));
+
+    clearStaticNeighbor(ip);
+
+    EXPECT_EQ(getNeighbor(ip, second), nullptr);
+    vrf->getInterfaceManager().remove(key);
+    delete extraIface;
 }
 
 #pragma endregion

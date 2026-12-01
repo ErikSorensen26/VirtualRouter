@@ -10256,5 +10256,285 @@
                 }
             ]
         }
+    ],
+    "OspfVirtualLink": [
+        {
+            "description": "Define a virtual link and its parameters",
+            "name": "virtual-link",
+            "subcommands": [
+                {
+                    "description": "ID (IP addr) associated with virtual link neighbor",
+                    "name": "A.B.C.D",
+                    "traverse": "OspfArea::VIRTUAL_LINKS",
+                    "properties": [
+                        "negate",
+                        "recursive"
+                    ],
+                    "subcommands": [
+                        {
+                            "description": "",
+                            "name": "<cr>"
+                        },
+                        {
+                            "description": "Set authentication type",
+                            "name": "authentication",
+                            "properties": [
+                                "recurse",
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Use a key-chain for cryptographic authentication keys",
+                                    "name": "key-chain",
+                                    "subcommands": [
+                                        {
+                                            "description": "Key chain name",
+                                            "name": "WORD",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Message-digest authentication",
+                                    "name": "message-digest",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "No authentication",
+                                    "name": "null",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "",
+                                    "name": "<cr>"
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Set authentication key",
+                            "name": "authentication-key",
+                            "properties": [
+                                "recurse_exclude_all",
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Encryption type (0 for not yet encrypted, 7 for proprietary)",
+                                    "name": "<0-7>",
+                                    "subcommands": [
+                                        {
+                                            "description": "Authentication key (8 chars)",
+                                            "name": "LINE",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "description": "Authentication key (8 chars)",
+                                    "name": "LINE",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Dead router detection time",
+                            "name": "dead-interval",
+                            "traverse": "OspfVirtualLink::GLOBAL_BASE",
+                            "properties": [
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Seconds",
+                                    "name": "<1-8192>",
+                                    "config": "OspfGlobalInterfaceBase::DEAD_INTERVAL",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Hello packet interval",
+                            "name": "hello-interval",
+                            "traverse": "OspfVirtualLink::GLOBAL_BASE",
+                            "properties": [
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Seconds",
+                                    "name": "<1-8192>",
+                                    "config": "OspfGlobalInterfaceBase::HELLO_INTERVAL",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Set message digest key",
+                            "name": "message-digest-key",
+                            "properties": [
+                                "recurse_exclude_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Key ID",
+                                    "name": "<1-255>",
+                                    "properties": [
+                                        "negate_all"
+                                    ],
+                                    "subcommands": [
+                                        {
+                                            "description": "Use MD5 algorithm",
+                                            "name": "md5",
+                                            "subcommands": [
+                                                {
+                                                    "description": "Encryption type (0 for not yet encrypted, 7 for proprietary)",
+                                                    "name": "<0-7>",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "Authentication key (16 chars)",
+                                                            "name": "LINE",
+                                                            "subcommands": [
+                                                                {
+                                                                    "description": "",
+                                                                    "name": "<cr>"
+                                                                }
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                {
+                                                    "description": "Authentication key (16 chars)",
+                                                    "name": "LINE",
+                                                    "subcommands": [
+                                                        {
+                                                            "description": "",
+                                                            "name": "<cr>"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "LSA retransmit interval",
+                            "name": "retransmit-interval",
+                            "properties": [
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Seconds",
+                                    "name": "<1-8192>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "Disable virtual link on topology",
+                            "name": "topology",
+                            "subcommands": [
+                                {
+                                    "description": "Disable virtual link",
+                                    "name": "disable",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "LSA transmission delay",
+                            "name": "transmit-delay",
+                            "properties": [
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "Seconds",
+                                    "name": "<1-8192>",
+                                    "subcommands": [
+                                        {
+                                            "description": "",
+                                            "name": "<cr>"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "description": "TTL Security",
+                            "name": "ttl-security",
+                            "properties": [
+                                "negate_all"
+                            ],
+                            "subcommands": [
+                                {
+                                    "description": "IP hops",
+                                    "name": "hops",
+                                    "subcommands": [
+                                        {
+                                            "description": "maximum number of hops allowed",
+                                            "name": "<1-254>",
+                                            "subcommands": [
+                                                {
+                                                    "description": "",
+                                                    "name": "<cr>"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
     ]
 }

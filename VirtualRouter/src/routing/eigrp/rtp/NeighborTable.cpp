@@ -25,37 +25,30 @@ void NeighborTable::clear()
 
 Neighbor* NeighborTable::createNeighbor(const types::IPAddress& neighborIp, Neighbor::Version v, bool isUnicast)
 {
-    // Add neighbor only if it doesn't already exist
+    if (auto it = neighbors.find(neighborIp); it != neighbors.end())
+    {
+        // Only a configured peer replaces an entry, and only a discovered one.
+        if (!isUnicast || it->second.unicast) return nullptr;
+
+        iface.topology.onNeighborDown(it->second);
+        neighbors.erase(it);
+    }
+
     if (isUnicast)
     {
         unicast.insert(neighborIp);
     }
 
-    auto it = neighbors.find(neighborIp);
-    bool exists = it != neighbors.end();
-    bool modeSwap = (exists && isUnicast != it->second.unicast);
-    if (!exists || modeSwap)
+    auto neighborIt = neighbors.try_emplace(neighborIp, iface, iface.tmgr, neighborIp, v, isUnicast);
+    auto* neighbor = &neighborIt.first->second;
+    iface.addGlobalNeighbor(neighborIp, neighbor);
+
+    if (isUnicast && iface.multicastEnabledFlag.load(std::memory_order_relaxed))
     {
-        if (modeSwap)
-        {
-            if (!isUnicast) unicast.erase(neighborIp);
-            iface.delGlobalNeighbor(neighborIp);
-        }
-
-        auto neighborIt = neighbors.try_emplace(neighborIp, iface, iface.tmgr, neighborIp, v, isUnicast);
-        if (!neighborIt.second) return nullptr;
-        auto* neighbor = &neighborIt.first->second;
-        iface.addGlobalNeighbor(neighborIp, neighbor);
-
-        if (isUnicast && iface.multicastEnabledFlag.load(std::memory_order_relaxed))
-        {
-            disableMulticast();
-        }
-
-        return neighbor;
+        disableMulticast();
     }
 
-    return nullptr;
+    return neighbor;
 }
 
 void NeighborTable::enableMulticast()

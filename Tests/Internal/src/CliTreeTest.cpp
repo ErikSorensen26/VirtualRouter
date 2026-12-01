@@ -1919,6 +1919,77 @@ TEST_F(Internal_CliTreeTest, DeferralSurvivesSerialization)
     EXPECT_TRUE(d.hasConfig());
 }
 
+// REPEAT SET SCOPES
+
+// A set under a traversal, with one member that traverses deeper and one that writes the set's own registry.
+constexpr const char* REPEAT_SCOPE_GRAMMAR = R"([
+    { "name": "area", "description": "",
+      "subcommands": [
+        { "name": "<0-4294967295>", "description": "",
+          "traverse": "Ospf::AREA_CONFIGS", "properties": [ "recursive" ],
+          "subcommands": [
+            { "name": "<cr>", "description": "" },
+            { "name": "default-cost", "description": "",
+              "subcommands": [
+                { "name": "<0-16777214>", "description": "", "config": "OspfArea::DEFAULT_COST",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] }
+              ] },
+            { "name": "virtual-link", "description": "",
+              "subcommands": [
+                { "name": "<1-4294967295>", "description": "", "traverse": "OspfArea::VIRTUAL_LINKS",
+                  "subcommands": [ { "name": "<cr>", "description": "" } ] }
+              ] }
+          ] }
+      ] }
+])";
+
+TEST_F(Internal_CliTreeTest, ARepeatedMemberStartsInTheSetScopeAfterASiblingTraversed)
+{
+    OspfFixture f(REPEAT_SCOPE_GRAMMAR);
+
+    cli::tree::Command area   = f.cmd(0);
+    cli::tree::Command number = area.at(0);
+    cli::tree::Command link   = childNamed(number, "virtual-link");
+    cli::tree::Command cost   = childNamed(number, "default-cost");
+
+    Line line;
+    line.push("area", area);
+    line.push("5", number);
+    line.push("virtual-link", link);
+    line.push("7", link.at(0));
+    line.push("default-cost", cost);
+    line.push("9", cost.at(0));
+
+    EXPECT_TRUE(f.exec.execute(line.tokens()));
+    ASSERT_EQ(areaCount(f.reg), 1u);
+    EXPECT_TRUE(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::VIRTUAL_LINKS>().contains(7u));
+    ASSERT_TRUE(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::DEFAULT_COST>().hasValue());
+    EXPECT_EQ(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::DEFAULT_COST>().load(), 9u);
+}
+
+TEST_F(Internal_CliTreeTest, ARepeatedMemberMayTraverseAfterASiblingWrote)
+{
+    OspfFixture f(REPEAT_SCOPE_GRAMMAR);
+
+    cli::tree::Command area   = f.cmd(0);
+    cli::tree::Command number = area.at(0);
+    cli::tree::Command link   = childNamed(number, "virtual-link");
+    cli::tree::Command cost   = childNamed(number, "default-cost");
+
+    Line line;
+    line.push("area", area);
+    line.push("5", number);
+    line.push("default-cost", cost);
+    line.push("9", cost.at(0));
+    line.push("virtual-link", link);
+    line.push("7", link.at(0));
+
+    EXPECT_TRUE(f.exec.execute(line.tokens()));
+    ASSERT_EQ(areaCount(f.reg), 1u);
+    EXPECT_TRUE(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::VIRTUAL_LINKS>().contains(7u));
+    EXPECT_TRUE(areaAt(f.reg, 5).get<&config::OspfAreaRegistry::DEFAULT_COST>().hasValue());
+}
+
 // DEFERRED EXECUTION
 
 TEST_F(Internal_CliTreeTest, ABareDeferredLineIndexesAtTheCr)

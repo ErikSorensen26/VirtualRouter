@@ -265,7 +265,12 @@ struct TraversalContext
             addCarriage = hasProp(*prevCmd, tree::CommandNode::NEGATE,
                                   tree::CommandNode::NEGATE_ALL, negateAll);
 
-            if (negateAll) return {{}};
+            if (negateAll)
+            {
+                // Nothing but the end of the line may follow.
+                if (userInput != "?" && userInput != "\t") err = true;
+                return {{}};
+            }
         }
 
         bool inRepeat = false;
@@ -371,7 +376,11 @@ struct TraversalContext
             if (matchNode->size() != 0)
                 currentDirectory = matchNode.value();
 
-            commandState = currentDirectory.hasCarriageReturn() || matchNode->size() == 0
+            // A `no` line may stop at a keyword that says so, short of the value the plain line needs.
+            const bool negatedEnd = (negateMode || defaultMode)
+                && (matchNode->hasProp(tree::CommandNode::NEGATE) || matchNode->hasProp(tree::CommandNode::NEGATE_ALL));
+
+            commandState = currentDirectory.hasCarriageReturn() || matchNode->size() == 0 || negatedEnd
                          ? CommandState::COMPLETE
                          : CommandState::IN_PROGRESS;
 

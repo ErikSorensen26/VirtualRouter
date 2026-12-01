@@ -26,6 +26,7 @@ inline const std::map<std::string, std::string>& getSuiteGeneratedMap() {
         {"Internal_BgpPolicyTest", "Internal"},
         {"Internal_ChecksumTest", "Internal"},
         {"Internal_CliLiveTest", "Internal"},
+        {"Internal_CliNegateTest", "Internal"},
         {"Internal_CliShowTest", "Internal"},
         {"Internal_CliTest", "Internal"},
         {"Internal_CliTreeTest", "Internal"},
