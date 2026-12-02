@@ -10,6 +10,15 @@ dependencies = [
 [tool.setuptools]
 packages = ["vrlib", "pytest_backend"]
 
+[tool.pytest.ini_options]
+markers = [
+    "ospfd: OSPFv2 routing tests",
+    "ospf6d: OSPFv3 routing tests",
+    "bgpd: BGP routing tests",
+    "eigrpd: EIGRP routing tests",
+    "ripd: RIP routing tests",
+]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

@@ -90,7 +90,6 @@ void Neighbor::clear()
 
     holdTime.store(0);
     isGraceful.store(false);
-    secondHello.store(false);
 
     initComplete.store(false);
 

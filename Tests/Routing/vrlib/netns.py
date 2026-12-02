@@ -1,5 +1,6 @@
 import os
 import shlex
+import signal
 import subprocess
 from typing import Any, Literal, Protocol
 
@@ -55,6 +56,16 @@ class NamedNetns(object):
         if self._created:
             return
 
+        # A killed test can leave the namespace and its router process behind;
+        # a fresh topology owns this name. Kill anything still in it, then
+        # remove the namespace rather than failing to recreate.
+        pids = _run([_ip, "netns", "pids", self.name], check=False)
+        for pid in pids.stdout.decode().split():
+            try:
+                os.kill(int(pid), signal.SIGKILL)
+            except (OSError, ValueError):
+                pass
+        _ = _run([_ip, "netns", "del", self.name], check=False)
         _ = _run([_ip, "netns", "add", self.name])
         self._created = True
 
@@ -113,6 +124,58 @@ class ContainerNetns(object):
 
         return proc
 
+class ManagementLink(object):
+    """A veth pair from the root namespace into a router namespace.
+
+    Gives the test harness an out-of-band path to a router's REST API: the
+    host side sits in the root namespace, the router side in *netns*. Nothing
+    in the router's own configuration references this link, so it cannot
+    interfere with the topology under test.
+    """
+
+    # 10.254.0.0/16, one /30 per router: index 0 -> 10.254.0.0/30.
+    _BASE = "10.254"
+
+    def __init__(self, index: int, netns: NamedNetns) -> None:
+        self.index = index
+        self.netns = netns
+        third = index // 64
+        fourth = (index % 64) * 4
+        self.host_address = "{}.{}.{}".format(self._BASE, third, fourth + 1)
+        self.router_address = "{}.{}.{}".format(self._BASE, third, fourth + 2)
+        self.host_ifname = "vrm{}".format(index)
+        self.peer_ifname = "vrm{}p".format(index)
+        self._created = False
+
+    def create(self) -> None:
+        if self._created:
+            return
+        # Stale ends from a killed run would make "link add" fail.
+        _ = _run([_ip, "link", "del", self.host_ifname], check=False)
+        _ = _run([_ip, "link", "del", self.peer_ifname], check=False)
+        _ = _run(
+            [
+                _ip, "link", "add", self.host_ifname, "type", "veth",
+                "peer", "name", self.peer_ifname,
+            ]
+        )
+        _ = _run([_ip, "link", "set", self.peer_ifname, "netns", self.netns.name])
+        _ = self.netns.exec_(["ip", "link", "set", self.peer_ifname, "name", "mgmt0"])
+        _ = self.netns.exec_(
+            ["ip", "addr", "add", "{}/30".format(self.router_address), "dev", "mgmt0"]
+        )
+        _ = self.netns.exec_(["ip", "link", "set", "mgmt0", "up"])
+        _ = _run(["ip", "addr", "add", "{}/30".format(self.host_address), "dev", self.host_ifname])
+        _ = _run(["ip", "link", "set", self.host_ifname, "up"])
+        self._created = True
+
+    def destroy(self) -> None:
+        if not self._created:
+            return
+        _ = _run([_ip, "link", "del", self.host_ifname], check=False)
+        self._created = False
+
+
 class VethLink(object):
     # A veth pair with each end moved into a different namespace - the
     # "cable" between two VirtualRouter interfaces.
@@ -130,6 +193,8 @@ class VethLink(object):
     def create(self) -> None:
         if self._created:
             return
+        _ = _run([_ip, "link", "del", self.name_a], check=False)
+        _ = _run([_ip, "link", "del", self.name_b], check=False)
         _ = _run([_ip, "link", "add", self.name_a, "type", "veth", "peer", "name", self.name_b])
         _ = _run([_ip, "link", "set", self.name_a, "netns", self.netns_a.move_target()])
         _ = _run([_ip, "link", "set", self.name_b, "netns", self.netns_b.move_target()])

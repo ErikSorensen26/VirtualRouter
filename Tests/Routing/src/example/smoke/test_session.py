@@ -59,6 +59,7 @@ def test_running_config_round_trips_through_textjson():
         session.cmd("hostname smoketest")
         session.cmd("interface gig 0")
         session.cmd("ip address 192.168.1.1/24")
+        session.cmd("end")
 
         raw = session.cmd("do write terminal")
         assert "hostname smoketest" in raw

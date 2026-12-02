@@ -5,22 +5,24 @@ import itertools
 import json
 import os
 import re
+import tempfile
 from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, TypeAlias, cast
 
 from . import netns as netns_mod
 from . import textjson
 from .frrpeer import FrrContainerPeer, JsonValue
-from .router import VirtualRouterError, VirtualRouterSession
+from .rest import RestError
+from .router import (
+    RestRouterSession,
+    VirtualRouterError,
+    VirtualRouterSession,
+)
 
 if TYPE_CHECKING:
     from .topojson import TopoJson
 
 _global_tgen: "Topogen | None" = None
-
-_REJECTED_RE = re.compile(
-    r"%\s*(?:invalid input|unrecognized|incomplete|ambiguous|unknown)", re.I
-)
 
 TopoDef: TypeAlias = Mapping[str, "Sequence[str] | Mapping[str, object]"] | Sequence[str]
 
@@ -68,6 +70,8 @@ class TopoRouter(object):
         binary: str | None = None,
         cwd: str | None = None,
         startup_config: str | None = None,
+        transport: str | None = None,
+        mgmt_index: int = 0,
     ) -> None:
         self.tgen: "Topogen" = tgen
         self.name: str = name
@@ -80,78 +84,128 @@ class TopoRouter(object):
         )
 
         self.links: dict[str, str] = {}
-
-        self.session: VirtualRouterSession = VirtualRouterSession(
-            binary, cwd=cwd, name=name, netns=self.netns, startup_config=startup_config
+        self.transport: str = transport or tgen.transport
+        self.mgmt_index: int = mgmt_index
+        self.mgmt: netns_mod.ManagementLink | None = (
+            netns_mod.ManagementLink(mgmt_index, self.netns)
+            if self.transport == "rest"
+            else None
         )
+        self._prepared: bool = False
+        self._started: bool = False
+
+        if self.transport == "rest":
+            self.session: VirtualRouterSession | RestRouterSession = RestRouterSession(
+                binary,
+                host=self.mgmt.router_address if self.mgmt is not None else "127.0.0.1",
+                port=tgen.rest_port_for(mgmt_index),
+                token=tgen.rest_token,
+                cwd=cwd,
+                name=name,
+                netns=self.netns,
+                startup_config=startup_config,
+                log_path=os.path.join(tgen.work_dir, "{}.log".format(name)),
+                timeout=tgen.rest_timeout,
+            )
+        else:
+            self.session = VirtualRouterSession(
+                binary,
+                cwd=cwd,
+                name=name,
+                netns=self.netns,
+                startup_config=startup_config,
+            )
 
     def __str__(self) -> str:
         return "TopoRouter<name={}>".format(self.name)
 
+    def prepare(self) -> None:
+        """Create the namespace (and management link) before links are wired."""
+        if self._prepared:
+            return
+        self.netns.create()
+        if self.mgmt is not None:
+            self.mgmt.create()
+        self._prepared = True
+
+    def activate(self) -> None:
+        """Start the router process, after its interfaces exist."""
+        if self._started:
+            return
+        self._write_hardware_config()
+        self._attach_startup_config()
+        self.session.start()
+        self._started = True
+
+    def _attach_startup_config(self) -> None:
+        """Pass this router's config file to the process at boot, verbatim.
+
+        Python never edits it, prepends mode commands, or pushes lines over a
+        session: ``--startup-config`` is the only path from a test to the
+        router's configuration.
+        """
+        if self.session.startup_config is not None:
+            return
+
+        path = self._find_config_path()
+        if path is not None:
+            self.session.startup_config = path
+
     def start(self) -> int:
         try:
-            self.netns.create()
-            self.session.start()
+            self.prepare()
+            self.activate()
             return 0
-        except (VirtualRouterError, netns_mod.NetnsError) as error:
+        except (VirtualRouterError, netns_mod.NetnsError, RestError) as error:
             self.tgen.set_error(str(error))
             return 1
 
     def stop(self) -> str:
         self.session.stop()
+        if self.mgmt is not None:
+            self.mgmt.destroy()
         self.netns.destroy()
+        self._started = False
+        self._prepared = False
         return ""
 
     def check_router_running(self) -> str:
         return "" if self.session.is_alive() else "{} is not running".format(self.name)
 
-    def load_frr_config(
-        self,
-        source: str = "frr.conf",
-        daemons: object | None = None,
-        extra_daemons: object | None = None,
-    ) -> None:
-        path = self._find_config_path(source)
-        if path is None:
-            self.logger.warning(
-                "%s: no config file '%s' found, starting with empty config",
-                self.name,
-                source,
-            )
+    def _write_hardware_config(self) -> None:
+        """Give the router the veths the topology created for it.
+
+        The router maps ``interface gig N`` to the Nth NIC listed under
+        ``Interface.GigabitEthernet`` in its hardware config, so the order of
+        ``self.links`` is the order of the logical interfaces.  With no links
+        there is nothing to describe and the router's default inventory is
+        used.
+        """
+        if not self.links:
             return
+        interfaces = list(dict.fromkeys(self.links.values()))
+        path = os.path.join(
+            self.tgen.work_dir, "{}-{}-hw.json".format(self.tgen.modname, self.name)
+        )
+        with open(path, "w") as handle:
+            json.dump({"Interface": {"GigabitEthernet": interfaces}}, handle)
+        self.session.hardware_config = path
 
-        rejected: list[str] = []
-        with open(path) as f:
-            for raw in f:
-                line = raw.strip()
-                if not line or line == "!":
-                    continue
-                try:
-                    out = self.session.cmd(line)
-                except VirtualRouterError as error:
-                    self.tgen.set_error(str(error))
-                    return
-                if _REJECTED_RE.search(out):
-                    rejected.append(line)
+    def runtime_config(self, text: str) -> list[str]:
+        """Apply a configuration change after boot; returns refused lines.
 
-        if rejected:
-            self.tgen.set_error(
-                "%s: %d config line(s) rejected (grammar gap):\n  %s"
-                % (self.name, len(rejected), "\n  ".join(rejected))
+        Startup configuration belongs in the router's ``--startup-config``
+        file. This is for deliberate late changes (a link flap, a route
+        added after a neighbor spoke) and uses the REST API only.
+        """
+        if not isinstance(self.session, RestRouterSession):
+            raise VirtualRouterError(
+                "runtime_config requires the REST transport"
             )
+        return self.session.load_config(text)
 
-    def load_config(
-        self,
-        daemon: str,
-        source: str | None = None,
-        param: object | None = None,
-        instance: object | None = None,
-    ) -> None:
-        if source:
-            self.load_frr_config(source=source)
-
-    def _find_config_path(self, source: str) -> str | None:
-        return self.tgen.find_router_config_path(self.name, source)
+    def _find_config_path(self) -> str | None:
+        return self.tgen.find_router_config_path(self.name)
 
     def vtysh_cmd(
         self,
@@ -163,8 +217,32 @@ class TopoRouter(object):
         if "\n" in command:
             return self.vtysh_multicmd(command, raises=raises)
 
+        stripped = command.strip()
+        if isinstance(self.session, RestRouterSession):
+            try:
+                if stripped in (
+                    "show running-config",
+                    "write terminal",
+                    "do write terminal",
+                ):
+                    output = self.session.client.read_config(text=True)
+                    return textjson.parse_running_config(output) if isjson else output
+                return cast(
+                    str | dict[str, JsonValue],
+                    self.session.vtysh_cmd(command, isjson=isjson),
+                )
+            except (RestError, VirtualRouterError) as error:
+                if raises:
+                    raise
+                self.tgen.set_error(str(error))
+                return ""
+
         try:
-            output = self.session.cmd(command)
+            output = self.session.cmd(
+                "write terminal"
+                if stripped in ("show running-config", "do write terminal")
+                else command
+            )
         except VirtualRouterError as error:
             if raises:
                 raise
@@ -174,7 +252,6 @@ class TopoRouter(object):
         if not isjson:
             return output
 
-        stripped = command.strip()
         if stripped in (
             "show running-config",
             "write terminal",
@@ -209,10 +286,27 @@ class TopoRouter(object):
             return ""
 
     def cmd(self, command: str, **kwargs: object) -> str:
-        raise NotImplementedError(
-            "vrlib PoC routers have no host shell, only a CLI session; "
-            + "use vtysh_cmd()/vtysh_multicmd() instead of cmd()"
-        )
+        """Run a host shell command inside the router's namespace.
+
+        The router process is not a container, but its namespace is a full
+        Linux network namespace, so ``ip``/``ping``/``tcpdump`` and the rest
+        of the usual topotest helpers work exactly as they do against FRR.
+        """
+        if not self.netns.name:
+            raise VirtualRouterError("{}: router has no namespace".format(self.name))
+        proc = self.netns.exec_(["sh", "-c", command], check=False)
+        output = proc.stdout.decode("utf-8", "replace")
+        if proc.returncode != 0:
+            raise VirtualRouterError(
+                "{}: command failed ({}): {}\n{}{}".format(
+                    self.name,
+                    proc.returncode,
+                    command,
+                    output,
+                    proc.stderr.decode("utf-8", "replace"),
+                )
+            )
+        return output
 
 
 class TopoFrrPeer(object):
@@ -235,9 +329,19 @@ class TopoFrrPeer(object):
     def __str__(self) -> str:
         return "TopoFrrPeer<name={}>".format(self.name)
 
+    def prepare(self) -> None:
+        # The container must be running before its network namespace exists
+        # for the veth ends the topology moves into it.
+        self.peer.start()
+
+    def activate(self) -> None:
+        # Nothing to do: the container's daemons are already running.
+        pass
+
     def start(self) -> int:
         try:
-            self.peer.start()
+            self.prepare()
+            self.activate()
             return 0
         except Exception as error:  # noqa: BLE001 - surface any docker/FrrPeerError
             self.tgen.set_error(str(error))
@@ -256,22 +360,13 @@ class TopoFrrPeer(object):
     def vtysh_multicmd(self, commands: str | Iterable[str], raises: bool = True) -> str:
         return self.peer.vtysh_multicmd(commands, raises=raises)
 
-    def load_frr_config(self, source: str = "frr.conf") -> None:
-        path = self.tgen.find_router_config_path(self.name, source)
-        if path is None:
-            self.logger.warning(
-                "%s: no config file '%s' found, starting with empty config",
-                self.name,
-                source,
-            )
-            return
-        with open(path) as f:
-            self.peer.load_frr_config(f.read())
-
 
 DEFAULT_FRR_IMAGE = "frrouting/frr:latest"
 
 Gear: TypeAlias = "TopoRouter | TopoFrrPeer"
+
+
+_REST_PORTS = itertools.cycle(range(18000, 32001))
 
 
 class Topogen(object):
@@ -280,9 +375,19 @@ class Topogen(object):
         topodef: "TopoDef | str | TopoJson",
         modname: str = "unnamed",
         binary: str | None = None,
+        transport: str = "rest",
+        rest_token: str | None = None,
+        rest_timeout: float = 20,
     ) -> None:
+        if transport not in ("cli", "rest"):
+            raise ValueError("transport must be 'cli' or 'rest'")
         self.modname: str = modname
         self.binary: str = binary or _default_binary()
+        self.transport: str = transport
+        self.rest_token: str = rest_token or "vrlib-{}".format(os.getpid())
+        self.rest_timeout: float = rest_timeout
+        self._rest_ports: dict[int, int] = {}
+        self.work_dir: str = tempfile.mkdtemp(prefix="vrlib-{}-".format(modname))
         self.errors: str = ""
         self.errorsd: dict[object, str] = {}
         self.gears: dict[str, Gear] = {}
@@ -292,6 +397,7 @@ class Topogen(object):
         self._switches: dict[str, list[str]] = {}
         self._veth_links: list[netns_mod.VethLink] = []
         self._explicit_ifnames: dict[tuple[str, str], str] = {}
+        self._mgmt_count: int = 0
         self.test_dir: str | None = self._caller_dir()
 
         if isinstance(topodef, str) or (isinstance(topodef, Mapping) and "routers" in topodef):
@@ -338,24 +444,31 @@ class Topogen(object):
         for name in sorted(names):
             _ = self.add_router(name)
 
+    def rest_port_for(self, index: int) -> int:
+        if index not in self._rest_ports:
+            self._rest_ports[index] = next(_REST_PORTS)
+        return self._rest_ports[index]
+
+    def _take_mgmt_index(self) -> int:
+        index = self._mgmt_count
+        self._mgmt_count += 1
+        return index
+
     def add_router(self, name: str) -> TopoRouter:
-        router = TopoRouter(self, name)
+        router = TopoRouter(self, name, mgmt_index=self._take_mgmt_index())
         self.gears[name] = router
         return router
 
     def add_frr_peer(self, name: str, image: str | None = None) -> TopoFrrPeer:
+        _ = self._take_mgmt_index()
         peer = TopoFrrPeer(self, name, image=image)
         self.gears[name] = peer
         return peer
 
-    def find_router_config_path(self, name: str, source: str) -> str | None:
-        if os.path.isabs(source) and os.path.isfile(source):
-            return source
+    def find_router_config_path(self, name: str) -> str | None:
+        """Return ``<test_dir>/<name>.conf`` if the test module has one."""
         if self.test_dir:
-            candidate = os.path.join(self.test_dir, name, source)
-            if os.path.isfile(candidate):
-                return candidate
-            candidate = os.path.join(self.test_dir, source)
+            candidate = os.path.join(self.test_dir, name + ".conf")
             if os.path.isfile(candidate):
                 return candidate
         return None
@@ -366,21 +479,31 @@ class Topogen(object):
         node2: str,
         ifname1: str | None = None,
         ifname2: str | None = None,
+        name: str | None = None,
     ) -> None:
-        self._switches.setdefault("__link_{}_{}".format(node1, node2), []).extend(
-            [node1, node2]
-        )
+        """Add a point-to-point link.
+
+        *name* distinguishes parallel links between the same pair of nodes;
+        without it the link key is the node pair, so a second call extends
+        (and deduplicates) the first.
+        """
+        key = name or "__link_{}_{}".format(node1, node2)
+        self._switches.setdefault(key, []).extend([node1, node2])
         # Stash any explicit interface names for _wire_links() to prefer.
         if ifname1:
-            self._explicit_ifnames[(node1, node2)] = ifname1
+            self._explicit_ifnames[(key, node1, node2)] = ifname1
         if ifname2:
-            self._explicit_ifnames[(node2, node1)] = ifname2
+            self._explicit_ifnames[(key, node2, node1)] = ifname2
 
     def start_topology(self) -> None:
         netns_mod.require_privileges()
+        # Namespaces/containers must exist before a veth can be moved into
+        # them; router processes must start only after their interfaces do.
         for gear in self.gears.values():
-            _ = gear.start()
+            gear.prepare()
         self._wire_links()
+        for gear in self.gears.values():
+            gear.activate()
 
     def _wire_links(self) -> None:
         explicit = self._explicit_ifnames
@@ -404,8 +527,10 @@ class Topogen(object):
                 idx = next(counter)
                 veth_a = "vra{}".format(idx)
                 veth_b = "vrb{}".format(idx)
-                ifname1 = explicit.get((r1, r2), "eth-{}".format(r2))[:15]
-                ifname2 = explicit.get((r2, r1), "eth-{}".format(r1))[:15]
+                default1 = "eth-{}".format(r2) if switch.startswith("__link_") else "eth-{}".format(switch)
+                default2 = "eth-{}".format(r1) if switch.startswith("__link_") else "eth-{}".format(switch)
+                ifname1 = explicit.get((switch, r1, r2), default1)[:15]
+                ifname2 = explicit.get((switch, r2, r1), default2)[:15]
 
                 link = netns_mod.VethLink(
                     veth_a, router1.netns, ifname1, veth_b, router2.netns, ifname2

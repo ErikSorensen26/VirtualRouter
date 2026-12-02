@@ -10278,6 +10278,7 @@
                         {
                             "description": "Set authentication type",
                             "name": "authentication",
+                            "traverse": "OspfVirtualLink::GLOBAL_BASE",
                             "properties": [
                                 "recurse",
                                 "negate_all"
@@ -10302,6 +10303,8 @@
                                 {
                                     "description": "Message-digest authentication",
                                     "name": "message-digest",
+                                    "config": "OspfGlobalInterfaceBase::AUTHENTICATION_TYPE",
+                                    "enum": "OspfAuthType::CRYPTO",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -10312,6 +10315,8 @@
                                 {
                                     "description": "No authentication",
                                     "name": "null",
+                                    "config": "OspfGlobalInterfaceBase::AUTHENTICATION_TYPE",
+                                    "enum": "OspfAuthType::NULL_AUTH",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -10321,7 +10326,9 @@
                                 },
                                 {
                                     "description": "",
-                                    "name": "<cr>"
+                                    "name": "<cr>",
+                                    "config": "OspfGlobalInterfaceBase::AUTHENTICATION_TYPE",
+                                    "enum": "OspfAuthType::SIMPLE"
                                 }
                             ]
                         },
@@ -10456,6 +10463,7 @@
                         {
                             "description": "LSA retransmit interval",
                             "name": "retransmit-interval",
+                            "traverse": "OspfVirtualLink::BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -10463,6 +10471,7 @@
                                 {
                                     "description": "Seconds",
                                     "name": "<1-8192>",
+                                    "config": "OspfInterfaceBase::RETRANSMIT_INTERVAL",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -10491,6 +10500,7 @@
                         {
                             "description": "LSA transmission delay",
                             "name": "transmit-delay",
+                            "traverse": "OspfVirtualLink::BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -10498,6 +10508,7 @@
                                 {
                                     "description": "Seconds",
                                     "name": "<1-8192>",
+                                    "config": "OspfInterfaceBase::TRANSMIT_DELAY",
                                     "subcommands": [
                                         {
                                             "description": "",
@@ -10510,6 +10521,7 @@
                         {
                             "description": "TTL Security",
                             "name": "ttl-security",
+                            "traverse": "OspfVirtualLink::BASE",
                             "properties": [
                                 "negate_all"
                             ],
@@ -10517,10 +10529,12 @@
                                 {
                                     "description": "IP hops",
                                     "name": "hops",
+                                    "config": "OspfInterfaceBase::TTL_SEC",
                                     "subcommands": [
                                         {
                                             "description": "maximum number of hops allowed",
                                             "name": "<1-254>",
+                                            "config": "OspfInterfaceBase::TTL_SEC_HOPS",
                                             "subcommands": [
                                                 {
                                                     "description": "",

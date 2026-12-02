@@ -35,9 +35,9 @@ def test_single_router_boots_in_its_own_netns():
         assert r1.check_router_running() == ""
         assert r1.netns.name in _netns_names()
 
-        r1.vtysh_cmd("hostname smoketest")
+        # Configuration comes from r1.conf at boot; nothing is pushed.
         parsed = r1.vtysh_cmd("do write terminal", isjson=True)
-        assert parsed.get("hostname") == "smoketest"
+        assert parsed["interface"]["GigabitEthernet 0"]["ip"] == "address 192.168.1.1/24"
     finally:
         tgen.stop_topology()
 
@@ -94,32 +94,16 @@ def test_link_to_an_unknown_router_is_reported_not_raised():
 
 
 @requires_privileges
-def test_load_frr_config_applies_interfaces_and_is_visible_over_vtysh():
-    tgen = Topogen({"r1": {}}, "vrlib_smoke_config")
+def test_startup_config_is_loaded_from_the_test_directory():
+    # r1.conf next to this module is passed as --startup-config; the test
+    # never pushes a command.
+    tgen = Topogen({"r1": {}}, "vrlib_smoke_startup")
     try:
         tgen.start_topology()
         assert not tgen.routers_have_failure(), tgen.errors
 
         r1 = tgen.gears["r1"]
-        r1.load_frr_config(source="vrr.conf")  # reads r1/vrr.conf next to this module
-        assert not tgen.routers_have_failure(), tgen.errors
-
         running = r1.vtysh_cmd("do write terminal", isjson=True)
         assert running["interface"]["GigabitEthernet 0"]["ip"] == "address 192.168.1.1/24"
-    finally:
-        tgen.stop_topology()
-
-
-@requires_privileges
-def test_load_frr_config_reports_rejected_lines_as_errors():
-    tgen = Topogen({"r1": {}}, "vrlib_smoke_badconfig")
-    try:
-        tgen.start_topology()
-        assert not tgen.routers_have_failure(), tgen.errors
-
-        r1 = tgen.gears["r1"]
-        r1.load_frr_config(source="bad.conf")  # reads r1/bad.conf: one garbage line
-        assert tgen.routers_have_failure()
-        assert "frobnicate nonsense" in tgen.errors
     finally:
         tgen.stop_topology()
