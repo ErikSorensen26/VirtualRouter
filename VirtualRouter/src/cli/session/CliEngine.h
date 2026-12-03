@@ -30,7 +30,7 @@
 
 #define COMMAND_BIN "./configs/Commands.bin"
 #define COMMAND_TREE "../VirtualRouter/commands"
-#define SHOW_FORMATS "../VirtualRouter/show/formats"
+#define SHOW_FORMATS "../VirtualRouter/show"
 
 namespace core { class Global; }
 namespace interface { class Interface; enum class InterfaceType : uint8_t; }
